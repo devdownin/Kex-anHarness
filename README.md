@@ -4,15 +4,16 @@
 
 ### Stop asking AI to guess. Give it real tools.
 
-**A production-minded AI agent built with Java 21, Spring Boot 4, Spring AI 2 and MCP.**
+**A production-minded AI agent built with Java 21, Spring Boot 4, Spring AI 2, MCP and A2A v1.0.1.**
 
 [![CI](https://github.com/devdownin/Kex-anHarness/actions/workflows/ci.yml/badge.svg)](https://github.com/devdownin/Kex-anHarness/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/devdownin/Kex-anHarness/actions/workflows/codeql.yml/badge.svg)](https://github.com/devdownin/Kex-anHarness/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/devdownin/Kex-anHarness/badge)](https://scorecard.dev/viewer/?uri=github.com/devdownin/Kex-anHarness)
 [![Java 21](https://img.shields.io/badge/Java-21-orange)](pom.xml)
-[![Spring Boot 4.1](https://img.shields.io/badge/Spring_Boot-4.1-6DB33F?logo=springboot&logoColor=white)](pom.xml)
+[![Spring Boot 4.2](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?logo=springboot&logoColor=white)](pom.xml)
 [![Spring AI 2.0](https://img.shields.io/badge/Spring_AI-2.0-6DB33F)](pom.xml)
 [![MCP](https://img.shields.io/badge/MCP-stdio_·_SSE_·_streamable--HTTP-5A45FF)](docs/MCP.md)
+[![A2A](https://img.shields.io/badge/A2A-v1.0.1_JSON--RPC_%2B_SSE-0EA5E9)](docs/A2A-ROADMAP.md)
 [![Docker Hub](https://img.shields.io/docker/v/compagnonsdudev/kex-agent-ai?logo=docker&logoColor=white&label=Docker%20Hub&sort=semver)](https://hub.docker.com/r/compagnonsdudev/kex-agent-ai)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
@@ -48,6 +49,7 @@ controlled, and every result can be traced.
 ## 🚀 Highlights
 
 - **Runtime MCP management** — add and test HTTP, SSE or stdio servers directly from the UI.
+- **A2A v1.0.1 multi-agent protocol** — governed Agent Registry, SSRF & anti-loop guards, read-only A2A Server (`/.well-known/agent-card.json`, JSON-RPC + SSE), durable delegations and sequential/parallel MCP + A2A mission orchestration.
 - **MCP sessions & Playground** — inspect session activity and lifecycle, browse resources and resource templates, and exercise MCP capabilities from the console.
 - **Secure by default** — bearer authentication, encrypted MCP configuration and explicit stdio
   allowlists.
@@ -526,3 +528,14 @@ bin/forecast-stack.sh
 ## Context and diagnostic specialists
 
 Optional paginated tool results, conversation compaction, read-only diagnostic specialists and progressive tool discovery extend the existing governed harness. Each feature is off by default and keeps tenant permissions and shared budgets. See [configuration and limits](docs/HARNESS-CONTEXT.md).
+
+## A2A v1.0.1 multi-agent orchestration
+
+Kex-anHarness implements the **Agent2Agent (A2A) v1.0.1** protocol (JSON-RPC 2.0 over HTTP + SSE) alongside MCP without relaxing any governance invariant:
+
+- **Client & governed Agent Registry** (`/api/agent/a2a/agents`) — encrypted file store or PostgreSQL (`shared-memory`), explicit `ADMIN` approval, governed discovery (`/discover`, always `UNTRUSTED` until approved), SSRF protection (`Redirect.NEVER`), dedicated circuit breaker (`a2a-agent-<id>`) and anti-loop headers.
+- **Read-only A2A Server** (`kex.a2a.server.enabled=false` by default) — exposes `GET /.well-known/agent-card.json`, `POST /api/agent/a2a/v1` and `POST /api/agent/a2a/v1/stream` (`message/send`, `message/stream`, `tasks/get`, `tasks/resubscribe`, `tasks/cancel`).
+- **Durable delegations & multi-agent missions** (`/api/agent/a2a/delegations`, `/api/agent/a2a/missions`, `/api/agent/a2a/missions/stream`) — tenant-isolated tracking with SHA-256 evidence hashes, `UntrustedText` wrapping, sequential/parallel orchestration and Micrometer metrics (`/api/agent/a2a/metrics`).
+- **Control Center integration** — **Agents A2A** in *Intégrations* and **Délégations A2A** in *Tâches*.
+
+See [the A2A architecture & roadmap](docs/A2A-ROADMAP.md), [A2A configuration](docs/CONFIGURATION.md#protocole-a2a-v101-kexa2a) and [A2A observability](docs/OBSERVABILITE.md#protocole-a2a-v101).

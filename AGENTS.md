@@ -36,6 +36,7 @@ JDK 21 au minimum (la CI et l'image tournent en 21).
 | `web/` | Contrôleur REST, sécurité, filtre de débit |
 | `agent/` | Conversation : mémoire, appel bloquant, flux SSE, budget de jetons |
 | `mcp/` | Introspection et invocation des serveurs MCP, catalogue, Kex comme serveur MCP |
+| `a2a/` | Protocole A2A v1.0.1 : client/serveur JSON-RPC & SSE, registre, délégations, orchestration, métriques |
 | `config/` | `ChatClient`, propriétés, bearer MCP, seau à jetons, routage des modèles |
 | `tools/` | Sélection et politique des outils |
 | `harness/` | Compaction, résultats d'outils stockés, découverte, délégation |
@@ -84,6 +85,7 @@ Chacune a coûté un défaut ; la raison est dans [`docs/PIEGES.md`](docs/PIEGES
 | Mesurer le harnais avant d'en changer les défauts | [`docs/AGENT-EVALUATIONS.md`](docs/AGENT-EVALUATIONS.md) |
 | Tâches durables | [`docs/DURABLE-TASKS.md`](docs/DURABLE-TASKS.md) |
 | Serveurs MCP | [`docs/MCP.md`](docs/MCP.md) |
+| Protocole A2A v1.0.1 | [`docs/A2A-ROADMAP.md`](docs/A2A-ROADMAP.md) |
 | Métriques, traces, audit | [`docs/OBSERVABILITE.md`](docs/OBSERVABILITE.md) |
 | Présentation sans prérequis | [`docs/guide/README.md`](docs/guide/README.md) |
 

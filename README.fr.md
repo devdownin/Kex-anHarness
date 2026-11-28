@@ -4,15 +4,16 @@
 
 ### Arrêtez de demander à l'IA de deviner. Donnez-lui de vrais outils.
 
-**Un agent IA pensé pour la production, construit avec Java 21, Spring Boot 4, Spring AI 2 et MCP.**
+**Un agent IA pensé pour la production, construit avec Java 21, Spring Boot 4, Spring AI 2, MCP et A2A v1.0.1.**
 
 [![CI](https://github.com/devdownin/Kex-anHarness/actions/workflows/ci.yml/badge.svg)](https://github.com/devdownin/Kex-anHarness/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/devdownin/Kex-anHarness/actions/workflows/codeql.yml/badge.svg)](https://github.com/devdownin/Kex-anHarness/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/devdownin/Kex-anHarness/badge)](https://scorecard.dev/viewer/?uri=github.com/devdownin/Kex-anHarness)
 [![Java 21](https://img.shields.io/badge/Java-21-orange)](pom.xml)
-[![Spring Boot 4.1](https://img.shields.io/badge/Spring_Boot-4.1-6DB33F?logo=springboot&logoColor=white)](pom.xml)
+[![Spring Boot 4.2](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?logo=springboot&logoColor=white)](pom.xml)
 [![Spring AI 2.0](https://img.shields.io/badge/Spring_AI-2.0-6DB33F)](pom.xml)
 [![MCP](https://img.shields.io/badge/MCP-stdio_·_SSE_·_streamable--HTTP-5A45FF)](docs/MCP.md)
+[![A2A](https://img.shields.io/badge/A2A-v1.0.1_JSON--RPC_%2B_SSE-0EA5E9)](docs/A2A-ROADMAP.md)
 [![Docker Hub](https://img.shields.io/docker/v/compagnonsdudev/kex-agent-ai?logo=docker&logoColor=white&label=Docker%20Hub&sort=semver)](https://hub.docker.com/r/compagnonsdudev/kex-agent-ai)
 [![Licence : GPL v3](https://img.shields.io/badge/Licence-GPLv3-blue.svg)](LICENSE)
 
@@ -48,6 +49,7 @@ sensible est contrôlée, et chaque résultat se retrace.
 ## 🚀 Points forts
 
 - **Gestion MCP à l'exécution** — ajouter et tester des serveurs HTTP, SSE ou stdio directement depuis l'interface.
+- **Protocole multi-agents A2A v1.0.1** — registre d'agents gouverné, garde-fous SSRF et anti-boucles, serveur A2A lecture seule (`/.well-known/agent-card.json`, JSON-RPC + SSE), délégations durables et orchestration séquentielle/parallèle MCP + A2A.
 - **Sessions MCP et Playground** — suivre l'activité et le cycle de vie des sessions, parcourir ressources et modèles de ressources, et exercer les capacités MCP depuis la console.
 - **Sûr par défaut** — authentification bearer, configuration MCP chiffrée et listes d'autorisation
   stdio explicites.
@@ -524,3 +526,14 @@ bin/forecast-stack.sh
 ## Contexte et spécialistes de diagnostic
 
 Résultats d’outils paginés, compaction des conversations, spécialistes de diagnostic en lecture seule et découverte progressive enrichissent le harness gouverné existant. Chaque fonction est désactivée par défaut et conserve les permissions du locataire et les budgets partagés. Voir [la configuration et les limites](docs/HARNESS-CONTEXT.md).
+
+## Orchestration multi-agents A2A v1.0.1
+
+Kex-anHarness implémente le protocole **Agent2Agent (A2A) v1.0.1** (JSON-RPC 2.0 sur HTTP + SSE) en complément de MCP, sans céder aucun invariant de gouvernance :
+
+- **Client & registre d'agents gouverné** (`/api/agent/a2a/agents`) — stockage fichier chiffré ou PostgreSQL (`shared-memory`), approbation `ADMIN` explicite, découverte gouvernée (`/discover`, toujours `UNTRUSTED` avant validation), protection SSRF (`Redirect.NEVER`), disjoncteur dédié (`a2a-agent-<id>`) et en-têtes anti-boucles.
+- **Serveur A2A lecture seule** (`kex.a2a.server.enabled=false` par défaut) — publie `GET /.well-known/agent-card.json`, `POST /api/agent/a2a/v1` et `POST /api/agent/a2a/v1/stream` (`message/send`, `message/stream`, `tasks/get`, `tasks/resubscribe`, `tasks/cancel`).
+- **Délégations durables & missions multi-agents** (`/api/agent/a2a/delegations`, `/api/agent/a2a/missions`, `/api/agent/a2a/missions/stream`) — suivi isolé par locataire avec empreintes SHA-256, enveloppe `UntrustedText`, orchestration séquentielle/parallèle et métriques Micrometer (`/api/agent/a2a/metrics`).
+- **Intégration Control Center** — **Agents A2A** dans *Intégrations* et **Délégations A2A** dans *Tâches*.
+
+Voir [l'architecture et la roadmap A2A](docs/A2A-ROADMAP.md), [la configuration A2A](docs/CONFIGURATION.md#protocole-a2a-v101-kexa2a) et [l'observabilité A2A](docs/OBSERVABILITE.md#protocole-a2a-v101).

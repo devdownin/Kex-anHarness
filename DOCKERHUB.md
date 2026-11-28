@@ -1,6 +1,6 @@
 # Kex-anHarness
 
-**Governed AI agent with MCP tools, supervision and human approvals.** It watches your integration
+**Governed AI agent with MCP tools, A2A v1.0.1 multi-agent orchestration, supervision and human approvals.** It watches your integration
 processes — Kafka out of the box — explains what it sees, and asks a named human before it acts,
 every decision carrying its confidence, its evidence and an audit trail.
 
@@ -74,6 +74,17 @@ Runtime connections can be encrypted and persisted with `KEX_MCP_STORAGE_KEY`. F
 executables remain opt-in through `KEX_MCP_STDIO_ALLOWED_COMMANDS`. MCP sessions expire after 30 minutes
 of inactivity by default.
 
+## A2A v1.0.1 multi-agent orchestration
+
+Kex-anHarness supports the **Agent2Agent (A2A) v1.0.1** protocol (JSON-RPC 2.0 over HTTP + SSE)
+with the same governance guarantees as MCP:
+
+- **Agent Registry & governed discovery** (`/api/agent/a2a/agents`, `/discover`) — encrypted file store on `/var/lib/kex` or PostgreSQL under `shared-memory`, SSRF protection (`Redirect.NEVER`), dedicated circuit breakers (`a2a-agent-<id>`), anti-loop headers and explicit `ADMIN` approval (discovered peers always start `UNTRUSTED`).
+- **Read-only A2A Server** (`KEX_A2A_SERVER_ENABLED=true`, off by default) — serves `GET /.well-known/agent-card.json`, `POST /api/agent/a2a/v1` and `POST /api/agent/a2a/v1/stream` (`message/send`, `message/stream`, `tasks/get`, `tasks/resubscribe`, `tasks/cancel`).
+- **Durable delegations & missions** (`/api/agent/a2a/delegations`, `/api/agent/a2a/missions`, `/api/agent/a2a/missions/stream`) — tenant-isolated tracking with SHA-256 evidence hashes, `UntrustedText` wrapping and Micrometer metrics (`/api/agent/a2a/metrics`).
+- Managed directly in the Control Center (**Agents A2A** in *Intégrations*, **Délégations A2A** in *Tâches*).
+  [Full A2A architecture & configuration](https://github.com/devdownin/Kex-anHarness/blob/main/docs/A2A-ROADMAP.md).
+
 ## A second MCP server: SpectraLLM
 
 [SpectraLLM](https://github.com/devdownin/SpectraLLM) 0.10.0+ serves its indexed documentation over
@@ -128,6 +139,7 @@ as unmeasured.
 | `KEX_MCP_STDIO_ALLOWED_COMMANDS` | Explicit allowlist of executables accepted for stdio MCP servers |
 | `SPECTRALLM_URL`, `SPECTRA_API_KEY` | SpectraLLM's API and key, sent as `X-API-Key` to that URL only — see above |
 | `KEX_AGENT_TASKS_ENABLED` | `true` turns on durable tasks (plan, approval, execution). Off, the **Tâches** screen says so and names this variable |
+| `KEX_A2A_SERVER_ENABLED` | `true` exposes the read-only A2A v1.0.1 Agent Card and JSON-RPC/SSE endpoints (off by default). Set `KEX_A2A_SERVER_PUBLIC_BASE_URL` explicitly |
 
 An unreachable MCP server never blocks startup: the agent boots, says so, and keeps serving what it
 still can. [Every setting, with its reasons](https://github.com/devdownin/Kex-anHarness/blob/main/docs/CONFIGURATION.md).
