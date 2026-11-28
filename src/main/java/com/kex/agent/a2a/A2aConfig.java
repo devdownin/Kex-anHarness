@@ -6,6 +6,7 @@ import java.time.Clock;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.agent.AgentService;
+import com.kex.agent.mcp.McpToolCatalog;
 import com.kex.agent.supervision.SupervisionService;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -78,6 +79,16 @@ class A2aConfig {
                                                     A2aClientProperties properties,
                                                     SupervisionService supervisionService) {
         return new A2aTaskLifecycleService(repository, registry, properties, supervisionService, Clock.systemUTC());
+    }
+
+    @Bean
+    A2aMissionOrchestrator a2aMissionOrchestrator(McpToolCatalog mcpToolCatalog,
+                                                  A2aAgentRegistry registry,
+                                                  A2aTaskLifecycleService lifecycle,
+                                                  A2aClientProperties properties,
+                                                  SupervisionService supervisionService) {
+        return new A2aMissionOrchestrator(mcpToolCatalog, registry, lifecycle, properties,
+                supervisionService, Clock.systemUTC());
     }
 
     @Bean
