@@ -7,7 +7,10 @@ import java.util.Map;
 
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
-/** Operator-owned policy; runtime registrations cannot supply Docker options or mounts. */
+/**
+ * Operator-owned policy; runtime registrations cannot supply Docker options or
+ * mounts.
+ */
 public record StdioIsolationProperties(
         @DefaultValue("false") boolean enabled,
         @DefaultValue("/usr/bin/docker") String executable,
@@ -33,9 +36,12 @@ public record StdioIsolationProperties(
     }
 
     /**
-     * Accepte un chemin absolu POSIX (ex. {@code /usr/bin/docker}, valeur par défaut pour Linux et
-     * conteneurs) y compris lorsque l'application ou ses tests tournent sur Windows où
-     * {@link Path#isAbsolute()} exige une lettre de lecteur, ainsi qu'un chemin absolu natif de l'OS.
+     * Accepte un chemin absolu POSIX (ex. {@code /usr/bin/docker}, valeur par
+     * défaut pour Linux et
+     * conteneurs) y compris lorsque l'application ou ses tests tournent sur Windows
+     * où
+     * {@link Path#isAbsolute()} exige une lettre de lecteur, ainsi qu'un chemin
+     * absolu natif de l'OS.
      */
     private static boolean isAbsoluteExecutable(String executable) {
         if (executable == null || executable.isBlank() || executable.contains("\n") || executable.contains("\r")
@@ -47,8 +53,7 @@ public record StdioIsolationProperties(
         }
         try {
             return Path.of(executable).isAbsolute();
-        }
-        catch (java.nio.file.InvalidPathException ex) {
+        } catch (java.nio.file.InvalidPathException ex) {
             return false;
         }
     }
