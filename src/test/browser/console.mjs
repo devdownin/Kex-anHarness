@@ -189,6 +189,7 @@ await check('la palette de commandes regroupe navigation, actions et MCP, et gè
   assert.equal(secondActive, 'command-option-1');
   assert.equal(await page.$eval('#command-option-1', (node) => node.getAttribute('aria-selected')), 'true');
   await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog#command-palette', { state: 'hidden' });
 });
 
 await check('le menu Réglages se ferme sur Escape (avec restitution du focus) et au clic extérieur', async () => {

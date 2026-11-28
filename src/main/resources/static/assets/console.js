@@ -1000,6 +1000,11 @@ function openCommand() {
 $('#open-command').addEventListener('click', openCommand);
 commandQuery.addEventListener('input', renderCommands);
 commandQuery.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    commandDialog.close();
+    return;
+  }
   const buttons = [...$('#command-results').querySelectorAll('button')];
   if (!buttons.length) return;
   const current = Math.max(0, buttons.findIndex((button) => button.classList.contains('selected')));
