@@ -8,6 +8,7 @@ import {
   $, ago, api, busy, circuitLabel, circuitStateTag, confirmAction, definition, el, empty, exampleFromSchema, freshnessTag,
   dismissDrawer, openDrawer, params, registerDrawer, render, report, schemaErrors, setDrawerParam, setParams, stamp, stateTag, toast,
 } from './core.js';
+import * as a2a from './a2a.js';
 import * as kafka from './kafka.js';
 import * as knowledge from './knowledge.js';
 import * as memory from './memory.js';
@@ -1146,7 +1147,7 @@ export async function integrationsView() {
     $('#mcp-discovery').append(empty('Aucune source interrogée pour l’instant.',
       'Interroger les sources contacte un service tiers : ce n’est jamais automatique.'));
   }
-  await Promise.all([servers(), catalog(), kafka.topics()]);
+  await Promise.all([servers(), catalog(), kafka.topics(), a2a.agents()]);
 }
 
 export async function knowledgeView() {

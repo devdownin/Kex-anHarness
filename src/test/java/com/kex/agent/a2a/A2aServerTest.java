@@ -63,6 +63,7 @@ class A2aServerTest {
         assertThat(card.name()).isEqualTo("Kex-Instance-B");
         assertThat(card.protocolVersion()).isEqualTo("1.0.1");
         assertThat(card.jsonRpcEndpoint().toString()).isEqualTo("https://kex-b.example.com/api/agent/a2a/v1");
+        assertThat(card.capabilities().streaming()).isTrue();
         assertThat(card.capabilities().pushNotifications()).isFalse();
 
         Principal tenantA = () -> "team-a";

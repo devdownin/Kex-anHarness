@@ -90,7 +90,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/agent/whoami", "/api/agent/skills/available",
                                 "/.well-known/agent-card.json")
                                 .hasAnyRole("CHAT", "OPERATOR", "ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/agent/a2a/v1")
+                        .requestMatchers(HttpMethod.POST, "/api/agent/a2a/v1", "/api/agent/a2a/v1/stream")
                                 .hasAnyRole("CHAT", "OPERATOR", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/agent/supervision/cycles",
                                 "/api/agent/supervision/processes/*/maintenance",
