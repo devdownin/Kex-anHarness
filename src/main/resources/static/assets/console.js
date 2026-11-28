@@ -28,7 +28,7 @@ $('#refresh-forecasts').addEventListener('click', forecasts.view);
 // autres n'en lisent rien ; y afficher les deux listes laissait croire qu'elles filtraient, et
 // poussait le contenu vers le bas pour rien.
 const VIEWS = {
-  tasks: { title: 'Tâches', load: tasks.view },
+  tasks: { title: 'Tâches', load: () => Promise.all([tasks.view(), a2a.delegations()]) },
   forecasts: { title: 'Prévisions', load: forecasts.view },
   overview: { title: 'Vue d’ensemble', load: supervision.overview, scoped: true },
   attention: { title: 'À traiter', load: supervision.attentionView, scoped: true },
@@ -1200,6 +1200,7 @@ llm.wire();
 skills.wire();
 automations.wire();
 tasks.wire();
+$('#refresh-tasks')?.addEventListener('click', () => { a2a.delegations().catch(() => {}); });
 chat.wire(openCredentials);
 wireOperatorContext();
 

@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Kex Agent AI Contributors
 
 import { $, api, featureApi, busy, confirmAction, el, onCredentialChange, report, stamp, viewName } from './core.js';
-import * as a2a from './a2a.js';
 
 const BASE = '/api/agent/tasks';
 const LABELS = { DRAFT: 'Plan à examiner', APPROVED: 'Plan approuvé', RUNNING: 'En cours',
@@ -61,10 +60,7 @@ export async function view() {
     $('#task-plan-form').hidden = true;
     $('#refresh-tasks').hidden = disabled;
     if (disabled) clear();
-  } finally {
-    inFlight = false;
-    a2a.delegations().catch(() => {});
-  }
+  } finally { inFlight = false; }
 }
 
 function render(task) {
