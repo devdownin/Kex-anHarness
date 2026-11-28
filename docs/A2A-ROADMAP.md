@@ -1,7 +1,7 @@
 # Kex-anHarness — Évolution vers A2A
 
 > Document de cadrage architectural, matrice de conformité et feuille de route  
-> Version : 1.1 (Lot A validé)  
+> Version : 1.2 (**Phases P0, P1 & P2 livrées** — PRs #260 à #266)
 > Date : 28 novembre 2026  
 > Spécification cible : **A2A v1.0.1 (26 mai 2026)**
 
@@ -162,31 +162,31 @@ Implémentation **Spring MVC + Jackson + `json-schema-validator` native** derri�
 
 La trajectoire est progressive en quatre phases (**P0 → P3**), avec les garde-fous critiques de boucle, de disjoncteur et d'isolation livrés **dès P0**.
 
-### Phase P0 — Fondations A2A sûres (critique)
+### Phase P0 — Fondations A2A sûres (critique) — ✅ Livrée
 
-- **Lot A (Audit, conformité & ADR)** : matrice A2A v1.0.1 ci-dessus + ADR dans `docs/ARCHITECTURE.md`.
-- **Lot B (A2A Client & Agent Registry)** :
+- **Lot A (Audit, conformité & ADR)** — ✅ PR #260 : matrice A2A v1.0.1 ci-dessus + ADR dans `docs/ARCHITECTURE.md`.
+- **Lot B (A2A Client & Agent Registry)** — ✅ PR #261 :
   - découverte paresseuse et validation de schéma de l'Agent Card ;
   - protection SSRF (validation URL/DNS, blocage des plages privées par défaut sauf allowlist explicite, interdiction des redirections non validées) ;
   - disjoncteur Resilience4j par agent (`a2a-agent-<id>`), timeouts bornés, messages d'erreur normalisés (`ModelErrorMessages`) ;
   - **anti-boucles dès P0** : propagation `correlationId`, `traceparent`, `hopCount`, `visitedAgents`, `maxDepth=1` par défaut ;
   - Agent Registry double persistance (`EncryptedA2aAgentStore` sur `/var/lib/kex` + `JdbcA2aAgentRepository` sous `shared-memory`), distinguant `LOCAL`, `CONFIGURED`, `DISCOVERED` (**découverte ≠ approbation**).
-- **Lot C (A2A Server & Agent Card)** :
+- **Lot C (A2A Server & Agent Card)** — ✅ PR #262 :
   - publication de `/.well-known/agent-card.json` (expurgée) et endpoints `/api/agent/a2a/v1` derrière `kex.a2a.server.enabled=false` ;
   - authentification `ApiKeyAuthFilter` / JWT OIDC, `RateLimitFilter`, isolation par locataire ;
   - exécution lecture seule ou création de décision gouvernée `PENDING_APPROVAL` pour toute demande mutante ;
   - démonstration reproductible entre deux instances Kex indépendantes.
 
-### Phase P1 — Orchestration multi-agents (haute)
+### Phase P1 — Orchestration multi-agents (haute) — ✅ Livrée
 
-- **Lot D (Cycle de vie unifié)** : mapping `DurableTask` / `WorkspaceRequest`, idempotence, annulation, timeouts et `input-required`.
-- **Lot E (Orchestration séquentielle & parallèle + consolidation)** : sélection MCP / Skill / A2A selon allowlist et disponibilité ; enveloppe `UntrustedText` ; consolidation vérifiable (`AnswerEvidence`, `UNKNOWN`/`PARTIAL` si branche en échec ou mesure absente).
-- **Lot F (Streaming SSE & intégration UI)** : `message/stream`, `tasks/resubscribe`, événements de progression en direct dans la console et `/app`, timeline unifiée.
+- **Lot D (Cycle de vie unifié)** — ✅ PR #263 : mapping `DurableTask` / `WorkspaceRequest`, idempotence, annulation, timeouts et `input-required`.
+- **Lot E (Orchestration séquentielle & parallèle + consolidation)** — ✅ PR #264 : sélection MCP / Skill / A2A selon allowlist et disponibilité ; enveloppe `UntrustedText` ; consolidation vérifiable (`AnswerEvidence`, `UNKNOWN`/`PARTIAL` si branche en échec ou mesure absente).
+- **Lot F (Streaming SSE & intégration UI)** — ✅ PR #265 : `message/stream`, `tasks/resubscribe`, `POST /api/agent/a2a/missions/stream` et panneaux **Agents A2A** (*Intégrations*) & **Délégations A2A** (*Tâches*) dans la Control Center.
 
-### Phase P2 — Gouvernance et Harness avancé (stratégique)
+### Phase P2 — Gouvernance et Harness avancé (stratégique) — ✅ Socle livré (PR #266)
 
-- **Lot G (Budgets/quotas partagés & Policy Engine)** : quotas déterministes atomiques par mission (appels, concurrence, durée, profondeur) + extension `TokenBudgetService` (jetons distants non déclarés = `null`, jamais `0`) ; politiques centralisées et score de confiance.
-- **Lot H (Mémoire de mission, Human-in-the-loop & OpenTelemetry)** : minimisation du contexte transmis, isolation mémoire privée, circuit d'approbation unifié pour délégations mutantes, traces distribuées W3C `traceparent` sans fuite de données sensibles.
+- **Observabilité, politique par capacité & découverte gouvernée** — ✅ PR #266 : `A2aMetrics` (compteurs et durées Micrometer `kex.a2a.*` + `GET /api/agent/a2a/metrics`), `A2aCapabilityPolicy` (lecture seule vs `REQUIRE_APPROVAL` sur mutation), découverte gouvernée `POST /api/agent/a2a/agents/discover` (`ADMIN`, enregistrement strict en `DISCOVERED`/`UNTRUSTED`), documentation opérationnelle (`CONFIGURATION.md`, `ARCHITECTURE-LOGICIELLE.md`, `OBSERVABILITE.md`, `PIEGES.md`).
+- **Extensions optionnelles** : quotas atomiques inter-répliques de mission et propagation distribuée W3C `traceparent` enrichie.
 
 ### Phase P3 — Écosystème ouvert d'agents (évolution produit)
 

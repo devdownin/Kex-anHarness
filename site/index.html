@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kex-anHarness — Stop asking AI to guess. Give it real tools.</title>
-    <meta name="description" content="Kex-anHarness: governed AI agent with MCP tools, supervision and human approvals.">
+    <meta name="description" content="Kex-anHarness: governed AI agent with MCP tools, A2A v1.0.1 multi-agent orchestration, supervision and human approvals.">
     <link rel="icon" href="img/logo.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -68,15 +68,15 @@
         <div class="absolute inset-0 hero-glow pointer-events-none"></div>
         <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold mb-6 tracking-wider uppercase">
-                Java 21 · Spring Boot 4 · Spring AI 2 · MCP
+                Java 21 · Spring Boot 4 · Spring AI 2 · MCP · A2A v1.0.1
             </div>
             <h1 class="text-4xl sm:text-5xl md:text-6xl font-extrabold text-white mb-6 tracking-tight">
                 Stop asking AI to guess.<br>
                 <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">Give it real tools.</span>
             </h1>
             <p class="text-lg sm:text-xl text-slate-400 max-w-3xl mx-auto mb-10 leading-relaxed">
-                A governed AI agent that works through MCP tools. It discovers them at runtime, calls them
-                on real systems, explains what it did — and keeps humans in control of anything that acts.
+                A governed AI agent that works through MCP tools and A2A v1.0.1 peer agents. It discovers them at runtime,
+                orchestrates multi-agent diagnostics with verifiable evidence — and keeps humans in control of anything that acts.
             </p>
             <div class="flex flex-col sm:flex-row justify-center gap-4">
                 <a href="#quickstart" class="px-8 py-4 bg-primary text-surface font-bold rounded-lg text-lg hover:bg-white transition-all">Start in one command</a>
@@ -99,7 +99,7 @@
                 </figure>
                 <figure class="glass-effect rounded-2xl p-3">
                     <img src="img/integrations.png" alt="The Integrations screen: the Kafka SQL Explorer MCP connection and its tools" class="rounded-xl w-full h-auto" loading="lazy">
-                    <figcaption class="text-sm text-slate-400 px-2 pt-3"><span class="text-white font-semibold">Integrations</span> — the MCP servers the agent consumes, their tools, health and calls; here Kafka SQL Explorer's read-only server.</figcaption>
+                    <figcaption class="text-sm text-slate-400 px-2 pt-3"><span class="text-white font-semibold">Integrations</span> — the MCP servers and governed A2A v1.0.1 peer agents the agent consumes, their tools, health and calls; here Kafka SQL Explorer's read-only server.</figcaption>
                 </figure>
             </div>
         </div>
@@ -113,8 +113,8 @@
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 <div class="glass-effect p-6 rounded-2xl">
-                    <h4 class="text-lg font-bold text-white mb-2">Runtime MCP</h4>
-                    <p class="text-sm text-slate-400">Add and test HTTP, SSE or stdio servers from the console; decide which tools each connection may expose to the model.</p>
+                    <h4 class="text-lg font-bold text-white mb-2">Runtime MCP &amp; A2A v1.0.1</h4>
+                    <p class="text-sm text-slate-400">Add and test HTTP, SSE or stdio MCP servers and governed A2A peer agents from the console; orchestrate multi-agent missions over JSON-RPC + SSE with SSRF and anti-loop guards.</p>
                 </div>
                 <div class="glass-effect p-6 rounded-2xl">
                     <h4 class="text-lg font-bold text-white mb-2">Autonomy per capability</h4>
@@ -189,6 +189,7 @@ docker compose -f compose/spectra-hub.yml -f compose/spectra-hub.mcp.yml \
                 <a href="https://github.com/devdownin/Kex-anHarness#readme" class="px-5 py-3 glass-effect rounded-lg text-white font-semibold hover:border-primary transition-all">README</a>
                 <a href="https://hub.docker.com/r/compagnonsdudev/kex-agent-ai" class="px-5 py-3 glass-effect rounded-lg text-white font-semibold hover:border-primary transition-all">Docker Hub</a>
                 <a href="https://github.com/devdownin/Kex-anHarness/blob/main/docs/MCP.md" class="px-5 py-3 glass-effect rounded-lg text-white font-semibold hover:border-primary transition-all">MCP guide (FR)</a>
+                <a href="https://github.com/devdownin/Kex-anHarness/blob/main/docs/A2A-ROADMAP.md" class="px-5 py-3 glass-effect rounded-lg text-white font-semibold hover:border-primary transition-all">A2A v1.0.1 (FR)</a>
             </div>
         </div>
     </section>

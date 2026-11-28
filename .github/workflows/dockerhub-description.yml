@@ -44,5 +44,5 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
           repository: ${{ vars.DOCKERHUB_REPOSITORY || 'compagnonsdudev/kex-agent-ai' }}
           readme-filepath: ./DOCKERHUB.md
-          short-description: "Kex-anHarness: governed AI agent with MCP tools, supervision and human approvals."
+          short-description: "Kex-anHarness: governed AI agent with MCP tools, A2A v1.0.1, supervision and human approvals."
           enable-url-completion: false
