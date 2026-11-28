@@ -48,7 +48,8 @@ export function drawWork({ identity, history, tasks, examined, historyState, tas
 }
 export function drawRunActivity(request) {
   let status = request.status === 'NEEDS_INPUT' ? 'Votre réponse est attendue pour poursuivre.' : request.status === 'RUNNING' ? (request.answerStarted ? 'Kex rédige votre réponse.' : 'Kex analyse votre demande ; les premiers résultats sont attendus.') : 'Consultez le résultat et ses limites avant de poursuivre.';
-  const lastTool = request.tools?.at(-1); if (request.status === 'RUNNING' && lastTool) status += ' Dernière étape reçue : ' + activity(lastTool) + '.';
+  if (request.status === 'RUNNING' && request.runningTool) status += ' Consultation en cours : ' + request.runningTool + '.';
+  else { const lastTool = request.tools?.at(-1); if (request.status === 'RUNNING' && lastTool) status += ' Dernière étape reçue : ' + activity(lastTool) + '.'; }
   $('#run-activity').textContent = status;
   $('#last-activity').textContent = 'Dernière activité reçue : ' + date(request.updatedAt);
   const silent = request.status === 'RUNNING' && Number.isFinite(Date.parse(request.updatedAt)) && Date.now() - Date.parse(request.updatedAt) >= 60000;

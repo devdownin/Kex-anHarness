@@ -20,6 +20,14 @@ class StdioIsolationPropertiesTest {
         // Invalid executable
         assertThatThrownBy(() -> new StdioIsolationProperties(true, "relative/docker", Map.of(), 256, 1.0, 64))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new StdioIsolationProperties(true, "", Map.of(), 256, 1.0, 64))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new StdioIsolationProperties(true, "/usr/bin/../bin/docker", Map.of(), 256, 1.0, 64))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new StdioIsolationProperties(true, "/usr/bin/docker\n--bad", Map.of(), 256, 1.0, 64))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new StdioIsolationProperties(true, "//server/share/docker", Map.of(), 256, 1.0, 64))
+                .isInstanceOf(IllegalArgumentException.class);
 
         // Invalid memory or cpus
         assertThatThrownBy(() -> new StdioIsolationProperties(true, "/usr/bin/docker", Map.of(), 5, 1.0, 64))

@@ -171,15 +171,38 @@ await check('le titre de la page suit la vue', async () => {
   assert.equal(await page.$eval('#announcer', (node) => node.textContent), 'Configuration');
 });
 
-await check('la palette de commandes regroupe navigation, actions et MCP', async () => {
+await check('la palette de commandes regroupe navigation, actions et MCP, et gère aria-activedescendant', async () => {
   await page.goto(`${BASE}/#/overview`, { waitUntil: 'domcontentloaded' });
   await page.click('#open-command');
+  await page.fill('#command-query', 'tâches');
+  await page.waitForSelector('#command-results .command-result');
+  assert.match(await page.$eval('#command-results', (node) => node.innerText), /Tâches/);
   await page.fill('#command-query', 'mcp');
   await page.waitForSelector('#command-results .command-result');
   const text = await page.$eval('#command-results', (node) => node.innerText);
   assert.match(text, /Connexions MCP/);
   assert.match(text, /Serveur MCP Kex/);
+  const firstActive = await page.$eval('#command-query', (node) => node.getAttribute('aria-activedescendant'));
+  assert.equal(firstActive, 'command-option-0');
+  await page.keyboard.press('ArrowDown');
+  const secondActive = await page.$eval('#command-query', (node) => node.getAttribute('aria-activedescendant'));
+  assert.equal(secondActive, 'command-option-1');
+  assert.equal(await page.$eval('#command-option-1', (node) => node.getAttribute('aria-selected')), 'true');
   await page.keyboard.press('Escape');
+});
+
+await check('le menu Réglages se ferme sur Escape (avec restitution du focus) et au clic extérieur', async () => {
+  await page.goto(`${BASE}/#/overview`, { waitUntil: 'domcontentloaded' });
+  const summary = page.locator('.action-menu > summary').first();
+  await summary.click();
+  await page.waitForSelector('.action-menu[open]');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('.action-menu').first().getAttribute('open'), null);
+  assert.equal(await page.evaluate(() => document.activeElement === document.querySelector('.action-menu > summary')), true);
+  await summary.click();
+  await page.waitForSelector('.action-menu[open]');
+  await page.locator('#crumb').click();
+  assert.equal(await page.locator('.action-menu').first().getAttribute('open'), null);
 });
 
 await check('la navigation latérale se replie, reste découvrable et mémorise son état', async () => {
@@ -1781,7 +1804,7 @@ await check('une panne du fournisseur en flux propose de réessayer le même mes
     calls += 1;
     const body = calls === 1
       ? 'event: conversation\ndata: conv-retry\n\nevent: error\ndata: Le fournisseur du modèle a refusé la clé (HTTP 401)\n\n'
-      : 'event: conversation\ndata: conv-retry\n\nevent: token\ndata: Réponse après reprise\n\nevent: done\ndata: ok\n\n';
+      : 'event: conversation\ndata: conv-retry\n\nevent: tool-start\ndata: {"tool":"kex_consumer_lag"}\n\nevent: tool\ndata: {"tool":"kex_consumer_lag","durationMillis":24,"failed":false}\n\nevent: token\ndata: Réponse après reprise\n\nevent: done\ndata: ok\n\n';
     return route.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream' }, body });
   });
   await page.goto(`${BASE}/#/chat`);
@@ -1793,6 +1816,11 @@ await check('une panne du fournisseur en flux propose de réessayer le même mes
   assert.match(await page.locator('#transcript').innerText(), /refusé la clé/);
   await retry.click();
   await page.getByText('Réponse après reprise').waitFor();
+  const lastTurn = page.locator('#transcript .turn.agent').last();
+  assert.equal(await lastTurn.locator('.chip.running').count(), 0, 'l’indicateur en cours disparaît une fois l’outil terminé');
+  assert.match(await lastTurn.locator('.chips').innerText(), /kex_consumer_lag[\s\S]*24 ms/);
+  assert.equal(await lastTurn.locator('.turn-copy').count(), 1);
+  assert.equal(await lastTurn.locator('.turn-export').count(), 1);
   assert.equal(calls, 2);
   assert.equal(await retry.count(), 0);
   await page.unroute('**/api/agent/chat/stream');

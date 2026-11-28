@@ -236,6 +236,7 @@ function drawDetail() {
   $('#open-expert').disabled = !current.conversationId || !!active;
   const steps = [current.conversationId ? 'Demande reçue par Kex' : 'Envoi de la demande'];
   current.tools.slice(-8).forEach(t => steps.push(activity(t)));
+  if (current.status === 'RUNNING' && current.runningTool) steps.push(`Consultation en cours : ${current.runningTool}`);
   if (current.status === 'RUNNING') steps.push(current.answerStarted ? 'Rédaction de la réponse en cours' : 'Traitement en cours, en attente des premiers résultats');
   else if (current.status === 'NEEDS_INPUT') steps.push('Choisissez une réponse ou écrivez votre précision, puis envoyez-la.');
   else if (current.status === 'COMPLETE') steps.push('Réponse reçue. La réussite de l’objectif reste à vérifier.');
@@ -277,7 +278,17 @@ function drawDetail() {
     if (t.evidence?.message && (t.evidence.status === 'UNSUPPORTED' || t.evidence.status === 'UNVERIFIABLE')) {
       article.append(el('p', t.evidence.status === 'UNSUPPORTED' ? 'source-missing evidence-note' : 'muted evidence-note', `⚠ ${t.evidence.message}`));
     }
-    if (t.error) article.append(el('p', 'error', t.error));
+    if (t.error) {
+      article.append(el('p', 'error', t.error));
+      const isLastAgent = t === current.turns.filter(turn => turn.role === 'agent').at(-1);
+      const lastUser = current.turns.filter(turn => turn.role === 'user').at(-1);
+      if (isLastAgent && lastUser?.text && !active && current.status !== 'RUNNING' && identity) {
+        article.append(button('Réessayer', () => {
+          if (current.conversationId) send(lastUser.text, current).catch(err => { $('#notice').textContent = err.message; });
+          else reprepare(current);
+        }, 'turn-retry'));
+      }
+    }
     if (t.sources?.length) {
       const d = el('details'); d.append(el('summary', null, 'Sources consultées'));
       t.sources.forEach(s => { d.append(el('p', null, `${s.source || s.id} · ${date(s.observedAt)}`), el('pre', 'muted', s.excerpt)); });
@@ -409,7 +420,8 @@ async function send(message, request = null, recovery = null) {
       else if (event.name === 'snapshot') canonical = JSON.parse(event.data);
       else if (event.name === 'conversation') request.conversationId = event.data;
       else if (event.name === 'token') { answer.text += event.data; request.answerStarted = true; }
-      else if (event.name === 'tool') { const tool = JSON.parse(event.data); request.tools.push(tool); answer.tools.push(tool); }
+      else if (event.name === 'tool-start') { request.runningTool = JSON.parse(event.data)?.tool || null; }
+      else if (event.name === 'tool') { const tool = JSON.parse(event.data); if (request.runningTool === tool.tool) request.runningTool = null; request.tools.push(tool); answer.tools.push(tool); }
       else if (event.name === 'sources') answer.sources = JSON.parse(event.data);
       else if (event.name === 'evidence') answer.evidence = JSON.parse(event.data);
       else if (event.name === 'metadata') {
@@ -444,6 +456,7 @@ async function send(message, request = null, recovery = null) {
     if (e.status === 401) $('#notice').textContent = 'Votre accès a été refusé. Reconnectez-vous avant de poursuivre.';
   } finally {
     if (ownEpoch === epoch) {
+      request.runningTool = null;
       notifications.request(request); active = null; save(); $('#send').disabled = !identity; if (current === request) { drawDetail(); approvals.request(request); } drawHistory(); drawAttention();
     }
   }

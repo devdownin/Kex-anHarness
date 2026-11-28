@@ -18,7 +18,7 @@ public record StdioIsolationProperties(
 
     public StdioIsolationProperties {
         images = images == null ? Map.of() : Map.copyOf(images);
-        if (executable == null || !Path.of(executable).isAbsolute() || executable.contains("\n")) {
+        if (!isAbsoluteExecutable(executable)) {
             throw new IllegalArgumentException("Isolation requires an absolute Docker executable path");
         }
         if (memoryMb < 16 || memoryMb > 65536 || !Double.isFinite(cpus) || cpus <= 0 || cpus > 64
@@ -30,6 +30,27 @@ public record StdioIsolationProperties(
                 throw new IllegalArgumentException("Invalid isolation image reference");
             }
         });
+    }
+
+    /**
+     * Accepte un chemin absolu POSIX (ex. {@code /usr/bin/docker}, valeur par défaut pour Linux et
+     * conteneurs) y compris lorsque l'application ou ses tests tournent sur Windows où
+     * {@link Path#isAbsolute()} exige une lettre de lecteur, ainsi qu'un chemin absolu natif de l'OS.
+     */
+    private static boolean isAbsoluteExecutable(String executable) {
+        if (executable == null || executable.isBlank() || executable.contains("\n") || executable.contains("\r")
+                || executable.startsWith("//") || executable.startsWith("\\\\")) {
+            return false;
+        }
+        if (executable.startsWith("/") && executable.length() > 1) {
+            return !executable.contains("..");
+        }
+        try {
+            return Path.of(executable).isAbsolute();
+        }
+        catch (java.nio.file.InvalidPathException ex) {
+            return false;
+        }
     }
 
     public static StdioIsolationProperties defaults() {

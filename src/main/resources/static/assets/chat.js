@@ -460,18 +460,28 @@ async function sendContextual(question) {
   }
 }
 
-function renderToolChips(turn, calls) {
-  if (!calls.length) return;
-  let chips = turn.querySelector('.chips');
+function renderToolChips(turn, calls, running = []) {
+  if (!calls.length && !running.length) {
+    turn.querySelector('.chips:not(.finish-note):not(.evidence-note)')?.remove();
+    return;
+  }
+  let chips = turn.querySelector('.chips:not(.finish-note):not(.evidence-note)');
   if (!chips) {
     chips = el('div', 'chips');
     turn.append(chips);
   }
-  chips.replaceChildren(...calls.map((call) => {
+  const doneChips = calls.map((call) => {
     const chip = el('span', call.failed ? 'chip failed' : 'chip');
     chip.append(el('span', null, call.tool), el('span', null, `${call.durationMillis} ms`));
     return chip;
-  }));
+  });
+  const liveChips = running.map((tool) => {
+    const chip = el('span', 'chip running');
+    chip.setAttribute('role', 'status');
+    chip.append(el('span', null, tool), el('span', null, 'en cours…'));
+    return chip;
+  });
+  chips.replaceChildren(...doneChips, ...liveChips);
 }
 
 /**
@@ -528,7 +538,7 @@ function ensureTurnActions(turn) {
   return bar;
 }
 
-/** Permet de copier la réponse Markdown entière en un clic, sans embarquer les badges d'état. */
+/** Permet de copier ou télécharger la réponse Markdown entière en un clic, sans embarquer les badges d'état. */
 function renderCopyAction(turn, text) {
   if (!text || !text.trim() || turn.querySelector('.turn-copy')) return;
   const bar = ensureTurnActions(turn);
@@ -539,7 +549,17 @@ function renderCopyAction(turn, text) {
     button.textContent = ok ? 'Copié' : 'Copie impossible';
     setTimeout(() => { button.textContent = 'Copier la réponse'; }, 1600);
   });
-  bar.append(button);
+  const download = el('button', 'ghost compact turn-export', 'Exporter (.md)');
+  download.type = 'button';
+  download.addEventListener('click', () => {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'reponse-kex.md';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  bar.append(button, download);
 }
 
 /**
@@ -582,6 +602,7 @@ async function sendStreaming(message) {
   const { turn, bubble } = addTurn('agent', '');
   bubble.classList.add('caret');
   const calls = [];
+  const runningTools = [];
   // Capturé plutôt que relu sur `conversationId` au moment de persister : reprendre une autre
   // conversation pendant que ce flux tourne encore réassigne la variable partagée, et le flux
   // interrompu ne doit pas écrire son tour incomplet dans la conversation qui vient de le remplacer.
@@ -638,9 +659,18 @@ async function sendStreaming(message) {
         usage = meta?.usage || null;
         renderFinishReason(turn, finishReason);
         renderUsage(turn, usage);
+      } else if (event.name === 'tool-start') {
+        const started = JSON.parse(event.data)?.tool;
+        if (started && !runningTools.includes(started)) {
+          runningTools.push(started);
+          renderToolChips(turn, calls, runningTools);
+        }
       } else if (event.name === 'tool') {
-        calls.push(JSON.parse(event.data));
-        renderToolChips(turn, calls);
+        const call = JSON.parse(event.data);
+        const index = runningTools.indexOf(call.tool);
+        if (index >= 0) runningTools.splice(index, 1);
+        calls.push(call);
+        renderToolChips(turn, calls, runningTools);
         renderToolLog(calls);
       } else if (event.name === 'done') {
         flushRender();
@@ -662,9 +692,16 @@ async function sendStreaming(message) {
     }
   } finally {
     if (pendingFrame) flushRender();
+    if (runningTools.length) {
+      runningTools.length = 0;
+      renderToolChips(turn, calls, runningTools);
+    }
     bubble.classList.remove('caret');
     if (completed && !failed && accumulatedText.trim()) {
       renderCopyAction(turn, accumulatedText);
+      if (TRUNCATED.has((finishReason || '').toLowerCase())) {
+        offerRetry(turn, message);
+      }
     }
     if (ownConversationId) {
       appendTranscript(ownConversationId, {
@@ -710,6 +747,7 @@ async function sendBlocking(message) {
     usage: answer.usage,
   });
   const truncated = TRUNCATED.has((answer.finishReason || '').toLowerCase());
+  if (truncated) offerRetry(turn, message);
   return !truncated && answer.content?.trim() ? { turn, text: answer.content } : null;
 }
 

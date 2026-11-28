@@ -116,6 +116,7 @@ class AgentController {
         return switch (agentEvent) {
             case AgentEvent.Sources sources -> event("sources", serialize(sources.sources(), "Sources non sérialisables"));
             case AgentEvent.Token token -> event("token", token.text());
+            case AgentEvent.ToolStart start -> event("tool-start", serialize(start, "Début d'outil non sérialisable"));
             case AgentEvent.ToolCall call -> event("tool", serialize(call, "Outil non sérialisable"));
             case AgentEvent.Evidence evidence -> event("evidence", serialize(evidence.evidence(), "Constat non sérialisable"));
             case AgentEvent.Metadata metadata -> event("metadata", serialize(metadata, "Métadonnées non sérialisables"));

@@ -377,7 +377,9 @@ class AgentControllerTest {
     @Test
     void le_flux_emet_les_metadonnees_de_fin_avant_done() throws Exception {
         given(agentService.stream("Anonyme", null, "analyse")).willReturn(new AgentStream("conv-11",
-                Flux.just(new AgentEvent.Token("début"),
+                Flux.just(new AgentEvent.ToolStart("kex_consumer_lag"),
+                        new AgentEvent.ToolCall("kex_consumer_lag", 18, false),
+                        new AgentEvent.Token("début"),
                         new AgentEvent.Metadata("max_tokens", new com.kex.agent.agent.AgentUsage(450, 4096)))));
 
         var response = mvc.post().uri("/api/agent/chat/stream")
@@ -387,6 +389,10 @@ class AgentControllerTest {
                 .exchange();
 
         List<String> events = sseEvents(response.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+        int toolStartIdx = events.indexOf(events.stream().filter(e -> e.startsWith("tool-start=")).findFirst().orElseThrow());
+        int toolEndIdx = events.indexOf(events.stream().filter(e -> e.startsWith("tool=")).findFirst().orElseThrow());
+        assertThat(events.get(toolStartIdx)).contains("\"tool\":\"kex_consumer_lag\"");
+        assertThat(toolStartIdx).isLessThan(toolEndIdx);
         assertThat(events).anySatisfy(event -> assertThat(event).startsWith("metadata=")
                 .contains("\"finishReason\":\"max_tokens\"").contains("\"inputTokens\":450").contains("\"outputTokens\":4096"));
         assertThat(events.indexOf("done=response-complete"))

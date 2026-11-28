@@ -31,46 +31,46 @@
          police à l'autre, et détonnaient à côté du logo. Aucune police d'icônes chargée — même
          contrainte que le reste de la console : pas d'outillage, pas de dépendance externe. -->
     <nav aria-label="Sections" id="rail-nav">
-      <span class="nav-section">Pilotage</span>
+      <span class="nav-section">Opérer</span>
       <a class="nav-item nav-primary" href="#/overview" data-view="overview" aria-label="Vue d'ensemble">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg>
         Vue d'ensemble</a>
-      <a class="nav-item" href="#/forecasts" data-view="forecasts" aria-label="Prévisions">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 18V5M4 18h16M6 15l4-5 4 2 6-7"/></svg>
-        Prévisions</a>
       <a class="nav-item nav-primary" href="#/attention" data-view="attention" aria-label="À traiter">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 21 19H3Z"/><path d="M12 10.3v3.4"/><circle cx="12" cy="16.4" r=".9" fill="currentColor" stroke="none"/></svg>
         À traiter <span class="badge" id="nav-attention" hidden>0</span></a>
       <a class="nav-item" href="#/incidents" data-view="incidents" aria-label="Incidents">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 5h14v14H5z"/><path d="M8 9h8M8 12h5M8 15h7"/></svg>
         Incidents</a>
-      <a class="nav-item nav-primary" href="#/processes" data-view="processes" aria-label="Processus">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 10.5h16M4 15h16"/></svg>
-        Processus</a>
       <a class="nav-item nav-primary" href="#/decisions" data-view="decisions" aria-label="Décisions">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 4 20 12 12 20 4 12Z"/></svg>
         Décisions <span class="badge" id="nav-pending" hidden>0</span></a>
       <a class="nav-item nav-primary" href="#/chat" data-view="chat" aria-label="Conversation">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 5.5h15v11h-9.2L6 20v-3.5H4.5Z"/></svg>
         Conversation</a>
+      <a class="nav-item nav-secondary" href="#/alerts" data-view="alerts" aria-label="Alertes">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 4 21 19H3Z"/><path d="M12 10.3v3.4"/></svg>
+        Alertes <span class="badge" id="nav-alerts" hidden>0</span></a>
+
+      <hr>
+      <span class="nav-section">Superviser</span>
+      <a class="nav-item nav-primary" href="#/processes" data-view="processes" aria-label="Processus">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 10.5h16M4 15h16"/></svg>
+        Processus</a>
+      <a class="nav-item" href="#/forecasts" data-view="forecasts" aria-label="Prévisions">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 18V5M4 18h16M6 15l4-5 4 2 6-7"/></svg>
+        Prévisions</a>
       <a class="nav-item" href="#/tasks" data-view="tasks" aria-label="Tâches">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="m8.5 12 2.4 2.4 4.8-4.8"/></svg>
         Tâches</a>
       <a class="nav-item" href="#/activity" data-view="activity" aria-label="Activité">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 12h3l2-5 4 10 2-5h3"/><circle cx="12" cy="12" r="9"/></svg>
         Activité</a>
-      <a class="nav-item nav-secondary" href="#/alerts" data-view="alerts" aria-label="Alertes">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 4 21 19H3Z"/><path d="M12 10.3v3.4"/></svg>
-        Alertes <span class="badge" id="nav-alerts" hidden>0</span></a>
-
-      <hr>
-      <span class="nav-section">Agent</span>
-      <a class="nav-item" href="#/agent" data-view="agent" aria-label="Agent">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="6.5" y="8" width="11" height="10" rx="2.5"/><path d="M12 8V5.5M4 12.5h2.5M17.5 12.5H20"/></svg>
-        Agent</a>
 
       <hr>
       <span class="nav-section">Plateforme</span>
+      <a class="nav-item" href="#/agent" data-view="agent" aria-label="Agent">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="6.5" y="8" width="11" height="10" rx="2.5"/><path d="M12 8V5.5M4 12.5h2.5M17.5 12.5H20"/></svg>
+        Agent</a>
       <a class="nav-item" href="#/integrations" data-view="integrations" aria-label="Intégrations">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 7h8v10H8z"/><path d="M4 10h4M16 10h4M4 14h4M16 14h4"/></svg>
         Intégrations</a>
@@ -83,9 +83,6 @@
       <a class="nav-item" href="#/audit" data-view="audit" aria-label="Audit">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="4" width="14" height="16" rx="1.5"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
         Audit</a>
-
-      <hr>
-      <span class="nav-section">Configuration</span>
       <a class="nav-item" href="#/settings" data-view="settings" aria-label="Configuration">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 5v2.2M12 16.8V19M5 12h2.2M16.8 12H19"/></svg>
         Configuration</a>

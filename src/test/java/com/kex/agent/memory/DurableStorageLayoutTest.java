@@ -68,8 +68,12 @@ class DurableStorageLayoutTest {
         Map<String, String> declared = envPairs();
 
         assertThat(declared).isNotEmpty();
-        assertThat(declared.values()).allSatisfy(value ->
-                assertThat(Path.of(value)).isAbsolute().startsWithRaw(Path.of("/var/lib/kex")));
+        // Les chemins du Dockerfile visent Linux : vérifier la forme POSIX indépendamment de l'OS
+        // hôte (sous Windows, Path.of("/var/lib/kex").isAbsolute() vaut false).
+        assertThat(declared.values()).allSatisfy(value -> {
+            assertThat(value).startsWith("/var/lib/kex/");
+            assertThat(Path.of(value).normalize()).startsWithRaw(Path.of("/var/lib/kex"));
+        });
     }
 
     private StandardEnvironment environment() {

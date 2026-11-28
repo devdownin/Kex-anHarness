@@ -9,7 +9,7 @@ const root = resolve('src/main/resources/static');
 let mode = 'success'; let approved = true; let posts = [];
 const unsafe = '<img src=x onerror="window.hacked=true">';
 // Une réponse en prose telle qu'un modèle l'écrit : titre, emphase, liens (dont un piégé), listes imbriquées, tableau, citation, code.
-const rich = ['## Synthèse', '', 'Le traitement est **en retard** (*voir* [le runbook](https://example.org/runbook)).', '',
+const rich = ['## Synthèse', '', 'Le traitement est **en retard** (*voir* [le runbook](https://example.org/runbook)) sur `prod.eu-west-1.orders.fulfillment.dead-letter.retry.v2.unbreakable_topic_segment_0123456789`.', '',
   '- Commandes : `order-integration`', '  - dernier message il y a 12 min', '- Clients : à jour', '', '1. Vérifier le topic', '2. Relancer le consommateur', '',
   '| Topic | Retard |', '|---|--:|', '| orders | 120 |', '', '> Mesure non vérifiée', '', '```sql', 'SELECT 1;', '```', '',
   '[piège](javascript:window.hacked=true) ' + unsafe].join('\n');
@@ -117,6 +117,7 @@ try {
     await page.locator('#run-status').getByText('Résultat partiel', { exact: true }).waitFor();
     mode = 'error'; await page.locator('#followup').fill('Nouvelle vérification'); await page.locator('#followup-send').click();
     await page.locator('#run-status').getByText('Traitement interrompu', { exact: true }).waitFor();
+    assert.equal(await page.locator('#turns .turn-retry').count(), 1, 'une erreur propose un bouton Réessayer');
     mode = 'hold'; await page.locator('#followup').fill('Vérification lente'); await page.locator('#followup-send').click();
     await page.locator('#run-status').getByText('En cours', { exact: true }).waitFor();
     await page.locator('#account').click(); await page.locator('#access-key').fill('beta'); await page.locator('#connect').click();

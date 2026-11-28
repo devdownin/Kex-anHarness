@@ -200,7 +200,7 @@ try {
     await context.close();
   });
 
-  await check('espace utilisateur : même fond et même en-tête flottant, en clair et en sombre', async () => {
+  await check('espace utilisateur : même fond et même en-tête flottant, en clair et en sombre, avec thème synchronisé', async () => {
     for (const colorScheme of ['light', 'dark']) {
       const context = await browser.newContext({ viewport: desktop, colorScheme });
       const page = await context.newPage();
@@ -210,6 +210,16 @@ try {
       assert.match(await style(header, 'backdropFilter'), /blur\(/, `${colorScheme} : en-tête sans verre`);
       assert.ok((await header.boundingBox()).x > 0, `${colorScheme} : en-tête collé au bord`);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/${ENGINE}-${colorScheme}-desktop-app.png` });
+      if (colorScheme === 'light') {
+        await page.locator('#theme-toggle').click();
+        assert.equal(await page.evaluate(() => localStorage.getItem('kex.agent.theme')), 'light');
+        await page.locator('#theme-toggle').click();
+        assert.equal(await page.evaluate(() => localStorage.getItem('kex.agent.theme')), 'dark');
+        assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark');
+        await page.goto(`${BASE}/#/overview`, { waitUntil: 'domcontentloaded' });
+        assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark',
+          'le thème choisi dans /app doit s’appliquer dans la console');
+      }
       await context.close();
     }
   });
