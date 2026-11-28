@@ -87,7 +87,10 @@ class SecurityConfig {
                                 .hasAnyRole("CHAT", "OPERATOR", "ADMIN")
                         // Lecture pure, sans effet, ouverte à qui peut déjà converser : savoir à
                         // quel locataire on écrit n'est pas un privilège de plus.
-                        .requestMatchers(HttpMethod.GET, "/api/agent/whoami", "/api/agent/skills/available")
+                        .requestMatchers(HttpMethod.GET, "/api/agent/whoami", "/api/agent/skills/available",
+                                "/.well-known/agent-card.json")
+                                .hasAnyRole("CHAT", "OPERATOR", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/agent/a2a/v1")
                                 .hasAnyRole("CHAT", "OPERATOR", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/agent/supervision/cycles",
                                 "/api/agent/supervision/processes/*/maintenance",

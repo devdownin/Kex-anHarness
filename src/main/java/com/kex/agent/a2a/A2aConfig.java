@@ -5,8 +5,11 @@ package com.kex.agent.a2a;
 import java.time.Clock;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kex.agent.agent.AgentService;
+import com.kex.agent.supervision.SupervisionService;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -55,5 +58,22 @@ class A2aConfig {
                                       CircuitBreakerRegistry circuitBreakerRegistry) {
         return new A2aAgentRegistry(repository, client, validator, circuitBreakerRegistry,
                 a2aObjectMapper(), Clock.systemUTC());
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "kex.a2a.server", name = "enabled", havingValue = "true")
+    A2aServerTaskStore a2aServerTaskStore(A2aServerProperties properties) {
+        return new A2aServerTaskStore(properties.maxTasksPerTenant());
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "kex.a2a.server", name = "enabled", havingValue = "true")
+    A2aServerService a2aServerService(A2aServerProperties serverProperties,
+                                      A2aClientProperties clientProperties,
+                                      AgentService agentService,
+                                      SupervisionService supervisionService,
+                                      A2aServerTaskStore taskStore) {
+        return new A2aServerService(serverProperties, clientProperties, agentService,
+                supervisionService, taskStore, Clock.systemUTC());
     }
 }
