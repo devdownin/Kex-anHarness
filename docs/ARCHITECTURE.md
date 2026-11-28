@@ -1967,3 +1967,31 @@ indéterminée. Les [contrôles des outils](TOOL-CONTROLS.md) s’appliquent ava
 réservent les réessais aux lectures explicitement déclarées. Le prompt de gouvernance est
 conservé quand les procédures et souvenirs sont ajoutés au contexte. Les outils sont exposés
 par requête, sans catalogue par défaut qui contournerait une sélection vide.
+
+## Évolution A2A v1.0.1 (Lot A — ADR)
+
+L'intégration du protocole **A2A (Agent2Agent)** cible la spécification **A2A v1.0.1 (26 mai 2026)**
+sur le binding **JSON-RPC 2.0 sur HTTP + SSE** (sans push webhooks en P0). La feuille de route, la
+matrice de conformité et le mapping des états figurent dans [`A2A-ROADMAP.md`](A2A-ROADMAP.md).
+
+Décisions actées avant le Lot B :
+
+- **Zéro moteur parallèle** : le cycle de vie A2A (`TASK_STATE_*`) s'appuie sur `DurableTask`
+  (`execution/`) et `WorkspaceRequest` (`workspace/`) ; la gouvernance, les budgets, l'audit et les
+  approbations humaines réutilisent `SupervisionPolicy`, `ToolInvocationPolicy`,
+  `TokenBudgetService`, `McpGovernedDecisionService` et `AuditChain`.
+- **Implémentation Spring MVC native en P0** : client et serveur A2A s'appuient sur Spring MVC,
+  Jackson et `json-schema-validator` (déjà présents, comme `KexMcpServerController`) derrière une
+  frontière interne stable afin de maîtriser directement SSRF, redirections, `SecurityConfig` et
+  surface SBOM/Trivy.
+- **Sécurité et démarrage paresseux** : aucun appel réseau A2A au démarrage ; endpoints exposés sous
+  `/api/agent/a2a/**` derrière `kex.a2a.server.enabled=false` ; `/.well-known/agent-card.json`
+  expurgé de toute topologie interne ; double persistance fichier chiffré (`/var/lib/kex`) +
+  PostgreSQL/Flyway (`shared-memory`, `baseline-version: "0"`).
+- **Garde-fous dès P0** : anti-boucles (`correlationId`, `hopCount`, `visitedAgents`, `maxDepth=1`
+  par défaut), disjoncteur Resilience4j dédié par agent (`a2a-agent-<id>`), enveloppe
+  `UntrustedText` sur tout message ou artefact distant, et règles strictes `UNKNOWN`/`PARTIAL`
+  (mesure absente jamais lue comme zéro, branche en échec interdisant un verdict global `OK`).
+- **Ancrage UX sans inflation de navigation** : intégration dans les vues existantes (*Intégrations*,
+  *Tâches*, *Activité*, *Cockpit incident*, *Agent*, *Décisions*, *Audit*) et langage métier sans
+  jargon protocolaire dans `/app`.
