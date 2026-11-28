@@ -18,7 +18,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 10
 - [Persistance et migrations](#persistance-et-migrations) — 3
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 24
-- [Tests](#tests) — 11
+- [Tests](#tests) — 12
 - [CI, image et publication](#ci-image-et-publication) — 7
 
 ## Démarrage et configuration
@@ -678,6 +678,14 @@ Mockito, Playwright, scripts navigateur et leur indépendance.
   précédents simulés d'une compétence fictive avant la file de revue qui la listait : un rendu tombé
   entre les deux, sous processeur ralenti, interrogeait le vrai agent sur un identifiant inconnu, et son
   `409` finissait dans les erreurs du parcours.
+
+- **Un chemin POSIX évalué par `Path.of(...).isAbsolute()` ou `PosixFilePermissions` échoue sous Windows.**
+  `StdioIsolationProperties` validait son propre défaut `/usr/bin/docker` via `Path.of(executable).isAbsolute()`
+  (qui rend `false` sans lettre de lecteur sous Windows), empêchant tout `@SpringBootTest` de démarrer
+  sur un poste Windows ; `DurableStorageLayoutTest` faisait la même hypothèse sur `/var/lib/kex/...`, et
+  `IsolatedStdioCommand` supposait `PosixFilePermissions` là où NTFS expose `AclFileAttributeView`.
+  Les validations de chemins POSIX et la création de fichier privé gèrent désormais les deux systèmes
+  sans assouplir la sécurité (`StdioIsolationPropertiesTest`, `StdioIsolationTest`, `DurableStorageLayoutTest`).
 
 ## CI, image et publication
 

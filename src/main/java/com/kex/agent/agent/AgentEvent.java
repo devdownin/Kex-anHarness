@@ -27,6 +27,13 @@ public sealed interface AgentEvent {
     record Metadata(String finishReason, AgentUsage usage) implements AgentEvent {
     }
 
+    /**
+     * Signalé dès le lancement d'un outil en flux : tant que l'appel MCP n'a pas répondu, l'opérateur
+     * voit quel outil est interrogé plutôt qu'un curseur figé indiscernable d'un blocage.
+     */
+    record ToolStart(String tool) implements AgentEvent {
+    }
+
     record ToolCall(String tool, long durationMillis, boolean failed, String observedAt, String result) implements AgentEvent {
         public ToolCall(String tool, long durationMillis, boolean failed) {
             this(tool, durationMillis, failed, null, null);

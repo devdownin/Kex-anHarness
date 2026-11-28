@@ -144,10 +144,12 @@ class WorkspaceServiceTest {
     }
     @Test void une_reponse_tronquee_au_plafond_de_jetons_est_marquee_partielle_et_signalee() {
         when(agent.stream(anyString(), anyString(), anyString())).thenAnswer(call -> new AgentStream(call.getArgument(1),
-                Flux.just(new AgentEvent.Token("Début tronqué"),
+                Flux.just(new AgentEvent.ToolStart("kex_consumer_lag"),
+                        new AgentEvent.ToolCall("kex_consumer_lag", 11, false),
+                        new AgentEvent.Token("Début tronqué"),
                         new AgentEvent.Metadata("max_tokens", new com.kex.agent.agent.AgentUsage(500, 4096)))));
         var events = service.stream(alice, input(null)).collectList().block();
-        assertThat(events).extracting(e -> e.event()).contains("metadata", "snapshot", "done");
+        assertThat(events).extracting(e -> e.event()).containsSubsequence("tool-start", "tool", "metadata", "snapshot", "done");
         var saved = service.list(alice).getFirst();
         assertThat(saved.status()).isEqualTo("PARTIAL");
         assertThat(saved.turns().getLast().error()).contains("plafond de jetons").contains("max_tokens");

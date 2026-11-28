@@ -31,6 +31,12 @@ public final class ToolCallRecorder {
         this(null);
     }
 
+    public void start(String tool) {
+        if (sink != null && tool != null && !tool.isBlank()) {
+            sink.tryEmitNext(new AgentEvent.ToolStart(tool));
+        }
+    }
+
     public void record(String tool, long durationMillis, boolean failed) {
         record(tool, durationMillis, failed, null);
     }
@@ -63,6 +69,7 @@ public final class ToolCallRecorder {
         if (recorder == null) {
             return call.get();
         }
+        recorder.start(tool);
         long start = System.nanoTime();
         boolean failed = true;
         T result = null;

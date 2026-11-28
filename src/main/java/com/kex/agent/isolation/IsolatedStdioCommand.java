@@ -6,8 +6,15 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.UserPrincipal;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -47,8 +54,7 @@ public final class IsolatedStdioCommand implements AutoCloseable {
                 "--entrypoint=" + command));
         if (!environment.isEmpty()) {
             try {
-                environmentFile = Files.createTempFile("kex-container-", ".env",
-                        PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+                environmentFile = createPrivateEnvFile();
                 List<String> lines = environment.entrySet().stream().map(entry -> entry.getKey() + "=" + entry.getValue()).toList();
                 Files.write(environmentFile, lines, StandardCharsets.UTF_8);
                 args.add("--env-file=" + environmentFile);
@@ -81,6 +87,37 @@ public final class IsolatedStdioCommand implements AutoCloseable {
         finally {
             deleteEnvironmentFile();
         }
+    }
+
+    /**
+     * Crée le fichier temporaire de secrets en lecture/écriture propriétaire uniquement : permissions
+     * POSIX {@code 0600} dès la création sur Linux/macOS, ou ACL restreinte au propriétaire courant
+     * sur Windows NTFS. Refuse tout système de fichiers incapable de borner l'accès au propriétaire.
+     */
+    private static Path createPrivateEnvFile() throws IOException {
+        Path tempDir = Path.of(System.getProperty("java.io.tmpdir"));
+        if (Files.getFileStore(tempDir).supportsFileAttributeView(PosixFileAttributeView.class)) {
+            return Files.createTempFile(tempDir, "kex-container-", ".env",
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+        }
+        if (Files.getFileStore(tempDir).supportsFileAttributeView(AclFileAttributeView.class)) {
+            Path file = Files.createTempFile(tempDir, "kex-container-", ".env");
+            AclFileAttributeView acl = Files.getFileAttributeView(file, AclFileAttributeView.class);
+            UserPrincipal owner = Files.getOwner(file);
+            AclEntry ownerOnly = AclEntry.newBuilder()
+                    .setType(AclEntryType.ALLOW)
+                    .setPrincipal(owner)
+                    .setPermissions(EnumSet.of(
+                            AclEntryPermission.READ_DATA, AclEntryPermission.WRITE_DATA,
+                            AclEntryPermission.APPEND_DATA, AclEntryPermission.READ_ATTRIBUTES,
+                            AclEntryPermission.WRITE_ATTRIBUTES, AclEntryPermission.READ_NAMED_ATTRS,
+                            AclEntryPermission.WRITE_NAMED_ATTRS, AclEntryPermission.DELETE,
+                            AclEntryPermission.READ_ACL, AclEntryPermission.SYNCHRONIZE))
+                    .build();
+            acl.setAcl(List.of(ownerOnly));
+            return file;
+        }
+        throw new UnsupportedOperationException("No private file permission view available");
     }
 
     private void deleteEnvironmentFile() {

@@ -179,6 +179,7 @@ public class WorkspaceService {
                                         text.append(token.text());
                                         yield event("token", token.text());
                                     }
+                                    case AgentEvent.ToolStart start -> event("tool-start", json(start));
                                     case AgentEvent.ToolCall tool -> {
                                         if (tools.size() >= 200)
                                             throw new IllegalStateException("Trop d’appels dans cette demande");
