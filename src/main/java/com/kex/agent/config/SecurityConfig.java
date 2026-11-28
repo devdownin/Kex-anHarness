@@ -108,11 +108,14 @@ class SecurityConfig {
                                 "/api/agent/supervision/processes",
                                 "/api/agent/mcp/servers/test", "/api/agent/mcp/servers/*/enabled",
                                 "/api/agent/mcp/servers/*/refresh", "/api/agent/mcp/configuration",
-                                "/api/agent/mcp/catalog/*/install", "/api/agent/mcp/catalog/discover/*/*/install")
+                                "/api/agent/mcp/catalog/*/install", "/api/agent/mcp/catalog/discover/*/*/install",
+                                "/api/agent/a2a/agents", "/api/agent/a2a/agents/*/refresh",
+                                "/api/agent/a2a/agents/*/approve", "/api/agent/a2a/agents/*/revoke")
                                 .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/agent/mcp/servers/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/agent/mcp/servers/*/secret").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/agent/mcp/servers/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/agent/mcp/servers/*",
+                                "/api/agent/a2a/agents/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/agent/supervision/policy",
                                 "/api/agent/charter", "/api/agent/forecasts/processes/*/associations").hasRole("ADMIN")
                         // Transverse par construction — voir SkillsController.reviewQueue — donc
