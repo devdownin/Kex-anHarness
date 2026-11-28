@@ -61,6 +61,26 @@ class A2aConfig {
     }
 
     @Bean
+    @Profile("shared-memory")
+    A2aDelegationRepository jdbcA2aDelegationRepository(JdbcTemplate jdbcTemplate) {
+        return new JdbcA2aDelegationRepository(jdbcTemplate, a2aObjectMapper());
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(A2aDelegationRepository.class)
+    A2aDelegationRepository fileA2aDelegationRepository() {
+        return new FileA2aDelegationRepository(a2aObjectMapper(), null);
+    }
+
+    @Bean
+    A2aTaskLifecycleService a2aTaskLifecycleService(A2aDelegationRepository repository,
+                                                    A2aAgentRegistry registry,
+                                                    A2aClientProperties properties,
+                                                    SupervisionService supervisionService) {
+        return new A2aTaskLifecycleService(repository, registry, properties, supervisionService, Clock.systemUTC());
+    }
+
+    @Bean
     @ConditionalOnProperty(prefix = "kex.a2a.server", name = "enabled", havingValue = "true")
     A2aServerTaskStore a2aServerTaskStore(A2aServerProperties properties) {
         return new A2aServerTaskStore(properties.maxTasksPerTenant());
