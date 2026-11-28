@@ -29,3 +29,11 @@ class A2aUnavailableException extends RuntimeException {
 class UnknownA2aAgentException extends RuntimeException {
     UnknownA2aAgentException(String id) { super("Agent A2A inconnu : " + id); }
 }
+
+class UnknownA2aDelegationException extends RuntimeException {
+    UnknownA2aDelegationException(String id) { super("Délégation A2A inconnue : " + id); }
+}
+
+class A2aDelegationConflictException extends RuntimeException {
+    A2aDelegationConflictException(String message) { super(message); }
+}
