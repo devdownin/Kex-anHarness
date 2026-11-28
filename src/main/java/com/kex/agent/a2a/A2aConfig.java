@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Kex Agent AI Contributors
+package com.kex.agent.a2a;
+
+import java.time.Clock;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * Câblage du client A2A v1.0.1 et du registre d'agents.
+ *
+ * <p>Aucun bean JDBC n'est déclaré hors du profil {@code shared-memory} (règle de démarrage).
+ */
+@Configuration(proxyBeanMethods = false)
+class A2aConfig {
+
+    private static ObjectMapper a2aObjectMapper() {
+        return new ObjectMapper().findAndRegisterModules();
+    }
+
+    @Bean
+    A2aEndpointValidator a2aEndpointValidator(A2aClientProperties properties) {
+        return new A2aEndpointValidator(properties);
+    }
+
+    @Bean
+    A2aClient a2aClient(A2aClientProperties properties,
+                        A2aEndpointValidator validator,
+                        CircuitBreakerRegistry circuitBreakerRegistry) {
+        return new A2aHttpClient(properties, validator, circuitBreakerRegistry, a2aObjectMapper());
+    }
+
+    @Bean
+    @Profile("shared-memory")
+    A2aAgentRepository jdbcA2aAgentRepository(JdbcTemplate jdbcTemplate) {
+        return new JdbcA2aAgentRepository(jdbcTemplate, a2aObjectMapper());
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(A2aAgentRepository.class)
+    A2aAgentRepository encryptedA2aAgentStore(A2aClientProperties properties) {
+        return new EncryptedA2aAgentStore(a2aObjectMapper(), properties);
+    }
+
+    @Bean
+    A2aAgentRegistry a2aAgentRegistry(A2aAgentRepository repository,
+                                      A2aClient client,
+                                      A2aEndpointValidator validator,
+                                      CircuitBreakerRegistry circuitBreakerRegistry) {
+        return new A2aAgentRegistry(repository, client, validator, circuitBreakerRegistry,
+                a2aObjectMapper(), Clock.systemUTC());
+    }
+}
