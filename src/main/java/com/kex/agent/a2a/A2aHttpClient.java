@@ -41,16 +41,26 @@ public final class A2aHttpClient implements A2aClient {
     private final A2aEndpointValidator validator;
     private final CircuitBreakerRegistry circuitBreakers;
     private final ObjectMapper json;
+    private final A2aMetrics metrics;
     private final HttpClient http;
 
     public A2aHttpClient(A2aClientProperties properties,
                          A2aEndpointValidator validator,
                          CircuitBreakerRegistry circuitBreakers,
                          ObjectMapper json) {
+        this(properties, validator, circuitBreakers, json, A2aMetrics.noop());
+    }
+
+    public A2aHttpClient(A2aClientProperties properties,
+                         A2aEndpointValidator validator,
+                         CircuitBreakerRegistry circuitBreakers,
+                         ObjectMapper json,
+                         A2aMetrics metrics) {
         this.properties = properties;
         this.validator = validator;
         this.circuitBreakers = circuitBreakers;
         this.json = json;
+        this.metrics = metrics != null ? metrics : A2aMetrics.noop();
         // NEVER : une redirection 302 vers 169.254.169.254 ou localhost ne doit jamais contourner
         // la validation SSRF appliquée à l'URL d'origine.
         this.http = HttpClient.newBuilder()
@@ -379,12 +389,19 @@ public final class A2aHttpClient implements A2aClient {
         extraHeaders.forEach(req::header);
 
         CircuitBreaker breaker = circuitBreakers.circuitBreaker("a2a-agent-" + agent.id());
+        long startNanos = System.nanoTime();
         String responseBody;
         try {
             responseBody = CircuitBreaker.decorateSupplier(breaker, () -> executeRaw(req.build(), agent.id())).get();
+            metrics.recordClientCall(method, "ok", (System.nanoTime() - startNanos) / 1_000_000);
         }
         catch (CallNotPermittedException ex) {
+            metrics.recordClientCall(method, "circuit_open", (System.nanoTime() - startNanos) / 1_000_000);
             throw new A2aUnavailableException("Disjoncteur ouvert pour l'agent A2A '" + agent.id() + "'", ex);
+        }
+        catch (RuntimeException ex) {
+            metrics.recordClientCall(method, "error", (System.nanoTime() - startNanos) / 1_000_000);
+            throw ex;
         }
 
         try {

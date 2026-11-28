@@ -44,6 +44,7 @@ public final class A2aMissionOrchestrator {
     private final A2aClientProperties properties;
     private final SupervisionService supervision;
     private final Clock clock;
+    private final A2aMetrics metrics;
     private final Semaphore concurrency;
 
     public A2aMissionOrchestrator(McpToolCatalog mcpTools,
@@ -52,12 +53,23 @@ public final class A2aMissionOrchestrator {
                                   A2aClientProperties properties,
                                   SupervisionService supervision,
                                   Clock clock) {
+        this(mcpTools, registry, lifecycle, properties, supervision, clock, A2aMetrics.noop());
+    }
+
+    public A2aMissionOrchestrator(McpToolCatalog mcpTools,
+                                  A2aAgentRegistry registry,
+                                  A2aTaskLifecycleService lifecycle,
+                                  A2aClientProperties properties,
+                                  SupervisionService supervision,
+                                  Clock clock,
+                                  A2aMetrics metrics) {
         this.mcpTools = mcpTools;
         this.registry = registry;
         this.lifecycle = lifecycle;
         this.properties = properties;
         this.supervision = supervision;
         this.clock = clock;
+        this.metrics = metrics != null ? metrics : A2aMetrics.noop();
         this.concurrency = new Semaphore(DEFAULT_MAX_PARALLEL);
     }
 
@@ -80,6 +92,7 @@ public final class A2aMissionOrchestrator {
         String missionId = UUID.randomUUID().toString();
         A2aDelegationContext rootContext = A2aDelegationContext.root(properties.selfAgentId(), properties.maxDepth());
         Instant startedAt = clock.instant();
+        long startNanos = System.nanoTime();
 
         List<A2aMissionResult.BranchOutcome> outcomes = plan.mode() == A2aMissionPlan.Mode.SEQUENTIAL
                 ? executeSequential(owner, actor, missionId, rootContext, plan.steps(), listener)
@@ -88,6 +101,7 @@ public final class A2aMissionOrchestrator {
         Instant finishedAt = clock.instant();
         A2aMissionResult result = consolidate(missionId, rootContext.correlationId(), plan, outcomes,
                 startedAt, finishedAt);
+        metrics.recordMission(plan.mode(), result.verdict(), (System.nanoTime() - startNanos) / 1_000_000);
         supervision.auditAction(actor,
                 "Mission multi-agents (" + plan.mode() + ") : " + missionId,
                 "Verdict " + result.verdict() + " (" + outcomes.size() + " branche(s))");

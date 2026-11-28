@@ -158,6 +158,78 @@ public final class A2aAgentRegistry {
         return client.cancelTask(requireRecord(id), taskId);
     }
 
+    /**
+     * Découverte gouvernée (Phase P2) : sonde une liste bornée d'endpoints candidats, valide chaque
+     * URL contre le SSRF et enregistre les pairs valides strictement en {@link A2aAgentRecord.Origin#DISCOVERED}
+     * / {@link A2aAgentRecord.TrustLevel#UNTRUSTED} (jamais auto-approuvés).
+     */
+    public List<DiscoveryCandidate> discover(List<String> endpoints) {
+        if (endpoints == null || endpoints.isEmpty()) {
+            throw new IllegalArgumentException("Au moins un endpoint candidat est requis");
+        }
+        if (endpoints.size() > 10) {
+            throw new IllegalArgumentException("La découverte gouvernée est bornée à 10 endpoints par appel");
+        }
+        List<DiscoveryCandidate> results = new java.util.ArrayList<>(endpoints.size());
+        for (String raw : endpoints) {
+            String trimmed = raw == null ? "" : raw.trim();
+            if (trimmed.isEmpty()) {
+                results.add(new DiscoveryCandidate("", null, DiscoveryStatus.REJECTED, "Endpoint vide", ""));
+                continue;
+            }
+            try {
+                URI uri = validator.validate(trimmed);
+                A2aAgentCard card = client.fetchAgentCard(uri, null);
+                String candidateId = slugForDiscovered(card.name(), uri);
+                Instant now = clock.instant();
+                A2aAgentRecord discovered = new A2aAgentRecord(
+                        candidateId,
+                        card.name(),
+                        card.description(),
+                        uri.toString(),
+                        A2aAgentRecord.Origin.DISCOVERED,
+                        A2aAgentRecord.TrustLevel.UNTRUSTED,
+                        false,
+                        false,
+                        Set.of(),
+                        "",
+                        card.protocolVersion(),
+                        card,
+                        now,
+                        fingerprint(card),
+                        now);
+                repository.save(discovered);
+                results.add(new DiscoveryCandidate(trimmed, candidateId, DiscoveryStatus.REGISTERED,
+                        "Enregistré en attente d'approbation ADMIN (UNTRUSTED)", card.protocolVersion()));
+            }
+            catch (RuntimeException ex) {
+                results.add(new DiscoveryCandidate(trimmed, null, DiscoveryStatus.REJECTED,
+                        ex.getMessage() == null ? "Candidat A2A refusé" : ex.getMessage(), ""));
+            }
+        }
+        return List.copyOf(results);
+    }
+
+    private static String slugForDiscovered(String name, URI uri) {
+        String source = (name != null && !name.isBlank()) ? name : uri.getHost();
+        String slug = source.toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9._-]+", "-")
+                .replaceAll("^-+|-+$", "");
+        if (slug.isEmpty()) slug = "agent";
+        String id = "discovered-" + slug;
+        return id.length() > 64 ? id.substring(0, 64) : id;
+    }
+
+    public enum DiscoveryStatus { REGISTERED, REJECTED }
+
+    public record DiscoveryCandidate(
+            String endpoint,
+            String agentId,
+            DiscoveryStatus status,
+            String reason,
+            String protocolVersion) {
+    }
+
     private A2aAgentRecord requireRecord(String id) {
         return repository.findById(id).orElseThrow(() -> new UnknownA2aAgentException(id));
     }

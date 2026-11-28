@@ -9,6 +9,8 @@ import com.kex.agent.agent.AgentService;
 import com.kex.agent.mcp.McpToolCatalog;
 import com.kex.agent.supervision.SupervisionService;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -29,6 +31,16 @@ class A2aConfig {
     }
 
     @Bean
+    A2aMetrics a2aMetrics(ObjectProvider<MeterRegistry> meterRegistry) {
+        return new A2aMetrics(meterRegistry.getIfAvailable());
+    }
+
+    @Bean
+    A2aCapabilityPolicy a2aCapabilityPolicy() {
+        return new A2aCapabilityPolicy();
+    }
+
+    @Bean
     A2aEndpointValidator a2aEndpointValidator(A2aClientProperties properties) {
         return new A2aEndpointValidator(properties);
     }
@@ -36,8 +48,9 @@ class A2aConfig {
     @Bean
     A2aClient a2aClient(A2aClientProperties properties,
                         A2aEndpointValidator validator,
-                        CircuitBreakerRegistry circuitBreakerRegistry) {
-        return new A2aHttpClient(properties, validator, circuitBreakerRegistry, a2aObjectMapper());
+                        CircuitBreakerRegistry circuitBreakerRegistry,
+                        A2aMetrics metrics) {
+        return new A2aHttpClient(properties, validator, circuitBreakerRegistry, a2aObjectMapper(), metrics);
     }
 
     @Bean
@@ -86,9 +99,10 @@ class A2aConfig {
                                                   A2aAgentRegistry registry,
                                                   A2aTaskLifecycleService lifecycle,
                                                   A2aClientProperties properties,
-                                                  SupervisionService supervisionService) {
+                                                  SupervisionService supervisionService,
+                                                  A2aMetrics metrics) {
         return new A2aMissionOrchestrator(mcpToolCatalog, registry, lifecycle, properties,
-                supervisionService, Clock.systemUTC());
+                supervisionService, Clock.systemUTC(), metrics);
     }
 
     @Bean
@@ -103,8 +117,9 @@ class A2aConfig {
                                       A2aClientProperties clientProperties,
                                       AgentService agentService,
                                       SupervisionService supervisionService,
-                                      A2aServerTaskStore taskStore) {
+                                      A2aServerTaskStore taskStore,
+                                      A2aMetrics metrics) {
         return new A2aServerService(serverProperties, clientProperties, agentService,
-                supervisionService, taskStore, Clock.systemUTC());
+                supervisionService, taskStore, Clock.systemUTC(), metrics);
     }
 }

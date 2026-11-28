@@ -31,6 +31,7 @@ public final class A2aServerService {
     private final SupervisionService supervision;
     private final A2aServerTaskStore taskStore;
     private final Clock clock;
+    private final A2aMetrics metrics;
 
     public A2aServerService(A2aServerProperties serverProperties,
                             A2aClientProperties clientProperties,
@@ -38,12 +39,23 @@ public final class A2aServerService {
                             SupervisionService supervision,
                             A2aServerTaskStore taskStore,
                             Clock clock) {
+        this(serverProperties, clientProperties, agentService, supervision, taskStore, clock, A2aMetrics.noop());
+    }
+
+    public A2aServerService(A2aServerProperties serverProperties,
+                            A2aClientProperties clientProperties,
+                            AgentService agentService,
+                            SupervisionService supervision,
+                            A2aServerTaskStore taskStore,
+                            Clock clock,
+                            A2aMetrics metrics) {
         this.serverProperties = serverProperties;
         this.clientProperties = clientProperties;
         this.agentService = agentService;
         this.supervision = supervision;
         this.taskStore = taskStore;
         this.clock = clock;
+        this.metrics = metrics != null ? metrics : A2aMetrics.noop();
     }
 
     /**
@@ -82,6 +94,7 @@ public final class A2aServerService {
         taskStore.put(tenant, new A2aTask(taskId, effectiveContextId, A2aTaskState.TASK_STATE_WORKING,
                 "Traitement en cours", List.of(), startedAt, clientProperties.selfAgentId()));
 
+        long startNanos = System.nanoTime();
         try {
             // Exécution strictement en lecture seule : aucun appel mutant ne part sans validation humaine.
             AgentAnswer answer = agentService.askReadOnly(tenant, effectiveContextId, message,
@@ -98,6 +111,7 @@ public final class A2aServerService {
                     clientProperties.selfAgentId());
             taskStore.put(tenant, completed);
             supervision.auditAction(actor, "Tâche A2A exécutée (message/send)", "Tâche " + taskId + " terminée");
+            metrics.recordServerRequest("message/send", "ok", (System.nanoTime() - startNanos) / 1_000_000);
             return completed;
         }
         catch (RuntimeException ex) {
@@ -106,6 +120,7 @@ public final class A2aServerService {
                     "Traitement A2A interrompu", List.of(), failedAt, clientProperties.selfAgentId());
             taskStore.put(tenant, failed);
             supervision.auditAction(actor, "Tâche A2A en échec (message/send)", "Tâche " + taskId);
+            metrics.recordServerRequest("message/send", "error", (System.nanoTime() - startNanos) / 1_000_000);
             return failed;
         }
     }

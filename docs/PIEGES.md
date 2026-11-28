@@ -20,6 +20,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 24
 - [Tests](#tests) — 12
 - [CI, image et publication](#ci-image-et-publication) — 7
+- [Protocole A2A](#protocole-a2a) — 4
 
 ## Démarrage et configuration
 
@@ -738,3 +739,26 @@ Workflows, cache, image Docker, scan, versions publiées.
   `ci-secret` écrit en dur : `site/capture.mjs`, qui lit la variable, a produit des captures de la page
   de présentation pleines de « Jeton refusé ». L'agent prend maintenant la clé du job, et la capture
   refuse un écran qui montre un bloc en erreur.
+
+## Protocole A2A
+
+Client, serveur, délégations durables et découverte gouvernée A2A v1.0.1.
+
+- **Un `HttpClient` qui suit les redirections contourne la validation SSRF.** Valider l'URL initiale
+  ne protège pas contre une réponse `302` pointant vers `169.254.169.254` ou `127.0.0.1`. `A2aHttpClient`
+  impose `Redirect.NEVER` et refuse explicitement tout statut `3xx` (`A2aClientAndRegistryTest`).
+
+- **Un agent découvert n'est jamais approuvé automatiquement.** La découverte gouvernée
+  (`POST /api/agent/a2a/agents/discover`) enregistre tout pair valide en `Origin.DISCOVERED`,
+  `TrustLevel.UNTRUSTED`, `approved=false`, `enabled=false` ; `A2aAgentRecord` et `A2aCapabilityPolicy`
+  interdisent tout appel tant qu'un `ADMIN` n'a pas approuvé explicitement l'agent (`A2aPhase2Test`).
+
+- **Les en-têtes anti-boucles comptent le dernier maillon comme cible légitime.** `X-Kex-A2A-Visited`
+  contient la cible à la fin de la chaîne au moment de l'envoi : rejeter toute présence de `selfAgentId`
+  bloquerait le premier saut légitime. `A2aServerService` ne rejette que les apparitions antérieures ou
+  multiples, ainsi que tout dépassement de `maxDepth` (`A2aServerTest`).
+
+- **Ne pas coupler `tasks.js` directement à un module nommé avec des chiffres.** Le test navigateur
+  isolé `src/test/browser/tasks.mjs` filtre les actifs statiques sur `[a-z.-]+` : importer `a2a.js`
+  depuis `tasks.js` cassait le chargement ES module de ce test. L'orchestration multi-panneaux vit
+  dans `console.js` (`VIEWS.tasks`), comme `VIEWS.agent` et `VIEWS.settings`.
