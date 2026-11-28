@@ -2,9 +2,11 @@
 // Copyright (C) 2026 Kex Agent AI Contributors
 package com.kex.agent.a2a;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -16,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -102,6 +105,217 @@ public final class A2aHttpClient implements A2aClient {
         Map<String, Object> params = Map.of("message", msg);
         JsonNode result = callJsonRpc(agent, "message/send", params, outbound.toHeaders());
         return parseTask(result, agent.id());
+    }
+
+    @Override
+    public A2aTask streamMessage(A2aAgentRecord agent, String message, String contextId,
+                                 A2aDelegationContext delegation, Consumer<A2aStreamEvent> listener) {
+        requireCallable(agent);
+        if (message == null || message.isBlank()) {
+            throw new IllegalArgumentException("Le message A2A ne peut pas être vide");
+        }
+        if (agent.agentCard() != null && agent.agentCard().capabilities() != null
+                && !agent.agentCard().capabilities().streaming()) {
+            return fallbackStream(agent, message, contextId, delegation, listener);
+        }
+
+        A2aDelegationContext effective = delegation == null
+                ? A2aDelegationContext.root(properties.selfAgentId(), properties.maxDepth())
+                : delegation;
+        A2aDelegationContext outbound = effective.nextHop(properties.selfAgentId(), agent.id());
+
+        URI rpcUri = agent.agentCard() != null
+                ? validator.validate(agent.agentCard().jsonRpcEndpoint())
+                : validator.validate(agent.endpoint());
+        URI streamUri = resolveStreamUri(rpcUri);
+        validator.validate(streamUri);
+
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("messageId", UUID.randomUUID().toString());
+        msg.put("role", "ROLE_USER");
+        msg.put("parts", List.of(Map.of("text", message)));
+        if (contextId != null && !contextId.isBlank()) {
+            msg.put("contextId", contextId);
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("jsonrpc", "2.0");
+        payload.put("id", UUID.randomUUID().toString());
+        payload.put("method", "message/stream");
+        payload.put("params", Map.of("message", msg));
+
+        String requestBody;
+        try {
+            requestBody = json.writeValueAsString(payload);
+        }
+        catch (IOException ex) {
+            throw new A2aProtocolException("Impossible de sérialiser la requête SSE A2A", ex);
+        }
+
+        HttpRequest.Builder req = HttpRequest.newBuilder(streamUri)
+                .timeout(properties.requestTimeout())
+                .header("Content-Type", "application/json")
+                .header("Accept", "text/event-stream")
+                .POST(HttpRequest.BodyPublishers.ofString(requestBody, StandardCharsets.UTF_8));
+        if (agent.bearerToken() != null && !agent.bearerToken().isBlank()) {
+            req.header("Authorization", "Bearer " + agent.bearerToken().trim());
+        }
+        outbound.toHeaders().forEach(req::header);
+
+        CircuitBreaker breaker = circuitBreakers.circuitBreaker("a2a-agent-" + agent.id());
+        try {
+            A2aTask streamed = CircuitBreaker.decorateSupplier(breaker,
+                    () -> executeStream(req.build(), agent.id(), contextId, listener)).get();
+            if (streamed == null) {
+                return fallbackStream(agent, message, contextId, delegation, listener);
+            }
+            return streamed;
+        }
+        catch (CallNotPermittedException ex) {
+            throw new A2aUnavailableException("Disjoncteur ouvert pour l'agent A2A '" + agent.id() + "'", ex);
+        }
+    }
+
+    private A2aTask fallbackStream(A2aAgentRecord agent, String message, String contextId,
+                                   A2aDelegationContext delegation, Consumer<A2aStreamEvent> listener) {
+        A2aTask task = sendMessage(agent, message, contextId, delegation);
+        if (listener != null) {
+            listener.accept(new A2aStreamEvent(task.id(), task.state(), task.statusMessage(),
+                    true, task.observedAt(), task.remoteAgentId()));
+        }
+        return task;
+    }
+
+    private A2aTask executeStream(HttpRequest request, String remoteAgentId, String contextId,
+                                  Consumer<A2aStreamEvent> listener) {
+        try {
+            HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            int status = response.statusCode();
+            if (status == 404 || status == 405) {
+                response.body().close();
+                return null;
+            }
+            if (status >= 300 && status < 400) {
+                response.body().close();
+                throw new A2aSecurityException("Redirection HTTP refusée (" + status + ") pour l'agent A2A : " + remoteAgentId);
+            }
+            if (status == 401 || status == 403) {
+                response.body().close();
+                throw new A2aSecurityException("Accès refusé (HTTP " + status + ") par l'agent A2A : " + remoteAgentId);
+            }
+            if (status >= 500) {
+                response.body().close();
+                throw new A2aUnavailableException("Agent A2A indisponible (HTTP " + status + ") : " + remoteAgentId);
+            }
+            if (status < 200 || status >= 300) {
+                response.body().close();
+                throw new A2aProtocolException("Réponse HTTP SSE inattendue (" + status + ") de l'agent A2A : " + remoteAgentId);
+            }
+            return readSseEvents(response.body(), remoteAgentId, contextId, listener);
+        }
+        catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new A2aUnavailableException("Flux SSE A2A interrompu : " + remoteAgentId, ex);
+        }
+        catch (IOException ex) {
+            throw new A2aUnavailableException("Agent A2A injoignable en flux SSE : " + remoteAgentId, ex);
+        }
+    }
+
+    private A2aTask readSseEvents(InputStream body, String remoteAgentId, String contextId,
+                                  Consumer<A2aStreamEvent> listener) throws IOException {
+        int maxBytes = properties.maxResponseBytes();
+        int totalBytes = 0;
+        String lastTaskId = "";
+        A2aTaskState lastState = A2aTaskState.TASK_STATE_WORKING;
+        String lastObservedAt = Instant.now().toString();
+        StringBuilder accumulated = new StringBuilder();
+        StringBuilder eventData = new StringBuilder();
+
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                totalBytes += line.getBytes(StandardCharsets.UTF_8).length + 1;
+                if (totalBytes > maxBytes) {
+                    throw new A2aProtocolException("Flux SSE A2A au-delà de la limite autorisée (" + maxBytes + " octets)");
+                }
+                if (line.isEmpty()) {
+                    if (!eventData.isEmpty()) {
+                        A2aStreamEvent parsed = parseSsePayload(eventData.toString(), remoteAgentId);
+                        eventData.setLength(0);
+                        if (parsed != null) {
+                            if (!parsed.taskId().isBlank()) lastTaskId = parsed.taskId();
+                            if (parsed.state() != A2aTaskState.TASK_STATE_UNSPECIFIED) lastState = parsed.state();
+                            if (!parsed.observedAt().isBlank()) lastObservedAt = parsed.observedAt();
+                            if (!parsed.chunk().isEmpty() && !parsed.terminal()) {
+                                accumulated.append(parsed.chunk());
+                            }
+                            else if (!parsed.chunk().isEmpty() && accumulated.isEmpty()) {
+                                accumulated.append(parsed.chunk());
+                            }
+                            if (listener != null) listener.accept(parsed);
+                        }
+                    }
+                    continue;
+                }
+                if (line.startsWith("data:")) {
+                    if (!eventData.isEmpty()) eventData.append('\n');
+                    eventData.append(line.substring(5).trim());
+                }
+            }
+        }
+        if (!eventData.isEmpty()) {
+            A2aStreamEvent parsed = parseSsePayload(eventData.toString(), remoteAgentId);
+            if (parsed != null) {
+                if (!parsed.taskId().isBlank()) lastTaskId = parsed.taskId();
+                if (parsed.state() != A2aTaskState.TASK_STATE_UNSPECIFIED) lastState = parsed.state();
+                if (!parsed.observedAt().isBlank()) lastObservedAt = parsed.observedAt();
+                if (!parsed.chunk().isEmpty() && accumulated.isEmpty()) {
+                    accumulated.append(parsed.chunk());
+                }
+                if (listener != null) listener.accept(parsed);
+            }
+        }
+
+        String text = accumulated.toString();
+        List<A2aTask.Artifact> artifacts = text.isEmpty()
+                ? List.of()
+                : List.of(new A2aTask.Artifact("art-" + lastTaskId, "response", "text/markdown", text));
+        return new A2aTask(lastTaskId, contextId, lastState, text, artifacts, lastObservedAt, remoteAgentId);
+    }
+
+    private A2aStreamEvent parseSsePayload(String raw, String remoteAgentId) {
+        try {
+            JsonNode root = json.readTree(raw);
+            if (root.has("error") && !root.get("error").isNull()) {
+                String message = root.path("error").path("message").asText("Erreur SSE A2A");
+                int code = root.path("error").path("code").asInt(0);
+                throw new A2aProtocolException("Erreur SSE A2A (" + code + ") : " + message);
+            }
+            JsonNode result = root.has("result") ? root.get("result") : root;
+            if (result == null || result.isNull()) return null;
+            String taskId = result.path("taskId").asText(result.path("id").asText(""));
+            JsonNode statusNode = result.path("status");
+            A2aTaskState state = A2aTaskState.fromProtocol(statusNode.path("state").asText(null));
+            String observedAt = statusNode.path("timestamp").asText(Instant.now().toString());
+            boolean terminal = result.path("final").asBoolean(state.isTerminal());
+            String chunk = "";
+            if (result.has("artifact") && result.get("artifact").isObject()) {
+                chunk = extractPartsText(result.path("artifact").path("parts"));
+            }
+            else if (statusNode.has("message")) {
+                chunk = extractMessageText(statusNode.path("message"));
+            }
+            return new A2aStreamEvent(taskId, state, chunk, terminal, observedAt, remoteAgentId);
+        }
+        catch (IOException ex) {
+            throw new A2aProtocolException("Événement SSE A2A illisible", ex);
+        }
+    }
+
+    private static URI resolveStreamUri(URI rpcUri) {
+        String raw = rpcUri.toString();
+        if (raw.endsWith("/stream")) return rpcUri;
+        return URI.create(raw.endsWith("/") ? raw + "stream" : raw + "/stream");
     }
 
     @Override

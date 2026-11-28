@@ -755,6 +755,17 @@
           retard sont ceux que l'outil rend, et une mesure absente s'affiche « non mesurée », pas zéro.</p>
         <div id="kafka-topics"></div>
       </section>
+      <section class="panel" id="a2a-agents-panel">
+        <div class="panel-head">
+          <div><span class="panel-kicker">Protocole A2A v1.0.1</span><h2>Agents A2A</h2></div>
+          <div class="panel-actions">
+            <button type="button" class="primary" id="open-add-a2a">Enregistrer un agent A2A</button>
+          </div>
+        </div>
+        <p class="hint">Pairs A2A distants consommés par Kex. Chaque agent est enregistré désactivé,
+          validé contre les accès réseau non autorisés et approuvé explicitement avant toute délégation.</p>
+        <div class="servers" id="a2a-agents"></div>
+      </section>
 
     </section>
 
@@ -821,6 +832,13 @@
         <div id="task-list" class="panel-actions" aria-label="Tâches disponibles"></div>
       </section>
       <section class="panel" id="task-detail" aria-label="Plan, progression et preuves"></section>
+      <section class="panel" id="a2a-delegations-panel">
+        <div class="panel-head">
+          <div><span class="panel-kicker">Délégations distantes</span><h2>Délégations A2A</h2></div>
+        </div>
+        <p class="hint">Tâches déléguées à des agents A2A approuvés, isolées par locataire et suivies avec leur empreinte de preuve.</p>
+        <div id="a2a-delegations"></div>
+      </section>
     </section>
 
     <!-- ══ Conversation ══ -->
@@ -1079,6 +1097,40 @@
     <label class="choice"><input type="checkbox" id="automation-enabled" checked> <span>Activée</span></label>
     <div class="row-end"><button type="button" class="ghost" id="cancel-automation-form">Annuler</button>
       <button type="submit" class="primary" id="submit-automation-form">Enregistrer</button></div>
+  </form>
+</dialog>
+
+<dialog id="add-a2a-agent">
+  <form class="stack" id="add-a2a-form">
+    <h2>Enregistrer un agent A2A</h2>
+    <p class="hint">L’agent est ajouté en attente d’approbation : aucune délégation ne part avant validation explicite.</p>
+    <label for="a2a-agent-id">Identifiant de l’agent</label>
+    <input id="a2a-agent-id" required maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{0,63}" placeholder="kex-analytics">
+    <label for="a2a-agent-name">Nom affiché (facultatif)</label>
+    <input id="a2a-agent-name" maxlength="120" placeholder="Kex Analytics">
+    <label for="a2a-agent-endpoint">URL de base de l’agent</label>
+    <input id="a2a-agent-endpoint" type="url" required maxlength="2048" placeholder="https://agent.example.com">
+    <label for="a2a-agent-description">Description (facultatif)</label>
+    <input id="a2a-agent-description" maxlength="300" placeholder="Diagnostic Kafka en lecture seule">
+    <label for="a2a-agent-token">Jeton Bearer (facultatif, chiffré au repos)</label>
+    <input id="a2a-agent-token" type="password" maxlength="4096" autocomplete="new-password" placeholder="Secret chiffré au repos">
+    <div class="row-end">
+      <button type="button" class="ghost" id="cancel-add-a2a">Annuler</button>
+      <button type="submit" class="primary" id="submit-add-a2a">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="a2a-reply-dialog">
+  <form class="stack" id="a2a-reply-form">
+    <h2>Répondre à la délégation A2A</h2>
+    <p class="hint" id="a2a-reply-label"></p>
+    <label for="a2a-reply-message">Précision à transmettre</label>
+    <textarea id="a2a-reply-message" rows="4" maxlength="4000" required placeholder="Apportez la précision attendue par l’agent distant"></textarea>
+    <div class="row-end">
+      <button type="button" class="ghost" id="cancel-a2a-reply">Annuler</button>
+      <button type="submit" class="primary" id="submit-a2a-reply">Envoyer</button>
+    </div>
   </form>
 </dialog>
 

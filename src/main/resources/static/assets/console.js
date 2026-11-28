@@ -9,6 +9,7 @@ import {
   $, DEFAULT_PERIOD, ago, api, featureApi, confirmAction, credentials, drawerOpen, duration, el, onCredentialChange, onUnauthorized, operatorContext,
   refreshFreshnessTag, report, restoreDrawerFromUrl, setCycleGate, setOperatorContext, stamp, toast, viewName,
 } from './core.js';
+import * as a2a from './a2a.js';
 import * as automations from './automations.js';
 import * as channels from './channels.js';
 import * as chat from './chat.js';
@@ -27,7 +28,7 @@ $('#refresh-forecasts').addEventListener('click', forecasts.view);
 // autres n'en lisent rien ; y afficher les deux listes laissait croire qu'elles filtraient, et
 // poussait le contenu vers le bas pour rien.
 const VIEWS = {
-  tasks: { title: 'Tâches', load: tasks.view },
+  tasks: { title: 'Tâches', load: () => Promise.all([tasks.view(), a2a.delegations()]) },
   forecasts: { title: 'Prévisions', load: forecasts.view },
   overview: { title: 'Vue d’ensemble', load: supervision.overview, scoped: true },
   attention: { title: 'À traiter', load: supervision.attentionView, scoped: true },
@@ -1193,11 +1194,13 @@ function reload() {
 supervision.wire();
 supervision.onSnapshot(renderBadges);
 tools.wire();
+a2a.wire();
 forecasts.wire();
 llm.wire();
 skills.wire();
 automations.wire();
 tasks.wire();
+$('#refresh-tasks')?.addEventListener('click', () => { a2a.delegations().catch(() => {}); });
 chat.wire(openCredentials);
 wireOperatorContext();
 

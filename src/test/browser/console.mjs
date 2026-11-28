@@ -439,6 +439,35 @@ await check('la vue Intégrations n’a qu’un bouton de rafraîchissement', as
     /intégrations/);
 });
 
+await check('le panneau Agents A2A rend les agents enregistrés dans Intégrations', async () => {
+  await page.route('**/api/agent/a2a/agents', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{
+      id: 'kex-remote',
+      name: 'Kex Remote',
+      description: 'Diagnostic lecture seule',
+      endpoint: 'https://kex-remote.example.com',
+      origin: 'CONFIGURED',
+      trustLevel: 'APPROVED_EXTERNAL',
+      approved: true,
+      enabled: true,
+      allowedSkills: ['kex-diagnose'],
+      hasBearerToken: true,
+      protocolVersion: '1.0.1',
+      skills: [{ id: 'kex-diagnose', name: 'Diagnostic', description: 'Lecture seule' }],
+      circuitBreakerState: 'CLOSED',
+    }]),
+  }));
+  await reopen('integrations');
+  await page.waitForFunction(() => document.querySelector('#a2a-agents')?.innerText.includes('Kex Remote'));
+  const text = await page.$eval('#a2a-agents', (node) => node.innerText);
+  assert.match(text, /Kex Remote/);
+  assert.match(text, /A2A 1\.0\.1/);
+  assert.match(text, /Approuvé/);
+  await page.unroute('**/api/agent/a2a/agents');
+});
+
 await check('le catalogue recommandé liste les deux entrées et distingue celle qui exige un jeton', async () => {
   // Statique côté serveur (McpRecommendedCatalog.ENTRIES) : aucune route à simuler, contrairement
   // à la découverte qui appelle un service tiers.

@@ -15,11 +15,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.config.ActorIdentity;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.MediaType;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Flux;
 
 /**
  * Endpoints du serveur A2A v1.0.1 : Agent Card ({@code /.well-known/agent-card.json}) et transport
@@ -90,6 +92,107 @@ public class A2aServerController {
         }
         catch (IllegalArgumentException ex) {
             return rpcError(id, -32602, ex.getMessage());
+        }
+    }
+
+    @PostMapping(path = "/api/agent/a2a/v1/stream",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<ServerSentEvent<String>> jsonRpcStream(
+            @RequestBody(required = false) String rawBody,
+            @RequestHeader(value = A2aDelegationContext.HEADER_HOP_COUNT, required = false) String hopCount,
+            @RequestHeader(value = A2aDelegationContext.HEADER_MAX_DEPTH, required = false) String maxDepth,
+            @RequestHeader(value = A2aDelegationContext.HEADER_VISITED, required = false) String visited,
+            Principal principal) {
+        if (rawBody == null || rawBody.isBlank()) {
+            return sseError(null, -32600, "Requête JSON-RPC vide");
+        }
+        if (rawBody.getBytes(StandardCharsets.UTF_8).length > properties.maxRequestBytes()) {
+            return sseError(null, -32600, "Requête JSON-RPC au-delà de la limite autorisée");
+        }
+        JsonNode root;
+        try {
+            root = JSON.readTree(rawBody);
+        }
+        catch (JsonProcessingException ex) {
+            return sseError(null, -32700, "JSON-RPC mal formé");
+        }
+        Object id = extractId(root.get("id"));
+        if (!"2.0".equals(root.path("jsonrpc").asText()) || !root.path("method").isTextual()) {
+            return sseError(id, -32600, "Enveloppe JSON-RPC 2.0 invalide");
+        }
+        String method = root.path("method").asText();
+        JsonNode params = root.path("params");
+        String tenant = ActorIdentity.tenantOf(principal);
+        String actor = principal == null ? "Anonyme" : principal.getName();
+
+        try {
+            return switch (method) {
+                case "message/stream" -> {
+                    JsonNode msgNode = params.path("message");
+                    String text = extractText(msgNode.path("parts"));
+                    String contextId = msgNode.path("contextId").asText(null);
+                    yield server.handleMessageStream(tenant, actor, text, contextId, hopCount, maxDepth, visited)
+                            .map(event -> toSseEvent(id, event));
+                }
+                case "tasks/resubscribe" -> {
+                    String taskId = params.path("id").asText("");
+                    if (taskId.isBlank()) {
+                        yield sseError(id, -32602, "Paramètre 'id' requis pour tasks/resubscribe");
+                    }
+                    yield server.resubscribeTask(tenant, taskId)
+                            .map(event -> Flux.just(toSseEvent(id, event)))
+                            .orElseGet(() -> sseError(id, -32001, "Tâche A2A introuvable : " + taskId));
+                }
+                default -> sseError(id, -32601, "Méthode SSE A2A non supportée : " + method);
+            };
+        }
+        catch (A2aDelegationLoopException ex) {
+            return sseError(id, -32002, ex.getMessage());
+        }
+        catch (IllegalArgumentException ex) {
+            return sseError(id, -32602, ex.getMessage());
+        }
+    }
+
+    private static ServerSentEvent<String> toSseEvent(Object id, A2aStreamEvent event) {
+        boolean isArtifactChunk = !event.terminal() && !event.chunk().isEmpty();
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("taskId", event.taskId());
+        result.put("final", event.terminal());
+        Map<String, Object> status = new LinkedHashMap<>();
+        status.put("state", event.state().name());
+        status.put("timestamp", event.observedAt());
+        if (!isArtifactChunk && !event.chunk().isEmpty()) {
+            status.put("message", Map.of("role", "ROLE_AGENT", "parts", List.of(Map.of("text", event.chunk()))));
+        }
+        result.put("status", status);
+        if (isArtifactChunk) {
+            result.put("artifact", Map.of(
+                    "artifactId", "art-" + event.taskId(),
+                    "name", "response",
+                    "mediaType", "text/markdown",
+                    "parts", List.of(Map.of("text", event.chunk()))));
+        }
+        return ServerSentEvent.<String>builder()
+                .event(isArtifactChunk ? "artifact-update" : "status")
+                .data(serialize(rpcResult(id, result)))
+                .build();
+    }
+
+    private static Flux<ServerSentEvent<String>> sseError(Object id, int code, String message) {
+        return Flux.just(ServerSentEvent.<String>builder()
+                .event("error")
+                .data(serialize(rpcError(id, code, message)))
+                .build());
+    }
+
+    private static String serialize(Object payload) {
+        try {
+            return JSON.writeValueAsString(payload);
+        }
+        catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Sérialisation SSE A2A impossible", ex);
         }
     }
 

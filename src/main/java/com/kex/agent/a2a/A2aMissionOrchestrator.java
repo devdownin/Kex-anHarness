@@ -16,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 import com.kex.agent.harness.UntrustedText;
@@ -60,7 +61,19 @@ public final class A2aMissionOrchestrator {
         this.concurrency = new Semaphore(DEFAULT_MAX_PARALLEL);
     }
 
+    public record BranchEvent(
+            String type,
+            String stepId,
+            A2aMissionPlan.StepKind kind,
+            String target,
+            A2aMissionResult.BranchOutcome outcome) {
+    }
+
     public A2aMissionResult execute(String owner, String actor, A2aMissionPlan plan) {
+        return execute(owner, actor, plan, null);
+    }
+
+    public A2aMissionResult execute(String owner, String actor, A2aMissionPlan plan, Consumer<BranchEvent> listener) {
         if (owner == null || owner.isBlank()) throw new IllegalArgumentException("Locataire requis");
         if (plan == null) throw new IllegalArgumentException("Plan de mission requis");
 
@@ -69,8 +82,8 @@ public final class A2aMissionOrchestrator {
         Instant startedAt = clock.instant();
 
         List<A2aMissionResult.BranchOutcome> outcomes = plan.mode() == A2aMissionPlan.Mode.SEQUENTIAL
-                ? executeSequential(owner, actor, missionId, rootContext, plan.steps())
-                : executeParallel(owner, actor, missionId, rootContext, plan.steps());
+                ? executeSequential(owner, actor, missionId, rootContext, plan.steps(), listener)
+                : executeParallel(owner, actor, missionId, rootContext, plan.steps(), listener);
 
         Instant finishedAt = clock.instant();
         A2aMissionResult result = consolidate(missionId, rootContext.correlationId(), plan, outcomes,
@@ -83,12 +96,13 @@ public final class A2aMissionOrchestrator {
 
     private List<A2aMissionResult.BranchOutcome> executeSequential(String owner, String actor, String missionId,
                                                                    A2aDelegationContext rootContext,
-                                                                   List<A2aMissionPlan.Step> steps) {
+                                                                   List<A2aMissionPlan.Step> steps,
+                                                                   Consumer<BranchEvent> listener) {
         List<A2aMissionResult.BranchOutcome> outcomes = new ArrayList<>(steps.size());
         StringBuilder priorEvidence = new StringBuilder();
         for (A2aMissionPlan.Step step : steps) {
             A2aMissionResult.BranchOutcome outcome = executeStep(owner, actor, missionId, rootContext, step,
-                    priorEvidence.toString());
+                    priorEvidence.toString(), listener);
             outcomes.add(outcome);
             if (outcome.status() == A2aMissionResult.BranchStatus.COMPLETE
                     && outcome.untrustedContent() != null && !outcome.untrustedContent().isBlank()) {
@@ -104,14 +118,15 @@ public final class A2aMissionOrchestrator {
 
     private List<A2aMissionResult.BranchOutcome> executeParallel(String owner, String actor, String missionId,
                                                                  A2aDelegationContext rootContext,
-                                                                 List<A2aMissionPlan.Step> steps) {
+                                                                 List<A2aMissionPlan.Step> steps,
+                                                                 Consumer<BranchEvent> listener) {
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             List<CompletableFuture<A2aMissionResult.BranchOutcome>> futures = steps.stream()
                     .map(step -> CompletableFuture.supplyAsync(() -> {
                         try {
                             concurrency.acquire();
                             try {
-                                return executeStep(owner, actor, missionId, rootContext, step, "");
+                                return executeStep(owner, actor, missionId, rootContext, step, "", listener);
                             }
                             finally {
                                 concurrency.release();
@@ -131,12 +146,20 @@ public final class A2aMissionOrchestrator {
 
     private A2aMissionResult.BranchOutcome executeStep(String owner, String actor, String missionId,
                                                        A2aDelegationContext rootContext,
-                                                       A2aMissionPlan.Step step, String priorContext) {
+                                                       A2aMissionPlan.Step step, String priorContext,
+                                                       Consumer<BranchEvent> listener) {
+        if (listener != null) {
+            listener.accept(new BranchEvent("branch-start", step.id(), step.kind(), step.target(), null));
+        }
         long startNanos = System.nanoTime();
-        return switch (step.kind()) {
+        A2aMissionResult.BranchOutcome outcome = switch (step.kind()) {
             case MCP_TOOL -> executeMcpStep(step, startNanos);
             case A2A_AGENT -> executeA2aStep(owner, actor, missionId, rootContext, step, priorContext, startNanos);
         };
+        if (listener != null) {
+            listener.accept(new BranchEvent("branch-done", step.id(), step.kind(), step.target(), outcome));
+        }
+        return outcome;
     }
 
     private A2aMissionResult.BranchOutcome executeMcpStep(A2aMissionPlan.Step step, long startNanos) {
