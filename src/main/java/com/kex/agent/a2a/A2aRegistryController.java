@@ -82,6 +82,18 @@ public class A2aRegistryController {
         return view;
     }
 
+    @PostMapping("/discover")
+    public DiscoveryReport discover(@Valid @RequestBody DiscoverAgentsRequest request, Principal principal) {
+        List<A2aAgentRegistry.DiscoveryCandidate> candidates = registry.discover(request.endpoints());
+        long registered = candidates.stream()
+                .filter(c -> c.status() == A2aAgentRegistry.DiscoveryStatus.REGISTERED)
+                .count();
+        supervision.auditAction(actor(principal),
+                "Découverte gouvernée d'agents A2A",
+                registered + " candidat(s) enregistré(s) sur " + candidates.size() + " (UNTRUSTED)");
+        return new DiscoveryReport(candidates);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable String id, Principal principal) {
@@ -130,5 +142,12 @@ public class A2aRegistryController {
     public record ApproveAgentRequest(
             A2aAgentRecord.TrustLevel trustLevel,
             Set<String> allowedSkills) {
+    }
+
+    public record DiscoverAgentsRequest(
+            @jakarta.validation.constraints.NotEmpty List<String> endpoints) {
+    }
+
+    public record DiscoveryReport(List<A2aAgentRegistry.DiscoveryCandidate> candidates) {
     }
 }

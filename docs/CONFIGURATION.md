@@ -940,3 +940,15 @@ L'exécution se fait sous l'UID `10001`, pas root.
   Définir `KEX_MCP_CATALOG_OFFICIAL_REGISTRY_ENABLED=false` pour désactiver cet accès réseau ;
   Docker Hub reste désactivé tant que l'opérateur ne l'active pas. Voir `docs/MCP.md#découvrir-des-serveurs-depuis-des-registres-externes`
   pour la note de confiance et les critères éliminatoires qui gardent l'installation ADMIN-seule.
+
+## Protocole A2A v1.0.1 (`kex.a2a.*`)
+
+- `kex.a2a.client.self-agent-id` (`kex-anharness` par défaut) : identifiant propagé dans `X-Kex-A2A-Visited` pour détecter les boucles de délégation.
+- `kex.a2a.client.request-timeout` (`30s` par défaut) : délai maximal d'un appel HTTP/SSE vers un agent distant.
+- `kex.a2a.client.max-response-bytes` (`262144` par défaut, borné `1024..10485760`) : plafond de taille des réponses JSON-RPC et flux SSE distants.
+- `kex.a2a.client.max-depth` (`1` par défaut, borné `1..8`) : profondeur maximale d'une chaîne de délégation A2A.
+- `kex.a2a.client.allow-private-network` (`false` par défaut) et `kex.a2a.client.allowed-private-hosts` (vide par défaut) : garde-fou SSRF — toute adresse loopback/privée/link-local est bloquée par défaut.
+- `kex.a2a.client.storage-path` (`.kex/a2a-agents.enc`) et `kex.a2a.client.storage-key` : stockage fichier chiffré du registre d'agents A2A hors profil `shared-memory` (sous `shared-memory`, PostgreSQL via `V12__a2a_agents.sql` et `V13__a2a_delegations.sql`).
+- `kex.a2a.server.enabled` (`false` par défaut) : active l'exposition A2A (`GET /.well-known/agent-card.json`, `POST /api/agent/a2a/v1`, `POST /api/agent/a2a/v1/stream`), strictement en lecture seule.
+- `kex.a2a.server.public-base-url` (`http://localhost:8081` par défaut) : URL explicite publiée dans l'Agent Card (jamais dérivée de l'en-tête `Host`).
+- `kex.a2a.server.max-request-bytes` (`65536`), `kex.a2a.server.max-tasks-per-tenant` (`200`), `kex.a2a.server.read-only-tools` (liste blanche d'outils autorisés pour les requêtes A2A entrantes).

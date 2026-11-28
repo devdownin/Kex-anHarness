@@ -99,9 +99,19 @@ fournies par Spring Boot.
 
 | Métrique | Origine | Étiquettes utiles |
 |---|---|---|
-| `resilience4j_circuitbreaker_state` | `mcp-tool-<connexion>` par serveur MCP, `mcp-tool` (chemin piloté par le modèle), `agent-model` | `name`, `state` (`closed`/`open`/`half_open`) |
+| `resilience4j_circuitbreaker_state` | `mcp-tool-<connexion>` par serveur MCP, `mcp-tool` (chemin piloté par le modèle), `a2a-agent-<id>` par agent A2A, `agent-model` | `name`, `state` (`closed`/`open`/`half_open`) |
 | `resilience4j_circuitbreaker_calls_seconds` | idem | `name`, `kind` (`successful`/`failed`/`not_permitted`) |
 | `resilience4j_retry_calls` | `mcp-tool` seulement | `name`, `kind` (`successful_without_retry`/`successful_with_retry`/`failed_with_retry`) |
+
+### Protocole A2A v1.0.1
+
+| Métrique | Couvre | Étiquettes |
+|---|---|---|
+| `kex_a2a_client_calls_total` / `kex_a2a_client_duration_seconds` | Appels sortants JSON-RPC/SSE vers un agent A2A approuvé | `operation`, `outcome` |
+| `kex_a2a_server_requests_total` / `kex_a2a_server_duration_seconds` | Requêtes entrantes du serveur A2A (`kex.a2a.server.enabled=true`) | `method`, `outcome` |
+| `kex_a2a_missions_executed_total` / `kex_a2a_missions_duration_seconds` | Missions multi-agents (MCP + A2A) séquentielles ou parallèles | `mode`, `verdict` |
+
+`GET /api/agent/a2a/metrics` expose une synthèse instantanée (`clientCalls`, `clientErrors`, `serverRequests`, `serverErrors`, `missionsExecuted`, `missionsComplete`) sans nécessiter de scraper Prometheus.
 
 Un disjoncteur ouvert (`resilience4j_circuitbreaker_state{state="open"} == 1`) dit qu'une
 intégration échoue déjà assez pour que l'agent ait cessé de la solliciter — plus précis et plus

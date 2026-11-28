@@ -112,7 +112,8 @@ class SecurityConfig {
                                 "/api/agent/mcp/servers/test", "/api/agent/mcp/servers/*/enabled",
                                 "/api/agent/mcp/servers/*/refresh", "/api/agent/mcp/configuration",
                                 "/api/agent/mcp/catalog/*/install", "/api/agent/mcp/catalog/discover/*/*/install",
-                                "/api/agent/a2a/agents", "/api/agent/a2a/agents/*/refresh",
+                                "/api/agent/a2a/agents", "/api/agent/a2a/agents/discover",
+                                "/api/agent/a2a/agents/*/refresh",
                                 "/api/agent/a2a/agents/*/approve", "/api/agent/a2a/agents/*/revoke")
                                 .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/agent/mcp/servers/*").hasRole("ADMIN")
