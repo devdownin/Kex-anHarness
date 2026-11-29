@@ -31,7 +31,7 @@ class SkillsController {
     private final SupervisionService supervision;
 
     SkillsController(SkillsService skills, SkillCurator curator, SkillProbeService probes,
-                     SupervisionService supervision) {
+            SupervisionService supervision) {
         this.skills = skills;
         this.curator = curator;
         this.probes = probes;
@@ -43,19 +43,28 @@ class SkillsController {
         return skills.list(tenant(principal));
     }
 
-    /** Lecture seule pour les utilisateurs de chat : aucune proposition en attente ni revue transverse. */
+    /**
+     * Lecture seule pour les utilisateurs de chat : aucune proposition en attente
+     * ni revue transverse.
+     */
     @GetMapping("/available")
     List<LearningEntry> available(Principal principal) {
         return skills.ranked(tenant(principal));
     }
 
     /**
-     * Ce qu'un administrateur a le droit de trancher, tous locataires confondus, sans en connaître
-     * les identifiants à l'avance. {@code review}/{@code reject} restent volontairement transverses
-     * — la boucle de refus attribue une compétence à l'opérateur qui a refusé, jamais à
-     * l'administrateur qui approuve, et exiger que les deux partagent un locataire rendrait la
-     * revue inapprouvable par défaut, exactement le blocage que la résolution par identifiant a
-     * déjà corrigé une fois. Sans cette liste, la seule façon de trouver ce qu'on peut trancher
+     * Ce qu'un administrateur a le droit de trancher, tous locataires confondus,
+     * sans en connaître
+     * les identifiants à l'avance. {@code review}/{@code reject} restent
+     * volontairement transverses
+     * — la boucle de refus attribue une compétence à l'opérateur qui a refusé,
+     * jamais à
+     * l'administrateur qui approuve, et exiger que les deux partagent un locataire
+     * rendrait la
+     * revue inapprouvable par défaut, exactement le blocage que la résolution par
+     * identifiant a
+     * déjà corrigé une fois. Sans cette liste, la seule façon de trouver ce qu'on
+     * peut trancher
      * était de lire un identifiant dans l'audit, entrée par entrée.
      */
     @GetMapping("/review-queue")
@@ -63,7 +72,10 @@ class SkillsController {
         return skills.pendingReviews();
     }
 
-    /** Ce que la bibliothèque fait au prompt : ce qui agit, ce qui dort, ce qui se répète. */
+    /**
+     * Ce que la bibliothèque fait au prompt : ce qui agit, ce qui dort, ce qui se
+     * répète.
+     */
     @GetMapping("/curation")
     SkillCuration curation(Principal principal) {
         return curator.curate(tenant(principal));
@@ -89,11 +101,13 @@ class SkillsController {
     }
 
     /**
-     * Même niveau d'accès que trancher : le rejeu dépense du budget de modèle et appelle des
+     * Même niveau d'accès que trancher : le rejeu dépense du budget de modèle et
+     * appelle des
      * outils réels au nom du locataire propriétaire, pas de celui qui le demande.
      */
     /**
-     * Même niveau d'accès que le rejeu qu'elle prépare : elle lit une compétence en attente de
+     * Même niveau d'accès que le rejeu qu'elle prépare : elle lit une compétence en
+     * attente de
      * n'importe quel propriétaire, comme la file de revue.
      */
     @GetMapping("/{id}/probe-suggestion")
@@ -101,7 +115,10 @@ class SkillsController {
         return ProbeSuggestion.of(skills.pending(id));
     }
 
-    /** Ce qu'un humain a déjà écarté sous ce titre ou ce texte : à lire avant de trancher à nouveau. */
+    /**
+     * Ce qu'un humain a déjà écarté sous ce titre ou ce texte : à lire avant de
+     * trancher à nouveau.
+     */
     @GetMapping("/{id}/precedents")
     List<LearningEntry> precedents(@PathVariable String id) {
         return skills.precedents(id);
@@ -114,13 +131,17 @@ class SkillsController {
         boolean hasSimMetadata = (request.rootCause() != null && !request.rootCause().isBlank())
                 || (request.predictedEffects() != null && !request.predictedEffects().isEmpty());
         LearningEntry entry = hasSimMetadata
-                ? probes.probe(id, request.request(), repetitions, actor, request.rootCause(), request.predictedEffects())
+                ? probes.probe(id, request.request(), repetitions, actor, request.rootCause(),
+                        request.predictedEffects())
                 : probes.probe(id, request.request(), repetitions, actor);
         supervision.auditAction(actor, "Compétence rejouée", id);
         return entry;
     }
 
-    /** Même niveau que le rejeu seul : il dépense du budget de modèle et appelle des outils réels. */
+    /**
+     * Même niveau que le rejeu seul : il dépense du budget de modèle et appelle des
+     * outils réels.
+     */
     @PostMapping("/probe-together")
     List<LearningEntry> probeTogether(@Valid @RequestBody TogetherRequest request, Principal principal) {
         String actor = actor(principal);
@@ -149,12 +170,14 @@ class SkillsController {
     }
 
     private static String actor(Principal principal) {
-        if (principal == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        if (principal == null)
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         return principal.getName();
     }
 
     /**
-     * Une compétence approuvée enrichit le contexte de tout le locataire : c'est lui qui la
+     * Une compétence approuvée enrichit le contexte de tout le locataire : c'est
+     * lui qui la
      * possède, pas l'administrateur qui a tranché — l'audit garde qui.
      */
     private static String tenant(Principal principal) {
@@ -173,23 +196,34 @@ class SkillsController {
     }
 
     record Proposal(@NotBlank @Size(max = 200) String title,
-                    @NotBlank @Size(max = 12000) String markdown,
-                    @NotBlank @Size(max = 4000) String evidence,
-                    @Size(max = 255) String conversationId,
-                    SkillScope scope,
-                    @Size(max = 10) List<@Size(max = 60) String> triggers) { }
+            @NotBlank @Size(max = 12000) String markdown,
+            @NotBlank @Size(max = 4000) String evidence,
+            @Size(max = 255) String conversationId,
+            SkillScope scope,
+            @Size(max = 10) List<@Size(max = 60) String> triggers) {
+    }
+
     record ProbeRequest(@NotBlank @Size(max = 4000) String request,
-                        @Min(1) @Max(SkillProbeService.MAX_REPETITIONS) Integer repetitions,
-                        @Size(max = 300) String rootCause,
-                        @Size(max = 10) List<@Size(max = 200) String> predictedEffects) {
+            @Min(1) @Max(SkillProbeService.MAX_REPETITIONS) Integer repetitions,
+            @Size(max = 300) String rootCause,
+            @Size(max = 10) List<@Size(max = 200) String> predictedEffects) {
         ProbeRequest(String request, Integer repetitions) {
             this(request, repetitions, null, null);
         }
     }
+
     record TogetherRequest(@NotNull @Size(min = 2, max = SkillProbeService.MAX_TOGETHER) List<@NotBlank String> ids,
-                           @NotBlank @Size(max = 4000) String request,
-                           @Min(1) @Max(SkillProbeService.MAX_REPETITIONS) Integer repetitions) { }
-    record Review(@Size(max = 2000) String reason) { }
-    /** Motif obligatoire, contrairement à une revue : un retrait sans raison est irrelisable. */
-    record Retirement(@NotBlank @Size(max = 2000) String reason) { }
+            @NotBlank @Size(max = 4000) String request,
+            @Min(1) @Max(SkillProbeService.MAX_REPETITIONS) Integer repetitions) {
+    }
+
+    record Review(@Size(max = 2000) String reason) {
+    }
+
+    /**
+     * Motif obligatoire, contrairement à une revue : un retrait sans raison est
+     * irrelisable.
+     */
+    record Retirement(@NotBlank @Size(max = 2000) String reason) {
+    }
 }
