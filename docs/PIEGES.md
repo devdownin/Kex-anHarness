@@ -12,7 +12,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 12
-- [Modèle et conversation](#modèle-et-conversation) — 16
+- [Modèle et conversation](#modèle-et-conversation) — 17
 - [Serveurs MCP](#serveurs-mcp) — 7
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 10
@@ -205,6 +205,17 @@ Appel du fournisseur, flux SSE, mémoire de conversation, cache, métriques de j
   s'applique à l'**appel entier, flux compris**, et non au premier octet. Ces réglages se posent à
   `spring.ai.openai.*`, et `LlmConnectionConfigTest` lit la valeur *résolue* par la fonction de
   l'autoconfiguration, jamais la clé : une clé qu'on ne fait que relire passe vert quelle que soit sa portée.
+
+- **Sur `llama-server` avec Gemma 4, `--reasoning-budget 0` seul laisse fuiter la réflexion dans `content`.**
+  Sur CPU local, le budget de réflexion illimité par défaut (`2147483647` jetons à ~5 jet/s) bloque
+  rapidement le slot unique et allonge les tours au-delà de plusieurs minutes. Passer seulement
+  `--reasoning-budget 0` coupe bien la réflexion mais laisse une phrase de raisonnement interne dans
+  le champ `content` retourné à Kex. Pour désactiver proprement la réflexion dans le gabarit de chat
+  Gemma 4 tout en gardant un texte final propre, passer
+  `--chat-template-kwargs {"enable_thinking":false}` (sans guillemets internes ni espace dans le JSON
+  lorsque l'entrypoint découpe `LLAMA_CPP_EXTRA_ARGS`), et activer
+  `kex.agent.tools.selection-enabled=true` pour réduire le prefill initial (~2 800 jetons au lieu
+  de ~8 000 avec 21 schémas MCP).
 
 - **Un serveur local compatible OpenAI n'est pas une « passerelle hébergée », mais il a un catalogue.**
   `gateway` disait deux choses à la fois : « un tiers voit passer les prompts » et « un catalogue de modèles
