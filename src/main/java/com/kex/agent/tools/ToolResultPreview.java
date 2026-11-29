@@ -8,12 +8,12 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /** Conserve aussi la fin : les bilans et avertissements des outils s'y trouvent souvent. */
-final class ToolResultPreview {
+public final class ToolResultPreview {
 
     private ToolResultPreview() {
     }
 
-    static String bound(String value, int maxCharacters) {
+    public static String bound(String value, int maxCharacters) {
         if (maxCharacters < 128) {
             throw new IllegalArgumentException("Le plafond du résultat doit être d'au moins 128 caractères");
         }

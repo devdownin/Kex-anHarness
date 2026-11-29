@@ -205,6 +205,7 @@ stdio (commande, environnement, limites).
 | `ToolResultRepository` (`File…`, `Jdbc…`), `StoredToolResults`, `ToolResult`, `HarnessTools` | Résultats d'outils volumineux stockés hors contexte, relus à la demande. |
 | `ConversationLock` | Exclusion par conversation (table `kex_harness_lock` sous `shared-memory`). |
 | `UntrustedText` | Marquage du texte d'origine externe. |
+| `CompletionGate`, `ToolBudgetReminder`, `SelfImprovementMemory` | Verrou borné pré-clôture, rappel de budget d'outils à 80 % et journal SIM d'évolution du harnais (`docs/harness-sim.json`). |
 
 ### 4.9 `knowledge`
 

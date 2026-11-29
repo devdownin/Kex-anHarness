@@ -406,8 +406,9 @@ public class TaskService {
     }
     private DurableTask setStep(DurableTask task, int index, DurableTask.StepStatus status, McpToolResult result, String detail) {
         String full = result == null ? null : result.structuredContent() == null ? String.join("\n", result.content()) : json(result.structuredContent());
-        String output = full == null ? null : full.substring(0, Math.min(full.length(), properties.maxResultCharacters()));
-        if (full != null && full.length() > properties.maxResultCharacters()) output += "\n[Résultat tronqué ; empreinte SHA-256 du résultat complet conservée]";
+        // Conserve tête et queue (arXiv:2611.18856v1 §F.5.3) : les erreurs terminales et bilans
+        // figurent souvent en fin de sortie, tout en gardant le SHA-256 du résultat complet.
+        String output = full == null ? null : com.kex.agent.tools.ToolResultPreview.bound(full, properties.maxResultCharacters());
         return setStep(task, index, status, output, full == null ? null : hash(full), clock.instant(), detail);
     }
     private DurableTask setStep(DurableTask task, int index, DurableTask.StepStatus status, String output, String hash, Instant at, String detail) {

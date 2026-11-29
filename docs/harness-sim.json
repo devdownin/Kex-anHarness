@@ -1,0 +1,66 @@
+{
+  "nextId": 3,
+  "carriedFrom": {
+    "source": "Kex-anHarness main (2026-11-29)",
+    "reference": "arXiv:2611.18856v1 (Self-Improvement Memory)"
+  },
+  "aliases": {},
+  "problems": [
+    {
+      "id": "P1",
+      "name": "local cpu prefill and unbounded thinking latency on gemma 4",
+      "openedRound": 1,
+      "attempts": [
+        {
+          "round": 1,
+          "accepted": true,
+          "what": "Activer kex.agent.tools.selection-enabled=true (maxSelectedTools=8) et --reasoning-budget 0 sur llama-server",
+          "files": ["docs/CONFIGURATION.md", "docs/PIEGES.md"],
+          "predicted": ["cold-prefill-under-90s", "clean-final-content"],
+          "fixed": ["cold-prefill-under-90s"],
+          "missed": ["clean-final-content"],
+          "passed": 1,
+          "total": 2,
+          "domain": "kafka-local-llm",
+          "model": "gemma-4-e4b-it",
+          "recordedAt": "2026-11-29T10:42:52Z"
+        },
+        {
+          "round": 2,
+          "accepted": true,
+          "what": "Remplacer --reasoning-budget 0 par --chat-template-kwargs {\"enable_thinking\":false} sur llama-server",
+          "files": ["docs/CONFIGURATION.md", "docs/PIEGES.md"],
+          "predicted": ["clean-final-content", "warm-turn-under-15s"],
+          "fixed": ["clean-final-content", "warm-turn-under-15s"],
+          "missed": [],
+          "passed": 2,
+          "total": 2,
+          "domain": "kafka-local-llm",
+          "model": "gemma-4-e4b-it",
+          "recordedAt": "2026-11-29T10:47:57Z"
+        }
+      ]
+    },
+    {
+      "id": "P2",
+      "name": "head-only truncation drops terminal errors in durable task steps",
+      "openedRound": 3,
+      "attempts": [
+        {
+          "round": 3,
+          "accepted": true,
+          "what": "Réutiliser ToolResultPreview.bound (tête + queue + SHA-256) dans TaskService.setStep",
+          "files": ["src/main/java/com/kex/agent/tools/ToolResultPreview.java", "src/main/java/com/kex/agent/execution/TaskService.java"],
+          "predicted": ["preserve-terminal-error-in-durable-task"],
+          "fixed": ["preserve-terminal-error-in-durable-task"],
+          "missed": [],
+          "passed": 1,
+          "total": 1,
+          "domain": "durable-tasks",
+          "model": "deterministic",
+          "recordedAt": "2026-11-29T15:40:00Z"
+        }
+      ]
+    }
+  ]
+}
