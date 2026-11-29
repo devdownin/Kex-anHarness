@@ -51,8 +51,10 @@ class LearningConfig {
 
     @Bean
     SkillProbeService skillProbeService(SkillsService skills, AgentService agent, MemoryProperties properties,
-                                        Clock clock) {
-        return new SkillProbeService(skills, agent, properties.skills(), clock);
+                                        Clock clock,
+                                        @Value("${spring.ai.model.chat:anthropic}") String provider,
+                                        @Value("${spring.ai.openai.chat.options.model:${spring.ai.anthropic.chat.options.model:}}") String model) {
+        return new SkillProbeService(skills, agent, properties.skills(), clock, provider, model);
     }
 
     /** Sans mémoire activée, personne n'écoute l'événement : les refus ne font que durcir le plancher. */

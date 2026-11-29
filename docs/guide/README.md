@@ -9,7 +9,9 @@ son principe et, le plus souvent, un exemple chiffré, puis les gains et les con
 C'est un support de formation. La référence technique reste
 [`ARCHITECTURE-LOGICIELLE.md`](../ARCHITECTURE-LOGICIELLE.md) ; l'orchestration multi-agents
 A2A v1.0.1 (client/serveur JSON-RPC & SSE, délégations durables, gouvernance et métriques) est
-détaillée dans [`A2A-ROADMAP.md`](../A2A-ROADMAP.md).
+détaillée dans [`A2A-ROADMAP.md`](../A2A-ROADMAP.md), et les garde-fous du harnais ainsi que le
+journal d'évolution SIM dans [`HARNESS-CONTEXT.md`](../HARNESS-CONTEXT.md) et
+[`harness-sim.json`](../harness-sim.json).
 
 Les seuils et délais cités viennent de [`source/values.json`](source/values.json), où chacun est
 rattaché à sa propriété. `scripts/check-guide-values.py`, lancé en CI, échoue dès qu'une valeur

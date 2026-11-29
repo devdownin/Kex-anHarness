@@ -110,8 +110,12 @@ class SkillsController {
     @PostMapping("/{id}/probe")
     LearningEntry probe(@PathVariable String id, @Valid @RequestBody ProbeRequest request, Principal principal) {
         String actor = actor(principal);
-        LearningEntry entry = probes.probe(id, request.request(),
-                request.repetitions() == null ? 1 : request.repetitions(), actor);
+        int repetitions = request.repetitions() == null ? 1 : request.repetitions();
+        boolean hasSimMetadata = (request.rootCause() != null && !request.rootCause().isBlank())
+                || (request.predictedEffects() != null && !request.predictedEffects().isEmpty());
+        LearningEntry entry = hasSimMetadata
+                ? probes.probe(id, request.request(), repetitions, actor, request.rootCause(), request.predictedEffects())
+                : probes.probe(id, request.request(), repetitions, actor);
         supervision.auditAction(actor, "Compétence rejouée", id);
         return entry;
     }
@@ -175,7 +179,13 @@ class SkillsController {
                     SkillScope scope,
                     @Size(max = 10) List<@Size(max = 60) String> triggers) { }
     record ProbeRequest(@NotBlank @Size(max = 4000) String request,
-                        @Min(1) @Max(SkillProbeService.MAX_REPETITIONS) Integer repetitions) { }
+                        @Min(1) @Max(SkillProbeService.MAX_REPETITIONS) Integer repetitions,
+                        @Size(max = 300) String rootCause,
+                        @Size(max = 10) List<@Size(max = 200) String> predictedEffects) {
+        ProbeRequest(String request, Integer repetitions) {
+            this(request, repetitions, null, null);
+        }
+    }
     record TogetherRequest(@NotNull @Size(min = 2, max = SkillProbeService.MAX_TOGETHER) List<@NotBlank String> ids,
                            @NotBlank @Size(max = 4000) String request,
                            @Min(1) @Max(SkillProbeService.MAX_REPETITIONS) Integer repetitions) { }

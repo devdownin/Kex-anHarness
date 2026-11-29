@@ -42,8 +42,10 @@ public record SkillProbe(Instant observedAt, String actor, String request,
                          @JsonAlias("candidate") @JsonFormat(with = JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
                          List<Run> candidates,
                          List<String> toolsAdded, List<String> toolsDropped, List<ToolFrequency> tools,
-                         Reading reading, List<String> companions, List<String> evicted, List<String> displaced) {
+                         Reading reading, List<String> companions, List<String> evicted, List<String> displaced,
+                         Provenance provenance) {
 
+    @com.fasterxml.jackson.annotation.JsonCreator
     public SkillProbe {
         references = references == null ? List.of() : List.copyOf(references);
         candidates = candidates == null ? List.of() : List.copyOf(candidates);
@@ -53,6 +55,29 @@ public record SkillProbe(Instant observedAt, String actor, String request,
         companions = companions == null ? List.of() : List.copyOf(companions);
         evicted = evicted == null ? List.of() : List.copyOf(evicted);
         displaced = displaced == null ? List.of() : List.copyOf(displaced);
+    }
+
+    /** Compatibilité ascendante pour les appelants et tests sans provenance SIM. */
+    public SkillProbe(Instant observedAt, String actor, String request, List<Run> references, List<Run> candidates,
+                      List<String> toolsAdded, List<String> toolsDropped, List<ToolFrequency> tools,
+                      Reading reading, List<String> companions, List<String> evicted, List<String> displaced) {
+        this(observedAt, actor, request, references, candidates, toolsAdded, toolsDropped, tools,
+                reading, companions, evicted, displaced, null);
+    }
+
+    /**
+     * Contexte SIM du rejeu (arXiv:2611.18856v1) : quel fournisseur et modèle ont produit cet écart,
+     * quelle cause racine la compétence visait et quels effets étaient prédits avant exécution.
+     */
+    public record Provenance(String provider, String model, String rootCause, List<String> predictedEffects) {
+        public Provenance {
+            provider = (provider == null || provider.isBlank()) ? null : provider.trim();
+            model = (model == null || model.isBlank()) ? null : model.trim();
+            rootCause = (rootCause == null || rootCause.isBlank()) ? null : rootCause.trim();
+            predictedEffects = predictedEffects == null ? List.of()
+                    : predictedEffects.stream().filter(Objects::nonNull).map(String::trim)
+                            .filter(s -> !s.isEmpty()).toList();
+        }
     }
 
     /**
@@ -83,6 +108,12 @@ public record SkillProbe(Instant observedAt, String actor, String request,
 
     public static SkillProbe of(Instant observedAt, String actor, String request, List<Run> references,
                                 List<Run> candidates, String skillId, boolean readRequired, Setting setting) {
+        return of(observedAt, actor, request, references, candidates, skillId, readRequired, setting, null);
+    }
+
+    public static SkillProbe of(Instant observedAt, String actor, String request, List<Run> references,
+                                List<Run> candidates, String skillId, boolean readRequired, Setting setting,
+                                Provenance provenance) {
         Set<String> seen = new LinkedHashSet<>();
         references.forEach(run -> seen.addAll(run.tools()));
         candidates.forEach(run -> seen.addAll(run.tools()));
@@ -94,7 +125,7 @@ public record SkillProbe(Instant observedAt, String actor, String request,
                 frequency -> frequency.inReferences() == references.size() && frequency.inCandidates() == 0);
         return new SkillProbe(observedAt, actor, request, references, candidates, added, dropped, tools,
                 Reading.of(references, candidates, added, dropped, skillId, readRequired, setting),
-                setting.companions(), setting.evicted(), setting.displaced());
+                setting.companions(), setting.evicted(), setting.displaced(), provenance);
     }
 
     private static int count(List<Run> runs, String tool) {

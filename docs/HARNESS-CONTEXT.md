@@ -164,6 +164,27 @@ Le rapport porte `UNVERIFIED`, le nombre d'appels et un indicateur de troncature
 Les erreurs et délais ne deviennent jamais une réussite métier. Une mutation envisagée
 doit repasser par les plans, approbations et vérificateurs existants.
 
+## Garde-fous d'exécution et mémoire SIM (arXiv:2611.18856v1)
+
+En complément des quatre blocs ci-dessus, le harnais intègre trois mécanismes inspirés de
+*Self-Improvement Memory* (SIM), sans aucune auto-modification autonome en production :
+
+- **Troncature tête + queue unifiée** (`ToolResultPreview.bound`) : utilisée aussi bien pour les
+  appels d'outils que pour les étapes de tâches durables (`TaskService`), afin de conserver à la
+  fois l'en-tête et les erreurs terminales tout en préservant l'empreinte SHA-256 complète.
+- **Verrou borné pré-clôture** (`CompletionGate`, `kex.agent.harness.completion-gate.enabled=false`,
+  `max-rejections=1`) : intercepte au plus `max-rejections` fois (anti-deadlock) une conclusion qui
+  omet l'échec du dernier outil appelé ou avance des chiffres sans aucun appel d'outil alors que des
+  outils en lecture sont disponibles.
+- **Rappel de budget d'appels d'outils** (`ToolBudgetReminder`,
+  `kex.agent.harness.budget-reminder.enabled=false`, `trigger-fraction=0.8`) : émet une notice
+  unique à 80 % de `maxToolCalls` pour inciter le modèle à synthétiser faits mesurés et limites.
+- **Provenance SIM des compétences & journal du harnais** : `SkillProbe.Provenance` enregistre
+  `(provider, model, rootCause, predictedEffects)` sur les rejeux de compétences et
+  `SkillCurator.unverifiedForModel` repère les compétences approuvées jamais validées sur un nouveau
+  modèle. Les réglages du harnais sont tracés dans [`docs/harness-sim.json`](harness-sim.json)
+  (`SelfImprovementMemory`).
+
 ## Vérification
 
 ```sh

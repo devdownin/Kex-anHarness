@@ -77,6 +77,20 @@ public final class SkillCurator {
     }
 
     /**
+     * Signale les compétences approuvées qui n'ont jamais été rejouées sur {@code currentModel}
+     * (arXiv:2611.18856v1 §4.3 : un réglage validé sur un modèle peut régresser sur un autre).
+     */
+    public List<SkillCuration.Digest> unverifiedForModel(String owner, String currentModel) {
+        if (currentModel == null || currentModel.isBlank()) return List.of();
+        String target = currentModel.trim();
+        return digests(skills.ranked(owner).stream()
+                .filter(entry -> entry.probes().stream()
+                        .noneMatch(probe -> probe.provenance() != null
+                                && target.equalsIgnoreCase(probe.provenance().model())))
+                .toList());
+    }
+
+    /**
      * Deux compétences au même titre normalisé se lisent comme une seule à l'écran, et pèsent deux
      * fois dans le prompt. La comparaison reste sur le titre : rapprocher deux procédures sur leur
      * contenu demanderait un jugement, donc un appel au modèle, donc un verdict non reproductible.

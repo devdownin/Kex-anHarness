@@ -13,7 +13,36 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /** Capacités optionnelles ; les droits restent définis par les politiques d'outils. */
 @ConfigurationProperties("kex.agent.harness")
 public record HarnessProperties(@DefaultValue Results results, @DefaultValue Compaction compaction,
-                                @DefaultValue Delegation delegation, @DefaultValue Discovery discovery) {
+                                @DefaultValue Delegation delegation, @DefaultValue Discovery discovery,
+                                @DefaultValue CompletionGateConfig completionGate,
+                                @DefaultValue BudgetReminderConfig budgetReminder) {
+
+    @org.springframework.boot.context.properties.bind.ConstructorBinding
+    public HarnessProperties {
+    }
+
+    public HarnessProperties(Results results, Compaction compaction, Delegation delegation, Discovery discovery) {
+        this(results, compaction, delegation, discovery,
+                new CompletionGateConfig(false, 1), new BudgetReminderConfig(false, 0.8));
+    }
+
+    public record CompletionGateConfig(@DefaultValue("false") boolean enabled,
+                                       @DefaultValue("1") int maxRejections) {
+        public CompletionGateConfig {
+            if (maxRejections < 1 || maxRejections > 3) {
+                throw new IllegalArgumentException("maxRejections doit être compris entre 1 et 3");
+            }
+        }
+    }
+
+    public record BudgetReminderConfig(@DefaultValue("false") boolean enabled,
+                                       @DefaultValue("0.8") double triggerFraction) {
+        public BudgetReminderConfig {
+            if (!(triggerFraction > 0.0 && triggerFraction < 1.0)) {
+                throw new IllegalArgumentException("triggerFraction doit être compris entre 0 et 1");
+            }
+        }
+    }
     public record Results(@DefaultValue("false") boolean enabled,
                           @DefaultValue("${user.home}/.kex-agent-ai/tool-results.json") String storePath,
                           @DefaultValue("1h") Duration retention,

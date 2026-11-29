@@ -44,21 +44,36 @@ public final class SkillProbeService {
     private final AgentService agent;
     private final MemoryProperties.Skills limits;
     private final Clock clock;
+    private final String provider;
+    private final String model;
     private final Set<String> running = ConcurrentHashMap.newKeySet();
 
     public SkillProbeService(SkillsService skills, AgentService agent, MemoryProperties.Skills limits, Clock clock) {
+        this(skills, agent, limits, clock, null, null);
+    }
+
+    public SkillProbeService(SkillsService skills, AgentService agent, MemoryProperties.Skills limits, Clock clock,
+                             String provider, String model) {
         this.skills = skills;
         this.agent = agent;
         this.limits = limits;
         this.clock = clock;
+        this.provider = provider;
+        this.model = model;
     }
 
     /** Plafonds par défaut : pour les appelants qui ne règlent que l'allowlist du rejeu. */
     public SkillProbeService(SkillsService skills, AgentService agent, MemoryProperties.Probe probe, Clock clock) {
-        this(skills, agent, new MemoryProperties.Skills(5, 3, 3000, java.time.Duration.ofDays(90), probe, 12000), clock);
+        this(skills, agent, new MemoryProperties.Skills(5, 3, 3000, java.time.Duration.ofDays(90), probe, 12000),
+                clock, null, null);
     }
 
     public LearningEntry probe(String id, String request, int repetitions, String actor) {
+        return probe(id, request, repetitions, actor, null, List.of());
+    }
+
+    public LearningEntry probe(String id, String request, int repetitions, String actor,
+                               String rootCause, List<String> predictedEffects) {
         String message = validated(request, repetitions, actor);
         Set<String> tools = tools();
         LearningEntry candidate = skills.pending(id);
@@ -70,13 +85,22 @@ public final class SkillProbeService {
                     () -> run(candidate.owner(), message, tools, null));
             List<CompletableFuture<SkillProbe.Run>> withSkill = launch(repetitions, executor,
                     () -> run(candidate.owner(), message, tools, candidate));
+            SkillProbe.Provenance provenance = buildProvenance(rootCause, predictedEffects);
             SkillProbe probe = SkillProbe.of(clock.instant(), actor, message, joined(references), joined(withSkill),
-                    candidate.id(), readRequired(candidate), setting(candidate, List.of(candidate), message));
+                    candidate.id(), readRequired(candidate), setting(candidate, List.of(candidate), message), provenance);
             return skills.attachProbe(id, probe);
         }
         finally {
             running.remove(id);
         }
+    }
+
+    private SkillProbe.Provenance buildProvenance(String rootCause, List<String> predictedEffects) {
+        boolean hasAny = (provider != null && !provider.isBlank())
+                || (model != null && !model.isBlank())
+                || (rootCause != null && !rootCause.isBlank())
+                || (predictedEffects != null && !predictedEffects.isEmpty());
+        return hasAny ? new SkillProbe.Provenance(provider, model, rootCause, predictedEffects) : null;
     }
 
     /**
