@@ -682,6 +682,15 @@ sous une pile qui pointe `OPENROUTER_BASE_URL` sur un serveur local, où il faut
 `SPRING_MVC_ASYNC_REQUESTTIMEOUT` ensemble. Ces réglages se posent à `spring.ai.openai.*` : la même
 clé sous `spring.ai.openai.chat.options.*` est lue sans erreur et ignorée.
 
+Sur un modèle local sur CPU (ex. `gemma-4-e4b-it` derrière `llama-server`), deux réglages réduisent
+fortement la latence :
+
+- côté Kex : activer `KEX_AGENT_TOOLS_SELECTION_ENABLED=true` (ex. `KEX_AGENT_TOOLS_MAX_SELECTED_TOOLS=8`)
+  pour éviter de pré-remplir les 21 schémas MCP (~8 000 jetons) à chaque appel (~2 800 jetons avec sélection) ;
+- côté `llama-server` : passer `--chat-template-kwargs {"enable_thinking":false}` plutôt que
+  `--reasoning-budget 0` seul, afin de désactiver la réflexion sans laisser fuiter de texte de
+  raisonnement dans `content`.
+
 ### Lire la configuration appliquée
 
 L'écran **Configuration** de la console affiche ce qui tourne réellement : fournisseur, modèle,
