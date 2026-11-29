@@ -164,3 +164,12 @@ corrections défensives de sa sortie font partie du résultat mesuré. La suite 
 la reprise après panne de base, la qualité de toutes les réponses conversationnelles, la justesse
 des prévisions TimesFM, ni l’efficacité d’actions réelles. Étendre le corpus avec les incidents
 observés, sans y placer des données de production sensibles.
+
+## Journal d'évolution du harnais (SIM)
+
+Chaque évolution significative du harnais (prompts, sélection d'outils, troncature, réglages de
+modèle local) peut être consignée dans [`docs/harness-sim.json`](harness-sim.json) selon le schéma
+`SelfImprovementMemory` (inspiré de `arXiv:2611.18856v1`, annexe D.3) : cause racine, modification,
+prédictions déclarées avant test, résultats observés (`fixed`/`missed`) et provenance `(domain, model)`.
+Contrairement à une boucle RSI autonome, ce journal est un artefact de gouvernance relu par les
+humains afin d'éviter de défaire involontairement une protection lors d'un changement de modèle.
