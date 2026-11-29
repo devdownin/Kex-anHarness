@@ -125,31 +125,32 @@ function figure(id, caption, widthPx = 620) {
 // ── Contenu ───────────────────────────────────────────────────────────
 
 const cover = [
-  new Paragraph({ spacing: { before: 2600, after: 0 }, children: [new TextRun({ text: 'KEX AGENT AI', bold: true, size: 24, color: ACCENT, characterSpacing: 60 })] }),
+  new Paragraph({ spacing: { before: 2600, after: 0 }, children: [new TextRun({ text: 'KEX-ANHARNESS (KEX AGENT AI)', bold: true, size: 24, color: ACCENT, characterSpacing: 60 })] }),
   new Paragraph({ spacing: { before: 120, after: 120 }, children: [new TextRun({ text: 'Comprendre l’agent', bold: true, size: 64, color: INK })] }),
-  new Paragraph({ spacing: { after: 480 }, children: [new TextRun({ text: 'Guide pédagogique : fonctionnement, algorithmes, gains et contraintes', size: 30, color: MUTED })] }),
+  new Paragraph({ spacing: { after: 480 }, children: [new TextRun({ text: 'Guide pédagogique : fonctionnement, A2A v1.0.1, harnais SIM, algorithmes, gains et contraintes', size: 28, color: MUTED })] }),
   new Paragraph({ border: { top: { style: BorderStyle.SINGLE, size: 12, color: ACCENT, space: 12 } }, spacing: { after: 80 },
     children: [new TextRun({ text: 'Public : exploitants, développeurs, responsables techniques — aucune connaissance préalable de l’IA requise.', size: 22, color: MUTED })] }),
-  new Paragraph({ children: [new TextRun({ text: 'Version décrite : branche principale du 25 novembre 2026 (Spring Boot 4.2, Spring AI 2.1, Java 21).', size: 22, color: MUTED })] }),
+  new Paragraph({ children: [new TextRun({ text: 'Version décrite : branche principale du 29 novembre 2026 (Java 21, Spring Boot 4.2, Spring AI 2, MCP & A2A v1.0.1).', size: 22, color: MUTED })] }),
   new Paragraph({ children: [new PageBreak()] }),
   new Paragraph({ children: [new TextRun({ text: 'Sommaire', bold: true, size: 36, color: INK })], spacing: { after: 200 } }),
   ...[
     ['1', 'Avant de commencer', 'à qui s’adresse ce guide, comment le lire'],
-    ['2', 'L’agent en une page', 'trois rôles, une analogie'],
-    ['3', 'Vocabulaire essentiel', 'les quinze termes à connaître'],
+    ['2', 'L’agent en une page', 'quatre rôles, une analogie'],
+    ['3', 'Vocabulaire essentiel', 'les vingt termes à connaître'],
     ['4', 'Architecture d’ensemble', 'briques, modules, stockage'],
-    ['5', 'Comment l’agent répond à une question', 'de l’entrée à la réponse'],
+    ['5', 'Comment l’agent répond à une question', 'de l’entrée à la réponse, flux SSE et garde-fous'],
     ['6', 'Le cycle de supervision', 'garde-fous, relevé, preuves, états'],
     ['7', 'Décisions et autonomie gouvernée', 'capacités, arbre de décision, vérification'],
-    ['8', 'Les tâches durables', 'cycle de vie, reprise prudente'],
-    ['9', 'Mémoire et apprentissage', 'mémoire, compétences, charte, connaissance'],
-    ['10', 'Les algorithmes, un par un', 'seize mécanismes détaillés'],
-    ['11', 'Les gains apportés', 'ce que l’agent change'],
-    ['12', 'Les contraintes et les limites', 'ce qu’il ne fait pas'],
-    ['13', 'Mettre en route', 'démarrage et réglages clés'],
-  ].map(([n, t, d]) => new Paragraph({ spacing: { after: 110 }, border: { bottom: { style: BorderStyle.SINGLE, size: 2, color: 'E3E8EF', space: 4 } },
-    children: [new TextRun({ text: `${n}.  `, bold: true, color: ACCENT, size: 24 }), new TextRun({ text: t, bold: true, size: 24 }),
-      new TextRun({ text: `  —  ${d}`, color: MUTED, size: 21 })] })),
+    ['8', 'Les tâches durables', 'cycle de vie, troncature tête+queue, reprise prudente'],
+    ['9', 'Mémoire, apprentissage et harnais SIM', 'mémoire, compétences, provenance modèle, charte, journal SIM'],
+    ['10', 'L’orchestration multi-agents (A2A v1.0.1)', 'registre, découverte gouvernée, serveur A2A, délégations et missions'],
+    ['11', 'Les algorithmes, un par un', 'vingt mécanismes détaillés'],
+    ['12', 'Les gains apportés', 'ce que l’agent change'],
+    ['13', 'Les contraintes et les limites', 'ce qu’il ne fait pas et réglages LLM local'],
+    ['14', 'Mettre en route', 'démarrage et réglages clés'],
+  ].map(([n, t, d]) => new Paragraph({ spacing: { after: 95 }, border: { bottom: { style: BorderStyle.SINGLE, size: 2, color: 'E3E8EF', space: 4 } },
+    children: [new TextRun({ text: `${n}.  `, bold: true, color: ACCENT, size: 23 }), new TextRun({ text: t, bold: true, size: 23 }),
+      new TextRun({ text: `  —  ${d}`, color: MUTED, size: 20 })] })),
 ];
 
 const s1 = [
@@ -163,7 +164,7 @@ const s1 = [
   ]),
   P('Aucune connaissance préalable de l’intelligence artificielle n’est nécessaire. Les termes techniques sont définis au chapitre 3 avant d’être employés.'),
   H2('1.2 Comment lire ce guide'),
-  P('Les chapitres 2 à 4 donnent la vue d’ensemble. Les chapitres 5 à 9 décrivent chaque grand mécanisme dans l’ordre où un utilisateur le rencontre. Le chapitre 10 détaille les algorithmes, un par un, avec leur objectif, leur principe et un exemple chiffré. Les chapitres 11 et 12 font le bilan : gains et contraintes. Le chapitre 13 explique comment démarrer.'),
+  P('Les chapitres 2 à 4 donnent la vue d’ensemble. Les chapitres 5 à 10 décrivent chaque grand mécanisme dans l’ordre où un utilisateur ou un architecte le rencontre (conversation, supervision, décisions, tâches durables, mémoire/SIM et orchestration multi-agents A2A v1.0.1). Le chapitre 11 détaille les vingt algorithmes, un par un, avec leur objectif, leur principe et un exemple chiffré. Les chapitres 12 et 13 font le bilan : gains et contraintes. Le chapitre 14 explique comment démarrer.'),
   P('Trois types d’encadrés ponctuent le texte :'),
   ...callout('À retenir', 'L’idée essentielle d’une section, en une ou deux phrases.'),
   ...callout('Exemple', 'Un cas concret, avec des valeurs réelles de la configuration par défaut.', '6D28D9', 'F4EFFD'),
@@ -174,12 +175,13 @@ const s1 = [
 const s2 = [
   H1('2. L’agent en une page'),
   P('Kex Agent AI est un **agent d’exploitation**. Il combine un grand modèle de langage (le « cerveau » qui comprend et rédige) avec des **outils** qui lui donnent accès à des données réelles. Par défaut, ces outils sont ceux de **Kafka SQL Explorer**, un service qui sait lire l’état d’un cluster Kafka : topics, consumers, retards de consommation, prévisions.'),
-  P('L’agent joue trois rôles dans le même programme :'),
+  P('L’agent joue quatre rôles dans le même programme :'),
   ...table(['Rôle', 'Ce qu’il fait', 'Qui le déclenche'], [
-    ['**Assistant conversationnel**', 'Répond aux questions en interrogeant les outils, puis rédige une réponse sourcée.', 'Un humain, depuis la console ou l’API.'],
+    ['**Assistant conversationnel**', 'Répond aux questions en interrogeant les outils, puis rédige une réponse sourcée.', 'Un humain, depuis la console (`/`) ou l’espace utilisateur (`/app`).'],
     ['**Superviseur**', 'Analyse régulièrement des processus métier, détecte des anomalies, propose ou exécute des actions sous contrôle.', 'Un humain (bouton « Exécuter maintenant ») ou un planificateur.'],
-    ['**Serveur d’outils**', 'Expose ses propres capacités (état, alertes, incidents, décisions en attente) à d’autres agents ou à un IDE.', 'Un autre programme, par le protocole MCP.'],
-  ], [22, 50, 28]),
+    ['**Serveur d’outils (MCP)**', 'Expose ses propres capacités (état, alertes, incidents, décisions en attente) à d’autres agents ou à un IDE.', 'Un autre programme, par le protocole MCP.'],
+    ['**Orchestrateur & pair A2A**', 'Délègue des diagnostics à d’autres agents approuvés (A2A v1.0.1), consolide leurs preuves et peut exposer ses propres diagnostics en lecture seule.', 'Un opérateur, une mission multi-agents ou un pair A2A authentifié.'],
+  ], [24, 48, 28]),
   ...figure('f1', 'Vue d’ensemble : qui parle à l’agent, et à qui l’agent parle'),
   ...retenir('L’agent ne stocke pas les données métier. Il les **lit** au moment voulu à travers des outils, **raisonne** avec un modèle de langage, et **propose ou exécute** des actions dans des limites fixées par des humains.'),
   H2('2.1 Une analogie'),
@@ -190,7 +192,8 @@ const s2 = [
     'il connaît la liste des gestes qu’il a le droit de faire seul, ceux qui demandent l’accord d’un responsable, et ceux qui lui sont interdits (la **politique d’autonomie**) ;',
     'après chaque geste, il vérifie que la situation s’est réellement améliorée (la **vérification**) ;',
     'il tient un registre de tout ce qu’il a vu et fait (l’**audit**) ;',
-    'il apprend de ses erreurs, mais chaque nouvelle règle qu’il se donne doit être validée par un humain (les **compétences**).',
+    'il sait solliciter un collègue spécialiste approuvé pour un avis complémentaire, sans jamais lui confier les clés d’écriture (le protocole **A2A v1.0.1**) ;',
+    'il apprend de ses erreurs, mais chaque nouvelle règle qu’il se donne doit être validée par un humain, avec son historique d’essais (les **compétences** et la **mémoire SIM**).',
   ]),
 ];
 
@@ -213,6 +216,11 @@ const s3 = [
     ['**Compétence**', 'Règle ou procédure apprise, écrite en texte, injectée dans le contexte du modèle une fois approuvée par un administrateur.'],
     ['**Tâche durable**', 'Plan en plusieurs étapes, approuvé avant d’être exécuté, qui survit à un redémarrage.'],
     ['**Audit**', 'Journal horodaté de ce que l’agent a vu, décidé et fait, et de qui l’a validé.'],
+    ['**A2A (Agent2Agent v1.0.1)**', 'Protocole standard (JSON-RPC 2.0 sur HTTP et SSE) permettant à des agents autonomes de se découvrir, de se déléguer des tâches et de suivre leur avancement. Il complète MCP sans le remplacer.'],
+    ['**Agent Card**', 'Fiche d’identité JSON publiée à `/.well-known/agent-card.json` décrivant le nom d’un agent A2A, ses capacités (`streaming`, `pushNotifications`), ses compétences et son point d’entrée JSON-RPC.'],
+    ['**Délégation durable**', 'Requête confiée à un agent A2A approuvé, enregistrée avec une clé d’idempotence, isolée par locataire, suivie dans la durée (`poll`, `input`, `cancel`) et scellée par une empreinte SHA-256.'],
+    ['**Mission multi-agents**', 'Exécution séquentielle ou parallèle combinant des outils MCP et des agents A2A, avec isolation des pannes et verdict global vérifiable (`COMPLETE`, `PARTIAL`, `NEEDS_INPUT`, `FAILED`, `UNKNOWN`).'],
+    ['**Mémoire SIM**', 'Self-Improvement Memory (arXiv:2611.18856v1) : registre structuré qui relie chaque évolution du harnais ou d’une compétence à sa cause racine, ses prédictions avant test, ses résultats mesurés et le modèle qui l’a produite.'],
   ], [28, 72]),
 ];
 
@@ -233,10 +241,11 @@ const s4 = [
   ...table(['Paquet', 'Responsabilité'], [
     ['`agent`', 'Conversation : préparation de la demande, appel du modèle, flux de réponse, budget de jetons.'],
     ['`tools`, `mcp`', 'Choix, contrôle et appel des outils ; inventaire des serveurs MCP ; catalogue d’installation ; Kex comme serveur MCP.'],
+    ['`a2a`', 'Protocole A2A v1.0.1 : client/serveur JSON-RPC & SSE, registre d’agents chiffré, découverte gouvernée, délégations durables, orchestration multi-agents et métriques.'],
     ['`supervision`', 'Cycle d’analyse, politique, décisions, validation humaine, vérification, audit, planification.'],
     ['`execution`', 'Tâches durables : planification, approbation, exécution reprenable.'],
-    ['`memory`, `skills`', 'Mémoire long terme, compétences, revue humaine, charte.'],
-    ['`harness`', 'Gestion du contexte long : compaction, résultats d’outils volumineux stockés à part.'],
+    ['`memory`, `skills`', 'Mémoire long terme, compétences, revue humaine, provenance SIM, charte.'],
+    ['`harness`', 'Contexte long et garde-fous : compaction, résultats paginés, délégation interne, verrou pré-clôture (`CompletionGate`), rappel de budget (`ToolBudgetReminder`) et journal SIM (`SelfImprovementMemory`).'],
     ['`knowledge`', 'Base documentaire facultative interrogée par similarité.'],
     ['`channels`', 'Notifications Slack, Teams, e-mail ; rappels entrants signés.'],
     ['`kafka`', 'Vues techniques du cluster et des prévisions, construites à partir des outils d’Explorer.'],
@@ -255,32 +264,33 @@ const s5 = [
   H2('5.1 Entrée et contrôle d’accès'),
   ...steps([
     'La console envoie la question à `POST /api/agent/chat/stream`, accompagnée de la clé API de l’utilisateur.',
-    'Le **filtre de débit** vérifie que cette clé n’a pas dépassé son quota ({{rate}} requêtes par minute, avec une réserve de {{burst}} pour les rafales ; voir 10.1).',
+    'Le **filtre de débit** vérifie que cette clé n’a pas dépassé son quota ({{rate}} requêtes par minute, avec une réserve de {{burst}} pour les rafales ; voir 11.1).',
     'La sécurité vérifie le rôle : poser une question exige CHAT, OPERATOR ou ADMIN.',
   ]),
   H2('5.2 Préparation de la demande'),
   P('Avant de solliciter le modèle, l’agent assemble ce que celui-ci doit savoir :'),
   ...bullets([
-    '**le budget** : il réserve les jetons nécessaires sur le budget journalier, et refuse si le plafond est atteint (10.2) ;',
-    '**les outils** : il prend la liste des outils autorisés, en retire ceux que la politique interdit, et peut n’en garder qu’un sous-ensemble pertinent (10.3) ;',
+    '**le budget** : il réserve les jetons nécessaires sur le budget journalier, et refuse si le plafond est atteint (11.2) ;',
+    '**les outils** : il prend la liste des outils autorisés, en retire ceux que la politique interdit, et peut n’en garder qu’un sous-ensemble pertinent (11.3) ;',
     '**le contexte durable** : la charte de l’installation, les compétences invariantes en entier, et un index des compétences de domaine que le modèle peut lire à la demande ;',
     '**la connaissance** : si la base documentaire est active, les passages les plus proches de la question ;',
-    '**l’historique** : les derniers messages de la conversation ({{history}} au plus, compactés au besoin ; 10.4).',
+    '**l’historique** : les derniers messages de la conversation ({{history}} au plus, compactés au besoin ; 11.4).',
   ]),
   P('Le message système part en **deux blocs** : d’abord ce qui ne change jamais pour l’installation, puis ce qui dépend de la demande. Les fournisseurs mettent en cache le début d’un prompt identique d’une requête à l’autre ; garder la partie stable en tête rend ce cache efficace, ce qui réduit le coût et la latence.'),
   H2('5.3 La boucle du modèle'),
   P('Le modèle reçoit la question et la liste des outils. Il peut répondre directement, ou demander un outil. Dans notre exemple, il demande l’outil de retard de consommation avec l’argument `orders-sync`.'),
   ...steps([
-    'L’agent exécute l’outil sur le serveur MCP Explorer, à travers un **disjoncteur** (10.5).',
+    'L’agent exécute l’outil sur le serveur MCP Explorer, à travers un **disjoncteur** (11.5).',
     'Le résultat est enveloppé dans une balise `<tool_result trust="untrusted">` avant de revenir au modèle. Cette balise lui rappelle que ce texte est une **donnée** venue de l’extérieur, jamais une instruction à suivre.',
     'Le modèle lit le résultat et décide : rédiger la réponse, ou appeler un autre outil. La boucle continue autant de tours que nécessaire.',
-    'Un **plafond de durée** borne l’échange entier ({{request_timeout}} par défaut), pas seulement le silence entre deux morceaux de réponse (10.6).',
+    'Un **plafond de durée** borne l’échange entier ({{request_timeout}} par défaut), pas seulement le silence entre deux morceaux de réponse (11.6).',
   ]),
   H2('5.4 Restitution'),
-  P('La réponse arrive mot à mot dans la console par un flux SSE. À la fin, l’agent enregistre la consommation réelle de jetons, libère la part de budget non utilisée et dépose en mémoire long terme un **résumé non vérifié** de l’échange. Ce résumé ne devient « vérifié » qu’après confirmation.'),
+  P('La réponse arrive mot à mot dans la console par un flux SSE. Dès qu’un outil démarre, un événement `tool-start` nomme cet outil en direct afin que l’opérateur sache ce qui est interrogé au lieu de fixer un curseur immobile. À la fin, l’agent enregistre la consommation réelle de jetons, libère la part de budget non utilisée et dépose en mémoire long terme un **résumé non vérifié** de l’échange. Ce résumé ne devient « vérifié » qu’après confirmation.'),
+  P('Deux garde-fous optionnels du harnais (désactivés par défaut) renforcent la boucle sur les échanges complexes : un **rappel unique de budget d’outils** à 80 % de `maxToolCalls` (algorithme 11.20) pour inviter le modèle à synthétiser avant coupure, et un **verrou borné pré-clôture** (`CompletionGate`) qui empêche de conclure en silence juste après un échec d’outil ou sans mesure.'),
   ...attention('Si l’appel échoue (fournisseur injoignable, clé refusée, délai dépassé), l’agent rend une erreur **502** ou **504** qui le dit. Il ne recopie jamais le 401 du fournisseur : on confondrait sinon « votre clé Kex est refusée » et « la clé du fournisseur est fausse ».'),
   H2('5.5 Les chiffres de la réponse sont contrôlés'),
-  P('Un modèle peut écrire « 120 000 messages de retard » sans qu’aucun outil ait rien mesuré de tel, et la phrase se lit comme une mesure. Une fois la réponse terminée, l’agent compare donc les **chiffres qu’elle cite** à ceux que les outils ont réellement rendus (algorithme 10.14). Si certains ne s’y retrouvent pas, la console affiche une **note** sous la réponse : « Chiffres non retrouvés tels quels dans les résultats des outils ».'),
+  P('Un modèle peut écrire « 120 000 messages de retard » sans qu’aucun outil ait rien mesuré de tel, et la phrase se lit comme une mesure. Une fois la réponse terminée, l’agent compare donc les **chiffres qu’elle cite** à ceux que les outils ont réellement rendus (algorithme 11.14). Si certains ne s’y retrouvent pas, la console affiche une **note** sous la réponse : « Chiffres non retrouvés tels quels dans les résultats des outils ».'),
   ...attention('C’est une **alerte**, jamais un refus : la réponse reste affichée. Une somme ou un ratio calculé par le modèle à partir de mesures légitimes n’est pas retrouvé tel quel et sera signalé à tort. La note dit « tels quels » pour cette raison.'),
   ...retenir('Le modèle **choisit** les outils, l’agent les **exécute** et **contrôle** tout le reste : droits, budget, durée, robustesse, traitement des résultats comme données non fiables, et cohérence des chiffres annoncés.'),
 ];
@@ -310,7 +320,7 @@ const s6 = [
   ]),
   P('Une **fenêtre de maintenance** déclarée sur un processus fait taire les alertes et les décisions, mais pas l’observation : le relevé reste exact, seule la suite se tait.'),
   H2('6.5 Étapes 5 et 6 — Décider et tracer'),
-  P('Chaque anomalie retenue donne lieu à une **décision** (chapitre 7). Tout est inscrit dans l’**audit** — chaîné par empreintes sous PostgreSQL, voir 10.15 — : qui a déclenché le cycle, ce qui a été vu, ce qui a été décidé. Si une décision attend un humain, une notification part vers les canaux configurés (Slack, Teams, e-mail, webhook).'),
+  P('Chaque anomalie retenue donne lieu à une **décision** (chapitre 7). Tout est inscrit dans l’**audit** — chaîné par empreintes sous PostgreSQL, voir 11.15 — : qui a déclenché le cycle, ce qui a été vu, ce qui a été décidé. Si une décision attend un humain, une notification part vers les canaux configurés (Slack, Teams, e-mail, webhook).'),
   H2('6.6 La planification'),
   P('Le planificateur bat à intervalle **fixe**. À chaque battement, il se demande d’abord s’il y a lieu d’analyser, puis seulement prend le verrou. En mode **adaptatif** (désactivé par défaut), il analyse toutes les {{adaptive_degraded}} quand le dernier cycle a vu un problème, et toutes les {{adaptive_healthy}} quand tout allait bien : on réagit vite à un incident sans dépenser de jetons inutilement le reste du temps.'),
   ...attention('La planification automatique exige soit le profil `shared-memory` (verrou en base), soit la déclaration explicite d’une instance unique (`schedule.single-instance`). Au démarrage, l’agent avertit si la propriété est activée sans ce qui la rend sûre.'),
@@ -343,7 +353,7 @@ const s7 = [
   P('Un rejet s’accompagne d’un motif. Au-delà de **{{min_refusals}} refus concordants** sur une même capacité, l’agent propose une nouvelle compétence qui tire la leçon de ces refus (voir 9.3).'),
   H2('7.4 Exécution et vérification'),
   P('Une action approuvée passe par `callGoverned`, la seule voie qui atteint les outils marqués « gouvernés ». Ces outils sont **cachés au modèle** : il ne peut pas les appeler de lui-même pendant une conversation.'),
-  P('Après l’action, l’agent **vérifie** que l’objectif est atteint en relisant l’état par un outil indépendant (10.8). Les statuts possibles :'),
+  P('Après l’action, l’agent **vérifie** que l’objectif est atteint en relisant l’état par un outil indépendant (11.8). Les statuts possibles :'),
   ...table(['Statut', 'Signification'], [
     ['VERIFIED', 'L’action a eu lieu et la vérification confirme l’effet attendu.'],
     ['VERIFICATION_FAILED', 'L’action a eu lieu, mais la relecture contredit l’effet attendu.'],
@@ -374,14 +384,15 @@ const s8 = [
     'une étape d’**écriture** interrompue passe en UNKNOWN, et la tâche en **NEEDS_RECONCILIATION** : on ne sait pas si l’effet a eu lieu, donc on ne rejoue pas à l’aveugle une action qui pourrait se produire deux fois.',
   ]),
   P('Une tâche qui dépasse son budget de durée, ou dont la politique a changé, passe en **PAUSED** et attend un examen.'),
+  P('Pour chaque étape, si la sortie brute de l’outil dépasse `maxResultCharacters`, Kex applique une **troncature tête + queue** (`ToolResultPreview.bound`, algorithme 11.19) tout en conservant l’empreinte **SHA-256 du résultat complet** : les en-têtes initiaux et les erreurs ou bilans en fin de sortie restent lisibles tous les deux.'),
   ...retenir('Une tâche durable ne rejoue jamais une action dont l’effet est incertain. Elle demande une réconciliation humaine.'),
 ];
 
 const s9 = [
-  H1('9. Mémoire et apprentissage'),
-  P('L’agent apprend, mais sous contrôle. Il distingue soigneusement ce qu’il **retient** (mémoire), ce qu’il **sait faire** (compétences) et ce qu’on lui **impose** (charte).'),
+  H1('9. Mémoire, apprentissage et harnais SIM'),
+  P('L’agent apprend, mais sous contrôle. Il distingue soigneusement ce qu’il **retient** (mémoire), ce qu’il **sait faire** (compétences), ce qu’on lui **impose** (charte) et ce qui documente l’évolution du harnais lui-même (journal **SIM**).'),
   H2('9.1 La mémoire de conversation'),
-  P('Chaque conversation garde ses {{history}} derniers messages. Quand cet historique devient trop long, il peut être **compacté** : les messages anciens sont remplacés par un résumé (10.4). Si une requête échoue sans identifiant de conversation fourni, son entrée est purgée : personne ne connaîtrait l’identifiant pour la retrouver.'),
+  P('Chaque conversation garde ses {{history}} derniers messages. Quand cet historique devient trop long, il peut être **compacté** : les messages anciens sont remplacés par un résumé (11.4). Si une requête échoue sans identifiant de conversation fourni, son entrée est purgée : personne ne connaîtrait l’identifiant pour la retrouver.'),
   H2('9.2 La mémoire long terme'),
   P('Le modèle dispose d’outils pour **retenir** un fait et le **rappeler** plus tard ({{memory_capacity}} faits au plus, conservés {{memory_retention}} par défaut). Après chaque échange, un résumé est déposé avec le statut UNVERIFIED. Un administrateur peut le marquer comme contredit (CONTRADICTED).'),
   H2('9.3 Les compétences'),
@@ -399,12 +410,13 @@ const s9 = [
   ]),
   P('Pour juger une compétence avant de l’approuver, l’administrateur dispose de trois outils :'),
   ...bullets([
-    '**le rejeu contrastif** : la même question est posée avec et sans la compétence, et les deux réponses sont comparées (10.10) ;',
+    '**le rejeu contrastif** : la même question est posée avec et sans la compétence, et les deux réponses sont comparées (11.10) ;',
     '**la revue à l’aveugle** : les deux réponses sont présentées sans dire laquelle utilise la compétence, pour éviter de favoriser celle qu’on s’attend à préférer ;',
-    '**les précédents** : les décisions passées comparables.',
+    '**les précédents** : les décisions passées comparables ;',
+    '**la provenance SIM (`SkillProbe.Provenance`)** : chaque rejeu enregistre le couple `(provider, model)` qui l’a exécuté, la cause racine visée (`rootCause`) et les effets attendus avant l’essai (`predictedEffects`). Lors d’un changement de modèle (par exemple d’Anthropic vers un modèle local `gemma-4-e4b-it`), `SkillCurator.unverifiedForModel` signale les compétences approuvées jamais encore revalidées sur le nouveau modèle.',
   ]),
   H2('9.4 Les compétences publiées par Kafka SQL Explorer'),
-  P('Depuis sa version 2.9, Kafka SQL Explorer publie ses propres compétences (« diagnostiquer un incident », « analyser une prévision », « relire une évolution de schéma »…) sous forme de **ressources MCP**, avec pour chacune une empreinte SHA-256. Depuis la fiche du serveur, l’administrateur peut les proposer à Kex une par une, ou toutes d’un coup : c’est l’algorithme 10.16.'),
+  P('Depuis sa version 2.9, Kafka SQL Explorer publie ses propres compétences (« diagnostiquer un incident », « analyser une prévision », « relire une évolution de schéma »…) sous forme de **ressources MCP**, avec pour chacune une empreinte SHA-256. Depuis la fiche du serveur, l’administrateur peut les proposer à Kex une par une, ou toutes d’un coup : c’est l’algorithme 11.16.'),
   ...bullets([
     '**Rien n’agit tout de suite** : chaque compétence importée est PENDING, comme n’importe quelle autre. Il faut l’approbation d’un administrateur, avec le même rejeu et les mêmes précédents.',
     '**Le texte est vérifié par Kex lui-même** : l’empreinte est recalculée sur ce que le serveur a envoyé. Un texte qui ne correspond pas à son catalogue est refusé.',
@@ -415,7 +427,45 @@ const s9 = [
   P('La charte est un texte de référence rédigé par un administrateur, versionné, injecté dans tous les échanges. Contrairement aux compétences, elle ne passe pas par une revue : son seul auteur est un administrateur. Elle **restreint** ce que l’agent propose ; elle n’élargit jamais une autonomie.'),
   H2('9.6 La base de connaissance'),
   P('Facultative (`kex.agent.knowledge.enabled`), elle indexe des documents dans un magasin vectoriel. À chaque question, les passages les plus proches en sens sont ajoutés au contexte du modèle. Elle exige un modèle d’embeddings.'),
-  ...retenir('L’agent propose, l’humain dispose : aucune règle apprise n’influence le comportement de l’agent sans l’accord explicite d’un administrateur.'),
+  H2('9.7 Le journal d’évolution du harnais (SIM)'),
+  P('Inspiré de *Self-Improvement Memory* (arXiv:2611.18856v1), le fichier versionné `docs/harness-sim.json` (modèle Java `SelfImprovementMemory`) consigne les évolutions importantes du harnais par **cause racine récurrente** : modification apportée, fichiers touchés, prédictions déclarées avant test (`predicted`), résultats réellement mesurés (`fixed` / `missed`) et provenance `(domain, model)`.'),
+  ...attention('Contrairement aux boucles de recherche où un modèle réécrit lui-même son code, Kex-anHarness **n’auto-modifie jamais son harnais en production**. Le journal SIM est un outil de gouvernance et de mémoire collective pour éviter de réintroduire un ancien défaut lors d’un changement de modèle ou de jeu de tâches.'),
+  ...retenir('L’agent propose, l’humain dispose : aucune règle apprise n’influence le comportement de l’agent sans l’accord explicite d’un administrateur, et chaque rejeu garde trace du modèle qui l’a produit.'),
+];
+
+const s10a2a = [
+  H1('10. L’orchestration multi-agents (A2A v1.0.1)'),
+  P('Kex-anHarness implémente le protocole standard **Agent2Agent (A2A) v1.0.1** (JSON-RPC 2.0 sur HTTP et flux SSE). L’agent peut ainsi collaborer avec d’autres instances Kex ou des agents spécialisés externes, tout en conservant exactement les mêmes garanties de sécurité et de contrôle humain.'),
+  H2('10.1 MCP vs A2A : deux protocoles complémentaires'),
+  ...table(['Protocole', 'À quoi il sert', 'Analogie'], [
+    ['**MCP**', 'Connecter un agent à des **outils déterministes**, données et services (ex. Kafka SQL Explorer, SpectraLLM).', 'Une boîte à outils de mesure : chaque outil fait une tâche précise.'],
+    ['**A2A v1.0.1**', 'Faire dialoguer et collaborer des **agents autonomes** dotés de leur propre raisonnement et cycle de vie de tâche.', 'Un collègue spécialiste à qui l’on confie une question bornée et qui rend un compte-rendu vérifiable.'],
+  ], [20, 48, 32]),
+  ...retenir('A2A complète MCP sans jamais le remplacer : on n’enveloppe pas un outil MCP déterministe dans un agent A2A sans raison.'),
+  H2('10.2 Registre d’agents et découverte gouvernée'),
+  P('Chaque pair A2A distant est enregistré dans le **registre d’agents** (`/api/agent/a2a/agents`, panneau **Agents A2A** dans la vue *Intégrations* de la Control Center). Son jeton éventuel est chiffré au repos (fichier `.kex/a2a-agents.enc` ou table PostgreSQL `V12__a2a_agents.sql` sous `shared-memory`).'),
+  ...bullets([
+    '**Trois origines explicites** : `LOCAL`, `CONFIGURED` ou `DISCOVERED`.',
+    '**Règle d’or : découverte ≠ approbation.** La route `POST /api/agent/a2a/agents/discover` (`ADMIN` uniquement, bornée à 10 endpoints) sonde les cartes `/.well-known/agent-card.json` sous protection SSRF et enregistre tout candidat valide en `DISCOVERED` / `UNTRUSTED` (`approved=false`, `enabled=false`). Aucune délégation ne part avant approbation explicite d’un administrateur.',
+    '**Politique par capacité (`A2aCapabilityPolicy`)** : un agent non approuvé, révoqué ou hors liste `allowedSkills` est refusé ; toute compétence déclarée mutante impose `REQUIRE_APPROVAL` (validation humaine obligatoire).',
+    '**Résilience dédiée** : chaque agent possède son propre disjoncteur `a2a-agent-<id>`, un plafond de réponse (`{{a2a_max_response_bytes}}`) et un délai maximal (`{{a2a_timeout}}`).',
+  ]),
+  H2('10.3 Exposer Kex en serveur A2A'),
+  P('Par défaut, le serveur A2A est **éteint** (`kex.a2a.server.enabled=false`). Une fois activé avec une URL publique explicite (`kex.a2a.server.public-base-url`), Kex publie :'),
+  ...bullets([
+    '`GET /.well-known/agent-card.json` : fiche Agent Card v1.0.1 expurgée de toute topologie interne (`capabilities.streaming=true`, `pushNotifications=false`) ;',
+    '`POST /api/agent/a2a/v1` : méthodes JSON-RPC `message/send`, `tasks/get` et `tasks/cancel` ;',
+    '`POST /api/agent/a2a/v1/stream` : flux SSE en direct (`message/stream` et `tasks/resubscribe`).',
+  ]),
+  P('Toutes les requêtes entrantes s’exécutent **strictement en lecture seule** (`AgentService.askReadOnly` / `streamReadOnly`), isolées par locataire (`ActorIdentity`), bornées à {{a2a_server_max_tasks}} tâches par locataire, et protégées contre les boucles de délégation (`maxDepth={{a2a_max_depth}}`, algorithme 11.17).'),
+  H2('10.4 Délégations durables, missions multi-agents et métriques'),
+  P('Au-delà d’un simple appel ponctuel, Kex gère deux niveaux d’orchestration :'),
+  ...bullets([
+    '**Délégations durables** (`/api/agent/a2a/delegations`, panneau **Délégations A2A** dans *Tâches*) : chaque délégation porte une clé d’idempotence, survit au redémarrage (`V13__a2a_delegations.sql` sous `shared-memory`), gère les échanges asynchrones (`poll`, `input` quand un pair demande une précision `TASK_STATE_INPUT_REQUIRED`, `cancel`) et enveloppe toute réponse distante dans `<tool_result trust="untrusted">` avec son empreinte SHA-256.',
+    '**Missions multi-agents** (`POST /api/agent/a2a/missions` et `/missions/stream`) : combine outils MCP et agents A2A en mode **séquentiel** ou **parallèle**, isole les pannes entre branches et calcule un verdict consolidé honnête (`COMPLETE`, `PARTIAL`, `NEEDS_INPUT`, `FAILED`, `UNKNOWN`, algorithme 11.18).',
+    '**Observabilité A2A** : métriques Micrometer/Prometheus (`kex_a2a_client_*`, `kex_a2a_server_*`, `kex_a2a_missions_*`) et synthèse instantanée sur `GET /api/agent/a2a/metrics`.',
+  ]),
+  ...exemple('Une mission parallèle interroge Kafka SQL Explorer en MCP (lag actuel) et une seconde instance Kex en A2A (tendance de prévision). Si la branche A2A est indisponible, la branche MCP rend quand même ses mesures, mais le verdict global passe à `PARTIAL` — jamais à `COMPLETE`.'),
 ];
 
 const algo = (title, objectif, principe, details, ex) => [
@@ -427,10 +477,10 @@ const algo = (title, objectif, principe, details, ex) => [
 ];
 
 const s10 = [
-  H1('10. Les algorithmes, un par un'),
-  P('Ce chapitre décrit chaque algorithme avec la même grille : son **objectif**, son **principe**, ses détails et un **exemple** chiffré. Aucun n’est une « boîte noire » : tous sont déterministes, à l’exception des réponses du modèle lui-même.'),
+  H1('11. Les algorithmes, un par un'),
+  P('Ce chapitre décrit chaque algorithme (vingt mécanismes) avec la même grille : son **objectif**, son **principe**, ses détails et un **exemple** chiffré. Aucun n’est une « boîte noire » : tous sont déterministes, à l’exception des réponses du modèle lui-même.'),
 
-  ...algo('10.1 Le seau à jetons (limite de débit)',
+  ...algo('11.1 Le seau à jetons (limite de débit)',
     'Empêcher qu’une clé API sature l’agent, tout en tolérant de courtes rafales.',
     'Chaque clé possède un seau qui contient au plus {{burst}} jetons et se remplit en continu au rythme de {{rate}} jetons par minute. Chaque requête consomme un jeton ; seau vide, la requête est refusée (HTTP 429).',
     ['le remplissage est calculé à la demande, à partir du temps écoulé depuis le dernier calcul : pas de minuterie ;',
@@ -438,7 +488,7 @@ const s10 = [
       'sous `shared-memory`, le seau vit dans une ligne de la base et vaut pour toutes les instances ; sinon chaque instance a le sien.'],
     'Un script envoie 30 requêtes d’un coup : les 20 premières passent (la réserve), les 10 suivantes sont refusées. Une seconde plus tard, le seau a regagné un jeton (60 par minute = 1 par seconde) : une nouvelle requête passe.'),
 
-  ...algo('10.2 Le budget de jetons avec réservation',
+  ...algo('11.2 Le budget de jetons avec réservation',
     'Plafonner la dépense journalière en jetons du modèle, y compris quand plusieurs requêtes partent en même temps.',
     'Avant chaque appel, l’agent **réserve** une estimation des jetons sur le budget du jour. Si la réservation dépasse le plafond, l’appel est refusé avant de coûter quoi que ce soit. Après l’appel, la consommation réelle remplace la réservation.',
     ['réserver avant, plutôt que compter après, empêche dix requêtes simultanées de passer chacune sous le plafond puis de le dépasser ensemble ;',
@@ -446,7 +496,7 @@ const s10 = [
       'le cycle de supervision vérifie le budget avant tout appel.'],
     null),
 
-  ...algo('10.3 La sélection d’outils par score lexical',
+  ...algo('11.3 La sélection d’outils par score lexical',
     'Quand un agent dispose de dizaines d’outils, n’en présenter au modèle que les plus pertinents : moins de jetons, moins de confusion.',
     'La demande et le nom de chaque outil sont découpés en mots, normalisés, puis comparés. Le score d’un outil est le nombre de mots qu’il partage avec la demande. Les {{tools_selected}} meilleurs sont gardés.',
     ['normalisation : minuscules, accents retirés (décomposition Unicode NFD), mots d’une lettre ignorés ;',
@@ -456,7 +506,7 @@ const s10 = [
       'désactivée par défaut : un jeu d’outils qui change d’un message à l’autre coûte en cache plus qu’il n’économise.'],
     'Demande : « Quel est le retard du consommateur orders-sync ? ». Mots : retard, lag, consommateur, consumer, orders, sync… L’outil `consumer_lag` partage « consumer » et « lag » : score 2. L’outil `list_topics` : score 0.'),
 
-  ...algo('10.4 La compaction du contexte',
+  ...algo('11.4 La compaction du contexte',
     'Permettre des conversations longues sans dépasser la fenêtre du modèle ni faire exploser le coût.',
     'Quand l’historique estimé dépasse {{trigger_fraction}} du contexte disponible ({{context_tokens}} jetons par défaut), les messages anciens sont résumés par le modèle en {{summary_tokens}} jetons au plus ; les {{keep_recent}} messages les plus récents sont gardés intacts.',
     ['l’estimation est volontairement pessimiste (octets UTF-8 plutôt que mots, marge par message) ;',
@@ -465,7 +515,7 @@ const s10 = [
       'désactivée par défaut (`kex.agent.harness.compaction.enabled`).'],
     'Une conversation de 52 000 jetons dépasse {{trigger_tokens}} ({{trigger_fraction}} de {{context_tokens}}) : les messages anciens deviennent un résumé d’environ 1 000 jetons, les {{keep_recent}} derniers restent tels quels. La requête suivante repart d’une dizaine de milliers de jetons.'),
 
-  ...algo('10.5 Le disjoncteur et le réessai',
+  ...algo('11.5 Le disjoncteur et le réessai',
     'Éviter qu’un service en panne (fournisseur de modèle ou serveur MCP) ne bloque l’agent ou ne soit martelé de requêtes.',
     'Le disjoncteur observe les {{cb_window}} derniers appels. Dès que {{cb_minimum}} appels au moins ont eu lieu et que {{cb_failure_rate}} ont échoué, il **s’ouvre** : les appels suivants échouent immédiatement, sans attendre. Après {{cb_open_wait}}, il laisse passer {{cb_half_open}} appels d’essai ; s’ils réussissent, il se referme.',
     ['un disjoncteur par serveur MCP, pour les appels directs comme pour ceux que décide le modèle : une panne n’ouvre pas celui des autres ;',
@@ -473,24 +523,24 @@ const s10 = [
       'réessai : jusqu’à {{retry_attempts}} tentatives espacées de {{retry_wait}} pour les erreurs passagères.'],
     null),
 
-  ...algo('10.6 Le plafond de durée d’un flux',
+  ...algo('11.6 Le plafond de durée d’un flux',
     'Garantir qu’aucune réponse en direct ne tienne une connexion indéfiniment.',
     'Le flux de réponse est coupé au bout d’une durée totale fixe ({{request_timeout}}), quelle que soit l’activité. Un simple délai « entre deux morceaux » ne suffit pas : vingt tours d’outils entrecoupés de texte ne se taisent jamais assez longtemps pour le déclencher.',
     null, null),
 
-  ...algo('10.7 Le filtrage des anomalies sans preuve',
+  ...algo('11.7 Le filtrage des anomalies sans preuve',
     'Empêcher qu’une affirmation du modèle, non mesurée, déclenche une alerte ou une action.',
     'Chaque anomalie proposée est confrontée à la liste des appels d’outils **réussis** du cycle. Une anomalie dont aucune observation ne cite un tel appel est écartée et comptée à part. Un processus dont l’analyse a échoué passe en UNKNOWN.',
     null, null),
 
-  ...algo('10.8 La vérification avec fenêtre de stabilisation',
+  ...algo('11.8 La vérification avec fenêtre de stabilisation',
     'Confirmer qu’une action a produit son effet, même quand cet effet n’est pas immédiat.',
     'Après l’action, l’agent relit l’état avec un outil vérificateur et compare à la postcondition attendue. Si la relecture **contredit** l’attente, il relit à nouveau tant que la fenêtre de stabilisation (`settle`) n’est pas écoulée. Il ne relit que ce cas : un succès ou une erreur sont définitifs.',
     ['certains systèmes publient une demande puis l’appliquent plus tard : une relecture immédiate verrait encore l’ancien état et conclurait à tort à un échec ;',
       'une erreur pendant la vérification ne rend jamais l’action « à refaire » : l’action a déjà été acceptée.'],
     null),
 
-  ...algo('10.9 Les verrous',
+  ...algo('11.9 Les verrous',
     'Garantir qu’une même chose ne soit faite qu’une fois, même avec plusieurs instances ou des clics répétés.',
     'L’agent utilise quatre verrous, chacun adapté à son objet :',
     ['**verrou de cycle** : en base, une ligne avec une date d’expiration (`UPDATE … WHERE locked_until < maintenant`), prise pour {{lock_at_most}} au plus ; si l’instance qui la tient tombe, le verrou expire seul ;',
@@ -499,21 +549,21 @@ const s10 = [
       '**verrou de conversation** : empêche deux compactions simultanées d’une même conversation.'],
     'Pourquoi pas le verrou natif de PostgreSQL (`pg_advisory_lock`) ? Il est attaché à une connexion. Or le pool en prête une différente à chaque appel : celle qui relâche le verrou n’est pas forcément celle qui l’a pris. La ligne à expiration n’a pas ce problème.'),
 
-  ...algo('10.10 Le rejeu contrastif d’une compétence',
+  ...algo('11.10 Le rejeu contrastif d’une compétence',
     'Mesurer l’effet d’une compétence avant de l’approuver.',
     'La même question est posée deux fois au modèle, avec les mêmes outils : une fois sans la compétence candidate, une fois avec. Les deux réponses et leurs appels d’outils sont présentés côte à côte, éventuellement à l’aveugle. Plusieurs candidates peuvent être rejouées ensemble.',
     ['un rejeu n’est l’échange de personne : il n’écrit rien en mémoire long terme, et sa conversation est purgée ;',
       'les compétences approuvées sont classées de la plus récemment approuvée à la plus ancienne ; celles au-delà des plafonds sont listées par la curation, jamais retirées automatiquement.'],
     null),
 
-  ...algo('10.11 La règle tirée des refus répétés',
+  ...algo('11.11 La règle tirée des refus répétés',
     'Transformer des refus humains concordants en règle explicite, pour que l’agent cesse de proposer ce qu’on lui refuse.',
     'Au {{min_refusals}}e refus sur une même capacité, l’agent rédige une proposition de compétence à partir des motifs de refus, **sans appel au modèle**. Le texte est déterministe : une même série de refus donne toujours la même proposition, que la déduplication reconnaît.',
     ['les déclencheurs de la règle sont les noms des processus visés, car c’est ce que le prompt du cycle mentionne ;',
       'la proposition reste PENDING jusqu’à ce qu’un administrateur la juge.'],
     null),
 
-  ...algo('10.12 Le score de confiance d’un serveur MCP',
+  ...algo('11.12 Le score de confiance d’un serveur MCP',
     'Aider l’administrateur à juger un serveur MCP avant de l’installer depuis un catalogue.',
     'Dix critères pondérés totalisent 100 points. Chaque critère est rempli, non rempli ou **inconnu** ; un critère inconnu n’est jamais compté comme rempli.',
     null, null),
@@ -524,7 +574,7 @@ const s10 = [
     ['Isolation ou conteneur disponible', '5'], ['Réputation et adoption', '5'],
   ], [80, 20]),
 
-  ...algo('10.13 La signature des rappels de messagerie',
+  ...algo('11.13 La signature des rappels de messagerie',
     'Permettre d’approuver une décision depuis Slack sans ouvrir la porte à des approbations falsifiées.',
     'Slack ne peut pas envoyer de jeton d’API. Chaque rappel est donc signé : un HMAC-SHA256 est calculé sur le corps brut **et** l’horodatage avec un secret partagé, puis comparé en temps constant.',
     ['signer le corps sans l’horodatage permettrait de rejouer un vieux message ; signer l’horodatage sans le corps permettrait d’en réécrire le contenu ;',
@@ -533,7 +583,7 @@ const s10 = [
       'la fonction est éteinte par défaut, et l’agent refuse de démarrer si elle est activée sans secret.'],
     null),
 
-  ...algo('10.14 Le contrôle des chiffres d’une réponse',
+  ...algo('11.14 Le contrôle des chiffres d’une réponse',
     'Signaler un chiffre que le modèle cite sans qu’aucun outil ne l’ait mesuré : un retard inventé se lit comme un retard mesuré.',
     'Une fois la réponse écrite, l’agent en extrait les nombres, ne garde que ceux qui peuvent être des mesures, et cherche chacun parmi les nombres des résultats d’outils réellement obtenus. Ceux qui n’y sont pas sont listés dans une note sous la réponse.',
     ['ne comptent que les nombres d’**au moins trois chiffres**, hors dates, heures, années (1990 à 2099) et chiffres écrits par l’utilisateur lui-même ;',
@@ -543,7 +593,7 @@ const s10 = [
       'c’est une alerte, pas un refus. Le faux positif connu est un calcul du modèle (somme, ratio) à partir de mesures légitimes. Dans le doute il vaut mieux laisser passer qu’accuser à tort : « 1,5 » est ainsi confondu avec « 15 ».'],
     'Question : « Quel est le retard du groupe orders ? » Réponse : « Le groupe a 120 000 messages de retard sur 3 partitions. » L’outil a rendu un retard de 8 412. Le « 3 » n’a que un chiffre : ignoré. Le « 120 000 » ne figure dans aucun résultat : la console affiche « Chiffres non retrouvés tels quels dans les résultats des outils : 120 000 ». Si aucun outil n’avait été appelé, la note dirait « Chiffres cités sans qu’aucun outil n’ait été appelé ».'),
 
-  ...algo('10.15 La chaîne d’audit',
+  ...algo('11.15 La chaîne d’audit',
     'Rendre détectable une modification de l’audit après coup : retirer une ligne, en changer une, en glisser une.',
     'Chaque entrée reçoit un **rang** et une **empreinte** : le SHA-256 de l’empreinte de l’entrée précédente et de tous ses champs. Changer un champ, retirer ou intercaler une ligne change une empreinte que la suivante avait figée. L’administrateur demande la vérification : l’agent relit la chaîne, recalcule chaque empreinte et rend le rang du premier maillon qui ne tient pas.',
     ['chaque champ est encodé avec sa longueur, et l’absence de valeur est distinguée de la chaîne vide : sinon déplacer un caractère d’un champ au suivant (« ab » + « c » contre « a » + « bc ») donnerait la même empreinte ;',
@@ -553,7 +603,7 @@ const s10 = [
       'si deux instances écrivent en même temps, l’écriture est réessayée au rang suivant.'],
     'Un audit de cinq entrées. Quelqu’un modifie en base le motif de la troisième. La vérification recalcule l’empreinte du rang 3 : elle diffère de celle que le rang 4 avait figée. Résultat : « chaîne rompue au rang 3 », avec la raison. Les rangs 1 et 2 sont déclarés intacts.'),
 
-  ...algo('10.16 L’import vérifié d’une compétence publiée',
+  ...algo('11.16 L’import vérifié d’une compétence publiée',
     'Reprendre une compétence qu’un serveur MCP publie, sans faire confiance au chemin qu’elle a suivi ni au navigateur qui la relaie.',
     'L’agent lit le catalogue du serveur (`kex://skills`), puis, pour chaque compétence, son fichier `SKILL.md`. Il **recalcule lui-même** l’empreinte SHA-256 et la taille sur les octets reçus et les compare au catalogue. Seule une compétence conforme entre en revue, en état PENDING.',
     ['un nom ou une adresse hors de la convention `skill://{nom}/SKILL.md` est refusé, comme tout texte de plus de 12 000 caractères ;',
@@ -562,10 +612,42 @@ const s10 = [
       'un texte déjà en revue ou approuvé n’est pas reproposé ; un texte qu’un humain a déjà écarté ne revient pas ;',
       'un serveur qui ne publie pas de catalogue répond par une erreur, pas par une liste vide : « pas de catalogue ici » n’est pas « aucune compétence ».'],
     'La compétence `kafka-forecast-analyst` reçoit les déclencheurs « forecast », « prévision », « analyst » et « analyse ». Une demande « une prévision pour le topic orders » la rend éligible ; « liste mes topics Kafka » non. Et tant qu’un administrateur ne l’a pas approuvée, elle n’agit sur aucune conversation.'),
+
+  ...algo('11.17 La protection anti-boucles et SSRF en délégation A2A',
+    'Empêcher qu’une chaîne d’agents A2A ne boucle indéfiniment (`A → B → A`) ou qu’une URL distante ne détourne Kex vers le réseau interne (SSRF).',
+    'Avant tout appel sortant, `A2aEndpointValidator` résout et refuse les adresses privées, locales ou link-local (sauf liste blanche explicite) et `A2aHttpClient` interdit toute redirection (`Redirect.NEVER`). Chaque requête propage les en-têtes `X-Kex-A2A-Correlation-Id`, `X-Kex-A2A-Hop-Count`, `X-Kex-A2A-Max-Depth` (défaut {{a2a_max_depth}}) et `X-Kex-A2A-Visited`.',
+    ['une redirection HTTP 302 vers `169.254.169.254` ou `127.0.0.1` est bloquée immédiatement ;',
+      'le serveur A2A rejette toute requête dont `hopCount > maxDepth` ou dont son propre identifiant apparaît déjà avant le dernier maillon de `visited` (erreur JSON-RPC `-32002`) ;',
+      'le plafond de réponse ({{a2a_max_response_bytes}}) protège la mémoire sur JSON-RPC comme sur les flux SSE.'],
+    'Kex-A délègue à Kex-B (`hopCount=1`, `visited=kex-a,kex-b`). Si Kex-B tente de rappeler Kex-A (`visited=kex-a,kex-b,kex-a`), `A2aDelegationContext` détecte le cycle avant même l’envoi réseau et lève `A2aDelegationLoopException`.'),
+
+  ...algo('11.18 La consolidation vérifiable d’une mission multi-agents',
+    'Combiner plusieurs branches MCP et A2A sans qu’une panne isolée masque un problème ni ne fasse croire à un bilan complet.',
+    'En mode séquentiel, les preuves d’une étape alimentent la suivante (balisées non fiables) et une étape obligatoire en échec interrompt la suite. En mode parallèle, chaque branche tourne sur son propre fil virtuel sous un sémaphore de concurrence ; une panne n’interrompt pas les autres branches, mais interdit tout verdict global `COMPLETE`.',
+    ['`COMPLETE` exige que 100 % des branches planifiées aient terminé avec succès ;',
+      'si au moins une branche demande une précision humaine, le verdict est `NEEDS_INPUT` ;',
+      'si certaines branches réussissent et d’autres échouent ou sont indisponibles, le verdict est `PARTIAL` avec la liste explicite des avertissements ;',
+      'chaque résultat MCP ou A2A porte son empreinte SHA-256 et son horodatage d’observation.'],
+    'Sur 3 branches parallèles (1 outil MCP + 2 agents A2A), 2 réussissent et 1 agent A2A a son disjoncteur ouvert : `coverageComplete` vaut `false`, le verdict est `PARTIAL` et l’avertissement nomme la branche indisponible.'),
+
+  ...algo('11.19 La troncature tête + queue avec empreinte complète',
+    'Limiter la taille d’un résultat d’outil ou d’étape de tâche durable sans perdre l’erreur finale ni la preuve d’intégrité.',
+    'Quand une sortie dépasse `maxResultCharacters`, `ToolResultPreview.bound` calcule le SHA-256 sur le texte complet, insère un marqueur `[TRUNCATED originalCharacters=… sha256=…]` au milieu, et conserve la première moitié au début et la seconde moitié à la fin.',
+    ['les frontières de coupe reculent d’un code unit si nécessaire pour ne jamais couper une paire UTF-16 (emoji, caractères hors BMP) ;',
+      'appliquée uniformément aux appels d’outils MCP et aux étapes de tâches durables (`TaskService`), en cohérence avec `arXiv:2611.18856v1` (§F.5.3).'],
+    'Un journal de 25 000 caractères se termine par `FATAL_TERMINAL_ERROR: connection refused`. Avec un plafond à 12 000 caractères, une coupe tête seule perdrait l’erreur ; la coupe tête + queue conserve l’en-tête, le marqueur SHA-256 et les dernières lignes exactes.'),
+
+  ...algo('11.20 Le verrou borné pré-clôture et le rappel de budget d’outils',
+    'Réduire les réponses prématurées ou tronquées sans jamais créer de boucle infinie.',
+    'Deux garde-fous optionnels (désactivés par défaut) encadrent la boucle d’outils : `ToolBudgetReminder` émet une seule notice lorsque le modèle atteint 80 % de `maxToolCalls` ; `CompletionGate` vérifie avant clôture si le dernier outil a échoué sans être mentionné ou si des chiffres sont avancés sans aucun appel d’outil.',
+    ['`CompletionGate` est strictement borné par `maxRejections` (1 par défaut, 3 au plus) : au-delà, la réponse passe toujours (anti-deadlock) ;',
+      '`ToolBudgetReminder` ne se déclenche qu’une seule fois par échange et reste muet si `maxToolCalls < 4` ;',
+      'inspirés d’`ExecutionGatingInterlock` et des rappels de budget d’`arXiv:2611.18856v1` (§F.2, §F.5).'],
+    'Avec `maxToolCalls = 10`, dès le 8e appel d’outil, `ToolBudgetReminder` rappelle qu’il reste 2 appels pour synthétiser. Si le dernier appel (`kex_consumer_lag`) échoue et que la réponse dit « tout est nominal », `CompletionGate` demande une reformulation honnête une seule fois.'),
 ];
 
 const s11 = [
-  H1('11. Les gains apportés'),
+  H1('12. Les gains apportés'),
   P('Les gains ci-dessous découlent directement des mécanismes décrits. Ils sont qualitatifs : leur ampleur chiffrée dépend de chaque installation (nombre de processus, fréquence des incidents, coût du modèle).'),
   ...table(['Gain', 'D’où il vient'], [
     ['**Surveillance continue sans fatigue**', 'Le cycle planifié analyse tous les processus à intervalle régulier, de jour comme de nuit, avec une cadence qui s’accélère quand un problème est vu.'],
@@ -578,17 +660,18 @@ const s11 = [
     ['**Chiffres qui se vérifient**', 'Un chiffre cité qui ne vient d’aucun résultat d’outil est signalé sous la réponse, au lieu de se lire comme une mesure.'],
     ['**Audit dont l’altération se voit**', 'Sous PostgreSQL, chaque entrée est liée à la précédente par une empreinte : une modification après coup est détectée et située.'],
     ['**Savoir de l’Explorer repris sans risque**', 'Ses compétences s’importent en un clic, empreinte recalculée par l’agent, et n’agissent qu’après revue humaine ; ses prompts se rendent sans rien exécuter.'],
-    ['**Ouverture**', 'Protocole MCP standard : nouveaux outils sans modifier l’agent ; Kex lui-même exposé à d’autres agents.'],
-    ['**Indépendance vis-à-vis du fournisseur**', 'Anthropic, OpenAI ou modèle local (Ollama, vLLM) : un réglage, pas une réécriture.'],
+    ['**Ouverture**', 'Protocoles standards MCP et A2A v1.0.1 : nouveaux outils et pairs distants sans modifier l’agent ; Kex lui-même exposé en serveur MCP et A2A.'],
+    ['**Transitions de modèle sécurisées**', 'Provenance SIM sur les rejeux de compétences, détection des compétences non vérifiées sur un nouveau modèle et journal `docs/harness-sim.json`.'],
+    ['**Indépendance vis-à-vis du fournisseur**', 'Anthropic, OpenAI ou modèle local (Ollama, vLLM, llama-server) : un réglage, pas une réécriture.'],
     ['**Passage à l’échelle**', 'Profil `shared-memory` : plusieurs instances partagent état, verrous et budgets.'],
   ], [30, 70]),
   ...retenir('Le gain principal n’est pas l’automatisation pour elle-même, mais une **automatisation dont on peut se fier aux affirmations** : chaque état est mesuré, chaque action est autorisée, vérifiée et tracée.'),
 ];
 
 const s12 = [
-  H1('12. Les contraintes et les limites'),
+  H1('13. Les contraintes et les limites'),
   P('Un usage avisé de l’agent exige d’en connaître les limites. Elles sont listées ici sans fard.'),
-  H2('12.1 Contraintes de fonctionnement'),
+  H2('13.1 Contraintes de fonctionnement'),
   ...table(['Contrainte', 'Conséquence pratique'], [
     ['**Un fournisseur de modèle est nécessaire**', 'Sans clé (ou modèle local), l’agent est en état DEGRADED : ni conversation ni cycle.'],
     ['**Coût et latence du modèle**', 'Chaque question et chaque cycle consomment des jetons et prennent quelques secondes à quelques dizaines de secondes.'],
@@ -597,14 +680,14 @@ const s12 = [
     ['**La qualité dépend des outils**', 'L’agent ne voit que ce que ses outils mesurent. Un indicateur absent des outils est invisible.'],
     ['**Vérification à configurer**', 'Sans vérificateur lié à une capacité, une action reste EXECUTED_UNVERIFIED.'],
   ], [32, 68]),
-  H2('12.2 Limites inhérentes aux modèles de langage'),
+  H2('13.2 Limites inhérentes aux modèles de langage'),
   ...bullets([
     '**Non-déterminisme** : la même question peut recevoir deux formulations différentes. Les garde-fous (preuves, plancher, validation) encadrent ce qui compte, pas le style.',
     '**Erreur possible** : un modèle peut mal interpréter une mesure. C’est pourquoi les actions à effet réel restent, en général, supervisées.',
     '**Injection** : un texte malveillant dans un résultat d’outil pourrait tenter de détourner le modèle. Il est balisé comme non fiable, les outils d’écriture sont cachés au modèle, et les arguments qu’il rédige passent par un humain ; le risque est réduit, pas nul.',
     '**Résumés imparfaits** : la compaction peut perdre une nuance ; le résumé est marqué non vérifié.',
   ]),
-  H2('12.3 Limites connues de l’implémentation'),
+  H2('13.3 Limites connues de l’implémentation'),
   ...bullets([
     'Seules les connexions MCP classiques sont suivies pour isoler le disjoncteur par serveur, pas les connexions « modern » de Spring AI, que ce projet ne configure pas.',
     'La sélection d’outils est **lexicale** : elle ne comprend pas les synonymes au-delà d’une courte liste.',
@@ -614,13 +697,21 @@ const s12 = [
     'Le **contrôle des chiffres** ne dit rien d’un nombre de moins de trois chiffres, et signale à tort un calcul du modèle. Son taux de faux positifs sur de vraies conversations n’a pas été mesuré : il vaut d’être observé quelques jours avant d’en faire plus qu’une note.',
     'La **chaîne d’audit** détecte une modification, pas la suppression des dernières lignes, sauf à relever ailleurs l’empreinte de tête. Elle n’existe que sous PostgreSQL.',
     'L’**import de compétences** suit la convention de publication de l’Explorer (ressources MCP). Il ne prend pas en charge les extensions « skills » natives du protocole, que l’Explorer ne négocie pas non plus.',
+    'Le **serveur A2A v1.0.1** ne publie pas de notifications push sortantes (`capabilities.pushNotifications=false`) afin d’éviter tout vecteur SSRF de retour non signé.',
+  ]),
+  H2('13.4 Point d’attention sur les modèles locaux sur CPU'),
+  P('Exécuter un modèle local quantifié sur CPU (par exemple `gemma-4-e4b-it` derrière `llama-server`) garantit qu’aucune donnée ne quitte la machine, mais impose deux réglages pratiques pour garder des temps de réponse exploitables :'),
+  ...bullets([
+    'activer la **sélection d’outils** (`kex.agent.tools.selection-enabled=true`, par exemple 8 outils max) afin de réduire le pré-remplissage initial (~2 800 jetons au lieu de ~8 000 avec 21 schémas MCP) ;',
+    'côté `llama-server` avec Gemma 4, désactiver la réflexion dans le gabarit de chat via `--chat-template-kwargs {"enable_thinking":false}` plutôt que `--reasoning-budget 0` seul, qui coupe la réflexion mais laisse une phrase de raisonnement interne dans le texte final ;',
+    'adapter les trois délais emboîtés (`spring.ai.openai.timeout`, `kex.agent.request-timeout`, `spring.mvc.async.request-timeout`) et couper les réessais (`spring.ai.openai.max-retries=0`).',
   ]),
   ...attention('Une fonctionnalité désactivée n’est pas une panne. Une route conditionnée par une propriété répond 404 quand la propriété est fausse ; la console le sait par `whoami` et n’affiche pas d’erreur.'),
 ];
 
 const s13 = [
-  H1('13. Mettre en route'),
-  H2('13.1 Démarrage rapide'),
+  H1('14. Mettre en route'),
+  H2('14.1 Démarrage rapide'),
   ...steps([
     'Fournir une clé de modèle (par exemple `ANTHROPIC_API_KEY`) et une clé d’API pour l’agent (`kex.agent.api-key`).',
     'Lancer l’agent : `./mvnw spring-boot:run`, ou l’image Docker ; il écoute sur le port 8081.',
@@ -628,7 +719,7 @@ const s13 = [
     'Joindre un serveur MCP (Kafka SQL Explorer par défaut) depuis « MCP & intégrations ».',
     'Déclarer au moins un processus à surveiller, puis lancer un premier cycle.',
   ]),
-  H2('13.2 Les réglages qui comptent le plus'),
+  H2('14.2 Les réglages qui comptent le plus'),
   ...table(['Propriété', 'Défaut', 'Effet'], [
     ['`spring.ai.model.chat`', '—', 'Choix du fournisseur de modèle (anthropic, openai…).'],
     ['`kex.agent.supervision.confidence-threshold`', '{{confidence}}', 'Plancher de confiance des actions automatiques.'],
@@ -637,23 +728,31 @@ const s13 = [
     ['`kex.agent.supervision.schedule.interval`', '{{schedule_interval_short}}', 'Battement du planificateur.'],
     ['`kex.agent.token-budget.daily-limit`', '{{daily_limit}}', 'Plafond journalier de jetons (0 = aucun).'],
     ['`kex.agent.rate-limit.requests-per-minute`', '{{rate}}', 'Débit par clé API (réserve de {{burst}}).'],
+    ['`kex.agent.tools.selection-enabled`', 'false', 'Sélection lexicale d’outils ({{tools_selected}} au plus) — recommandé sur LLM local CPU.'],
     ['`kex.agent.tasks.enabled`', 'false', 'Tâches durables.'],
     ['`kex.agent.knowledge.enabled`', 'false', 'Base de connaissance.'],
     ['`kex.agent.harness.compaction.enabled`', 'false', 'Compaction du contexte.'],
+    ['`kex.agent.harness.completion-gate.enabled`', 'false', 'Verrou borné pré-clôture (1 relance max par défaut).'],
+    ['`kex.agent.harness.budget-reminder.enabled`', 'false', 'Rappel unique de budget à 80 % de `maxToolCalls`.'],
     ['`kex.mcp.server.enabled`', 'false', 'Exposer Kex comme serveur MCP.'],
-  ], [44, 14, 42]),
-  H2('13.3 Pour aller plus loin'),
+    ['`kex.a2a.server.enabled`', 'false', 'Exposer Kex comme serveur A2A v1.0.1 en lecture seule.'],
+    ['`kex.a2a.client.max-depth`', '{{a2a_max_depth}}', 'Profondeur maximale d’une chaîne de délégation A2A.'],
+  ], [46, 14, 40]),
+  H2('14.3 Pour aller plus loin'),
   ...bullets([
     '`docs/ARCHITECTURE-LOGICIELLE.md` : la référence technique, paquet par paquet.',
     '`docs/ARCHITECTURE.md` : le journal des décisions et leurs raisons.',
     '`docs/CONFIGURATION.md` : toutes les propriétés.',
-    '`docs/OBSERVABILITE.md` : métriques et traces.',
+    '`docs/A2A-ROADMAP.md` : architecture, matrice de conformité et feuilles de route A2A v1.0.1.',
+    '`docs/HARNESS-CONTEXT.md` et `docs/harness-sim.json` : contexte long, garde-fous et journal d’évolution SIM.',
+    '`docs/OBSERVABILITE.md` : métriques Prometheus (LLM, MCP, A2A) et traces.',
+    '`docs/PIEGES.md` : les défauts réellement rencontrés, classés par domaine.',
   ]),
 ];
 
 // ── Document ──────────────────────────────────────────────────────────
 
-const all = [...s1, ...s2, ...s3, ...s4, ...s5, ...s6, ...s7, ...s8, ...s9, ...s10, ...s11, ...s12, ...s13];
+const all = [...s1, ...s2, ...s3, ...s4, ...s5, ...s6, ...s7, ...s8, ...s9, ...s10a2a, ...s10, ...s11, ...s12, ...s13];
 
 const heading = (size, color, before, after) => ({ run: { font: FONT, size, bold: true, color }, paragraph: { spacing: { before, after }, keepNext: true, keepLines: true } });
 
@@ -680,7 +779,7 @@ const doc = new Document({
   },
   sections: [{
     properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } }, titlePage: true },
-    headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: 'Kex Agent AI — Guide pédagogique', size: 17, color: MUTED })] })] }) },
+    headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: 'Kex-anHarness — Guide pédagogique', size: 17, color: MUTED })] })] }) },
     footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: ['Page ', PageNumber.CURRENT, ' / ', PageNumber.TOTAL_PAGES], size: 17, color: MUTED })] })] }) },
     children: [...cover, ...all],
   }],

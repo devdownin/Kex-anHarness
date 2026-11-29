@@ -30,6 +30,10 @@
     "cb_half_open": { "property": "kex.resilience.permitted-calls-in-half-open-state", "value": "3", "text": "3" },
     "retry_attempts": { "property": "kex.resilience.retry-max-attempts", "value": "3", "text": "3" },
     "retry_wait": { "property": "kex.resilience.retry-wait-duration", "value": "500ms", "text": "500 ms" },
-    "daily_limit": { "property": "kex.agent.token-budget.daily-limit", "value": "0", "text": "0" }
+    "daily_limit": { "property": "kex.agent.token-budget.daily-limit", "value": "0", "text": "0" },
+    "a2a_max_depth": { "property": "kex.a2a.client.max-depth", "value": "1", "text": "1" },
+    "a2a_timeout": { "property": "kex.a2a.client.request-timeout", "value": "30s", "text": "30 secondes" },
+    "a2a_max_response_bytes": { "property": "kex.a2a.client.max-response-bytes", "value": "262144", "text": "262 144 octets" },
+    "a2a_server_max_tasks": { "property": "kex.a2a.server.max-tasks-per-tenant", "value": "200", "text": "200" }
   }
 }

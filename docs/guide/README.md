@@ -1,10 +1,12 @@
 # Guide pédagogique
 
 [`Kex-Agent-Guide-pedagogique.docx`](Kex-Agent-Guide-pedagogique.docx) explique le fonctionnement
-de l'agent à un lecteur sans connaissance préalable de l'IA : ses trois rôles, le trajet d'une
+de l'agent à un lecteur sans connaissance préalable de l'IA : ses quatre rôles, le trajet d'une
 question, le cycle de supervision, les décisions sous autonomie gouvernée, les tâches durables,
-la mémoire et les compétences (dont celles que publie Kafka SQL Explorer). Il détaille aussi seize algorithmes, chacun avec son objectif,
-son principe et, le plus souvent, un exemple chiffré, puis les gains et les contraintes.
+la mémoire et les compétences (dont celles que publie Kafka SQL Explorer et leur provenance SIM),
+ainsi que l'orchestration multi-agents A2A v1.0.1. Il détaille aussi vingt algorithmes, chacun avec son objectif,
+son principe et, le plus souvent, un exemple chiffré, puis les gains et les contraintes (y compris
+l'exploitation sur LLM local CPU).
 
 C'est un support de formation. La référence technique reste
 [`ARCHITECTURE-LOGICIELLE.md`](../ARCHITECTURE-LOGICIELLE.md) ; l'orchestration multi-agents
