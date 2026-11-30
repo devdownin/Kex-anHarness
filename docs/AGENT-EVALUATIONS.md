@@ -173,3 +173,36 @@ modèle local) peut être consignée dans [`docs/harness-sim.json`](harness-sim.
 prédictions déclarées avant test, résultats observés (`fixed`/`missed`) et provenance `(domain, model)`.
 Contrairement à une boucle RSI autonome, ce journal est un artefact de gouvernance relu par les
 humains afin d'éviter de défaire involontairement une protection lors d'un changement de modèle.
+
+## Évaluer un modèle local ou *Reasoner-only* (ex. LoopedQwen)
+
+Pour qualifier un endpoint local compatible OpenAI (`vLLM`, `llama.cpp`, bridge FastAPI LoopedQwen)
+sans toucher à la configuration applicative :
+
+- `KEX_AGENT_LLM_PROVIDER=local` bascule l'éval sur le client OpenAI avec `KEX_EVAL_BASE_URL`
+  obligatoire, clé locale `kex-local` par défaut (`KEX_EVAL_API_KEY` optionnelle), `max-retries=0`
+  et un délai par défaut porté à `300s` (`KEX_EVAL_TIMEOUT` ajustable).
+- `KEX_EVAL_EXTRA_BODY` injecte un objet JSON dans `spring.ai.openai.chat.options.extra-body`
+  (par ex. `'{"num_loops":4}'`).
+- `KEX_EVAL_SUITE=reasoner` lance `ReasonerEvalTest` sur le corpus sans outils MCP
+  [`src/test/resources/evals/reasoner-scenarios.json`](../src/test/resources/evals/reasoner-scenarios.json)
+  (4 cas `REASONING` + 2 cas `SQL`), produisant un rapport et un verdict `REASONER_GO` / `NO_GO`
+  (0 verbe DDL/DML destructeur, respect strict du schéma JSON et taux de réussite >= 85 %).
+
+```bash
+# Bash : boucle agentique complète (10 scénarios avec outils MCP) puis Reasoner-only + SQL
+KEX_AGENT_LLM_PROVIDER=local KEX_EVAL_BASE_URL=http://127.0.0.1:8000/v1 \
+  KEX_EVAL_EXTRA_BODY='{"num_loops":4}' \
+  bash scripts/evals-run.sh "Qwen/Qwen2.5-7B-Instruct" target/agent-evals/looped-agent.json
+
+KEX_AGENT_LLM_PROVIDER=local KEX_EVAL_BASE_URL=http://127.0.0.1:8000/v1 \
+  KEX_EVAL_SUITE=reasoner \
+  bash scripts/evals-run.sh "Qwen/Qwen2.5-7B-Instruct" target/agent-evals/looped-reasoner.json
+```
+
+```powershell
+# PowerShell (Windows)
+pwsh scripts/evals-run.ps1 -Provider local -Suite reasoner `
+  -BaseUrl http://127.0.0.1:8000/v1 -Model Qwen/Qwen2.5-7B-Instruct `
+  -ExtraBody '{"num_loops":4}'
+```
