@@ -769,4 +769,28 @@ class AgentServiceTest {
         assertThat(answer.routing().endpoint()).isEqualTo("looped");
         assertThat(answer.routing().model()).isEqualTo("loopedqwen");
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void flux_sse_emet_la_decision_de_routage_dans_metadata() {
+        streamingCall();
+        given(streamSpec.chatResponse()).willAnswer(inv -> {
+            ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+            verify(requestSpec).toolContext(captor.capture());
+            var ref = (java.util.concurrent.atomic.AtomicReference<com.kex.agent.config.RoutingDecision>)
+                    captor.getValue().get(com.kex.agent.config.RoutingChatModel.DECISION_CONTEXT_KEY);
+            ref.set(new com.kex.agent.config.RoutingDecision("CHAT", "CHAT", "fast",
+                    "OLLAMA", "gemma-4-e4b-it", false, List.of(), "Route nominale CHAT"));
+            return Flux.just(chunk("bonjour"));
+        });
+
+        AgentService service = new AgentService(chatClient, chatMemory, properties(Duration.ofSeconds(10)),
+                CircuitBreakerRegistry.ofDefaults(), tokenBudget);
+
+        StepVerifier.create(service.stream("conv-sse-route", "salut").events())
+                .expectNextMatches(e -> e instanceof AgentEvent.Token)
+                .expectNextMatches(e -> e instanceof AgentEvent.Metadata m
+                        && m.routing() != null && "fast".equals(m.routing().endpoint()))
+                .verifyComplete();
+    }
 }

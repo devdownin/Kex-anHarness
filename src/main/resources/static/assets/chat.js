@@ -396,6 +396,7 @@ function replayContext(id) {
       renderFinishReason(turn, saved.finishReason);
       renderEvidence(turn, saved.evidence);
       renderUsage(turn, saved.usage);
+      renderRouting(turn, saved.routing);
       renderCopyAction(turn, saved.text);
     }
   });
@@ -442,6 +443,7 @@ async function sendContextual(question) {
     evidence: answer.evidence,
     finishReason: answer.finishReason,
     usage: answer.usage,
+    routing: answer.routing,
   });
 
   if (activeContextId === contextId) {
@@ -456,6 +458,7 @@ async function sendContextual(question) {
     renderFinishReason(contextualTurn, answer.finishReason);
     renderEvidence(contextualTurn, answer.evidence);
     renderUsage(contextualTurn, answer.usage);
+    renderRouting(contextualTurn, answer.routing);
     renderCopyAction(contextualTurn, answer.content);
   }
 }
@@ -526,6 +529,18 @@ function renderUsage(turn, usage) {
   const bar = ensureTurnActions(turn);
   const chip = el('span', 'chip usage-chip', `${parts.join(' · ')} jetons`);
   chip.title = 'Jetons déclarés par le fournisseur pour cet échange';
+  bar.prepend(chip);
+}
+
+/** Affiche discrètement l'endpoint et le modèle retenus par le routeur pour ce tour. */
+function renderRouting(turn, routing) {
+  if (!routing || !routing.endpoint) return;
+  turn.querySelector('.routing-chip')?.remove();
+  const bar = ensureTurnActions(turn);
+  const label = [routing.endpoint, routing.model].filter(Boolean).join(' · ')
+    + (routing.fallbackUsed ? ' (bascule)' : '');
+  const chip = el('span', 'chip routing-chip', label);
+  chip.title = routing.reason || `Profil ${routing.resolvedTask || ''}`;
   bar.prepend(chip);
 }
 
@@ -612,6 +627,7 @@ async function sendStreaming(message) {
   let evidence = null;
   let finishReason = null;
   let usage = null;
+  let routing = null;
   let completed = false;
   let failed = false;
   let pendingFrame = 0;
@@ -657,8 +673,10 @@ async function sendStreaming(message) {
         const meta = JSON.parse(event.data);
         finishReason = meta?.finishReason || null;
         usage = meta?.usage || null;
+        routing = meta?.routing || null;
         renderFinishReason(turn, finishReason);
         renderUsage(turn, usage);
+        renderRouting(turn, routing);
       } else if (event.name === 'tool-start') {
         const started = JSON.parse(event.data)?.tool;
         if (started && !runningTools.includes(started)) {
@@ -712,6 +730,7 @@ async function sendStreaming(message) {
         evidence,
         finishReason,
         usage,
+        routing,
       });
     }
     inFlight = null;
@@ -735,6 +754,7 @@ async function sendBlocking(message) {
   renderFinishReason(turn, answer.finishReason);
   renderEvidence(turn, answer.evidence);
   renderUsage(turn, answer.usage);
+  renderRouting(turn, answer.routing);
   renderCopyAction(turn, answer.content);
   renderToolLog(answer.tools || []);
   appendTranscript(answer.conversationId, {
@@ -745,6 +765,7 @@ async function sendBlocking(message) {
     evidence: answer.evidence,
     finishReason: answer.finishReason,
     usage: answer.usage,
+    routing: answer.routing,
   });
   const truncated = TRUNCATED.has((answer.finishReason || '').toLowerCase());
   if (truncated) offerRetry(turn, message);
@@ -767,6 +788,7 @@ function replay(id) {
       if (saved.finishReason) renderFinishReason(turn, saved.finishReason);
       if (saved.evidence) renderEvidence(turn, saved.evidence);
       if (saved.usage) renderUsage(turn, saved.usage);
+      if (saved.routing) renderRouting(turn, saved.routing);
       renderCopyAction(turn, saved.text);
     }
   });

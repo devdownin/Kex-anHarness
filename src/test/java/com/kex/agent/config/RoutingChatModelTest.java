@@ -236,4 +236,77 @@ class RoutingChatModelTest {
         assertThat(meters.counter("kex.model.calls", "endpoint", "m1", "task", "CHAT", "outcome", "circuit_open").count())
                 .isEqualTo(1.0);
     }
+
+    @Test
+    void canary_cible_le_locataire_et_shadow_mode_a_rejoue_sans_outils_ni_budget_client() throws Exception {
+        ChatModel primary = mock(ChatModel.class);
+        ChatModel candidate = mock(ChatModel.class);
+        ChatResponse primaryRes = new ChatResponse(List.of(new Generation(new org.springframework.ai.chat.messages.AssistantMessage("reponse primaire"))));
+        ChatResponse candidateRes = new ChatResponse(List.of(new Generation(new org.springframework.ai.chat.messages.AssistantMessage("reponse shadow ok"))));
+        given(primary.call(any(Prompt.class))).willReturn(primaryRes);
+        given(candidate.call(any(Prompt.class))).willReturn(candidateRes);
+
+        var epPrimary = new LlmRoutingProperties.Endpoint(
+                LlmRoutingProperties.Provider.VLLM, "http://localhost:8000/v1", null, "main-m", Duration.ofSeconds(30), 2048, 0.2);
+        var epCanary = new LlmRoutingProperties.Endpoint(
+                LlmRoutingProperties.Provider.OLLAMA, "http://localhost:11434/v1", null, "looped-m", Duration.ofSeconds(30), 2048, 0.1);
+
+        var shadow = new LlmRoutingProperties.ShadowConfig(true, "cand", 1.0, java.util.Set.of());
+        var canary = new LlmRoutingProperties.CanaryConfig("cand", 1.0, java.util.Set.of("beta-team"),
+                java.util.Set.of(LlmRoutingProperties.Task.DIAGNOSTIC));
+        var props = new LlmRoutingProperties(true, true, java.util.Set.of(),
+                Map.of("main", epPrimary, "cand", epCanary),
+                Map.of(LlmRoutingProperties.Task.CHAT, List.of("main"),
+                        LlmRoutingProperties.Task.DIAGNOSTIC, List.of("main")),
+                shadow, canary);
+        var meters = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        var router = new RoutingChatModel(props, Map.of("main", primary, "cand", candidate), null, meters);
+
+        // 1. Locataire hors canary : route primaire + shadow Mode A asynchrone sans outils ni quota locataire.
+        var toolCallback = mock(org.springframework.ai.tool.ToolCallback.class);
+        var decisionProd = new java.util.concurrent.atomic.AtomicReference<RoutingDecision>();
+        var prodOpts = org.springframework.ai.openai.OpenAiChatOptions.builder()
+                .toolCallbacks(List.of(toolCallback))
+                .toolContext(Map.of(
+                        RoutingChatModel.TASK_CONTEXT_KEY, "DIAGNOSTIC",
+                        RoutingChatModel.DECISION_CONTEXT_KEY, decisionProd,
+                        "kex.owner", "prod-team",
+                        "kex.conversation-id", "conv-prod"))
+                .build();
+        assertThat(router.call(new Prompt("analyse lag", prodOpts))).isEqualTo(primaryRes);
+        assertThat(decisionProd.get().endpoint()).isEqualTo("main");
+
+        // Attend le thread virtuel du replay shadow Mode A (max 2 s).
+        long deadline = System.currentTimeMillis() + 2000;
+        while (router.recentShadowSamples().isEmpty() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20);
+        }
+        assertThat(router.recentShadowSamples()).hasSize(1);
+        ShadowSample sample = router.recentShadowSamples().getFirst();
+        assertThat(sample.primaryEndpoint()).isEqualTo("main");
+        assertThat(sample.shadowEndpoint()).isEqualTo("cand");
+        assertThat(sample.shadowError()).isNull();
+        assertThat(sample.shadowCharacters()).isEqualTo("reponse shadow ok".length());
+
+        var shadowCaptor = org.mockito.ArgumentCaptor.forClass(Prompt.class);
+        verify(candidate).call(shadowCaptor.capture());
+        var forwardedShadow = (org.springframework.ai.model.tool.ToolCallingChatOptions) shadowCaptor.getValue().getOptions();
+        assertThat(forwardedShadow.getToolCallbacks()).isEmpty();
+        assertThat(forwardedShadow.getToolContext()).containsEntry("kex.owner", "kex-shadow");
+        assertThat(meters.counter("kex.model.shadow", "endpoint", "cand", "task", "DIAGNOSTIC", "outcome", "ok").count())
+                .isEqualTo(1.0);
+
+        // 2. Locataire éligible canary (beta-team) : promu directement sur "cand".
+        var decisionBeta = new java.util.concurrent.atomic.AtomicReference<RoutingDecision>();
+        var betaOpts = org.springframework.ai.openai.OpenAiChatOptions.builder()
+                .toolContext(Map.of(
+                        RoutingChatModel.TASK_CONTEXT_KEY, "DIAGNOSTIC",
+                        RoutingChatModel.DECISION_CONTEXT_KEY, decisionBeta,
+                        "kex.owner", "beta-team",
+                        "kex.conversation-id", "conv-beta"))
+                .build();
+        assertThat(router.call(new Prompt("analyse lag", betaOpts))).isEqualTo(candidateRes);
+        assertThat(decisionBeta.get().endpoint()).isEqualTo("cand");
+        assertThat(decisionBeta.get().reason()).contains("Promotion canary");
+    }
 }

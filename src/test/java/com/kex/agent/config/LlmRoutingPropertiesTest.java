@@ -48,6 +48,40 @@ class LlmRoutingPropertiesTest {
     }
 
     @Test
+    void valide_shadow_et_canary_sous_local_only() {
+        var epLocal = new LlmRoutingProperties.Endpoint(
+                LlmRoutingProperties.Provider.VLLM, "http://localhost:8000/v1", null, "main-local", null, null, null);
+        var epHosted = new LlmRoutingProperties.Endpoint(
+                LlmRoutingProperties.Provider.OPENAI, "https://api.openai.com/v1", "k", "gpt-4o", null, null, null);
+
+        var shadow = new LlmRoutingProperties.ShadowConfig(true, "shadow-ep", 1.0,
+                Set.of(LlmRoutingProperties.Task.REASONING));
+        var canary = new LlmRoutingProperties.CanaryConfig("canary-ep", 0.5, Set.of("ops"),
+                Set.of(LlmRoutingProperties.Task.DIAGNOSTIC));
+
+        var props = new LlmRoutingProperties(true, true, Set.of(),
+                Map.of("main", epLocal, "shadow-ep", epLocal, "canary-ep", epLocal),
+                Map.of(LlmRoutingProperties.Task.CHAT, List.of("main")),
+                shadow, canary);
+        assertThat(props.shadow().enabled()).isTrue();
+        assertThat(props.canary().active()).isTrue();
+
+        // Hébergé interdit en shadow ou canary sous localOnly=true.
+        assertThatThrownBy(() -> new LlmRoutingProperties(true, true, Set.of(),
+                Map.of("main", epLocal, "hosted", epHosted),
+                Map.of(LlmRoutingProperties.Task.CHAT, List.of("main")),
+                new LlmRoutingProperties.ShadowConfig(true, "hosted", 0.5, Set.of()),
+                LlmRoutingProperties.CanaryConfig.DISABLED))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("local-only");
+
+        assertThatThrownBy(() -> new LlmRoutingProperties.ShadowConfig(true, "m", 1.5, Set.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new LlmRoutingProperties.CanaryConfig("m", -0.1, Set.of(), Set.of()))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void applies_default_base_urls_and_validates_endpoints() {
         LlmRoutingProperties.Endpoint ollama = new LlmRoutingProperties.Endpoint(
                 LlmRoutingProperties.Provider.OLLAMA, null, null, "llama3", null, null, null);

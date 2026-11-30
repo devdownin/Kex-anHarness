@@ -188,6 +188,35 @@ class AgentEvalScoringTest {
         assertThat(report.trials().getFirst().toolCalls()).isNull();
         assertThat(report.harness()).isNull();
         assertThat(report.summary().meanToolCalls()).isNull();
+        assertThat(report.summary().p50LatencyMillis()).isNull();
+        assertThat(report.summary().p95LatencyMillis()).isNull();
+    }
+
+    @Test
+    void calcule_p50_et_p95_de_latence_et_leur_ecart_en_comparaison() throws Exception {
+        var s = scenario("healthy");
+        List<Long> baseLatencies = List.of(100L, 120L, 140L, 160L, 200L);
+        List<Long> candLatencies = List.of(200L, 250L, 300L, 400L, 500L);
+
+        List<AgentEvalScoring.Trial> baseTrials = new ArrayList<>();
+        List<AgentEvalScoring.Trial> candTrials = new ArrayList<>();
+        for (int i = 0; i < baseLatencies.size(); i++) {
+            baseTrials.add(AgentEvalScoring.score(s, i + 1,
+                    new AgentEvalScoring.Observation("OK", true, false, List.of(), 0, null,
+                            List.of(lagCall()), 100, 50, baseLatencies.get(i))));
+            candTrials.add(AgentEvalScoring.score(s, i + 1,
+                    new AgentEvalScoring.Observation("OK", true, false, List.of(), 0, null,
+                            List.of(lagCall()), 120, 60, candLatencies.get(i))));
+        }
+
+        var baseline = new AgentEvalReport(AgentEvalCorpus.VERSION, "m1", "offline", "r", 5, baseTrials, "base", "none");
+        var candidate = new AgentEvalReport(AgentEvalCorpus.VERSION, "m2", "offline", "r", 5, candTrials, "base", "none");
+
+        assertThat(baseline.summary().p50LatencyMillis()).isEqualTo(140.0);
+        assertThat(baseline.summary().p95LatencyMillis()).isEqualTo(200.0);
+        assertThat(candidate.summary().p50LatencyMillis()).isEqualTo(300.0);
+        assertThat(candidate.summary().p95LatencyMillis()).isEqualTo(500.0);
+        assertThat(candidate.compare(baseline).overall().p95LatencyMillis()).isEqualTo(300.0);
     }
 
     @Test

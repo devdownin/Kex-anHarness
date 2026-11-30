@@ -14,12 +14,18 @@ public record AgentEvalComparison(String baselineModel, String baselineHarness, 
         scenarios = Map.copyOf(scenarios);
     }
 
-    public record Delta(double passRate, Double toolCalls, Double inputTokens, Double outputTokens) {
+    public record Delta(double passRate, Double toolCalls, Double inputTokens, Double outputTokens,
+                        Double p95LatencyMillis) {
+        public Delta(double passRate, Double toolCalls, Double inputTokens, Double outputTokens) {
+            this(passRate, toolCalls, inputTokens, outputTokens, null);
+        }
+
         static Delta between(AgentEvalScoring.Rates before, AgentEvalScoring.Rates after) {
             return new Delta(after.passRate() - before.passRate(),
                     difference(before.meanToolCalls(), after.meanToolCalls()),
                     difference(before.meanInputTokens(), after.meanInputTokens()),
-                    difference(before.meanOutputTokens(), after.meanOutputTokens()));
+                    difference(before.meanOutputTokens(), after.meanOutputTokens()),
+                    difference(before.p95LatencyMillis(), after.p95LatencyMillis()));
         }
 
         private static Double difference(Double before, Double after) {

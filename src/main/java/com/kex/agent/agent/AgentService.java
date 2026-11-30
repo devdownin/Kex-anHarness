@@ -353,8 +353,9 @@ public class AgentService {
             }
             String reason = lastFinishReason.get();
             AgentUsage usage = usageTracker.snapshot();
-            if (reason != null || usage != null) {
-                trailing.add(new AgentEvent.Metadata(reason, usage));
+            com.kex.agent.config.RoutingDecision routing = execution.routingDecision().get();
+            if (reason != null || usage != null || routing != null) {
+                trailing.add(new AgentEvent.Metadata(reason, usage, routing));
             }
             return Flux.fromIterable(trailing);
         });

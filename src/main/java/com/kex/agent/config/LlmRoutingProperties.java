@@ -21,7 +21,9 @@ public record LlmRoutingProperties(
         @DefaultValue("false") boolean localOnly,
         @DefaultValue Set<String> allowedPrivateHosts,
         @DefaultValue Map<String, Endpoint> endpoints,
-        @DefaultValue Map<Task, List<String>> routes) {
+        @DefaultValue Map<Task, List<String>> routes,
+        @DefaultValue ShadowConfig shadow,
+        @DefaultValue CanaryConfig canary) {
 
     public enum Task {
         CHAT, TRIAGE, DIAGNOSTIC, REASONING, CODING, SQL, EXTRACTION, SUMMARIZATION;
@@ -58,6 +60,49 @@ public record LlmRoutingProperties(
         }
     }
 
+    public record ShadowConfig(
+            @DefaultValue("false") boolean enabled,
+            String endpoint,
+            @DefaultValue("0.05") double sampleRate,
+            @DefaultValue Set<Task> tasks) {
+
+        public static final ShadowConfig DISABLED = new ShadowConfig(false, null, 0.05, Set.of());
+
+        @ConstructorBinding
+        public ShadowConfig {
+            if (!Double.isFinite(sampleRate) || sampleRate < 0.0 || sampleRate > 1.0) {
+                throw new IllegalArgumentException("shadow.sampleRate doit être compris entre 0 et 1");
+            }
+            tasks = tasks == null ? Set.of() : Set.copyOf(tasks);
+        }
+    }
+
+    public record CanaryConfig(
+            String endpoint,
+            @DefaultValue("0.0") double ratio,
+            @DefaultValue Set<String> tenants,
+            @DefaultValue Set<Task> tasks) {
+
+        public static final CanaryConfig DISABLED = new CanaryConfig(null, 0.0, Set.of(), Set.of());
+
+        @ConstructorBinding
+        public CanaryConfig {
+            if (!Double.isFinite(ratio) || ratio < 0.0 || ratio > 1.0) {
+                throw new IllegalArgumentException("canary.ratio doit être compris entre 0 et 1");
+            }
+            tenants = tenants == null ? Set.of()
+                    : tenants.stream()
+                            .filter(t -> t != null && !t.isBlank())
+                            .map(String::strip)
+                            .collect(Collectors.toUnmodifiableSet());
+            tasks = tasks == null ? Set.of() : Set.copyOf(tasks);
+        }
+
+        public boolean active() {
+            return endpoint != null && !endpoint.isBlank() && ratio > 0.0;
+        }
+    }
+
     @ConstructorBinding
     public LlmRoutingProperties {
         allowedPrivateHosts = allowedPrivateHosts == null ? Set.of()
@@ -71,6 +116,8 @@ public record LlmRoutingProperties(
         routes = routes == null ? Map.of() : routes.entrySet().stream().collect(
                 Collectors.toUnmodifiableMap(Map.Entry::getKey,
                         entry -> List.copyOf(entry.getValue())));
+        shadow = shadow == null ? ShadowConfig.DISABLED : shadow;
+        canary = canary == null ? CanaryConfig.DISABLED : canary;
         if (enabled) {
             if (routes.getOrDefault(Task.CHAT, List.of()).isEmpty()) {
                 throw new IllegalArgumentException("kex.models.routes.chat must contain an endpoint");
@@ -79,27 +126,43 @@ public record LlmRoutingProperties(
                 if (names.isEmpty() || names.stream().distinct().count() != names.size()) {
                     throw new IllegalArgumentException("Model routes must be non-empty and contain no duplicates");
                 }
-                names.forEach(name -> {
-                    Endpoint endpoint = configuredEndpoints.get(name);
-                    if (endpoint == null) throw new IllegalArgumentException("Unknown model endpoint: " + name);
-                    if (localOnly && endpoint.provider() != Provider.OLLAMA && endpoint.provider() != Provider.VLLM) {
-                        throw new IllegalArgumentException("local-only forbids hosted model routes");
-                    }
-                    String host = URI.create(endpoint.baseUrl()).getHost();
-                    String lowerHost = host == null ? "" : host.toLowerCase(Locale.ROOT);
-                    boolean loopback = List.of("localhost", "127.0.0.1", "[::1]", "::1").contains(lowerHost);
-                    if (localOnly && !loopback && !allowedHosts.contains(lowerHost)) {
-                        throw new IllegalArgumentException(
-                                "local-only requires a loopback or allowed private model endpoint");
-                    }
-                });
+                names.forEach(name -> validateDestination(name, configuredEndpoints, localOnly, allowedHosts));
             });
+            if (shadow.enabled()) {
+                if (shadow.endpoint() == null || shadow.endpoint().isBlank()) {
+                    throw new IllegalArgumentException("shadow.endpoint requis lorsque shadow.enabled=true");
+                }
+                validateDestination(shadow.endpoint(), configuredEndpoints, localOnly, allowedHosts);
+            }
+            if (canary.active()) {
+                validateDestination(canary.endpoint(), configuredEndpoints, localOnly, allowedHosts);
+            }
+        }
+    }
+
+    private static void validateDestination(String name, Map<String, Endpoint> endpoints,
+                                            boolean localOnly, Set<String> allowedHosts) {
+        Endpoint endpoint = endpoints.get(name);
+        if (endpoint == null) throw new IllegalArgumentException("Unknown model endpoint: " + name);
+        if (localOnly && endpoint.provider() != Provider.OLLAMA && endpoint.provider() != Provider.VLLM) {
+            throw new IllegalArgumentException("local-only forbids hosted model routes");
+        }
+        String host = URI.create(endpoint.baseUrl()).getHost();
+        String lowerHost = host == null ? "" : host.toLowerCase(Locale.ROOT);
+        boolean loopback = List.of("localhost", "127.0.0.1", "[::1]", "::1").contains(lowerHost);
+        if (localOnly && !loopback && !allowedHosts.contains(lowerHost)) {
+            throw new IllegalArgumentException("local-only requires a loopback or allowed private model endpoint");
         }
     }
 
     public LlmRoutingProperties(boolean enabled, boolean localOnly,
                                 Map<String, Endpoint> endpoints, Map<Task, List<String>> routes) {
-        this(enabled, localOnly, Set.of(), endpoints, routes);
+        this(enabled, localOnly, Set.of(), endpoints, routes, ShadowConfig.DISABLED, CanaryConfig.DISABLED);
+    }
+
+    public LlmRoutingProperties(boolean enabled, boolean localOnly, Set<String> allowedPrivateHosts,
+                                Map<String, Endpoint> endpoints, Map<Task, List<String>> routes) {
+        this(enabled, localOnly, allowedPrivateHosts, endpoints, routes, ShadowConfig.DISABLED, CanaryConfig.DISABLED);
     }
 
     public List<String> route(Task task) {

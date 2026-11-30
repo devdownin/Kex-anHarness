@@ -53,11 +53,18 @@ public record LlmView(String provider, String label, String model, String baseUr
     }
 
     public record RoutingView(boolean localOnly, List<String> allowedPrivateHosts,
-                              Map<String, List<String>> routes, List<RoutingEndpointView> endpoints) {
+                              Map<String, List<String>> routes, List<RoutingEndpointView> endpoints,
+                              List<ShadowSample> recentShadowSamples) {
+        public RoutingView(boolean localOnly, List<String> allowedPrivateHosts,
+                           Map<String, List<String>> routes, List<RoutingEndpointView> endpoints) {
+            this(localOnly, allowedPrivateHosts, routes, endpoints, List.of());
+        }
+
         public RoutingView {
             allowedPrivateHosts = allowedPrivateHosts == null ? List.of() : List.copyOf(allowedPrivateHosts);
             routes = routes == null ? Map.of() : Map.copyOf(routes);
             endpoints = endpoints == null ? List.of() : List.copyOf(endpoints);
+            recentShadowSamples = recentShadowSamples == null ? List.of() : List.copyOf(recentShadowSamples);
         }
     }
 }

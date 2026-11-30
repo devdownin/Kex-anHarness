@@ -6,19 +6,27 @@ import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.anthropic.errors.AnthropicIoException;
 import com.anthropic.errors.AnthropicServiceException;
+import com.kex.agent.agent.TokenBudgetService;
 import com.openai.errors.OpenAIIoException;
 import com.openai.errors.OpenAIServiceException;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
@@ -47,12 +55,14 @@ public final class RoutingChatModel implements ChatModel {
     public static final String TASK_CONTEXT_KEY = "kex.model-task";
     public static final String DECISION_CONTEXT_KEY = "kex.model-decision";
     private static final String BREAKER_PREFIX = "kex-model-";
+    private static final int MAX_SHADOW_SAMPLES = 50;
     private static final Logger log = LoggerFactory.getLogger(RoutingChatModel.class);
 
     private final LlmRoutingProperties properties;
     private final Map<String, ChatModel> models;
     private final Map<String, CircuitBreaker> circuitBreakers;
     private final MeterRegistry meters;
+    private final Deque<ShadowSample> shadowSamples = new ConcurrentLinkedDeque<>();
 
     RoutingChatModel(LlmRoutingProperties properties, Map<String, ChatModel> models) {
         this(properties, models, null, null);
@@ -86,6 +96,11 @@ public final class RoutingChatModel implements ChatModel {
         return Map.copyOf(states);
     }
 
+    /** Derniers échantillons de replay asynchrone en mode shadow (Mode A, borné). */
+    public List<ShadowSample> recentShadowSamples() {
+        return List.copyOf(shadowSamples);
+    }
+
     @Override
     public ChatOptions getOptions() {
         // Advertise both tool and structured-output support without leaking endpoint credentials
@@ -97,6 +112,7 @@ public final class RoutingChatModel implements ChatModel {
     public ChatResponse call(Prompt prompt) {
         ResolvedRoute resolved = resolveRoute(prompt, false);
         List<String> eligible = resolved.candidates();
+        long startNanos = System.nanoTime();
         for (int index = 0; index < eligible.size(); index++) {
             String name = eligible.get(index);
             CircuitBreaker breaker = circuitBreakers.get(name);
@@ -108,11 +124,14 @@ public final class RoutingChatModel implements ChatModel {
                         : target.call(forwarded);
                 boolean fallback = index > 0;
                 recordDecision(prompt, resolved, name, fallback);
-                recordMetric(name, resolved.resolvedTask(), fallback ? "fallback_success" : "success");
+                recordMetric("kex.model.calls", name, resolved.resolvedTask(), fallback ? "fallback_success" : "success");
+                long primaryLatency = Math.max(0L, (System.nanoTime() - startNanos) / 1_000_000L);
+                maybeLaunchShadow(prompt, resolved.resolvedTask(), name, primaryLatency, responseLength(response));
                 return response;
             }
             catch (RuntimeException failure) {
-                recordMetric(name, resolved.resolvedTask(), isCircuitOpen(failure) ? "circuit_open" : "error");
+                recordMetric("kex.model.calls", name, resolved.resolvedTask(),
+                        isCircuitOpen(failure) ? "circuit_open" : "error");
                 if (index + 1 == eligible.size() || !eligible(failure)) throw failure;
                 log.warn("Model endpoint {} unavailable ({}); trying {}",
                         name, failure.getClass().getSimpleName(), eligible.get(index + 1));
@@ -144,16 +163,17 @@ public final class RoutingChatModel implements ChatModel {
             if (decided.compareAndSet(false, true)) {
                 boolean fallback = index > 0;
                 recordDecision(prompt, resolved, name, fallback);
-                recordMetric(name, resolved.resolvedTask(), fallback ? "fallback_success" : "success");
+                recordMetric("kex.model.calls", name, resolved.resolvedTask(), fallback ? "fallback_success" : "success");
             }
         }).doOnComplete(() -> {
             if (decided.compareAndSet(false, true)) {
                 boolean fallback = index > 0;
                 recordDecision(prompt, resolved, name, fallback);
-                recordMetric(name, resolved.resolvedTask(), fallback ? "fallback_success" : "success");
+                recordMetric("kex.model.calls", name, resolved.resolvedTask(), fallback ? "fallback_success" : "success");
             }
         }).onErrorResume(failure -> {
-            recordMetric(name, resolved.resolvedTask(), isCircuitOpen(failure) ? "circuit_open" : "error");
+            recordMetric("kex.model.calls", name, resolved.resolvedTask(),
+                    isCircuitOpen(failure) ? "circuit_open" : "error");
             // Even an empty metadata chunk prevents fallback: subscribers may already
             // have observed it. Per-subscription state also prevents cross-request races.
             if (emitted.get() || index + 1 == route.size() || !eligible(failure)) {
@@ -166,12 +186,13 @@ public final class RoutingChatModel implements ChatModel {
     }
 
     private record ResolvedRoute(String requestedTask, LlmRoutingProperties.Task resolvedTask,
-                                 List<String> candidates, List<String> skipped) {
+                                 List<String> candidates, List<String> skipped, boolean canaryApplied) {
     }
 
     private ResolvedRoute resolveRoute(Prompt prompt, boolean streaming) {
-        Object requestedObj = prompt.getOptions() instanceof ToolCallingChatOptions options
-                && options.getToolContext() != null ? options.getToolContext().get(TASK_CONTEXT_KEY) : null;
+        Map<String, Object> ctx = prompt.getOptions() instanceof ToolCallingChatOptions options
+                && options.getToolContext() != null ? options.getToolContext() : Map.of();
+        Object requestedObj = ctx.get(TASK_CONTEXT_KEY);
         String requested = requestedObj == null ? null : requestedObj.toString().strip();
         LlmRoutingProperties.Task task = LlmRoutingProperties.Task.parseOrDefault(requested);
         if (requested != null && !requested.isBlank()
@@ -182,6 +203,30 @@ public final class RoutingChatModel implements ChatModel {
         if (configured == null || configured.isEmpty()) {
             throw new IllegalStateException("No model route configured for task " + task);
         }
+
+        boolean canaryApplied = false;
+        LlmRoutingProperties.CanaryConfig canary = properties.canary();
+        if (canary != null && canary.active() && (canary.tasks().isEmpty() || canary.tasks().contains(task))) {
+            String owner = stringOrNull(ctx.get("kex.owner"));
+            boolean tenantEligible = canary.tenants().isEmpty()
+                    || (owner != null && canary.tenants().contains(owner));
+            if (tenantEligible) {
+                String convId = stringOrNull(ctx.get("kex.conversation-id"));
+                String stickyKey = convId != null ? convId : (owner == null ? "anon" : owner) + ":" + task.name();
+                if (canary.ratio() >= 1.0 || bucket(stickyKey) < canary.ratio()) {
+                    List<String> reordered = new ArrayList<>();
+                    reordered.add(canary.endpoint());
+                    for (String existing : configured) {
+                        if (!existing.equals(canary.endpoint())) {
+                            reordered.add(existing);
+                        }
+                    }
+                    configured = reordered;
+                    canaryApplied = true;
+                }
+            }
+        }
+
         boolean needsTools = prompt.getOptions() instanceof ToolCallingChatOptions options
                 && options.getToolCallbacks() != null && !options.getToolCallbacks().isEmpty();
         boolean needsStructured = prompt.getOptions() instanceof OpenAiChatOptions openAi
@@ -208,7 +253,107 @@ public final class RoutingChatModel implements ChatModel {
             throw new IllegalStateException("Aucun modèle éligible pour le profil " + task
                     + " ; candidats écartés : " + String.join(", ", skipped));
         }
-        return new ResolvedRoute(requested, task, List.copyOf(eligible), List.copyOf(skipped));
+        return new ResolvedRoute(requested, task, List.copyOf(eligible), List.copyOf(skipped), canaryApplied);
+    }
+
+    private void maybeLaunchShadow(Prompt originalPrompt, LlmRoutingProperties.Task task,
+                                   String primaryEndpoint, long primaryLatencyMillis, int primaryChars) {
+        LlmRoutingProperties.ShadowConfig shadow = properties.shadow();
+        if (shadow == null || !shadow.enabled() || shadow.endpoint() == null
+                || shadow.endpoint().equals(primaryEndpoint) || !models.containsKey(shadow.endpoint())) {
+            return;
+        }
+        if (!shadow.tasks().isEmpty() && !shadow.tasks().contains(task)) {
+            return;
+        }
+        if (shadow.sampleRate() < 1.0 && ThreadLocalRandom.current().nextDouble() >= shadow.sampleRate()) {
+            return;
+        }
+        String shadowEndpoint = shadow.endpoint();
+        Thread.ofVirtual().name("kex-shadow-replay").start(() -> {
+            long shadowStart = System.nanoTime();
+            try {
+                Prompt shadowPrompt = forShadowEndpoint(originalPrompt, shadowEndpoint);
+                CircuitBreaker breaker = circuitBreakers.get(shadowEndpoint);
+                ChatModel target = models.get(shadowEndpoint);
+                ChatResponse shadowResponse = breaker != null
+                        ? breaker.executeSupplier(() -> target.call(shadowPrompt))
+                        : target.call(shadowPrompt);
+                long shadowLatency = Math.max(0L, (System.nanoTime() - shadowStart) / 1_000_000L);
+                recordShadowSample(new ShadowSample(Instant.now(), task.name(), primaryEndpoint, shadowEndpoint,
+                        primaryLatencyMillis, shadowLatency, primaryChars, responseLength(shadowResponse), null));
+                recordMetric("kex.model.shadow", shadowEndpoint, task, "ok");
+            }
+            catch (RuntimeException ex) {
+                long shadowLatency = Math.max(0L, (System.nanoTime() - shadowStart) / 1_000_000L);
+                recordShadowSample(new ShadowSample(Instant.now(), task.name(), primaryEndpoint, shadowEndpoint,
+                        primaryLatencyMillis, shadowLatency, primaryChars, null, ex.getClass().getSimpleName()));
+                recordMetric("kex.model.shadow", shadowEndpoint, task, "error");
+                log.debug("Shadow replay failed on {}: {}", shadowEndpoint, ex.getMessage());
+            }
+        });
+    }
+
+    private Prompt forShadowEndpoint(Prompt prompt, String shadowEndpoint) {
+        ChatOptions original = prompt.getOptions();
+        LlmRoutingProperties.Endpoint ep = properties.endpoints().get(shadowEndpoint);
+        var portable = OpenAiChatOptions.builder().model(ep.model());
+        Integer requestedMax = original == null ? null : original.getMaxTokens();
+        if (requestedMax != null) {
+            portable.maxTokens(Math.min(requestedMax, ep.maxTokens()));
+        }
+        if (original != null) {
+            if (original.getTemperature() != null) portable.temperature(original.getTemperature());
+            if (original.getTopP() != null) portable.topP(original.getTopP());
+            if (original.getStopSequences() != null) portable.stopSequences(original.getStopSequences());
+        }
+        if (original instanceof OpenAiChatOptions openAi && openAi.getResponseFormat() != null) {
+            portable.responseFormat(openAi.getResponseFormat());
+        }
+        if (!ep.extraBody().isEmpty()) {
+            portable.extraBody(ep.extraBody());
+        }
+        // Aucun outil MCP ni budget locataire : le replay shadow Mode A observe uniquement le texte.
+        portable.toolCallbacks(List.of());
+        portable.toolContext(Map.of(
+                "kex.owner", "kex-shadow",
+                TokenBudgetService.TASK_KEY, "shadow-" + UUID.randomUUID()));
+        return new Prompt(prompt.getInstructions(), portable.build());
+    }
+
+    private void recordShadowSample(ShadowSample sample) {
+        shadowSamples.addFirst(sample);
+        while (shadowSamples.size() > MAX_SHADOW_SAMPLES) {
+            shadowSamples.pollLast();
+        }
+    }
+
+    private static int responseLength(ChatResponse response) {
+        if (response == null || response.getResult() == null || response.getResult().getOutput() == null) {
+            return 0;
+        }
+        String text = response.getResult().getOutput().getText();
+        return text == null ? 0 : text.length();
+    }
+
+    private static double bucket(String key) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8));
+            long value = 0;
+            for (int i = 0; i < 8; i++) {
+                value = (value << 8) | (digest[i] & 0xffL);
+            }
+            return (value & 0x7fff_ffff_ffff_ffffL) / (double) Long.MAX_VALUE;
+        }
+        catch (Exception ex) {
+            return 0.0;
+        }
+    }
+
+    private static String stringOrNull(Object value) {
+        if (value == null) return null;
+        String text = value.toString().strip();
+        return text.isEmpty() ? null : text;
     }
 
     private Prompt forEndpoint(Prompt prompt, String name) {
@@ -250,19 +395,18 @@ public final class RoutingChatModel implements ChatModel {
         Object slot = options.getToolContext().get(DECISION_CONTEXT_KEY);
         if (slot instanceof AtomicReference<?> ref) {
             LlmRoutingProperties.Endpoint ep = properties.endpoints().get(endpointName);
-            String reason;
-            if (fallbackUsed && !resolved.skipped().isEmpty()) {
-                reason = "Bascule sur " + endpointName + " ; écartés par capacités : "
-                        + String.join(", ", resolved.skipped());
+            StringBuilder reason = new StringBuilder();
+            if (fallbackUsed) {
+                reason.append("Bascule sur ").append(endpointName);
             }
-            else if (fallbackUsed) {
-                reason = "Bascule après erreur transport/disjoncteur sur le candidat précédent";
-            }
-            else if (!resolved.skipped().isEmpty()) {
-                reason = "Route filtrée par capacités (écartés : " + String.join(", ", resolved.skipped()) + ")";
+            else if (resolved.canaryApplied() && endpointName.equals(properties.canary().endpoint())) {
+                reason.append("Promotion canary sur ").append(endpointName);
             }
             else {
-                reason = "Route nominale " + resolved.resolvedTask().name();
+                reason.append("Route nominale ").append(resolved.resolvedTask().name());
+            }
+            if (!resolved.skipped().isEmpty()) {
+                reason.append(" ; écartés par capacités : ").append(String.join(", ", resolved.skipped()));
             }
             RoutingDecision decision = new RoutingDecision(
                     resolved.requestedTask(),
@@ -272,14 +416,14 @@ public final class RoutingChatModel implements ChatModel {
                     ep == null ? null : ep.model(),
                     fallbackUsed,
                     resolved.skipped(),
-                    reason);
+                    reason.toString());
             ((AtomicReference<RoutingDecision>) ref).set(decision);
         }
     }
 
-    private void recordMetric(String endpoint, LlmRoutingProperties.Task task, String outcome) {
+    private void recordMetric(String name, String endpoint, LlmRoutingProperties.Task task, String outcome) {
         if (meters != null) {
-            meters.counter("kex.model.calls", "endpoint", endpoint, "task", task.name(), "outcome", outcome).increment();
+            meters.counter(name, "endpoint", endpoint, "task", task.name(), "outcome", outcome).increment();
         }
     }
 
