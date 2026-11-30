@@ -36,4 +36,14 @@ class KafkaOperationalPlaybooksTest {
         assertThat(procedure).contains("kex_topic_policy_review", "nom", "NOT_CONFIGURED",
                 "kex_dlq_review", "déclarative", "Ne pas retraiter automatiquement");
     }
+
+    @Test
+    void linear_matching_handles_dead_letter_and_long_repetitions_without_backtracking() {
+        assertThat(KafkaOperationalPlaybooks.forRequest("Inspecter la dead-letter queue et consommateur en retard"))
+                .contains("kex_dlq_review", "kex_consumer_lag_trend");
+        assertThat(KafkaOperationalPlaybooks.forRequest("dead\nletter isolée")).isEmpty();
+        assertThat(KafkaOperationalPlaybooks.forRequest("audit ".repeat(5000))).isEmpty();
+        assertThat(KafkaOperationalPlaybooks.forRequest("retard ".repeat(5000))).isEmpty();
+        assertThat(KafkaOperationalPlaybooks.forRequest("lettre ".repeat(5000))).isEmpty();
+    }
 }
