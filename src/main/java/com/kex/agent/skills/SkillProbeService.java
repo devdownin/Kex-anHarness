@@ -69,23 +69,29 @@ public final class SkillProbeService {
     }
 
     public LearningEntry probe(String id, String request, int repetitions, String actor) {
-        return probe(id, request, repetitions, actor, null, List.of());
+        return probe(id, request, repetitions, actor, null, List.of(), null);
     }
 
     public LearningEntry probe(String id, String request, int repetitions, String actor,
                                String rootCause, List<String> predictedEffects) {
+        return probe(id, request, repetitions, actor, rootCause, predictedEffects, null);
+    }
+
+    public LearningEntry probe(String id, String request, int repetitions, String actor,
+                               String rootCause, List<String> predictedEffects, String routeId) {
         String message = validated(request, repetitions, actor);
         Set<String> tools = tools();
         LearningEntry candidate = skills.pending(id);
+        String route = (routeId == null || routeId.isBlank()) ? null : routeId.strip();
         // Un double-clic paierait deux rejeux pour un seul écart utile, et le second écraserait le
         // premier dans l'ordre d'arrivée plutôt que dans celui des demandes.
         if (!running.add(id)) throw new IllegalStateException("Rejeu déjà en cours pour cette compétence");
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             List<CompletableFuture<SkillProbe.Run>> references = launch(repetitions, executor,
-                    () -> run(candidate.owner(), message, tools, null));
+                    () -> run(candidate.owner(), message, tools, null, route));
             List<CompletableFuture<SkillProbe.Run>> withSkill = launch(repetitions, executor,
-                    () -> run(candidate.owner(), message, tools, candidate));
-            SkillProbe.Provenance provenance = buildProvenance(rootCause, predictedEffects);
+                    () -> run(candidate.owner(), message, tools, candidate, route));
+            SkillProbe.Provenance provenance = buildProvenance(rootCause, predictedEffects, route);
             SkillProbe probe = SkillProbe.of(clock.instant(), actor, message, joined(references), joined(withSkill),
                     candidate.id(), readRequired(candidate), setting(candidate, List.of(candidate), message), provenance);
             return skills.attachProbe(id, probe);
@@ -95,12 +101,13 @@ public final class SkillProbeService {
         }
     }
 
-    private SkillProbe.Provenance buildProvenance(String rootCause, List<String> predictedEffects) {
+    private SkillProbe.Provenance buildProvenance(String rootCause, List<String> predictedEffects, String route) {
+        String effectiveModel = route != null ? "route:" + route : model;
         boolean hasAny = (provider != null && !provider.isBlank())
-                || (model != null && !model.isBlank())
+                || (effectiveModel != null && !effectiveModel.isBlank())
                 || (rootCause != null && !rootCause.isBlank())
                 || (predictedEffects != null && !predictedEffects.isEmpty());
-        return hasAny ? new SkillProbe.Provenance(provider, model, rootCause, predictedEffects) : null;
+        return hasAny ? new SkillProbe.Provenance(provider, effectiveModel, rootCause, predictedEffects) : null;
     }
 
     /**
@@ -218,8 +225,10 @@ public final class SkillProbeService {
         return IntStream.range(0, repetitions).mapToObj(i -> CompletableFuture.supplyAsync(run, executor)).toList();
     }
 
-    private SkillProbe.Run run(String owner, String message, Set<String> tools, LearningEntry candidate) {
-        return measured(() -> agent.probe(owner, message, tools, candidate));
+    private SkillProbe.Run run(String owner, String message, Set<String> tools, LearningEntry candidate, String route) {
+        return measured(() -> route == null
+                ? agent.probe(owner, message, tools, candidate)
+                : agent.probe(owner, message, tools, candidate, route));
     }
 
     private SkillProbe.Run runTogether(String owner, String message, Set<String> tools, List<LearningEntry> candidates) {

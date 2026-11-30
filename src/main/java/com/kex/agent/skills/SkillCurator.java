@@ -36,6 +36,7 @@ public final class SkillCurator {
     private final String systemPrompt;
     private final MemoryProperties properties;
     private final Clock clock;
+    private final String currentModel;
 
     /**
      * @param memory       pour mesurer le contexte durable avec le code qui le construit, et non une
@@ -44,11 +45,17 @@ public final class SkillCurator {
      */
     public SkillCurator(SkillsService skills, LongTermMemoryService memory, String systemPrompt,
                         MemoryProperties properties, Clock clock) {
+        this(skills, memory, systemPrompt, properties, clock, null);
+    }
+
+    public SkillCurator(SkillsService skills, LongTermMemoryService memory, String systemPrompt,
+                        MemoryProperties properties, Clock clock, String currentModel) {
         this.skills = skills;
         this.memory = memory;
         this.systemPrompt = systemPrompt == null ? "" : systemPrompt;
         this.properties = properties;
         this.clock = clock;
+        this.currentModel = (currentModel == null || currentModel.isBlank()) ? null : currentModel.trim();
     }
 
     public SkillCuration curate(String owner) {
@@ -71,9 +78,11 @@ public final class SkillCurator {
                 .filter(entry -> entry.effectiveScope() == SkillScope.DOMAIN && entry.reads() == 0).toList());
         // Sans demande ni candidate, et avec outils : ce qu'un échange ordinaire reçoit quoi qu'il dise.
         int durable = memory.durable(owner, null, null, true).text().length();
+        List<SkillCuration.Digest> unverified = currentModel == null ? List.of() : unverifiedForModel(owner, currentModel);
         return new SkillCuration(ranked.size(), injected, digests(conditional), digests(dormant), unread, stale,
                 duplicates(ranked), characters,
-                SkillCuration.AlwaysOn.of(systemPrompt.length(), durable, limits.alwaysOnBudget()));
+                SkillCuration.AlwaysOn.of(systemPrompt.length(), durable, limits.alwaysOnBudget()),
+                currentModel, unverified);
     }
 
     /**

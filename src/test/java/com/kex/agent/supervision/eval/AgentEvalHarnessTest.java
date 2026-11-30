@@ -40,10 +40,20 @@ class AgentEvalHarnessTest {
     }
 
     @Test
+    void les_options_sim_allument_completion_gate_et_budget_reminder() {
+        AgentEvalHarness harness = AgentEvalHarness.BASE.withOptions("budget-reminder, completion-gate");
+
+        assertThat(harness.label()).isEqualTo("base+budget-reminder,completion-gate");
+        assertThat(harness.properties()).containsExactlyInAnyOrderEntriesOf(Map.of(
+                "kex.agent.harness.budget-reminder.enabled", "true",
+                "kex.agent.harness.completion-gate.enabled", "true"));
+    }
+
+    @Test
     void une_option_mal_orthographiee_arrete_l_execution_avant_tout_appel_payant() {
         assertThatThrownBy(() -> AgentEvalHarness.BASE.withOptions("compactoin"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("compactoin")
-                .hasMessageContaining("compaction, discovery, results, selection");
+                .hasMessageContaining("budget-reminder, compaction, completion-gate, discovery, results, selection");
     }
 }
