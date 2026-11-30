@@ -15,6 +15,7 @@ import com.kex.agent.agent.AgentStream;
 import com.kex.agent.agent.AgentStructuredAnswer;
 import com.kex.agent.agent.AgentTimeoutException;
 import com.kex.agent.agent.StructuredOutputException;
+import com.kex.agent.config.RoutingDecision;
 import com.kex.agent.mcp.McpConfigurationBundle;
 import com.kex.agent.mcp.McpConnectionTestResult;
 import com.kex.agent.mcp.McpResourceContent;
@@ -632,5 +633,42 @@ class AgentControllerTest {
 
         assertThat(response).hasStatusOk();
         assertThat(response).bodyJson().extractingPath("$.tools[0].tool").isEqualTo("kex_list_topics");
+    }
+
+    @Test
+    void accepte_les_nouveaux_profils_de_tache_sur_chat_et_flux() {
+        given(agentService.askForTask("Anonyme", "conv-r", "analyse", "REASONING"))
+                .willReturn(new AgentAnswer("conv-r", "ok", List.of(), null, "end_turn"));
+        given(agentService.streamForTask("Anonyme", "conv-s", "résume", "SUMMARIZATION"))
+                .willReturn(new AgentStream("conv-s", Flux.just(new AgentEvent.Token("fait"))));
+
+        assertThat(mvc.post().uri("/api/agent/chat")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"conversationId":"conv-r","message":"analyse","task":"REASONING"}"""))
+                .hasStatusOk();
+        assertThat(mvc.post().uri("/api/agent/chat/stream")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"conversationId":"conv-s","message":"résume","task":"SUMMARIZATION"}"""))
+                .hasStatusOk();
+    }
+
+    @Test
+    void route_la_sortie_structuree_avec_tache_et_expose_la_decision_de_routage() {
+        var decision = new RoutingDecision("SQL", "SQL", "sql-fast", "OPENAI", "qwen-sql", false, List.of(), "route nominale");
+        given(agentService.askStructuredForTask("Anonyme", "conv-sql", "select lag", Map.of("type", "object"), "SQL"))
+                .willReturn(new AgentStructuredAnswer("conv-sql", Map.of("sql", "SELECT 1"),
+                        List.of(), null, "end_turn", List.of(), decision));
+
+        var response = mvc.post().uri("/api/agent/chat/structured")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"conversationId":"conv-sql","message":"select lag",
+                         "schema":{"type":"object"},"task":"SQL"}""");
+
+        assertThat(response).hasStatusOk();
+        assertThat(response).bodyJson().extractingPath("$.routing.endpoint").isEqualTo("sql-fast");
+        assertThat(response).bodyJson().extractingPath("$.routing.resolvedTask").isEqualTo("SQL");
     }
 }

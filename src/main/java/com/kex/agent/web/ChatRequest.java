@@ -8,7 +8,10 @@ import jakarta.validation.constraints.Size;
 
 public record ChatRequest(String conversationId,
                           @NotBlank @Size(max = 32_000) String message,
-                          @Pattern(regexp = "(?i)CHAT|TRIAGE|DIAGNOSTIC") String task) {
+                          @Pattern(
+                                  regexp = "(?i)CHAT|TRIAGE|DIAGNOSTIC|REASONING|CODING|SQL|EXTRACTION|SUMMARIZATION",
+                                  message = "La tâche doit être CHAT, TRIAGE, DIAGNOSTIC, REASONING, CODING, SQL, EXTRACTION ou SUMMARIZATION")
+                          String task) {
     public ChatRequest(String conversationId, String message) {
         this(conversationId, message, null);
     }

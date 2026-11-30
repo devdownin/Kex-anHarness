@@ -4,10 +4,13 @@ package com.kex.agent.memory;
 
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.List;
+import java.util.Locale;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.agent.AgentService;
 import com.kex.agent.config.AgentProperties;
+import com.kex.agent.config.LlmRoutingProperties;
 import com.kex.agent.mcp.McpToolCatalog;
 import com.kex.agent.skills.CharterService;
 import com.kex.agent.skills.McpSkillImporter;
@@ -15,6 +18,7 @@ import com.kex.agent.skills.RefusalSkillProposer;
 import com.kex.agent.skills.SkillCurator;
 import com.kex.agent.skills.SkillProbeService;
 import com.kex.agent.skills.SkillsService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -46,16 +50,52 @@ class LearningConfig {
     @Bean
     SkillCurator skillCurator(SkillsService skills, LongTermMemoryService memory, AgentProperties agent,
                               MemoryProperties properties, Clock clock,
+                              ObjectProvider<LlmRoutingProperties> routingProvider,
                               @Value("${spring.ai.openai.chat.options.model:${spring.ai.anthropic.chat.options.model:}}") String model) {
-        return new SkillCurator(skills, memory, agent.systemPrompt(), properties, clock, model);
+        String activeModel = resolveActiveModel(routingProvider.getIfAvailable(), model);
+        return new SkillCurator(skills, memory, agent.systemPrompt(), properties, clock, activeModel);
     }
 
     @Bean
     SkillProbeService skillProbeService(SkillsService skills, AgentService agent, MemoryProperties properties,
                                         Clock clock,
+                                        ObjectProvider<LlmRoutingProperties> routingProvider,
                                         @Value("${spring.ai.model.chat:anthropic}") String provider,
                                         @Value("${spring.ai.openai.chat.options.model:${spring.ai.anthropic.chat.options.model:}}") String model) {
-        return new SkillProbeService(skills, agent, properties.skills(), clock, provider, model);
+        LlmRoutingProperties routing = routingProvider.getIfAvailable();
+        String activeProvider = resolveActiveProvider(routing, provider);
+        String activeModel = resolveActiveModel(routing, model);
+        return new SkillProbeService(skills, agent, properties.skills(), clock, activeProvider, activeModel);
+    }
+
+    static String resolveActiveModel(LlmRoutingProperties routing, String fallbackModel) {
+        LlmRoutingProperties.Endpoint primary = primaryEndpoint(routing);
+        if (primary != null && primary.model() != null && !primary.model().isBlank()) {
+            return primary.model();
+        }
+        return fallbackModel;
+    }
+
+    static String resolveActiveProvider(LlmRoutingProperties routing, String fallbackProvider) {
+        LlmRoutingProperties.Endpoint primary = primaryEndpoint(routing);
+        if (primary != null && primary.provider() != null) {
+            return primary.provider().name().toLowerCase(Locale.ROOT);
+        }
+        return fallbackProvider;
+    }
+
+    private static LlmRoutingProperties.Endpoint primaryEndpoint(LlmRoutingProperties routing) {
+        if (routing == null || !routing.enabled()) {
+            return null;
+        }
+        List<String> route = routing.routes().getOrDefault(LlmRoutingProperties.Task.CHAT, List.of());
+        for (String endpointId : route) {
+            LlmRoutingProperties.Endpoint endpoint = routing.endpoints().get(endpointId);
+            if (endpoint != null) {
+                return endpoint;
+            }
+        }
+        return null;
     }
 
     /** Sans mémoire activée, personne n'écoute l'événement : les refus ne font que durcir le plancher. */

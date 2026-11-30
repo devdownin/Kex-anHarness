@@ -88,6 +88,10 @@ class AgentController {
 
     @PostMapping("/chat/structured")
     AgentStructuredAnswer chatStructured(@Valid @RequestBody StructuredChatRequest request, Principal principal) {
+        if (request.task() != null) {
+            return agentService.askStructuredForTask(tenant(principal), request.conversationId(),
+                    request.message(), request.schema(), request.task());
+        }
         return agentService.askStructured(tenant(principal), request.conversationId(), request.message(), request.schema());
     }
 

@@ -16,7 +16,7 @@ import org.springframework.test.context.ActiveProfiles;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"kex.agent.api-key=secret", "kex.agent.rate-limit.enabled=false"})
+        properties = {"kex.agent.api-key=secret", "kex.agent.api-keys.chat=chat-secret", "kex.agent.rate-limit.enabled=false"})
 @ActiveProfiles("test")
 class ApiSecurityTest {
 
@@ -107,6 +107,24 @@ class ApiSecurityTest {
             String body = client.send(request, HttpResponse.BodyHandlers.ofString()).body();
             assertThat(body).contains("\"bearer\"").contains("/api/agent/chat")
                     .contains("/api/agent/mcp/servers/{connection}/tools/{tool}");
+        }
+    }
+
+    @Test
+    void assistant_sql_ouvert_au_role_chat_mais_ferme_sans_jeton() throws Exception {
+        var unauthenticated = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/agent/kafka/sql/assist"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                .build();
+        var chatRole = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/agent/kafka/sql/assist"))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer chat-secret")
+                .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            assertThat(client.send(unauthenticated, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
+            // Autorisé par la chaîne de sécurité pour le rôle CHAT : le rejet 400 provient bien de @Valid.
+            assertThat(client.send(chatRole, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(400);
         }
     }
 }

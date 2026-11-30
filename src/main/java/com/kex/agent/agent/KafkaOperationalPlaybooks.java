@@ -6,13 +6,24 @@ import java.util.Locale;
 
 /** Curated read-only procedures; user-created skills still require human approval. */
 final class KafkaOperationalPlaybooks {
+    private static final String[][] TOPIC_CONFIG_PAIRS = {
+            {"audit", "topic"}, {"config", "topic"}, {"rétention", "topic"},
+            {"replication", "topic"}, {"réplication", "topic"}, {"topic", "audit"}, {"topic", "config"}
+    };
+    private static final String[][] LAG_PAIRS = {
+            {"retard", "consomm"}, {"consumer", "slow"}, {"consommateur", "retard"}
+    };
+    private static final String[][] DLQ_PAIRS = {
+            {"lettre", "morte"}, {"rejet", "message"}
+    };
+
     private KafkaOperationalPlaybooks() { }
 
     static String forRequest(String request) {
         if (request == null || request.isBlank()) return "";
         String text = request.toLowerCase(Locale.ROOT);
         StringBuilder guidance = new StringBuilder();
-        if (text.matches("(?s).*(audit.*topic|config.*topic|rétention.*topic|replication.*topic|réplication.*topic|topic.*audit|topic.*config).*")) {
+        if (containsAnyPair(text, TOPIC_CONFIG_PAIRS)) {
             guidance.append("""
                     Revue de configuration Kafka : utiliser kex_topic_policy_review avec le nom
                     explicite de l'environnement, puis kex_topic_configuration pour détailler les
@@ -22,7 +33,7 @@ final class KafkaOperationalPlaybooks {
                     consommateur n'est pas nécessairement orphelin. Citer les valeurs et limites.
                     """);
         }
-        if (text.matches("(?s).*(lag|retard.*consomm|consumer.*slow|consommateur.*retard|rebalanc).*")) {
+        if (containsAny(text, "lag", "rebalanc") || containsAnyPair(text, LAG_PAIRS)) {
             guidance.append("""
                     Diagnostic du lag Kafka : utiliser kex_consumer_lag pour le détail des partitions,
                     kex_diagnose_consumer pour l'état, puis kex_consumer_lag_trend pour comparer
@@ -33,7 +44,7 @@ final class KafkaOperationalPlaybooks {
                     variation du backlog ; ne pas attribuer de cause sans preuve supplémentaire.
                     """);
         }
-        if (text.matches("(?s).*(dlq|dlt|dead.letter|lettre.*morte|rejet.*message).*")) {
+        if (containsAny(text, "dlq", "dlt") || containsDeadLetter(text) || containsAnyPair(text, DLQ_PAIRS)) {
             guidance.append("""
                     Revue DLQ Kafka : utiliser kex_dlq_diagnosis avec le topic source explicite,
                     puis kex_dlq_review pour rétention, réplicas, groupes, en-têtes et routes
@@ -44,7 +55,8 @@ final class KafkaOperationalPlaybooks {
                     dans les systèmes concernés avant de conclure. Ne pas retraiter automatiquement.
                     """);
         }
-        if (text.matches("(?s).*(timesfm|prévision|prevision|forecast|prédicti|predicti|anticiper|anticipation).*")) {
+        if (containsAny(text, "timesfm", "prévision", "prevision", "forecast",
+                "prédicti", "predicti", "anticiper", "anticipation")) {
             guidance.append("""
                     Prévisions Kafka : utiliser kex_list_forecastable_metrics pour résoudre une série
                     explicitement autorisée et son environnement, puis kex_forecast_metric,
@@ -68,5 +80,40 @@ final class KafkaOperationalPlaybooks {
         }
         return guidance.isEmpty() ? "" : "Procédure opérationnelle Kafka, à appliquer si les outils sont disponibles ; "
                 + "respecter les permissions et les limites de couverture MCP.\n" + guidance;
+    }
+
+    /** Recherche linéaire en {@code O(n)} pour éviter tout backtracking quadratique sur des entrées libres. */
+    private static boolean containsAny(String text, String... needles) {
+        for (String needle : needles) {
+            if (text.contains(needle)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsAnyPair(String text, String[][] pairs) {
+        for (String[] pair : pairs) {
+            int idx = text.indexOf(pair[0]);
+            if (idx >= 0 && text.indexOf(pair[1], idx + pair[0].length()) >= 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsDeadLetter(String text) {
+        int idx = text.indexOf("dead");
+        while (idx >= 0) {
+            int afterSeparator = idx + 5;
+            if (afterSeparator + "letter".length() <= text.length()) {
+                char sep = text.charAt(idx + 4);
+                if (sep != '\n' && sep != '\r' && text.startsWith("letter", afterSeparator)) {
+                    return true;
+                }
+            }
+            idx = text.indexOf("dead", idx + 1);
+        }
+        return false;
     }
 }

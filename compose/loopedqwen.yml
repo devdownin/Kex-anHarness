@@ -1,0 +1,42 @@
+# Runtime local expérimental LoopedQwen (compatible OpenAI), en surcouche de docker-compose.yml.
+#
+#   LOOPEDQWEN_IMAGE=vllm/vllm-openai:latest \
+#     docker compose -f docker-compose.yml -f compose/loopedqwen.yml up -d
+#
+# Le service `loopedqwen` reste isolé sur le réseau Docker Compose (aucun port hôte exposé par
+# défaut) et l'agent n'y route que la tâche `REASONING` sous gouvernance stricte :
+#   - `kex.models.local-only=true`
+#   - `kex.models.allowed-private-hosts=loopedqwen`
+#   - `tool-calling` désactivé par défaut (`LOOPEDQWEN_TOOL_CALLING=false`) tant que la fiabilité
+#     du modèle sur les boucles d'outils n'est pas validée ; le routeur filtre alors cette route
+#     avant appel si la conversation ou la supervision exige des outils.
+services:
+  loopedqwen:
+    image: ${LOOPEDQWEN_IMAGE:-vllm/vllm-openai:latest}
+    command:
+      - --model
+      - ${LOOPEDQWEN_MODEL:-Qwen/Qwen2.5-7B-Instruct}
+      - --port
+      - "8000"
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/models').read()\" || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  agent:
+    depends_on:
+      loopedqwen:
+        condition: service_healthy
+    environment:
+      KEX_MODELS_ENABLED: "true"
+      KEX_MODELS_LOCAL_ONLY: "true"
+      KEX_MODELS_ALLOWED_PRIVATE_HOSTS: loopedqwen
+      KEX_MODELS_ENDPOINTS_REASONER_PROVIDER: VLLM
+      KEX_MODELS_ENDPOINTS_REASONER_BASE_URL: http://loopedqwen:8000
+      KEX_MODELS_ENDPOINTS_REASONER_MODEL: ${LOOPEDQWEN_MODEL:-Qwen/Qwen2.5-7B-Instruct}
+      KEX_MODELS_ENDPOINTS_REASONER_CAPABILITIES_TOOL_CALLING: ${LOOPEDQWEN_TOOL_CALLING:-false}
+      KEX_MODELS_ROUTES_REASONING_0: reasoner

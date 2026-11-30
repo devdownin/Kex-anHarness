@@ -159,13 +159,16 @@ class AgentReliabilityEvalTest {
                 SERVER.select(scenario);
                 Integer inputBefore = tokens("input");
                 Integer outputBefore = tokens("output");
+                long startedNanos = System.nanoTime();
                 CycleReport cycle = supervision.runCycle("agent-evaluation");
+                long durationMillis = Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L);
                 ProcessSnapshot snapshot = supervision.snapshots().stream()
                         .filter(value -> "order-integration".equals(value.processId())).findFirst().orElseThrow();
                 var observation = new AgentEvalScoring.Observation(snapshot.state().name(),
                         snapshot.coverage().complete(), snapshot.coverage().knownIncomplete(),
                         snapshot.coverage().notReached(), cycle.anomaliesDetected(), cycle.failure(), SERVER.calls(),
-                        delta(inputBefore, tokens("input")), delta(outputBefore, tokens("output")));
+                        delta(inputBefore, tokens("input")), delta(outputBefore, tokens("output")),
+                        durationMillis);
                 trials.add(AgentEvalScoring.score(scenario, repetition, observation));
                 // Persist completed trials even if a later call crashes or the workflow times out.
                 report(repetitions, trials).write(reportFile);
