@@ -11,24 +11,35 @@ import org.springframework.ai.chat.model.ToolContext;
 import reactor.core.publisher.Sinks;
 
 /**
- * Collecte les outils exécutés pendant un échange. Transporté par le {@code ToolContext} de la
- * requête plutôt que par un ThreadLocal : la boucle d'outils du chemin en flux s'exécute sur des
+ * Collecte les outils exécutés pendant un échange. Transporté par le
+ * {@code ToolContext} de la
+ * requête plutôt que par un ThreadLocal : la boucle d'outils du chemin en flux
+ * s'exécute sur des
  * threads Reactor, où un ThreadLocal ne suit pas.
  */
 public final class ToolCallRecorder {
 
-    /** Clé dans le ToolContext. Le préfixe {@code kex.} est filtré avant l'envoi au serveur MCP. */
+    /**
+     * Clé dans le ToolContext. Le préfixe {@code kex.} est filtré avant l'envoi au
+     * serveur MCP.
+     */
     public static final String CONTEXT_KEY = "kex.tool-recorder";
 
     private final List<AgentEvent.ToolCall> calls = new CopyOnWriteArrayList<>();
     private final Sinks.Many<AgentEvent> sink;
+    private final com.kex.agent.harness.ToolBudgetReminder reminder;
 
     public ToolCallRecorder(Sinks.Many<AgentEvent> sink) {
+        this(sink, null);
+    }
+
+    public ToolCallRecorder(Sinks.Many<AgentEvent> sink, com.kex.agent.harness.ToolBudgetReminder reminder) {
         this.sink = sink;
+        this.reminder = reminder;
     }
 
     public ToolCallRecorder() {
-        this(null);
+        this(null, null);
     }
 
     public void start(String tool) {
@@ -59,9 +70,12 @@ public final class ToolCallRecorder {
     }
 
     /**
-     * Chronomètre et enregistre un appel d'outil dans le collecteur porté par {@code toolContext},
-     * quand il y en a un. Partagé entre le wrapper des outils MCP et les outils locaux (mémoire) :
-     * sans lui, deux implémentations du même chronométrage dériveraient l'une de l'autre.
+     * Chronomètre et enregistre un appel d'outil dans le collecteur porté par
+     * {@code toolContext},
+     * quand il y en a un. Partagé entre le wrapper des outils MCP et les outils
+     * locaux (mémoire) :
+     * sans lui, deux implémentations du même chronométrage dériveraient l'une de
+     * l'autre.
      */
     public static <T> T timed(ToolContext toolContext, String tool, Supplier<T> call) {
         ToolCallRecorder recorder = toolContext == null ? null
@@ -76,11 +90,21 @@ public final class ToolCallRecorder {
         try {
             result = call.get();
             failed = false;
-            return result;
-        }
-        finally {
+        } finally {
             recorder.record(tool, (System.nanoTime() - start) / 1_000_000, failed, result);
         }
+        @SuppressWarnings("unchecked")
+        T enriched = (T) recorder.withBudgetNotice(result);
+        return enriched;
+    }
+
+    private Object withBudgetNotice(Object result) {
+        if (reminder == null || !(result instanceof String text)) {
+            return result;
+        }
+        return reminder.check(calls.size())
+                .map(notice -> text + "\n\n" + notice)
+                .orElse(text);
     }
 
     @Override

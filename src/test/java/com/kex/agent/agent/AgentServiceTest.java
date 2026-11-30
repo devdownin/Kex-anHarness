@@ -687,4 +687,63 @@ class AgentServiceTest {
         assertThatThrownBy(() -> service.ask("c", "m")).isInstanceOf(AgentTimeoutException.class);
         assertThatThrownBy(() -> service.ask("c", "m")).isInstanceOf(CallNotPermittedException.class);
     }
+
+    @Test
+    void completion_gate_intercepte_une_reponse_non_fondee_et_relance_au_plus_max_rejections() {
+        blockingCall();
+        given(requestSpec.system(anyString())).willReturn(requestSpec);
+        given(requestSpec.messages(any(org.springframework.ai.chat.messages.Message[].class))).willReturn(requestSpec);
+        ChatResponse ungrounded = new ChatResponse(List.of(new Generation(
+                new AssistantMessage("Le lag mesuré est de 4820 messages sur orders."))));
+        ChatResponse corrected = new ChatResponse(List.of(new Generation(
+                new AssistantMessage("Le lag est non mesuré faute d'outil interrogé."))));
+        given(callSpec.chatResponse()).willReturn(ungrounded, corrected);
+
+        AgentService service = new AgentService(chatClient, chatMemory, properties(Duration.ofSeconds(10)),
+                CircuitBreakerRegistry.ofDefaults(), tokenBudget);
+        var props = new com.kex.agent.harness.HarnessProperties(null, null, null, null,
+                new com.kex.agent.harness.HarnessProperties.CompletionGateConfig(true, 1),
+                new com.kex.agent.harness.HarnessProperties.BudgetReminderConfig(false, 0.8));
+        service.harnessProperties(props, 20);
+
+        AgentAnswer answer = service.ask("c-gate", "Quel est le lag sur orders ?");
+
+        assertThat(answer.content()).contains("non mesuré");
+        verify(callSpec, org.mockito.Mockito.times(2)).chatResponse();
+    }
+
+    @Test
+    void tool_budget_reminder_ajoute_une_notice_unique_au_seuil_de_80_pourcent() {
+        var reminder = com.kex.agent.harness.ToolBudgetReminder.defaultAtEightyPercent(5);
+        var recorder = new ToolCallRecorder(null, reminder);
+        var ctx = new org.springframework.ai.chat.model.ToolContext(Map.of(ToolCallRecorder.CONTEXT_KEY, recorder));
+
+        String r1 = ToolCallRecorder.timed(ctx, "t1", () -> "ok1");
+        String r2 = ToolCallRecorder.timed(ctx, "t2", () -> "ok2");
+        String r3 = ToolCallRecorder.timed(ctx, "t3", () -> "ok3");
+        String r4 = ToolCallRecorder.timed(ctx, "t4", () -> "ok4");
+        String r5 = ToolCallRecorder.timed(ctx, "t5", () -> "ok5");
+
+        assertThat(r1).isEqualTo("ok1");
+        assertThat(r2).isEqualTo("ok2");
+        assertThat(r3).isEqualTo("ok3");
+        assertThat(r4).startsWith("ok4").contains("[Budget outils : il reste 1 appel(s) sur 5.");
+        assertThat(r5).isEqualTo("ok5");
+    }
+
+    @Test
+    void probe_transmet_route_task_dans_le_contexte_modele() {
+        blockingCall();
+        given(callSpec.chatResponse()).willReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("ok")))));
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, Object>> contextCaptor = ArgumentCaptor.forClass(Map.class);
+
+        AgentService service = new AgentService(chatClient, chatMemory, properties(Duration.ofSeconds(10)),
+                CircuitBreakerRegistry.ofDefaults(), tokenBudget);
+
+        service.probe("ops", "Vérifie les topics", java.util.Set.of("kex_list_topics"), null, "DIAGNOSTIC");
+
+        verify(requestSpec).toolContext(contextCaptor.capture());
+        assertThat(contextCaptor.getValue()).containsEntry("kex.model-task", "DIAGNOSTIC");
+    }
 }

@@ -42,6 +42,8 @@ public record AgentEvalHarness(String label, String fingerprint, List<Skill> ski
         options.put("results", Map.of("kex.agent.harness.results.enabled", "true"));
         options.put("discovery", Map.of("kex.agent.harness.discovery.enabled", "true"));
         options.put("selection", Map.of("kex.agent.tools.selection-enabled", "true"));
+        options.put("completion-gate", Map.of("kex.agent.harness.completion-gate.enabled", "true"));
+        options.put("budget-reminder", Map.of("kex.agent.harness.budget-reminder.enabled", "true"));
         return Map.copyOf(options);
     }
 

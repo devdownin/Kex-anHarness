@@ -759,6 +759,7 @@
         <div class="panel-head">
           <div><span class="panel-kicker">Protocole A2A v1.0.1</span><h2>Agents A2A</h2></div>
           <div class="panel-actions">
+            <button type="button" class="ghost" id="open-discover-a2a">Découvrir des agents</button>
             <button type="button" class="primary" id="open-add-a2a">Enregistrer un agent A2A</button>
           </div>
         </div>
@@ -814,6 +815,13 @@
           <summary>Réponse brute de /actuator/health</summary>
           <pre class="dump" id="health-dump">—</pre>
         </details>
+      </section>
+      <section class="panel" id="a2a-metrics-panel">
+        <div class="panel-head">
+          <div><span class="panel-kicker">Protocole A2A v1.0.1</span><h2>Activité A2A</h2></div>
+        </div>
+        <p class="hint">Compteurs exposés par <code>/api/agent/a2a/metrics</code> (complément de <code>/actuator/prometheus</code>).</p>
+        <div class="tiles" id="a2a-metrics"></div>
       </section>
     </section>
 
@@ -1117,6 +1125,20 @@
     <div class="row-end">
       <button type="button" class="ghost" id="cancel-add-a2a">Annuler</button>
       <button type="submit" class="primary" id="submit-add-a2a">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="discover-a2a-agents">
+  <form class="stack" id="discover-a2a-form">
+    <h2>Découverte gouvernée d’agents A2A</h2>
+    <p class="hint">Sonde l’Agent Card publique de chaque URL et enregistre les candidats valides en état <code>UNTRUSTED</code> (jamais approuvés automatiquement).</p>
+    <label for="a2a-discover-endpoints">Endpoints à explorer (une URL par ligne)</label>
+    <textarea id="a2a-discover-endpoints" rows="4" maxlength="4000" required placeholder="https://agent-a.example.com&#10;https://agent-b.example.com"></textarea>
+    <div id="a2a-discover-results" class="stack" aria-live="polite"></div>
+    <div class="row-end">
+      <button type="button" class="ghost" id="cancel-discover-a2a">Fermer</button>
+      <button type="submit" class="primary" id="submit-discover-a2a">Lancer la découverte</button>
     </div>
   </form>
 </dialog>

@@ -64,9 +64,21 @@ public class AgentService {
     private com.kex.agent.knowledge.KnowledgeService knowledge;
     private com.kex.agent.harness.HarnessTools harness;
     private com.kex.agent.harness.StoredToolResults storedResults;
+    private com.kex.agent.harness.HarnessProperties harnessProperties;
+    private int maxTotalToolCalls = 20;
     @Autowired
     void harness(com.kex.agent.harness.HarnessTools harness, com.kex.agent.harness.StoredToolResults storedResults) {
         this.harness = harness; this.storedResults = storedResults;
+    }
+    @Autowired
+    void harnessProperties(
+            org.springframework.beans.factory.ObjectProvider<com.kex.agent.harness.HarnessProperties> provider,
+            @org.springframework.beans.factory.annotation.Value("${spring.ai.tools.limits.max-total-tool-calls:20}") int maxTotalToolCalls) {
+        harnessProperties(provider.getIfAvailable(), maxTotalToolCalls);
+    }
+    void harnessProperties(com.kex.agent.harness.HarnessProperties properties, int maxTotalToolCalls) {
+        this.harnessProperties = properties;
+        this.maxTotalToolCalls = maxTotalToolCalls;
     }
     @Autowired
     void knowledge(org.springframework.beans.factory.ObjectProvider<com.kex.agent.knowledge.KnowledgeService> provider) {
@@ -144,8 +156,13 @@ public class AgentService {
      *                  {@code null} pour l'exécution de référence
      */
     public AgentProbe probe(String owner, String message, Set<String> allowedTools, LearningEntry candidate) {
+        return probe(owner, message, allowedTools, candidate, null);
+    }
+
+    public AgentProbe probe(String owner, String message, Set<String> allowedTools, LearningEntry candidate,
+                            String routeTask) {
         return probeTogether(owner, message, allowedTools,
-                candidate == null ? java.util.List.of() : java.util.List.of(candidate));
+                candidate == null ? java.util.List.of() : java.util.List.of(candidate), routeTask);
     }
 
     /**
@@ -154,21 +171,58 @@ public class AgentService {
      */
     public AgentProbe probeTogether(String owner, String message, Set<String> allowedTools,
                                     java.util.List<LearningEntry> candidates) {
-        Conversation probe = conversation(owner, null, "CHAT", Set.copyOf(allowedTools)).probing(candidates);
+        return probeTogether(owner, message, allowedTools, candidates, null);
+    }
+
+    public AgentProbe probeTogether(String owner, String message, Set<String> allowedTools,
+                                    java.util.List<LearningEntry> candidates, String routeTask) {
+        String effectiveTask = StringUtils.hasText(routeTask) ? routeTask.strip() : "CHAT";
+        Conversation probe = conversation(owner, null, effectiveTask, Set.copyOf(allowedTools)).probing(candidates);
         AgentAnswer answer = ask(probe, message);
         // Sur échec ou délai, `bounded` purge déjà — après la fin de la tâche orpheline pour un délai.
         forget(probe);
         return new AgentProbe(answer, java.util.List.copyOf(probe.skillsRead()));
     }
 
+    private ToolCallRecorder newRecorder(Sinks.Many<AgentEvent> sink) {
+        com.kex.agent.harness.ToolBudgetReminder reminder = null;
+        if (harnessProperties != null && harnessProperties.budgetReminder() != null
+                && harnessProperties.budgetReminder().enabled() && maxTotalToolCalls >= 4) {
+            reminder = new com.kex.agent.harness.ToolBudgetReminder(
+                    maxTotalToolCalls, harnessProperties.budgetReminder().triggerFraction());
+        }
+        return new ToolCallRecorder(sink, reminder);
+    }
+
     private AgentAnswer ask(Conversation conversation, String message) {
-        ToolCallRecorder recorder = new ToolCallRecorder();
+        ToolCallRecorder recorder = newRecorder(null);
         AgentExecution execution = new AgentExecution();
         ChatResponse response = bounded(conversation, execution, CircuitBreaker.decorateSupplier(modelCircuitBreaker,
                 () -> request(conversation, message, recorder, execution).call().chatResponse()));
         AgentUsage usage = AgentUsage.from(response);
         String reason = finishReason(response);
         String content = text(response);
+        if (harnessProperties != null && harnessProperties.completionGate() != null
+                && harnessProperties.completionGate().enabled()) {
+            var gate = new com.kex.agent.harness.CompletionGate(harnessProperties.completionGate().maxRejections());
+            boolean toolsAvailable = conversation.allowedTools() == null || !conversation.allowedTools().isEmpty();
+            int rejections = 0;
+            while (true) {
+                var decision = gate.evaluate(content, message, recorder.calls(), conversation.sources(),
+                        toolsAvailable, rejections);
+                if (!decision.intercept()) {
+                    break;
+                }
+                rejections++;
+                String guidance = decision.guidance();
+                ChatResponse retry = bounded(conversation, execution, CircuitBreaker.decorateSupplier(
+                        modelCircuitBreaker,
+                        () -> request(conversation, guidance, recorder, execution).call().chatResponse()));
+                usage = AgentUsage.from(retry);
+                reason = finishReason(retry);
+                content = text(retry);
+            }
+        }
         if (longTermMemory != null && conversation.remembered() && !isTruncated(reason)) {
             longTermMemory.recordSuccessfulTask(conversation.owner(), conversation.id(), message, content, recorder.calls());
         }
@@ -238,7 +292,7 @@ public class AgentService {
     private AgentStream streamConversation(Conversation conversation, String message) {
         String id = conversation.id();
         Sinks.Many<AgentEvent> tools = Sinks.many().unicast().onBackpressureBuffer();
-        ToolCallRecorder recorder = new ToolCallRecorder(tools);
+        ToolCallRecorder recorder = newRecorder(tools);
         AgentExecution execution = new AgentExecution();
 
         // Un plafond de durée, pas de silence : `timeout(Duration)` ne borne que l'attente entre

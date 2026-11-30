@@ -11,6 +11,7 @@ import {
 
 const AGENTS_BASE = '/api/agent/a2a/agents';
 const DELEGATIONS_BASE = '/api/agent/a2a/delegations';
+const METRICS_BASE = '/api/agent/a2a/metrics';
 
 const TRUST_LABELS = {
   INTERNAL: 'Interne',
@@ -298,12 +299,69 @@ function delegationCard(item) {
   return card;
 }
 
+export async function metrics() {
+  const host = $('#a2a-metrics');
+  if (!host) return;
+  await render(host, () => api(METRICS_BASE).catch((error) => {
+    if (error.status === 404) return null;
+    throw error;
+  }), renderMetrics);
+}
+
+function renderMetrics(snapshot) {
+  if (!snapshot) {
+    return empty('Métriques A2A indisponibles.', 'Activez kex.agent.a2a.enabled pour suivre les échanges A2A.');
+  }
+  const frag = document.createDocumentFragment();
+  const addTile = (label, value) => {
+    const node = el('div', 'tile');
+    node.append(el('div', 'label', label), el('div', 'value', String(value ?? 0)));
+    frag.append(node);
+  };
+  addTile('Appels client A2A', snapshot.clientCalls);
+  addTile('Erreurs client A2A', snapshot.clientErrors);
+  addTile('Requêtes serveur A2A', snapshot.serverRequests);
+  addTile('Erreurs serveur A2A', snapshot.serverErrors);
+  addTile('Missions orchestrées', snapshot.missionsExecuted);
+  addTile('Missions complètes', snapshot.missionsComplete);
+  return frag;
+}
+
 function openRegisterDialog() {
   const dialog = $('#add-a2a-agent');
   if (!dialog) return;
   $('#add-a2a-form').reset();
   dialog.showModal();
   $('#a2a-agent-id').focus();
+}
+
+function openDiscoverDialog() {
+  const dialog = $('#discover-a2a-agents');
+  if (!dialog) return;
+  $('#discover-a2a-form').reset();
+  $('#a2a-discover-results')?.replaceChildren();
+  dialog.showModal();
+  $('#a2a-discover-endpoints').focus();
+}
+
+function renderDiscoveryCandidates(candidates) {
+  const host = $('#a2a-discover-results');
+  if (!host) return;
+  host.replaceChildren();
+  if (!candidates?.length) {
+    host.append(el('p', 'muted', 'Aucun candidat retourné.'));
+    return;
+  }
+  candidates.forEach((candidate) => {
+    const row = el('div', 'confirm-row');
+    const ok = candidate.status === 'REGISTERED';
+    row.append(
+      stateTag(ok ? 'WARNING' : 'ERROR', ok ? 'Enregistré (UNTRUSTED)' : 'Rejeté'),
+      el('span', 'label mono', candidate.agentId || candidate.endpoint),
+      el('span', 'value muted', [candidate.endpoint, candidate.protocolVersion, candidate.reason].filter(Boolean).join(' · ')),
+    );
+    host.append(row);
+  });
 }
 
 function openReplyDialog(item) {
@@ -336,6 +394,32 @@ export function wire() {
         await api(AGENTS_BASE, { method: 'POST', body });
         addDialog.close();
         toast(`Agent A2A « ${body.id} » enregistré (en attente d’approbation).`);
+        await agents();
+      } catch (error) { report(error); }
+    });
+  });
+
+  const discoverDialog = $('#discover-a2a-agents');
+  $('#open-discover-a2a')?.addEventListener('click', openDiscoverDialog);
+  $('#cancel-discover-a2a')?.addEventListener('click', () => discoverDialog?.close());
+  $('#discover-a2a-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const submitBtn = $('#submit-discover-a2a');
+    busy(submitBtn, async () => {
+      try {
+        const endpoints = $('#a2a-discover-endpoints').value
+          .split(/\r?\n/)
+          .map((line) => line.trim())
+          .filter(Boolean);
+        if (!endpoints.length) return;
+        const reportData = await api(`${AGENTS_BASE}/discover`, {
+          method: 'POST',
+          body: { endpoints },
+        });
+        const candidates = reportData?.candidates || [];
+        renderDiscoveryCandidates(candidates);
+        const registered = candidates.filter((c) => c.status === 'REGISTERED').length;
+        toast(`Découverte A2A terminée : ${registered} candidat(s) enregistré(s) en attente d’approbation.`);
         await agents();
       } catch (error) { report(error); }
     });

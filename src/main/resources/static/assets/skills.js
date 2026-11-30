@@ -297,6 +297,15 @@ function probeSummary(probe, skillId) {
   wrap.append(el('h4', 'drawer-sub',
     `Dernier rejeu${(probe.companions || []).length ? ' groupé' : ''} · ${passes} passe(s) de chaque côté · ${ago(probe.observedAt)} · ${probe.actor}`));
   wrap.append(definition('Demande', el('span', null, probe.request)));
+  if (probe.provenance) {
+    const prov = probe.provenance;
+    const modelLabel = [prov.provider, prov.model].filter(Boolean).join(' / ');
+    if (modelLabel) wrap.append(definition('Modèle du rejeu', el('span', 'mono', modelLabel)));
+    if (prov.rootCause) wrap.append(definition('Cause racine visée', el('span', null, prov.rootCause)));
+    if ((prov.predictedEffects || []).length) {
+      wrap.append(definition('Effets prédits', el('span', null, prov.predictedEffects.join(' · '))));
+    }
+  }
   const blind = blindComparison(probe);
   if (blind) wrap.append(blind);
   // Absente sur un rejeu antérieur à la qualification : rien ne s'affiche plutôt qu'un défaut.
@@ -511,6 +520,12 @@ function curationReport(data) {
     wrap.append(warning);
   }
 
+  if ((data.unverifiedForModel || []).length) {
+    const modelName = data.currentModel ? ` (${data.currentModel})` : '';
+    wrap.append(digestGroup(
+      `Non vérifiées sur le modèle actif${modelName} : aucun rejeu contrastif enregistré sur ce modèle`,
+      data.unverifiedForModel, true));
+  }
   if (data.dormant.length) {
     wrap.append(digestGroup('En sommeil : approuvées, mais au-delà du plafond d’injection', data.dormant, true));
   }

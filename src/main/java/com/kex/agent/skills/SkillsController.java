@@ -128,12 +128,21 @@ class SkillsController {
     LearningEntry probe(@PathVariable String id, @Valid @RequestBody ProbeRequest request, Principal principal) {
         String actor = actor(principal);
         int repetitions = request.repetitions() == null ? 1 : request.repetitions();
+        boolean hasRoute = request.routeId() != null && !request.routeId().isBlank();
         boolean hasSimMetadata = (request.rootCause() != null && !request.rootCause().isBlank())
                 || (request.predictedEffects() != null && !request.predictedEffects().isEmpty());
-        LearningEntry entry = hasSimMetadata
-                ? probes.probe(id, request.request(), repetitions, actor, request.rootCause(),
-                        request.predictedEffects())
-                : probes.probe(id, request.request(), repetitions, actor);
+        LearningEntry entry;
+        if (hasRoute) {
+            entry = probes.probe(id, request.request(), repetitions, actor, request.rootCause(),
+                    request.predictedEffects(), request.routeId());
+        }
+        else if (hasSimMetadata) {
+            entry = probes.probe(id, request.request(), repetitions, actor, request.rootCause(),
+                    request.predictedEffects());
+        }
+        else {
+            entry = probes.probe(id, request.request(), repetitions, actor);
+        }
         supervision.auditAction(actor, "Compétence rejouée", id);
         return entry;
     }
@@ -206,9 +215,14 @@ class SkillsController {
     record ProbeRequest(@NotBlank @Size(max = 4000) String request,
             @Min(1) @Max(SkillProbeService.MAX_REPETITIONS) Integer repetitions,
             @Size(max = 300) String rootCause,
-            @Size(max = 10) List<@Size(max = 200) String> predictedEffects) {
+            @Size(max = 10) List<@Size(max = 200) String> predictedEffects,
+            @Size(max = 80) String routeId) {
         ProbeRequest(String request, Integer repetitions) {
-            this(request, repetitions, null, null);
+            this(request, repetitions, null, null, null);
+        }
+
+        ProbeRequest(String request, Integer repetitions, String rootCause, List<String> predictedEffects) {
+            this(request, repetitions, rootCause, predictedEffects, null);
         }
     }
 

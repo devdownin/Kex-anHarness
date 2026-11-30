@@ -22,12 +22,14 @@ import com.kex.agent.memory.SkillScope;
  *                    pas — injectées en entier, elles agissent sans lecture à compter
  * @param stale       approuvées depuis plus longtemps que la fenêtre de fraîcheur configurée
  * @param duplicates  groupes de compétences au même titre normalisé, candidates à une consolidation
- * @param characters  caractères que les compétences injectées pèsent dans le prompt
- * @param alwaysOn    ce que tout échange porte avant la demande elle-même, rapporté au budget
+ * @param characters         caractères que les compétences injectées pèsent dans le prompt
+ * @param alwaysOn           ce que tout échange porte avant la demande elle-même, rapporté au budget
+ * @param currentModel       modèle actif évalué pour la provenance des rejeux (peut être {@code null})
+ * @param unverifiedForModel compétences approuvées jamais rejouées sur {@code currentModel}
  */
 public record SkillCuration(int approved, List<Digest> injected, List<Digest> conditional, List<Digest> dormant,
                             List<Digest> unread, List<Digest> stale, List<Duplicate> duplicates, int characters,
-                            AlwaysOn alwaysOn) {
+                            AlwaysOn alwaysOn, String currentModel, List<Digest> unverifiedForModel) {
 
     public SkillCuration {
         injected = List.copyOf(injected);
@@ -36,6 +38,13 @@ public record SkillCuration(int approved, List<Digest> injected, List<Digest> co
         unread = List.copyOf(unread);
         stale = List.copyOf(stale);
         duplicates = List.copyOf(duplicates);
+        unverifiedForModel = unverifiedForModel == null ? List.of() : List.copyOf(unverifiedForModel);
+    }
+
+    public SkillCuration(int approved, List<Digest> injected, List<Digest> conditional, List<Digest> dormant,
+                         List<Digest> unread, List<Digest> stale, List<Duplicate> duplicates, int characters,
+                         AlwaysOn alwaysOn) {
+        this(approved, injected, conditional, dormant, unread, stale, duplicates, characters, alwaysOn, null, List.of());
     }
 
     /** @param lastReadAt {@code null} tant qu'aucune lecture n'a eu lieu — pas une date inventée */

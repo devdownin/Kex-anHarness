@@ -1155,7 +1155,7 @@ export async function knowledgeView() {
 }
 
 export async function systemView() {
-  await health();
+  await Promise.all([health(), a2a.metrics()]);
 }
 
 // Conservé pour les appels internes ou signets anciens qui rafraîchissaient l'ancien écran Technique.

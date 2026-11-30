@@ -45,8 +45,9 @@ class LearningConfig {
 
     @Bean
     SkillCurator skillCurator(SkillsService skills, LongTermMemoryService memory, AgentProperties agent,
-                              MemoryProperties properties, Clock clock) {
-        return new SkillCurator(skills, memory, agent.systemPrompt(), properties, clock);
+                              MemoryProperties properties, Clock clock,
+                              @Value("${spring.ai.openai.chat.options.model:${spring.ai.anthropic.chat.options.model:}}") String model) {
+        return new SkillCurator(skills, memory, agent.systemPrompt(), properties, clock, model);
     }
 
     @Bean

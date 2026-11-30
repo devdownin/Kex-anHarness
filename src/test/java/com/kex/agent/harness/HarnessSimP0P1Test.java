@@ -74,9 +74,53 @@ class HarnessSimP0P1Test {
         var props = new MemoryProperties(true, 200, 500, java.time.Duration.ofDays(30),
                 new MemoryProperties.Skills(5, 3, 3000, java.time.Duration.ofDays(90),
                         new MemoryProperties.Probe(java.util.Set.of()), 12000));
-        var curator = new SkillCurator(skills, memory, "sys", props, Clock.fixed(NOW, ZoneOffset.UTC));
+        when(memory.durable("ops", null, null, true)).thenReturn(com.kex.agent.memory.DurableContext.EMPTY);
+        when(skills.injectable("ops", null, null, props.skills())).thenReturn(List.of());
+        var curator = new SkillCurator(skills, memory, "sys", props, Clock.fixed(NOW, ZoneOffset.UTC), "claude-sonnet-4");
         assertThat(curator.unverifiedForModel("ops", "gemma-4-e4b-it")).isEmpty();
         assertThat(curator.unverifiedForModel("ops", "claude-sonnet-4")).hasSize(1);
+
+        var curation = curator.curate("ops");
+        assertThat(curation.currentModel()).isEqualTo("claude-sonnet-4");
+        assertThat(curation.unverifiedForModel()).hasSize(1);
+    }
+
+    @Test
+    void skill_probe_service_multi_modele_transmet_route_id_et_enregistre_provenance() {
+        var skills = mock(SkillsService.class);
+        var agent = mock(com.kex.agent.agent.AgentService.class);
+        var candidate = new LearningEntry("s-route", "ops", "SKILL", "Vérif lag", "md", "ev",
+                "c1", NOW, "PENDING", null, null, null, null, SkillScope.DOMAIN, List.of("lag"), List.of(), 0, null);
+        when(skills.pending("s-route")).thenReturn(candidate);
+        var probeAns = new com.kex.agent.agent.AgentProbe(
+                new com.kex.agent.agent.AgentAnswer("c", "ok", List.of(), null, "STOP", List.of(), null), List.of("s-route"));
+        when(agent.probe("ops", "Vérifie le lag", java.util.Set.of("kex_list_topics"), null, "DIAGNOSTIC"))
+                .thenReturn(probeAns);
+        when(agent.probe("ops", "Vérifie le lag", java.util.Set.of("kex_list_topics"), candidate, "DIAGNOSTIC"))
+                .thenReturn(probeAns);
+        when(skills.injectable(org.mockito.ArgumentMatchers.eq("ops"), org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.any())).thenReturn(List.of(candidate));
+        when(skills.attachProbe(org.mockito.ArgumentMatchers.eq("s-route"), org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(inv -> {
+                    SkillProbe p = inv.getArgument(1);
+                    return new LearningEntry(candidate.id(), candidate.owner(), candidate.kind(), candidate.title(),
+                            candidate.markdown(), candidate.evidence(), candidate.conversationId(), candidate.createdAt(),
+                            candidate.status(), null, null, null, null, candidate.scope(), candidate.triggers(),
+                            List.of(p), 0, null);
+                });
+
+        var limits = new MemoryProperties.Skills(5, 3, 3000, java.time.Duration.ofDays(90),
+                new MemoryProperties.Probe(java.util.Set.of("kex_list_topics")), 12000);
+        var service = new com.kex.agent.skills.SkillProbeService(skills, agent, limits,
+                Clock.fixed(NOW, ZoneOffset.UTC), "openai", "gemma-4-e4b-it");
+
+        LearningEntry updated = service.probe("s-route", "Vérifie le lag", 1, "admin",
+                "lag ignoré", List.of("appelle kex_list_topics"), "DIAGNOSTIC");
+
+        assertThat(updated.probes()).hasSize(1);
+        assertThat(updated.probes().getFirst().provenance()).isNotNull();
+        assertThat(updated.probes().getFirst().provenance().model()).isEqualTo("route:DIAGNOSTIC");
+        assertThat(updated.probes().getFirst().provenance().rootCause()).isEqualTo("lag ignoré");
     }
 
     @Test
