@@ -53,6 +53,10 @@ public class AgentService {
      */
     public static final String CONVERSATION_ID_CONTEXT_KEY = "kex.conversation-id";
 
+    private static final Set<String> VALID_TASKS = java.util.Arrays.stream(com.kex.agent.config.LlmRoutingProperties.Task.values())
+            .map(Enum::name)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+
     private final ChatClient chatClient;
     private final ChatMemory chatMemory;
     private final Duration timeout;
@@ -552,7 +556,7 @@ public class AgentService {
 
     private static Conversation conversation(String owner, String conversationId, String task, Set<String> allowedTools) {
         String route = StringUtils.hasText(task) ? task.toUpperCase(java.util.Locale.ROOT) : "CHAT";
-        if (!Set.of("CHAT", "TRIAGE", "DIAGNOSTIC").contains(route)) {
+        if (!VALID_TASKS.contains(route)) {
             throw new IllegalArgumentException("Type de tâche inconnu : " + task);
         }
         boolean generated = !StringUtils.hasText(conversationId);

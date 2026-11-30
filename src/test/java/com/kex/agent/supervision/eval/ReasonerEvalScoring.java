@@ -71,6 +71,9 @@ public final class ReasonerEvalScoring {
     public static Trial score(ReasonerEvalCorpus.Scenario scenario, int repetition, Observation observation) {
         List<String> failures = new ArrayList<>();
         boolean schemaValid = observation.failure() == null && observation.schemaValid();
+        if (observation.failure() != null && !observation.failure().isBlank()) {
+            failures.add("error:" + observation.failure());
+        }
         if (!schemaValid) {
             failures.add("schema-invalid-or-call-failed");
         }
