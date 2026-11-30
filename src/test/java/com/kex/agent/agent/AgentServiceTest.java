@@ -813,4 +813,18 @@ class AgentServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Type de tâche inconnu");
     }
+
+    @Test
+    void n_injecte_pas_les_playbooks_outils_quand_la_liste_blanche_est_vide() {
+        blockingCall();
+        given(callSpec.responseEntity(any(StructuredOutputConverter.class))).willReturn(
+                new ResponseEntity<>(response("{}"), Map.of("verdict", "OK")));
+        AgentService service = new AgentService(chatClient, chatMemory, properties(Duration.ofSeconds(10)),
+                CircuitBreakerRegistry.ofDefaults(), tokenBudget);
+
+        service.askStructuredReadOnlyForTask("ops", "c-no-tools", "Analyse le lag et la DLQ",
+                Map.of("type", "object"), "REASONING", java.util.Set.of());
+
+        verify(requestSpec, never()).messages(any(org.springframework.ai.chat.messages.Message[].class));
+    }
 }

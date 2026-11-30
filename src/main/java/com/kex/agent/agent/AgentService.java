@@ -439,7 +439,7 @@ public class AgentService {
         if (toolSelection != null || !tools.isEmpty()) {
             request = request.toolCallbacks(tools.toArray(org.springframework.ai.tool.ToolCallback[]::new));
         }
-        String kafkaProcedure = KafkaOperationalPlaybooks.forRequest(message);
+        String kafkaProcedure = readable ? KafkaOperationalPlaybooks.forRequest(message) : "";
         String autoroutesProcedure = AutoroutesOperationalPlaybook.forTools(tools.stream()
                 .map(tool -> tool.getToolDefinition().name()).toList());
         java.util.List<com.kex.agent.knowledge.KnowledgeMatch> matches = knowledge == null ? java.util.List.of()
