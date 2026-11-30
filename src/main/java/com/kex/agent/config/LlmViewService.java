@@ -5,10 +5,14 @@ package com.kex.agent.config;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.kex.agent.knowledge.KnowledgeProperties;
 import com.kex.agent.supervision.ModelAvailability;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Service;
@@ -33,13 +37,21 @@ public class LlmViewService implements ModelAvailability {
     private final AgentProperties agent;
     private final KnowledgeProperties knowledge;
     private final LocalModelProperties local;
+    private final ObjectProvider<RoutingChatModel> routingModel;
 
     LlmViewService(Environment environment, AgentProperties agent, KnowledgeProperties knowledge,
                    LocalModelProperties local) {
+        this(environment, agent, knowledge, local, null);
+    }
+
+    @Autowired
+    LlmViewService(Environment environment, AgentProperties agent, KnowledgeProperties knowledge,
+                   LocalModelProperties local, ObjectProvider<RoutingChatModel> routingModel) {
         this.environment = environment;
         this.agent = agent;
         this.knowledge = knowledge;
         this.local = local;
+        this.routingModel = routingModel;
     }
 
     public LlmView describe() {
@@ -119,13 +131,31 @@ public class LlmViewService implements ModelAvailability {
             warnings.add("Des fournisseurs hébergés sont configurés : une bascule peut leur transmettre les prompts et résultats d'outils.");
         }
         if (agent.logInteractions()) warnings.add("kex.agent.log-interactions est actif : prompts et réponses sont journalisés.");
+        Map<String, String> circuitStates = routingModel == null || routingModel.getIfAvailable() == null
+                ? Map.of() : routingModel.getIfAvailable().endpointCircuitStates();
+        Map<String, List<String>> routes = new LinkedHashMap<>();
+        routing.routes().forEach((task, list) -> routes.put(task.name(), list));
+        List<LlmView.RoutingEndpointView> endpoints = new ArrayList<>();
+        routing.endpoints().forEach((name, ep) -> {
+            LlmRoutingProperties.Capabilities caps = ep.capabilities() == null
+                    ? LlmRoutingProperties.Capabilities.FULL : ep.capabilities();
+            endpoints.add(new LlmView.RoutingEndpointView(
+                    name, ep.provider().name(), ep.model(), safeUrl(ep.baseUrl()),
+                    caps.toolCalling(), caps.structuredOutput(), caps.streaming(),
+                    caps.maxContextTokens(), circuitStates.getOrDefault(name, "UNKNOWN")));
+        });
+        LlmView.RoutingView routingView = new LlmView.RoutingView(
+                routing.localOnly(),
+                routing.allowedPrivateHosts().stream().sorted().toList(),
+                routes,
+                endpoints);
         return new LlmView("routing", "Routage par tâche", endpoint.model(), safeUrl(endpoint.baseUrl()), hosted,
                 false, true, "kex.models.endpoints.<nom>.api-key", endpoint.maxTokens(), endpoint.temperature(),
                 environment.getProperty("spring.ai.tools.limits.max-total-tool-calls", Integer.class),
                 environment.getProperty("spring.ai.tools.limits.on-limit-exceeded"),
                 agent.requestTimeout().toString(), agent.maxHistoryMessages(), agent.logInteractions(),
                 environment.getProperty("spring.ai.model.embedding", "none"), knowledge.enabled(),
-                agent.systemPrompt(), List.copyOf(warnings));
+                agent.systemPrompt(), List.copyOf(warnings), routingView);
     }
 
     private String localProvider() {

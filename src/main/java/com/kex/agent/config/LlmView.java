@@ -3,6 +3,7 @@
 package com.kex.agent.config;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * La configuration du modèle telle qu'elle est réellement appliquée, pas telle qu'elle est écrite
@@ -26,11 +27,37 @@ import java.util.List;
  * @param apiKeyVariable   la variable d'environnement à poser, pas la propriété Spring : c'est
  *                         elle qu'on écrit dans un compose ou un shell
  * @param warnings         ce que cette configuration coûte ou risque, en clair
+ * @param routing          détail des routes, capacités et disjoncteurs quand {@code kex.models.enabled=true}
  */
 public record LlmView(String provider, String label, String model, String baseUrl, boolean gateway,
                       boolean local, Boolean apiKeyPresent, String apiKeyVariable, Integer maxTokens,
                       Double temperature, Integer maxToolCalls, String onToolLimitExceeded,
                       String requestTimeout, int maxHistoryMessages, boolean logInteractions,
                       String embeddingProvider, boolean knowledgeEnabled, String systemPrompt,
-                      List<String> warnings) {
+                      List<String> warnings, RoutingView routing) {
+
+    public LlmView(String provider, String label, String model, String baseUrl, boolean gateway,
+                   boolean local, Boolean apiKeyPresent, String apiKeyVariable, Integer maxTokens,
+                   Double temperature, Integer maxToolCalls, String onToolLimitExceeded,
+                   String requestTimeout, int maxHistoryMessages, boolean logInteractions,
+                   String embeddingProvider, boolean knowledgeEnabled, String systemPrompt,
+                   List<String> warnings) {
+        this(provider, label, model, baseUrl, gateway, local, apiKeyPresent, apiKeyVariable, maxTokens,
+                temperature, maxToolCalls, onToolLimitExceeded, requestTimeout, maxHistoryMessages,
+                logInteractions, embeddingProvider, knowledgeEnabled, systemPrompt, warnings, null);
+    }
+
+    public record RoutingEndpointView(String name, String provider, String model, String baseUrl,
+                                      boolean toolCalling, boolean structuredOutput, boolean streaming,
+                                      Integer maxContextTokens, String circuitState) {
+    }
+
+    public record RoutingView(boolean localOnly, List<String> allowedPrivateHosts,
+                              Map<String, List<String>> routes, List<RoutingEndpointView> endpoints) {
+        public RoutingView {
+            allowedPrivateHosts = allowedPrivateHosts == null ? List.of() : List.copyOf(allowedPrivateHosts);
+            routes = routes == null ? Map.of() : Map.copyOf(routes);
+            endpoints = endpoints == null ? List.of() : List.copyOf(endpoints);
+        }
+    }
 }

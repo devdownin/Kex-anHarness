@@ -4,6 +4,7 @@ package com.kex.agent.agent;
 
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Garde partagée avec les outils pour qu'un échange expiré ne déclenche plus d'effet. */
 public final class AgentExecution {
@@ -11,12 +12,16 @@ public final class AgentExecution {
     public static final String CONTEXT_KEY = "kex.execution";
 
     private final AtomicBoolean cancelled = new AtomicBoolean();
+    private final AtomicReference<com.kex.agent.config.RoutingDecision> routingDecision = new AtomicReference<>();
     private final AgentExecution parent;
     private final long deadline;
 
     public AgentExecution() { this(null, Long.MAX_VALUE); }
     private AgentExecution(AgentExecution parent, long deadline) {
         this.parent = parent; this.deadline = deadline;
+    }
+    public AtomicReference<com.kex.agent.config.RoutingDecision> routingDecision() {
+        return routingDecision;
     }
     public AgentExecution child(java.time.Duration timeout) {
         return new AgentExecution(this, System.nanoTime() + timeout.toNanos());

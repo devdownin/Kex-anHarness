@@ -132,4 +132,108 @@ class RoutingChatModelTest {
         assertThat(forwarded.getStopSequences()).containsExactly("END");
         assertThat(forwarded.getResponseFormat()).isEqualTo(format);
     }
+
+    @Test
+    void filtre_les_capacites_avant_appel_plafonne_max_tokens_et_enregistre_decision_et_metriques() {
+        ChatModel reasoner = mock(ChatModel.class);
+        ChatModel general = mock(ChatModel.class);
+        ChatResponse response = new ChatResponse(List.of(new Generation(new org.springframework.ai.chat.messages.AssistantMessage("ok"))));
+        given(general.call(any(Prompt.class))).willReturn(response);
+
+        var epReasoner = new LlmRoutingProperties.Endpoint(
+                LlmRoutingProperties.Provider.VLLM, "http://localhost:8000/v1", null, "loopedqwen",
+                Duration.ofSeconds(60), 2048, 0.1,
+                new LlmRoutingProperties.Capabilities(false, true, true, 32768), Map.of());
+        var epGeneral = new LlmRoutingProperties.Endpoint(
+                LlmRoutingProperties.Provider.OPENAI, "https://api.openai.com/v1", "k", "gpt-4o",
+                Duration.ofSeconds(30), 1024, 0.2,
+                LlmRoutingProperties.Capabilities.FULL, Map.of("enable_thinking", false));
+
+        var props = new LlmRoutingProperties(true, false, java.util.Set.of(),
+                Map.of("reasoner", epReasoner, "general", epGeneral),
+                Map.of(LlmRoutingProperties.Task.CHAT, List.of("general"),
+                        LlmRoutingProperties.Task.REASONING, List.of("reasoner", "general")));
+        var meters = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        var router = new RoutingChatModel(props, Map.of("reasoner", reasoner, "general", general), null, meters);
+
+        var decisionRef = new java.util.concurrent.atomic.AtomicReference<RoutingDecision>();
+        var callback = mock(org.springframework.ai.tool.ToolCallback.class);
+        var options = org.springframework.ai.openai.OpenAiChatOptions.builder()
+                .maxTokens(8000)
+                .toolCallbacks(List.of(callback))
+                .toolContext(Map.of(
+                        RoutingChatModel.TASK_CONTEXT_KEY, "reasoning",
+                        RoutingChatModel.DECISION_CONTEXT_KEY, decisionRef))
+                .build();
+
+        router.call(new Prompt("diagnostique", options));
+
+        verify(reasoner, org.mockito.Mockito.never()).call(any(Prompt.class));
+        var captor = org.mockito.ArgumentCaptor.forClass(Prompt.class);
+        verify(general).call(captor.capture());
+        var forwarded = (org.springframework.ai.openai.OpenAiChatOptions) captor.getValue().getOptions();
+        assertThat(forwarded.getMaxTokens()).isEqualTo(1024);
+        assertThat(forwarded.getExtraBody()).containsEntry("enable_thinking", false);
+
+        assertThat(decisionRef.get()).isNotNull();
+        assertThat(decisionRef.get().endpoint()).isEqualTo("general");
+        assertThat(decisionRef.get().resolvedTask()).isEqualTo("REASONING");
+        assertThat(decisionRef.get().skippedEndpoints()).containsExactly("reasoner (toolCalling=false)");
+        assertThat(meters.counter("kex.model.calls", "endpoint", "general", "task", "REASONING", "outcome", "success").count())
+                .isEqualTo(1.0);
+
+        // Si aucun candidat n'a la capacité demandée (structuredOutput), échec explicite avant appel.
+        var textOnly = new LlmRoutingProperties.Endpoint(
+                LlmRoutingProperties.Provider.OLLAMA, null, null, "plain", Duration.ofSeconds(30), 2048, 0.2,
+                new LlmRoutingProperties.Capabilities(true, false, true, null), Map.of());
+        var propsNone = new LlmRoutingProperties(true, true, java.util.Set.of(),
+                Map.of("plain", textOnly), Map.of(LlmRoutingProperties.Task.CHAT, List.of("plain")));
+        var strictRouter = new RoutingChatModel(propsNone, Map.of("plain", reasoner), null, meters);
+        var jsonOpts = org.springframework.ai.openai.OpenAiChatOptions.builder()
+                .responseFormat(org.springframework.ai.openai.OpenAiChatModel.ResponseFormat.builder()
+                        .type(org.springframework.ai.openai.OpenAiChatModel.ResponseFormat.Type.JSON_OBJECT).build())
+                .build();
+        assertThatThrownBy(() -> strictRouter.call(new Prompt("json", jsonOpts)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("structuredOutput=false");
+    }
+
+    @Test
+    void disjoncteur_par_endpoint_bascule_sans_couper_la_destination_saine() {
+        ChatModel m1 = mock(ChatModel.class);
+        ChatModel m2 = mock(ChatModel.class);
+        given(m1.call(any(Prompt.class))).willThrow(new RuntimeException(new ConnectException("timeout m1")));
+        ChatResponse ok = new ChatResponse(List.of(new Generation(new org.springframework.ai.chat.messages.AssistantMessage("ok-m2"))));
+        given(m2.call(any(Prompt.class))).willReturn(ok);
+
+        var ep1 = new LlmRoutingProperties.Endpoint(
+                LlmRoutingProperties.Provider.VLLM, "http://localhost:8000/v1", null, "looped", Duration.ofSeconds(30), 2048, 0.2);
+        var ep2 = new LlmRoutingProperties.Endpoint(
+                LlmRoutingProperties.Provider.OLLAMA, "http://localhost:11434/v1", null, "llama3", Duration.ofSeconds(30), 2048, 0.2);
+        var props = new LlmRoutingProperties(true, true, java.util.Set.of(),
+                Map.of("m1", ep1, "m2", ep2), Map.of(LlmRoutingProperties.Task.CHAT, List.of("m1", "m2")));
+
+        var registry = io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry.ofDefaults();
+        registry.addConfiguration("agent-model", io.github.resilience4j.circuitbreaker.CircuitBreakerConfig.custom()
+                .slidingWindowSize(1).minimumNumberOfCalls(1).failureRateThreshold(50).build());
+        var meters = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        var router = new RoutingChatModel(props, Map.of("m1", m1, "m2", m2), registry, meters);
+
+        // Premier appel : m1 échoue, ouvre son disjoncteur et bascule sur m2.
+        assertThat(router.call(new Prompt("a"))).isEqualTo(ok);
+        assertThat(router.endpointCircuitStates()).containsEntry("m1", "OPEN").containsEntry("m2", "CLOSED");
+
+        // Second appel : m1 est court-circuité sans être rappelé ; m2 répond immédiatement.
+        var decisionRef = new java.util.concurrent.atomic.AtomicReference<RoutingDecision>();
+        var opts = org.springframework.ai.openai.OpenAiChatOptions.builder()
+                .toolContext(Map.of(RoutingChatModel.DECISION_CONTEXT_KEY, decisionRef)).build();
+        assertThat(router.call(new Prompt("b", opts))).isEqualTo(ok);
+
+        verify(m1, org.mockito.Mockito.times(1)).call(any(Prompt.class));
+        verify(m2, org.mockito.Mockito.times(2)).call(any(Prompt.class));
+        assertThat(decisionRef.get().fallbackUsed()).isTrue();
+        assertThat(decisionRef.get().endpoint()).isEqualTo("m2");
+        assertThat(meters.counter("kex.model.calls", "endpoint", "m1", "task", "CHAT", "outcome", "circuit_open").count())
+                .isEqualTo(1.0);
+    }
 }

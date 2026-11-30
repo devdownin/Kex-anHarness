@@ -746,4 +746,27 @@ class AgentServiceTest {
         verify(requestSpec).toolContext(contextCaptor.capture());
         assertThat(contextCaptor.getValue()).containsEntry("kex.model-task", "DIAGNOSTIC");
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void propage_routing_decision_dans_agent_answer() {
+        blockingCall();
+        given(callSpec.chatResponse()).willAnswer(inv -> {
+            ArgumentCaptor<Map<String, Object>> captor = ArgumentCaptor.forClass(Map.class);
+            verify(requestSpec).toolContext(captor.capture());
+            var ref = (java.util.concurrent.atomic.AtomicReference<com.kex.agent.config.RoutingDecision>)
+                    captor.getValue().get(com.kex.agent.config.RoutingChatModel.DECISION_CONTEXT_KEY);
+            ref.set(new com.kex.agent.config.RoutingDecision("DIAGNOSTIC", "DIAGNOSTIC", "looped",
+                    "VLLM", "loopedqwen", false, List.of(), "Route nominale DIAGNOSTIC"));
+            return new ChatResponse(List.of(new Generation(new AssistantMessage("diag ok"))));
+        });
+
+        AgentService service = new AgentService(chatClient, chatMemory, properties(Duration.ofSeconds(10)),
+                CircuitBreakerRegistry.ofDefaults(), tokenBudget);
+        AgentAnswer answer = service.askForTask("ops", "c-route", "Analyse", "DIAGNOSTIC");
+
+        assertThat(answer.routing()).isNotNull();
+        assertThat(answer.routing().endpoint()).isEqualTo("looped");
+        assertThat(answer.routing().model()).isEqualTo("loopedqwen");
+    }
 }

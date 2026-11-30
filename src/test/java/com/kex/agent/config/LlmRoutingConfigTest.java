@@ -24,10 +24,20 @@ class LlmRoutingConfigTest {
                 Map.of("m1", openaiEp, "m2", anthropicEp), Map.of(LlmRoutingProperties.Task.CHAT, List.of("m1", "m2")));
 
         LlmRoutingConfig config = new LlmRoutingConfig();
+        var registry = io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry.ofDefaults();
         RoutingChatModel router = config.routingChatModel(properties, ObservationRegistry.NOOP,
-                org.mockito.Mockito.mock(com.kex.agent.agent.TokenBudgetService.class));
+                org.mockito.Mockito.mock(com.kex.agent.agent.TokenBudgetService.class),
+                provider(registry), provider(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
 
         assertThat(router).isNotNull();
+        assertThat(router.endpointCircuitStates()).containsKeys("m1", "m2");
+    }
+
+    private static <T> org.springframework.beans.factory.ObjectProvider<T> provider(T value) {
+        @SuppressWarnings("unchecked")
+        org.springframework.beans.factory.ObjectProvider<T> mock = org.mockito.Mockito.mock(org.springframework.beans.factory.ObjectProvider.class);
+        org.mockito.BDDMockito.given(mock.getIfAvailable()).willReturn(value);
+        return mock;
     }
 
     /** Une route Anthropic garde le cache du modèle par défaut : sinon un modèle plus léger coûte plus. */
