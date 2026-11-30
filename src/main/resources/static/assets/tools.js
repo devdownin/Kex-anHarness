@@ -1147,7 +1147,7 @@ export async function integrationsView() {
     $('#mcp-discovery').append(empty('Aucune source interrogée pour l’instant.',
       'Interroger les sources contacte un service tiers : ce n’est jamais automatique.'));
   }
-  await Promise.all([servers(), catalog(), kafka.topics(), a2a.agents()]);
+  await Promise.all([servers(), catalog(), kafka.topics(), kafka.sqlPanel(), a2a.agents()]);
 }
 
 export async function knowledgeView() {

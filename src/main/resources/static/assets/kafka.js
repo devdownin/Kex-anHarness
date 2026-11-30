@@ -5,6 +5,9 @@
 // niveau délibérément — le tableau de bord métier n'a pas à en être saturé.
 
 import { $, ago, api, el, empty, errorState, freshnessTag, openDrawer, registerDrawer, render, sortable, stateTag } from './core.js';
+import * as sqlAssist from './kafka-sql-assist.js';
+
+export const sqlPanel = sqlAssist.panel;
 
 const BASE = '/api/agent/kafka';
 registerDrawer('topic', openLag);
@@ -72,6 +75,7 @@ function coverageNote(coverage) {
 
 export async function topics() {
   await render($('#kafka-topics'), () => api(`${BASE}/topics`), (data) => {
+    sqlAssist.setObservedTopics(data?.topics || []);
     if (data.unavailable) return unavailable(data.unavailable);
     if (!data.topics.length) {
       return empty('Aucun topic rendu par l’outil.', 'Le relevé a abouti, la liste est vide.');

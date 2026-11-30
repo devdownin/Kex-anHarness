@@ -27,6 +27,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -59,6 +60,9 @@ class AgentReliabilityEvalTest {
 
     @Autowired
     ObjectProvider<LearningRepository> learning;
+
+    @Autowired
+    ObjectProvider<SyncMcpToolCallbackProvider> mcpToolProviders;
 
     private static AgentEvalHarness harness() {
         String path = System.getenv("KEX_EVAL_SKILLS");
@@ -105,8 +109,9 @@ class AgentReliabilityEvalTest {
         registry.add("kex.agent.supervision.notify.webhook-url", () -> "");
         registry.add("kex.agent.supervision.learning.enabled", () -> false);
         String url = "http://127.0.0.1:" + SERVER.port();
-        registry.add("spring.ai.mcp.client.streamable-http.connections.eval.url", () -> url);
-        registry.add("spring.ai.mcp.client.streamable-http.connections.eval.endpoint", () -> "/mcp");
+        // Remplace la connexion kafka-explorer d'application.yml afin que SyncMcpToolCallbackProvider n'interroge pas localhost:8080.
+        registry.add("spring.ai.mcp.client.streamable-http.connections.kafka-explorer.url", () -> url);
+        registry.add("spring.ai.mcp.client.streamable-http.connections.kafka-explorer.endpoint", () -> "/mcp");
         registry.add("kex.mcp.bearer-tokens[0].url-prefix", () -> url);
         registry.add("kex.mcp.bearer-tokens[0].token", () -> AgentEvalMcpServer.TOKEN);
         registry.add("kex.agent.supervision.processes[0].id", () -> "order-integration");
@@ -144,6 +149,8 @@ class AgentReliabilityEvalTest {
                 // A deliberate MCP outage must not poison the next independent fixture's circuit.
                 circuitBreakers.getAllCircuitBreakers().forEach(CircuitBreaker::reset);
                 SERVER.select(scenario);
+                // Spring AI 2.1 met en cache tools/list dans SyncMcpToolCallbackProvider : invalider à chaque scénario.
+                mcpToolProviders.forEach(SyncMcpToolCallbackProvider::invalidateCache);
                 Integer inputBefore = tokens("input");
                 Integer outputBefore = tokens("output");
                 long startedNanos = System.nanoTime();

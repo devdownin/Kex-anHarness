@@ -39,7 +39,10 @@ public class ConnectionTrackingToolNames implements McpToolNamePrefixGenerator {
 
     @Override
     public String prefixedToolName(McpConnectionInfo connectionInfo, McpSchema.Tool tool) {
-        String name = delegate.prefixedToolName(connectionInfo, tool);
+        // Ne passe que le nom au délégué : DefaultMcpToolNamePrefixGenerator indexe le record Tool entier et
+        // renommerait alt_1_<outil> un outil dont la description ou le schéma change au rafraîchissement.
+        McpSchema.Tool key = tool == null ? null : McpSchema.Tool.builder().name(tool.name()).build();
+        String name = delegate.prefixedToolName(connectionInfo, key);
         connection(connectionInfo).ifPresent(connection -> connections.put(name, connection));
         return name;
     }

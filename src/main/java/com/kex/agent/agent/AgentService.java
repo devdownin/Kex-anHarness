@@ -273,10 +273,11 @@ public class AgentService {
         }
         ToolCallRecorder recorder = new ToolCallRecorder();
         AgentExecution execution = new AgentExecution();
+        boolean toolsAvailable = conversation.allowedTools() == null || !conversation.allowedTools().isEmpty();
         ResponseEntity<ChatResponse, Map<String, Object>> answer = bounded(conversation, execution,
                 CircuitBreaker.decorateSupplier(modelCircuitBreaker,
                         () -> request(conversation, message, recorder, execution).call()
-                                .responseEntity(new JsonSchemaOutputConverter(schema))));
+                                .responseEntity(new JsonSchemaOutputConverter(schema, toolsAvailable))));
         AgentUsage usage = AgentUsage.from(answer.response());
         if (longTermMemory != null) {
             longTermMemory.recordSuccessfulTask(conversation.owner(), conversation.id(), message, text(answer.response()), recorder.calls());
