@@ -21,6 +21,8 @@ import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("mcp-it")
 class ReasonerEvalTest {
+    private static final Logger log = LoggerFactory.getLogger(ReasonerEvalTest.class);
     private static final EvalProviderConfig PROVIDER_CONFIG = EvalProviderConfig.fromEnv(System::getenv);
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Map<String, Object> REASONING_SCHEMA = buildReasoningSchema();
@@ -93,6 +96,7 @@ class ReasonerEvalTest {
                 }
                 catch (RuntimeException ex) {
                     long durationMillis = Math.max(0L, (System.nanoTime() - startedNanos) / 1_000_000L);
+                    log.warn("Scénario {} (essai {}) en échec : {}", scenario.id(), repetition, ex.getMessage());
                     observation = new ReasonerEvalScoring.Observation(
                             false, null, null, null, List.of(), ex.getMessage(),
                             delta(inputBefore, tokens("input")), delta(outputBefore, tokens("output")),

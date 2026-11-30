@@ -12,7 +12,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 12
-- [Modèle et conversation](#modèle-et-conversation) — 17
+- [Modèle et conversation](#modèle-et-conversation) — 18
 - [Serveurs MCP](#serveurs-mcp) — 7
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 10
@@ -139,6 +139,13 @@ Authentification, routes publiques, spécification OpenAPI, rappels Slack et Tea
 ## Modèle et conversation
 
 Appel du fournisseur, flux SSE, mémoire de conversation, cache, métriques de jetons.
+
+- **Ne jamais dupliquer la liste des tâches routables dans `AgentService.conversation(...)`.**
+  L'extension de `LlmRoutingProperties.Task`, `ChatRequest` et `StructuredChatRequest` aux huit profils
+  (`REASONING`, `CODING`, `SQL`, `EXTRACTION`, `SUMMARIZATION`) avait laissé un `Set.of("CHAT",
+  "TRIAGE", "DIAGNOSTIC")` dans `AgentService.conversation` qui rejetait immédiatement tout nouvel
+  appel en 0 ms avant même d'atteindre le modèle. `VALID_TASKS` dérive désormais directement de
+  `LlmRoutingProperties.Task.values()`, vérifié par `AgentServiceTest`.
 
 - **`Flux.timeout(Duration)` borne le silence entre deux éléments, pas la durée d'un flux.** Le
   chemin en flux paraissait plafonné comme le chemin bloquant ; il ne l'était pas. Vingt tours

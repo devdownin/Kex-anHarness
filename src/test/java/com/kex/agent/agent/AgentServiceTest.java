@@ -793,4 +793,24 @@ class AgentServiceTest {
                         && m.routing() != null && "fast".equals(m.routing().endpoint()))
                 .verifyComplete();
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void accepte_les_taches_etendues_dans_conversation_et_rejette_les_inconnues() {
+        blockingCall();
+        given(callSpec.chatResponse()).willReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("ok")))));
+        ArgumentCaptor<Map<String, Object>> contextCaptor = ArgumentCaptor.forClass(Map.class);
+
+        AgentService service = new AgentService(chatClient, chatMemory, properties(Duration.ofSeconds(10)),
+                CircuitBreakerRegistry.ofDefaults(), tokenBudget);
+        service.askForTask("ops", "c-reason", "analyse", "REASONING");
+
+        verify(requestSpec).toolContext(contextCaptor.capture());
+        assertThat(contextCaptor.getValue()).containsEntry("kex.model-task", "REASONING");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                service.askForTask("ops", "c-bad", "analyse", "INCONNU"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Type de tâche inconnu");
+    }
 }
