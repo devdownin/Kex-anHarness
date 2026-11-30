@@ -178,6 +178,48 @@ async function openCatalogue() {
   }
 }
 
+const CIRCUIT_STATES = {
+  CLOSED: { state: 'OK', label: 'Fermé' },
+  HALF_OPEN: { state: 'WARNING', label: 'Semi-ouvert' },
+  OPEN: { state: 'ERROR', label: 'Ouvert' },
+};
+
+function routingSummary(routing) {
+  const details = el('details');
+  details.open = true;
+  details.append(el('summary', null, 'Routage multi-modèles (routes, capacités et disjoncteurs)'));
+  const stack = el('div', 'stack');
+
+  const routeEntries = Object.entries(routing.routes || {});
+  if (routeEntries.length) {
+    const routeList = el('ul', 'stack');
+    routeEntries.forEach(([task, list]) => routeList.append(el('li', 'mono', `${task} : ${(list || []).join(' → ')}`)));
+    stack.append(definition('Routes actives', routeList));
+  }
+  if ((routing.allowedPrivateHosts || []).length) {
+    stack.append(definition('Hôtes privés autorisés (localOnly)',
+      el('span', 'mono', routing.allowedPrivateHosts.join(', '))));
+  }
+  (routing.endpoints || []).forEach((ep) => {
+    const row = el('div', 'confirm-row');
+    const circuit = CIRCUIT_STATES[ep.circuitState] || { state: 'UNKNOWN', label: ep.circuitState || 'Inconnu' };
+    const caps = [
+      ep.toolCalling ? 'Outils' : 'Sans outils',
+      ep.structuredOutput ? 'JSON' : 'Texte libre',
+      ep.streaming ? 'Stream' : 'Bloquant',
+      ep.maxContextTokens ? `Ctx ${ep.maxContextTokens}` : null,
+    ].filter(Boolean).join(' · ');
+    row.append(
+      el('span', 'label mono', ep.name),
+      stateTag(circuit.state, `Disjoncteur : ${circuit.label}`),
+      el('span', 'value muted', `${ep.provider} / ${ep.model} · ${caps}`),
+    );
+    stack.append(row);
+  });
+  details.append(stack);
+  return details;
+}
+
 /* ── Vue ───────────────────────────────────────────────────────────────── */
 
 export async function view() {
@@ -207,6 +249,10 @@ export async function view() {
       : el('span', 'mono', data.embeddingProvider)));
     wrap.append(definition('Base de connaissance',
       el('span', null, data.knowledgeEnabled ? 'Activée' : 'Désactivée')));
+
+    if (data.routing) {
+      wrap.append(routingSummary(data.routing));
+    }
 
     // Le catalogue n'est proposé que là où il existe : sur un appel direct à Anthropic, le
     // bouton n'ouvrirait qu'un panneau expliquant qu'il n'y a rien à lire. Un serveur local en a un.

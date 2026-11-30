@@ -15,17 +15,23 @@ import java.util.List;
  * @param evidence     les chiffres de la réponse se retrouvent-ils dans ce que les outils ont rendu ?
  *                     {@code null} quand le contrôle n'a pas eu lieu (rejeu, sortie structurée) ;
  *                     une alerte, jamais un refus — voir {@link AnswerEvidence}
+ * @param routing      décision de routage multi-modèles retenue, ou {@code null} hors routeur
  */
 public record AgentAnswer(String conversationId, String content, List<AgentEvent.ToolCall> tools,
                           AgentUsage usage, String finishReason, List<com.kex.agent.knowledge.KnowledgeSource> sources,
-                          AnswerEvidence.Evidence evidence) {
+                          AnswerEvidence.Evidence evidence, com.kex.agent.config.RoutingDecision routing) {
+    public AgentAnswer(String conversationId, String content, List<AgentEvent.ToolCall> tools,
+            AgentUsage usage, String finishReason, List<com.kex.agent.knowledge.KnowledgeSource> sources,
+            AnswerEvidence.Evidence evidence) {
+        this(conversationId, content, tools, usage, finishReason, sources, evidence, null);
+    }
     public AgentAnswer(String conversationId, String content, List<AgentEvent.ToolCall> tools,
             AgentUsage usage, String finishReason, List<com.kex.agent.knowledge.KnowledgeSource> sources) {
-        this(conversationId, content, tools, usage, finishReason, sources, null);
+        this(conversationId, content, tools, usage, finishReason, sources, null, null);
     }
     public AgentAnswer(String conversationId, String content, List<AgentEvent.ToolCall> tools,
             AgentUsage usage, String finishReason) {
-        this(conversationId, content, tools, usage, finishReason, List.of(), null);
+        this(conversationId, content, tools, usage, finishReason, List.of(), null, null);
     }
     public AgentAnswer { sources = List.copyOf(sources); }
 }

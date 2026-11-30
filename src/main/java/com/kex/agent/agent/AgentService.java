@@ -227,7 +227,8 @@ public class AgentService {
             longTermMemory.recordSuccessfulTask(conversation.owner(), conversation.id(), message, content, recorder.calls());
         }
         return new AgentAnswer(conversation.id(), content, recorder.calls(), usage, reason,
-                conversation.sources(), AnswerEvidence.check(content, message, recorder.calls(), conversation.sources()));
+                conversation.sources(), AnswerEvidence.check(content, message, recorder.calls(), conversation.sources()),
+                execution.routingDecision().get());
     }
 
     public AgentStructuredAnswer askStructured(String conversationId, String message,
@@ -387,6 +388,7 @@ public class AgentService {
         context.put(TokenBudgetService.CONTEXT_KEY, tokenBudget);
         context.put(TokenBudgetService.TASK_KEY, UUID.randomUUID().toString());
         context.put("kex.model-task", conversation.task());
+        context.put(com.kex.agent.config.RoutingChatModel.DECISION_CONTEXT_KEY, execution.routingDecision());
         if (conversation.allowedTools() != null) {
             context.put(TaskToolPolicy.ALLOWED_TOOLS, conversation.allowedTools());
         }

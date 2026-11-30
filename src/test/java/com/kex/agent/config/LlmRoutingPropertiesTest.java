@@ -3,6 +3,9 @@
 package com.kex.agent.config;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -10,6 +13,39 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class LlmRoutingPropertiesTest {
+
+    @Test
+    void accepte_profils_etendus_et_hotes_prives_autorises_sous_local_only() {
+        assertThat(LlmRoutingProperties.Task.parseOrDefault("reasoning"))
+                .isEqualTo(LlmRoutingProperties.Task.REASONING);
+        assertThat(LlmRoutingProperties.Task.parseOrDefault(" sql "))
+                .isEqualTo(LlmRoutingProperties.Task.SQL);
+        assertThat(LlmRoutingProperties.Task.parseOrDefault("profil-inconnu"))
+                .isEqualTo(LlmRoutingProperties.Task.CHAT);
+
+        var caps = new LlmRoutingProperties.Capabilities(false, true, true, 32768);
+        var looped = new LlmRoutingProperties.Endpoint(
+                LlmRoutingProperties.Provider.VLLM, "http://loopedqwen:8000/v1", null, "loopedqwen",
+                Duration.ofSeconds(60), 2048, 0.1, caps, Map.of("enable_thinking", false));
+
+        var props = new LlmRoutingProperties(true, true, Set.of("loopedqwen"),
+                Map.of("looped", looped),
+                Map.of(LlmRoutingProperties.Task.CHAT, List.of("looped"),
+                        LlmRoutingProperties.Task.REASONING, List.of("looped")));
+
+        assertThat(props.allowedPrivateHosts()).containsExactly("loopedqwen");
+        assertThat(props.route(LlmRoutingProperties.Task.SQL)).containsExactly("looped");
+        assertThat(looped.capabilities().toolCalling()).isFalse();
+        assertThat(looped.extraBody()).containsEntry("enable_thinking", false);
+
+        assertThatThrownBy(() -> new LlmRoutingProperties(true, true, Set.of(),
+                Map.of("looped", looped), Map.of(LlmRoutingProperties.Task.CHAT, List.of("looped"))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("local-only");
+
+        assertThatThrownBy(() -> new LlmRoutingProperties.Capabilities(true, true, true, 512))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 
     @Test
     void applies_default_base_urls_and_validates_endpoints() {

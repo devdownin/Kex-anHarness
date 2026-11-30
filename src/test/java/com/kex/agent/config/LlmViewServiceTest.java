@@ -133,6 +133,9 @@ class LlmViewServiceTest {
         assertThat(view.provider()).isEqualTo("routing");
         assertThat(view.label()).isEqualTo("Routage par tâche");
         assertThat(view.model()).isEqualTo("gpt-4o");
+        assertThat(view.routing()).isNotNull();
+        assertThat(view.routing().routes()).containsEntry("CHAT", java.util.List.of("m1"));
+        assertThat(view.routing().endpoints()).hasSize(1);
         assertThat(service.keyKnownMissing()).isFalse();
     }
 }
