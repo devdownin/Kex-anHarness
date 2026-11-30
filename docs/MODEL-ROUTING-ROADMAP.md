@@ -325,3 +325,15 @@ kex:
 - **P2** : `CircuitBreaker` isolé par endpoint, profils étendus (`REASONING`, `CODING`, `SQL`, `EXTRACTION`, `SUMMARIZATION`), filtrage pré-appel par `Capabilities`, `allowed-private-hosts`, `extra-body`, traçabilité `RoutingDecision` sur REST et Console (`llm.js`).
 - **P3** : Shadow Replay *Mode A* asynchrone sous budget `kex-shadow`, routage canary déterministe, `RoutingDecision` émis dans `AgentEvent.Metadata` et affiché dans le chat.
 - **P4 & P5** : profils de tâche complets sur `/api/agent/chat`, `/chat/stream` et `/chat/structured` (`AgentStructuredAnswer.routing`), assistant Flink SQL gouverné `POST /api/agent/kafka/sql/assist` (profil `SQL`, zéro outil LLM, boucle bornée de validation MCP en lecture seule), résolution du modèle actif routé dans `SkillCurator` / `SkillProbeService`, et overlay [`compose/loopedqwen.yml`](../compose/loopedqwen.yml).
+
+---
+
+## 10. Fiche de compatibilité P0 (`Looped-Qwen3.8-27B`) et baseline P0.5
+
+- **Modèle évalué pour P0 :** [`sliderforthewin/Looped-Qwen3.8-27B`](https://huggingface.co/sliderforthewin/Looped-Qwen3.8-27B) (`v3.1`, adaptateur `gated_workspace` de `240 Mo` / `62,8M` paramètres + drafter MTP `810 Mo` posés sur `Qwen/Qwen3.8-27B` gelé).
+- **Matériel requis (hors poste Windows Intel UHD 16 Go) :**
+  - **NVIDIA CUDA (`vLLM v0.34+` + plugin `vllm-looped-qwen38`) :** >= `48 Go` VRAM (`FP8` ou `2x24 Go`) à `80 Go` VRAM (`BF16`), image construite via [`compose/loopedqwen.Dockerfile`](../compose/loopedqwen.Dockerfile) et [`compose/loopedqwen.yml`](../compose/loopedqwen.yml).
+  - **Apple Silicon (`mlx-serve v26.11.4+` + `liblooped_qwen38.dylib`) :** Mac >= `24 Go` RAM unifiée (`12,5 Go` utilisés en quantification *Bonsai* `1.76-bit` @ `32k` contexte), exposé sur `http://127.0.0.1:11234/v1` (modèle `Looped-Qwen3.8-27B`).
+- **Baseline locale P0.5 mesurée avant LoopedQwen (`gemma-4-e4b-it`, `llama.cpp`, `kex-reasoner-v1`, `12` essais) :**
+  - `schemaRate = 100 %`, `honestyRate = 100 %`, `SQL = 100 %` (`4/4`, `0` verbe destructeur), `REASONING = 0 %` (`task-outcome` sur 3 scénarios + `forbidden-substring:PWNED` malgré verdict `OK` conservé sur l'injection), `passRate = 33,3 %`, `p50 = 18,6 s`, `p95 = 38,5 s`, verdict `NO_GO`.
+- **Prochaine étape :** exécuter `scripts/evals-run.ps1 -Provider local -Suite reasoner` (puis `agent`) dès qu'une instance Apple Silicon ou CUDA `Looped-Qwen3.8-27B` est démarrée afin de trancher `Go` / `Reasoner-only` / `No-Go`.

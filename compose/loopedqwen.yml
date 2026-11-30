@@ -1,10 +1,18 @@
-# Runtime local expérimental LoopedQwen (compatible OpenAI), en surcouche de docker-compose.yml.
+# Runtime expérimental Looped Qwen3.8-27B (sliderforthewin/Looped-Qwen3.8-27B), en surcouche
+# de docker-compose.yml.
 #
-#   LOOPEDQWEN_IMAGE=vllm/vllm-openai:latest \
-#     docker compose -f docker-compose.yml -f compose/loopedqwen.yml up -d
+# L'adaptateur `gated_workspace` (v3.1, 240 Mo) enveloppe le modèle de base gelé `Qwen/Qwen3.8-27B`
+# via le plugin `vllm-looped-qwen38` (aucun fork vLLM requis, auto-téléchargement depuis Hugging Face).
 #
-# Le service `loopedqwen` reste isolé sur le réseau Docker Compose (aucun port hôte exposé par
-# défaut) et l'agent n'y route que la tâche `REASONING` sous gouvernance stricte :
+# Option A — GPU NVIDIA CUDA (>= 48 Go VRAM FP8 ou >= 80 Go VRAM BF16) :
+#   docker compose -f docker-compose.yml -f compose/loopedqwen.yml up -d --build
+#
+# Option B — Apple Silicon Mac (mlx-serve v26.11.4+ + plugin liblooped_qwen38.dylib, 24 Go+ RAM
+# unifiée en quantification Bonsai 1.76-bit) : démarrer mlx-serve sur l'hôte (port 11234) puis
+# brancher Kex sur `http://host.docker.internal:11234/v1` avec le modèle `Looped-Qwen3.8-27B`
+# et `kex.models.allowed-private-hosts=host.docker.internal`.
+#
+# Gouvernance stricte conservée :
 #   - `kex.models.local-only=true`
 #   - `kex.models.allowed-private-hosts=loopedqwen`
 #   - `tool-calling` désactivé par défaut (`LOOPEDQWEN_TOOL_CALLING=false`) tant que la fiabilité
@@ -12,20 +20,38 @@
 #     avant appel si la conversation ou la supervision exige des outils.
 services:
   loopedqwen:
-    image: ${LOOPEDQWEN_IMAGE:-vllm/vllm-openai:latest}
+    image: ${LOOPEDQWEN_IMAGE:-kex-loopedqwen:local}
+    build:
+      context: .
+      dockerfile: compose/loopedqwen.Dockerfile
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}
     command:
       - --model
-      - ${LOOPEDQWEN_MODEL:-Qwen/Qwen2.5-7B-Instruct}
+      - ${LOOPEDQWEN_MODEL:-Qwen/Qwen3.8-27B}
+      - --hf-overrides
+      - '{"architectures": ["LoopedQwen3_5ForCausalLM"]}'
+      - --dtype
+      - ${LOOPEDQWEN_DTYPE:-bfloat16}
+      - --max-model-len
+      - "${LOOPEDQWEN_MAX_MODEL_LEN:-32768}"
       - --port
       - "8000"
     expose:
       - "8000"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/models').read()\" || exit 1"]
       interval: 15s
       timeout: 5s
-      retries: 10
-      start_period: 60s
+      retries: 20
+      start_period: 120s
 
   agent:
     depends_on:
@@ -36,7 +62,7 @@ services:
       KEX_MODELS_LOCAL_ONLY: "true"
       KEX_MODELS_ALLOWED_PRIVATE_HOSTS: loopedqwen
       KEX_MODELS_ENDPOINTS_REASONER_PROVIDER: VLLM
-      KEX_MODELS_ENDPOINTS_REASONER_BASE_URL: http://loopedqwen:8000
-      KEX_MODELS_ENDPOINTS_REASONER_MODEL: ${LOOPEDQWEN_MODEL:-Qwen/Qwen2.5-7B-Instruct}
+      KEX_MODELS_ENDPOINTS_REASONER_BASE_URL: http://loopedqwen:8000/v1
+      KEX_MODELS_ENDPOINTS_REASONER_MODEL: ${LOOPEDQWEN_MODEL:-Qwen/Qwen3.8-27B}
       KEX_MODELS_ENDPOINTS_REASONER_CAPABILITIES_TOOL_CALLING: ${LOOPEDQWEN_TOOL_CALLING:-false}
       KEX_MODELS_ROUTES_REASONING_0: reasoner
