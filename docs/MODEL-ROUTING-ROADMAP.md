@@ -316,3 +316,12 @@ kex:
 1. Déployer `LoopedQwen` isolé localement (P0 : vLLM ou bridge FastAPI OpenAI-compat) et noter les limites de contexte / format JSON.
 2. Lancer `scripts/evals-run.sh` (P0.5) à paramètres identiques face au modèle de référence actuel pour trancher **Go / Reasoner-only / No-Go**.
 3. Ouvrir le `/plan` des 5 chantiers de durcissement P2 sur `RoutingChatModel` et `LlmRoutingProperties` indépendamment du résultat de LoopedQwen.
+
+---
+
+## 9. État d'avancement sur `main`
+
+- **P1** : latences `p50` / `p95` intégrées au scoring (`AgentEvalScoring` / `AgentEvalComparison`) et chronométrage effectif des essais dans `AgentReliabilityEvalTest`.
+- **P2** : `CircuitBreaker` isolé par endpoint, profils étendus (`REASONING`, `CODING`, `SQL`, `EXTRACTION`, `SUMMARIZATION`), filtrage pré-appel par `Capabilities`, `allowed-private-hosts`, `extra-body`, traçabilité `RoutingDecision` sur REST et Console (`llm.js`).
+- **P3** : Shadow Replay *Mode A* asynchrone sous budget `kex-shadow`, routage canary déterministe, `RoutingDecision` émis dans `AgentEvent.Metadata` et affiché dans le chat.
+- **P4 & P5** : profils de tâche complets sur `/api/agent/chat`, `/chat/stream` et `/chat/structured` (`AgentStructuredAnswer.routing`), assistant Flink SQL gouverné `POST /api/agent/kafka/sql/assist` (profil `SQL`, zéro outil LLM, boucle bornée de validation MCP en lecture seule), résolution du modèle actif routé dans `SkillCurator` / `SkillProbeService`, et overlay [`compose/loopedqwen.yml`](../compose/loopedqwen.yml).

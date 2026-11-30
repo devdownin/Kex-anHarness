@@ -238,13 +238,27 @@ public class AgentService {
 
     public AgentStructuredAnswer askStructured(String owner, String conversationId, String message,
                                                Map<String, Object> schema) {
-        return askStructured(conversation(owner, conversationId, "DIAGNOSTIC", null), message, schema);
+        return askStructuredForTask(owner, conversationId, message, schema, "DIAGNOSTIC");
+    }
+
+    public AgentStructuredAnswer askStructuredForTask(String owner, String conversationId, String message,
+                                                      Map<String, Object> schema, String task) {
+        String effectiveTask = (task == null || task.isBlank()) ? "DIAGNOSTIC" : task;
+        return askStructured(conversation(owner, conversationId, effectiveTask, null), message, schema);
     }
 
     /** La liste vient du serveur ; vide, elle empêche tout appel pendant la planification. */
     public AgentStructuredAnswer askStructuredReadOnly(String owner, String conversationId, String message,
                                                        Map<String, Object> schema, Set<String> allowedTools) {
-        return askStructured(conversation(owner, conversationId, "DIAGNOSTIC", Set.copyOf(allowedTools)),
+        return askStructuredReadOnlyForTask(owner, conversationId, message, schema, "DIAGNOSTIC", allowedTools);
+    }
+
+    /** Variante routée vers {@code task} sous liste blanche d'outils figée côté serveur. */
+    public AgentStructuredAnswer askStructuredReadOnlyForTask(String owner, String conversationId, String message,
+                                                              Map<String, Object> schema, String task,
+                                                              Set<String> allowedTools) {
+        String effectiveTask = (task == null || task.isBlank()) ? "DIAGNOSTIC" : task;
+        return askStructured(conversation(owner, conversationId, effectiveTask, Set.copyOf(allowedTools)),
                 message, schema);
     }
 
@@ -264,7 +278,7 @@ public class AgentService {
             longTermMemory.recordSuccessfulTask(conversation.owner(), conversation.id(), message, text(answer.response()), recorder.calls());
         }
         return new AgentStructuredAnswer(conversation.id(), answer.entity(), recorder.calls(),
-                usage, finishReason(answer.response()), conversation.sources());
+                usage, finishReason(answer.response()), conversation.sources(), execution.routingDecision().get());
     }
 
     /**

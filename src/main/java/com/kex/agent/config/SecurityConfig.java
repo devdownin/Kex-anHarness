@@ -76,7 +76,8 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/agent/channels/callback",
                                 "/api/agent/channels/slack/interactivity").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/agent/chat", "/api/agent/chat/structured",
-                                "/api/agent/chat/stream", "/api/agent/chat/suggestions").hasAnyRole("CHAT", "OPERATOR", "ADMIN")
+                                "/api/agent/chat/stream", "/api/agent/chat/suggestions",
+                                "/api/agent/kafka/sql/assist").hasAnyRole("CHAT", "OPERATOR", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/agent/workspace/requests", "/api/agent/workspace/requests/*",
                                 "/api/agent/workspace/missions", "/api/agent/workspace/missions/catalog")
                                 .hasAnyRole("CHAT", "OPERATOR", "ADMIN")

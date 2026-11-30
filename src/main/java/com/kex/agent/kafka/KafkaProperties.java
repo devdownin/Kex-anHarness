@@ -4,6 +4,7 @@ package com.kex.agent.kafka;
 
 import jakarta.validation.constraints.Positive;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
@@ -14,8 +15,11 @@ import org.springframework.validation.annotation.Validated;
  * autre serveur MCP, et une vue qui échoue en nommant l'outil attendu se règle, là où une vue qui
  * échoue en silence se contourne.
  *
- * @param connection clé de connexion MCP à interroger. Vide, la vue se déclare non configurée au
- *                   lieu d'afficher un écran vide qu'on lirait comme « aucun topic »
+ * @param connection      clé de connexion MCP à interroger. Vide, la vue se déclare non configurée au
+ *                        lieu d'afficher un écran vide qu'on lirait comme « aucun topic »
+ * @param sqlValidateTool outil MCP en lecture seule chargé de valider la syntaxe et le schéma d'une
+ *                        requête SQL générée par l'assistant Flink SQL. Vide par défaut : la validation
+ *                        se déclare {@code UNAVAILABLE} sans jamais affirmer qu'une requête est valide
  */
 @ConfigurationProperties("kex.agent.kafka")
 @Validated
@@ -28,5 +32,15 @@ public record KafkaProperties(
         @DefaultValue("kex_consumer_lag") String lagTool,
 
         /** Plafond passé à l'outil ; il applique le sien, plus bas, s'il en a un. */
-        @DefaultValue("200") @Positive int maxTopics) {
+        @DefaultValue("200") @Positive int maxTopics,
+
+        @DefaultValue("") String sqlValidateTool) {
+
+    @ConstructorBinding
+    public KafkaProperties {
+    }
+
+    public KafkaProperties(String connection, String topicsTool, String lagTool, int maxTopics) {
+        this(connection, topicsTool, lagTool, maxTopics, "");
+    }
 }

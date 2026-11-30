@@ -739,6 +739,22 @@ boucle d'outils au plein tarif. Avant de basculer, rejouer les évals de jugemen
 candidat (voir [Évals de jugement du modèle](#évals-de-jugement-du-modèle)) : un cycle qui manque une
 anomalie coûte plus cher que les jetons économisés.
 
+### Routage étendu, shadow, canary et assistant SQL (`kex.models.*`, `kex.agent.kafka.*`)
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `kex.models.allowed-private-hosts` | *(vide)* | Hôtes privés ou locaux explicitement autorisés sous `local-only=true` (ex. `vllm`, `loopedqwen`) |
+| `kex.models.endpoints.<id>.capabilities.*` | `tool-calling: true`, `structured-output: true`, `streaming: true`, `max-context-tokens: null` | Capacités déclarées de l'endpoint ; `RoutingChatModel` écarte avant appel tout candidat incompatible avec la requête |
+| `kex.models.endpoints.<id>.extra-body` | *(vide)* | Champs JSON additionnels fusionnés dans le corps OpenAI/vLLM (ex. paramètres de raisonnement) |
+| `kex.models.routes.<TASK>` | *(vide)* | Liste ordonnée d'endpoints par profil (`CHAT`, `TRIAGE`, `DIAGNOSTIC`, `REASONING`, `CODING`, `SQL`, `EXTRACTION`, `SUMMARIZATION`), chacun protégé par son propre disjoncteur |
+| `kex.models.shadow.{enabled,endpoint,sample-rate,tasks}` | `false`, *(vide)*, `0.05`, *(vide)* | Rejeu asynchrone *Mode A* sans outil MCP ni impact latence, imputé sur le budget isolé `kex-shadow` |
+| `kex.models.canary.{endpoint,ratio,tenants,tasks}` | *(vide)*, `0.0`, *(vide)*, *(vide)* | Promotion progressive déterministe (SHA-256 locataire + tâche) pour un endpoint déclaré |
+| `kex.agent.kafka.sql-validate-tool` | *(vide)* | Outil MCP en lecture seule utilisé par `POST /api/agent/kafka/sql/assist` (profil `SQL`, au plus deux corrections). Vide, la validation répond `UNAVAILABLE` sans jamais se déclarer valide |
+
+L'overlay expérimental [`compose/loopedqwen.yml`](../compose/loopedqwen.yml) monte un service local
+`loopedqwen` isolé sur le réseau Compose et route uniquement le profil `REASONING` avec
+`capabilities.tool-calling=false` par défaut.
+
 ### Un autre fournisseur
 
 | Fournisseur | Starter | `spring.ai.model.chat` | Propriétés |
