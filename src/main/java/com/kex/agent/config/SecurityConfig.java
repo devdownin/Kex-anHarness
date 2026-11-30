@@ -77,9 +77,12 @@ class SecurityConfig {
                                 "/api/agent/channels/slack/interactivity").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/agent/chat", "/api/agent/chat/structured",
                                 "/api/agent/chat/stream", "/api/agent/chat/suggestions").hasAnyRole("CHAT", "OPERATOR", "ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/agent/workspace/requests", "/api/agent/workspace/requests/*")
+                        .requestMatchers(HttpMethod.GET, "/api/agent/workspace/requests", "/api/agent/workspace/requests/*",
+                                "/api/agent/workspace/missions", "/api/agent/workspace/missions/catalog")
                                 .hasAnyRole("CHAT", "OPERATOR", "ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/agent/workspace/requests/stream", "/api/agent/workspace/requests/*/recover/stream")
+                        .requestMatchers(HttpMethod.POST, "/api/agent/workspace/requests/stream", "/api/agent/workspace/requests/*/recover/stream",
+                                "/api/agent/workspace/missions", "/api/agent/workspace/missions/*/attach",
+                                "/api/agent/workspace/missions/*/verify")
                                 .hasAnyRole("CHAT", "OPERATOR", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/agent/workspace/requests/*/plan")
                                 .hasAnyRole("OPERATOR", "ADMIN")
