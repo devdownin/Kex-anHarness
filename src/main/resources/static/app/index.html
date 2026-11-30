@@ -20,6 +20,7 @@
   <a href="#/work" data-page="work">Mon travail</a>
   <a href="#/new" data-page="new">Nouvelle demande</a>
   <a href="#/actions" data-page="actions">Actions prêtes à l’emploi</a>
+  <a href="#/missions" data-page="missions">Missions</a>
   <a href="#/approvals" data-page="approvals" id="approvals-link" hidden>Plans à valider</a>
   <a href="#/requests" data-page="requests">Mes demandes</a>
   <a href="#/attention" data-page="attention">À suivre <span id="attention-count"></span></a>
@@ -77,6 +78,20 @@
     <label for="skill-category">Votre besoin</label><select id="skill-category"><option value="all">Tous les besoins</option><option value="monitor">Vérifier et surveiller</option><option value="investigate">Comprendre et rechercher</option><option value="report">Résumer et préparer un bilan</option><option value="other">Autres besoins</option></select>
     <p class="muted">Regroupement indicatif d’après le titre et la description ; examinez la procédure avant utilisation.</p>
     <div id="skills" class="actions-grid"></div><button id="refresh-skills" type="button">Actualiser les compétences</button>
+  </section>
+  <section id="missions" hidden aria-labelledby="missions-title">
+    <h1 id="missions-title">Missions guidées</h1>
+    <p class="intro">Progressez par la qualité des diagnostics vérifiés et des incertitudes explicites, jamais par le volume d’appels ou la vitesse. Ces badges reflètent la pratique collective de votre espace, sans classement individuel.</p>
+    <div class="row"><button id="refresh-missions" type="button">Actualiser les missions</button></div>
+    <p id="missions-note" role="status" class="muted"></p>
+    <h2>Badges de maîtrise de l’équipe</h2>
+    <p id="mission-team-stats" class="muted"></p>
+    <div id="mission-badges" class="actions-grid"></div>
+    <h2>Trois missions pour progresser</h2>
+    <p class="muted">Chaque mission cadre votre demande, suit quatre étapes vérifiables et attend votre confirmation avant d’être validée.</p>
+    <div id="mission-catalog" class="actions-grid"></div>
+    <h2>Missions en cours et vérifiées</h2>
+    <div id="mission-list"></div>
   </section>
   <section id="approvals" hidden aria-labelledby="approvals-title">
     <h1 id="approvals-title">Plans à valider</h1>
@@ -148,6 +163,17 @@
   <p id="action-error" role="alert"></p><div class="row"><button class="primary" id="prepare" type="submit">Préparer ma demande</button><button id="close-action" type="button">Annuler</button></div>
 </form></dialog>
 <dialog id="plan-dialog"><form id="plan-form"><h2>Préparer un plan à examiner</h2><p>La préparation propose les étapes sans exécuter d’outil. Vérifiez ensuite les cibles, paramètres et conditions avant d’approuver.</p><label for="plan-objective">Objectif à planifier</label><textarea id="plan-objective" required maxlength="2000" rows="4"></textarea><p id="plan-error" role="alert"></p><div class="row"><button id="plan-submit" type="submit" class="primary">Préparer le plan</button><button id="plan-close" type="button">Annuler</button></div></form></dialog>
+<dialog id="mission-start-dialog"><form id="mission-start-form">
+  <h2 id="mission-start-title">Démarrer une mission</h2>
+  <p id="mission-start-summary" class="muted"></p>
+  <label for="mission-subject">Sujet ou topic à examiner</label>
+  <input id="mission-subject" required maxlength="300" placeholder="Exemple : orders.events">
+  <p id="mission-start-error" role="alert"></p>
+  <div class="row">
+    <button type="submit" class="primary" id="mission-start-submit">Préparer la mission</button>
+    <button type="button" id="mission-start-cancel">Annuler</button>
+  </div>
+</form></dialog>
 <dialog id="review-dialog"><form id="review-form"><h2 id="review-title"></h2><div id="review-content"></div><h3>Conséquence de votre décision</h3><p id="review-consequence"></p><p id="review-error" role="alert"></p><div class="row"><button id="review-accept" type="submit" class="primary">Confirmer</button><button id="review-close" type="button">Revenir au suivi</button></div></form></dialog>
 </body>
 </html>

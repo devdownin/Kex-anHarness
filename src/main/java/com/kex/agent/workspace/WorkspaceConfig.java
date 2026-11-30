@@ -20,4 +20,15 @@ class WorkspaceConfig {
     }
     @Bean @Profile("shared-memory")
     WorkspaceStore sharedWorkspace(ObjectMapper mapper, JdbcTemplate jdbc) { return new WorkspaceStore(mapper, jdbc); }
+
+    @Bean @Profile("!shared-memory")
+    MissionStore fileMissions(ObjectMapper mapper,
+            @Value("${kex.agent.workspace.storage-directory:${user.home}/.kex/workspace}") String directory) {
+        return new MissionStore(mapper, Path.of(directory, "missions"));
+    }
+
+    @Bean @Profile("shared-memory")
+    MissionStore sharedMissions(ObjectMapper mapper, JdbcTemplate jdbc) {
+        return new MissionStore(mapper, jdbc);
+    }
 }

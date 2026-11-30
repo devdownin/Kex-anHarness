@@ -9,6 +9,7 @@ import { drawWork, drawRunActivity, resultSections } from './user-work.js';
 import { userOnboarding } from './user-onboarding.js';
 import { userNotifications } from './user-notifications.js';
 import { userApprovals } from './user-approvals.js';
+import { userMissions } from './user-missions.js';
 import { readAttachments, contextText, skillCategory, summary } from './user-context.js';
 import { events } from './user-stream.js';
 import { activity, parameterFields, parseResponse, responsePrompt, skillSignature } from './user-experience.js';
@@ -92,6 +93,20 @@ const approvals = userApprovals({ onAvailability: state => { taskState = state; 
   if (request) { request.taskId = taskId; save();
     if (request.serverId) { const own = epoch; api(`/api/agent/workspace/requests/${encodeURIComponent(request.serverId)}/plan`, { method: 'POST', body: { taskId } }).catch(() => { if (own === epoch) $('#notice').textContent = 'Le plan est créé, mais son lien avec cette demande n’a pas pu être enregistré. Retrouvez-le dans Plans à valider.'; }); } if (current === request) drawDetail(); }
 } });
+const missions = userMissions({
+  hasIdentity: () => !!identity,
+  onPreparePrompt({ mission, prompt }) {
+    $('#prompt').value = prompt;
+    $('#context-process').value = mission.subject || '';
+    drawContext();
+    preparedDraft = { actionTitle: mission.templateTitle, skillId: null, signature: null, subject: mission.subject || '', period: '', parameters: [] };
+    $('#selected-action').textContent = `Mission préparée : ${mission.templateTitle} (${mission.subject}). Vérifiez le texte avant de lancer.`;
+    $('#selected-action').hidden = false;
+    location.hash = '#/new';
+    route();
+    $('#prompt').focus();
+  },
+});
 let epoch = 0;
 let skillEpoch = 0;
 const storageKey = () => `kex.agent.user.requests.${encodeURIComponent(identity)}`;
@@ -174,8 +189,8 @@ function date(at) { return at ? new Date(at).toLocaleString('fr-FR') : 'Date non
 function route() {
   const name = location.hash.slice(2) || 'work';
   const request = name.startsWith('request/') ? history.find(r => r.id === name.slice(8)) : null;
-  const page = request ? 'detail' : ['work', 'new', 'actions', 'requests', 'approvals', 'notifications', 'attention'].includes(name) ? name : 'new';
-  ['work', 'new', 'actions', 'requests', 'approvals', 'notifications', 'attention', 'detail'].forEach(id => { $('#' + id).hidden = id !== page; });
+  const page = request ? 'detail' : ['work', 'new', 'actions', 'missions', 'requests', 'approvals', 'notifications', 'attention'].includes(name) ? name : 'new';
+  ['work', 'new', 'actions', 'missions', 'requests', 'approvals', 'notifications', 'attention', 'detail'].forEach(id => { $('#' + id).hidden = id !== page; });
   document.querySelectorAll('[data-page]').forEach(a => {
     if (a.dataset.page === (page === 'detail' ? 'requests' : page)) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -196,6 +211,7 @@ function route() {
   approvals.request(request);
   if (page === 'approvals') approvals.refresh();
   if (page === 'actions') drawFavorites();
+  if (page === 'missions') missions.refresh();
   if (page === 'requests') drawHistory();
   if (page === 'attention') drawAttention();
   if (page === 'work') { drawOverview(); approvals.refresh(); }
@@ -366,7 +382,7 @@ async function skills() {
 function clearIdentity() {
   // Invalide toutes les réponses tardives avant de changer l'espace affiché.
   clearTimeout(historyTimer); epoch++; skillEpoch++; historyVersion++; contextVersion++; contextLoading = false; serverHistory = false; historyState = 'non actualisées'; taskState = 'non actualisés'; attentionTasks = []; examined = []; availableSkills = []; restoreContext(null); $('#context-error').textContent = ''; $('#skill-search').value = ''; $('#skill-category').value = 'all'; drawAttention(); active?.controller.abort(); active = null;
-  identity = null; history = []; current = null; selected = null; preparedSkill = null; preparedDraft = null; favorites = []; $('#process-options').replaceChildren(); onboarding.reset(); notifications.reset(); approvals.reset(); drawFavorites(); drawAttention(); $('#completion-summary').replaceChildren(); $('#saved-context-content').replaceChildren(); $('#saved-context').hidden = true;
+  identity = null; history = []; current = null; selected = null; preparedSkill = null; preparedDraft = null; favorites = []; $('#process-options').replaceChildren(); onboarding.reset(); notifications.reset(); approvals.reset(); missions.clear(); drawFavorites(); drawAttention(); $('#completion-summary').replaceChildren(); $('#saved-context-content').replaceChildren(); $('#saved-context').hidden = true;
   $('#turns').replaceChildren(); $('#request-list').replaceChildren(); $('#skills').replaceChildren();
   $('#identity').textContent = ''; $('#prompt').value = ''; $('#followup').value = '';
   $('#selected-action').hidden = true; $('#send').disabled = true;
@@ -416,7 +432,7 @@ async function send(message, request = null, recovery = null) {
     for await (const event of events(response)) {
       if (ownEpoch !== epoch) return;
       const wasStarted = request.answerStarted;
-      if (event.name === 'request') { const saved = JSON.parse(event.data); request.serverId = saved.id; }
+      if (event.name === 'request') { const saved = JSON.parse(event.data); request.serverId = saved.id; missions.onRequestCreated(saved.id); }
       else if (event.name === 'snapshot') canonical = JSON.parse(event.data);
       else if (event.name === 'conversation') request.conversationId = event.data;
       else if (event.name === 'token') { answer.text += event.data; request.answerStarted = true; }
