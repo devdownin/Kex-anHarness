@@ -216,6 +216,12 @@ function routingSummary(routing) {
     );
     stack.append(row);
   });
+  if ((routing.recentShadowSamples || []).length) {
+    const sampleList = el('ul', 'stack');
+    routing.recentShadowSamples.slice(0, 5).forEach((s) => sampleList.append(el('li', 'mono',
+      `${s.task} : ${s.primaryEndpoint} (${s.primaryLatencyMillis} ms) vs shadow ${s.shadowEndpoint} (${s.shadowLatencyMillis} ms${s.shadowError ? `, erreur ${s.shadowError}` : ''})`)));
+    stack.append(definition('Comparaisons shadow (Mode A)', sampleList));
+  }
   details.append(stack);
   return details;
 }

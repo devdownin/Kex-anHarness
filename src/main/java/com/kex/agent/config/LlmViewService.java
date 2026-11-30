@@ -148,7 +148,9 @@ public class LlmViewService implements ModelAvailability {
                 routing.localOnly(),
                 routing.allowedPrivateHosts().stream().sorted().toList(),
                 routes,
-                endpoints);
+                endpoints,
+                routingModel == null || routingModel.getIfAvailable() == null
+                        ? List.of() : routingModel.getIfAvailable().recentShadowSamples());
         return new LlmView("routing", "Routage par tâche", endpoint.model(), safeUrl(endpoint.baseUrl()), hosted,
                 false, true, "kex.models.endpoints.<nom>.api-key", endpoint.maxTokens(), endpoint.temperature(),
                 environment.getProperty("spring.ai.tools.limits.max-total-tool-calls", Integer.class),

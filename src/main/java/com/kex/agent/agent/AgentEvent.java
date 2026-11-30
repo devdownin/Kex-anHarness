@@ -20,11 +20,15 @@ public sealed interface AgentEvent {
     }
 
     /**
-     * Métadonnées de fin de flux : motif d'arrêt dans le vocabulaire du fournisseur et jetons
-     * consommés, émis une fois le dernier fragment reçu afin qu'une réponse coupée au plafond
-     * {@code max_tokens}/{@code length} ne se confonde pas avec une réponse complète.
+     * Métadonnées de fin de flux : motif d'arrêt dans le vocabulaire du fournisseur, jetons
+     * consommés et éventuelle décision de routage multi-modèles. Émis une fois le dernier fragment
+     * reçu afin qu'une réponse coupée au plafond {@code max_tokens}/{@code length} ne se confonde
+     * pas avec une réponse complète.
      */
-    record Metadata(String finishReason, AgentUsage usage) implements AgentEvent {
+    record Metadata(String finishReason, AgentUsage usage, com.kex.agent.config.RoutingDecision routing) implements AgentEvent {
+        public Metadata(String finishReason, AgentUsage usage) {
+            this(finishReason, usage, null);
+        }
     }
 
     /**
