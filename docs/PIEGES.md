@@ -12,7 +12,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 12
-- [Modèle et conversation](#modèle-et-conversation) — 18
+- [Modèle et conversation](#modèle-et-conversation) — 19
 - [Serveurs MCP](#serveurs-mcp) — 7
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 10
@@ -146,6 +146,13 @@ Appel du fournisseur, flux SSE, mémoire de conversation, cache, métriques de j
   "TRIAGE", "DIAGNOSTIC")` dans `AgentService.conversation` qui rejetait immédiatement tout nouvel
   appel en 0 ms avant même d'atteindre le modèle. `VALID_TASKS` dérive désormais directement de
   `LlmRoutingProperties.Task.values()`, vérifié par `AgentServiceTest`.
+
+- **Ne jamais injecter `KafkaOperationalPlaybooks` quand aucun outil n'est permis (`allowedTools` vide).**
+  Les playbooks nomment des outils MCP (`kex_consumer_lag`, `kex_dlq_review`…) et s'injectaient
+  dès qu'un prompt sans outil mentionnait « lag » ou « prévision », doublant la taille d'entrée des
+  petits modèles locaux (`gemma-4-e4b-it`) jusqu'à les faire recopier le schéma JSON au lieu d'y
+  répondre. `AgentService.request` conditionne désormais `KafkaOperationalPlaybooks.forRequest` à
+  `readable` (`allowedTools == null || !allowedTools.isEmpty()`).
 
 - **`Flux.timeout(Duration)` borne le silence entre deux éléments, pas la durée d'un flux.** Le
   chemin en flux paraissait plafonné comme le chemin bloquant ; il ne l'était pas. Vingt tours

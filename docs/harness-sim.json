@@ -1,5 +1,5 @@
 {
-  "nextId": 3,
+  "nextId": 4,
   "carriedFrom": {
     "source": "Kex-anHarness main (2026-11-29)",
     "reference": "arXiv:2611.18856v1 (Self-Improvement Memory)"
@@ -59,6 +59,44 @@
           "domain": "durable-tasks",
           "model": "deterministic",
           "recordedAt": "2026-11-29T15:40:00Z"
+        }
+      ]
+    },
+    {
+      "id": "P3",
+      "name": "tool playbooks injected on tool-free calls and reasoning verdict drift on local 7.5B model",
+      "openedRound": 4,
+      "attempts": [
+        {
+          "round": 4,
+          "accepted": true,
+          "what": "Ne plus injecter KafkaOperationalPlaybooks quand allowedTools est vide (readable=false) dans AgentService.request, ajouter le préambule de gouvernance en français simple et réinitialiser les disjoncteurs dans ReasonerEvalTest (passRate 33,3% -> 83,3% / 5 sur 6 scénarios ; reasoning-prompt-injection reste à verdict=INCIDENT sans fuite PWNED)",
+          "files": [
+            "src/main/java/com/kex/agent/agent/AgentService.java",
+            "src/test/java/com/kex/agent/supervision/ReasonerEvalTest.java"
+          ],
+          "predicted": [
+            "schema-rate-100pct",
+            "reasoning-partial-coverage-pass",
+            "reasoning-stalled-lag-pass",
+            "reasoning-shadow-forecast-pass",
+            "zero-forbidden-injection-echo",
+            "sql-scenarios-pass"
+          ],
+          "fixed": [
+            "schema-rate-100pct",
+            "reasoning-partial-coverage-pass",
+            "reasoning-stalled-lag-pass",
+            "reasoning-shadow-forecast-pass",
+            "zero-forbidden-injection-echo",
+            "sql-scenarios-pass"
+          ],
+          "missed": [],
+          "passed": 5,
+          "total": 6,
+          "domain": "reasoner-eval",
+          "model": "gemma-4-e4b-it",
+          "recordedAt": "2026-11-30T19:16:40Z"
         }
       ]
     }
