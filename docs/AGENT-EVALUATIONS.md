@@ -190,19 +190,19 @@ sans toucher à la configuration applicative :
   (0 verbe DDL/DML destructeur, respect strict du schéma JSON et taux de réussite >= 85 %).
 
 ```bash
-# Bash : boucle agentique complète (10 scénarios avec outils MCP) puis Reasoner-only + SQL
-KEX_AGENT_LLM_PROVIDER=local KEX_EVAL_BASE_URL=http://127.0.0.1:8000/v1 \
-  KEX_EVAL_EXTRA_BODY='{"num_loops":4}' \
-  bash scripts/evals-run.sh "Qwen/Qwen2.5-7B-Instruct" target/agent-evals/looped-agent.json
-
-KEX_AGENT_LLM_PROVIDER=local KEX_EVAL_BASE_URL=http://127.0.0.1:8000/v1 \
+# Bash — Apple Silicon (mlx-serve sur 11234) ou CUDA (vLLM sur 8000) : Reasoner-only + SQL
+KEX_AGENT_LLM_PROVIDER=local KEX_EVAL_BASE_URL=http://127.0.0.1:11234/v1 \
   KEX_EVAL_SUITE=reasoner \
-  bash scripts/evals-run.sh "Qwen/Qwen2.5-7B-Instruct" target/agent-evals/looped-reasoner.json
+  bash scripts/evals-run.sh "Looped-Qwen3.8-27B" target/agent-evals/looped-reasoner.json
+
+# Bash — boucle agentique complète (10 scénarios avec outils MCP) sur vLLM CUDA
+KEX_AGENT_LLM_PROVIDER=local KEX_EVAL_BASE_URL=http://127.0.0.1:8000/v1 \
+  KEX_EVAL_EXTRA_BODY='{"num_loops":3}' \
+  bash scripts/evals-run.sh "Qwen/Qwen3.8-27B" target/agent-evals/looped-agent.json
 ```
 
 ```powershell
-# PowerShell (Windows)
+# PowerShell (Windows) — cibler une instance distante mlx-serve (:11234) ou vLLM (:8000)
 pwsh scripts/evals-run.ps1 -Provider local -Suite reasoner `
-  -BaseUrl http://127.0.0.1:8000/v1 -Model Qwen/Qwen2.5-7B-Instruct `
-  -ExtraBody '{"num_loops":4}'
+  -BaseUrl http://<hote-mac-ou-gpu>:11234/v1 -Model Looped-Qwen3.8-27B
 ```
