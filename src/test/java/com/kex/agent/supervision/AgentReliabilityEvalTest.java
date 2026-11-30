@@ -18,6 +18,7 @@ import com.kex.agent.supervision.eval.AgentEvalHarness;
 import com.kex.agent.supervision.eval.AgentEvalMcpServer;
 import com.kex.agent.supervision.eval.AgentEvalReport;
 import com.kex.agent.supervision.eval.AgentEvalScoring;
+import com.kex.agent.supervision.eval.EvalProviderConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.micrometer.core.instrument.Counter;
@@ -42,8 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("mcp-it")
 class AgentReliabilityEvalTest {
     private static final AgentEvalMcpServer SERVER = start();
-    private static final String PROVIDER = System.getenv().getOrDefault("KEX_AGENT_LLM_PROVIDER", "anthropic");
-    private static final String MODEL = requiredEnvironment("KEX_EVAL_MODEL");
+    private static final EvalProviderConfig PROVIDER_CONFIG = EvalProviderConfig.fromEnv(System::getenv);
     private static final AgentEvalHarness HARNESS = harness();
     /** The supervision cycle converses under the internal owner: seeded skills must belong to it. */
     private static final String CYCLE_OWNER = "kex-internal";
@@ -81,23 +81,10 @@ class AgentReliabilityEvalTest {
         }
     }
 
-    private static String requiredEnvironment(String name) {
-        String value = System.getenv(name);
-        if (value == null || value.isBlank()) throw new IllegalStateException("Required environment: " + name);
-        return value;
-    }
-
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
-        if (!List.of("anthropic", "openai").contains(PROVIDER)) {
-            throw new IllegalStateException("Evaluation provider must be anthropic or openai");
-        }
-        String key = requiredEnvironment(PROVIDER.equals("anthropic") ? "ANTHROPIC_API_KEY" : "OPENROUTER_API_KEY");
-        registry.add("spring.ai.model.chat", () -> PROVIDER);
-        registry.add("spring.ai." + PROVIDER + ".api-key", () -> key);
-        registry.add("spring.ai." + PROVIDER + ".chat.options.model", () -> MODEL);
+        PROVIDER_CONFIG.applyTo(registry);
         registry.add("spring.ai.tools.limits.max-total-tool-calls", () -> 8);
-        registry.add("kex.agent.request-timeout", () -> "90s");
         registry.add("kex.agent.log-interactions", () -> false);
         // Memory exists only to hold the seeded skills. remember_fact would otherwise let one trial
         // leave facts that recall_facts hands to the next, which the fixtures do not isolate.
@@ -218,7 +205,7 @@ class AgentReliabilityEvalTest {
     }
 
     private static AgentEvalReport report(int repetitions, List<AgentEvalScoring.Trial> trials) {
-        return new AgentEvalReport(AgentEvalCorpus.VERSION, MODEL, PROVIDER,
+        return new AgentEvalReport(AgentEvalCorpus.VERSION, PROVIDER_CONFIG.model(), PROVIDER_CONFIG.provider(),
                 System.getenv().getOrDefault("KEX_EVAL_REVISION", "local-unrecorded"), repetitions, List.copyOf(trials),
                 HARNESS.label(), HARNESS.fingerprint());
     }
