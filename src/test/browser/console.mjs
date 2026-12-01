@@ -27,7 +27,34 @@ const GATEWAY_PORT = Number(process.env.KEX_GATEWAY_PORT ?? 8098);
 // vitesse normale en se disant ralenti.
 throttleFactor();
 
+// Découpage d'un vrai tokenizer : l'espace d'un mot est en tête du jeton suivant. Seule une question
+// porteuse de SPACED_MARKER obtient cette réponse en flux ; tout le reste garde la réponse d'avant.
+const SPACED_MARKER = '[espaces-de-bout-en-bout]';
+const SPACED_TOKENS = ['Bonjour', ',', ' voici', ' le', ' classement', ' :', '\n\n', '| Rang', ' |', ' Topic', ' |\n',
+  '|---', '|---|\n', '| 1', ' |', ' demo', '.app', '.topic', ' |\n', '\n', 'Le', ' topic', ' **', 'demo', '.app', '.topic', '**',
+  ' domine', ',', ' suivi', ' de', ' `orders`', '.'];
+
+function streamSpacedAnswer(response) {
+  const chunk = (delta, finish = null) => `data: ${JSON.stringify({ id: 'e2e', object: 'chat.completion.chunk',
+    created: 1, model: 'e2e', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
+  response.writeHead(200, { 'Content-Type': 'text/event-stream' });
+  response.write(chunk({ role: 'assistant', content: '' }));
+  for (const token of SPACED_TOKENS) response.write(chunk({ content: token }));
+  response.write(chunk({}, 'stop'));
+  response.end('data: [DONE]\n\n');
+}
+
 const gateway = createServer((request, response) => {
+  if (request.method === 'POST' && request.url.includes('chat/completions')) {
+    let body = '';
+    request.on('data', (part) => { body += part; });
+    request.on('end', () => {
+      if (body.includes(SPACED_MARKER)) return streamSpacedAnswer(response);
+      response.writeHead(500, { 'Content-Type': 'application/json' });
+      response.end(JSON.stringify({ error: { message: 'passerelle de test : aucune réponse prévue' } }));
+    });
+    return;
+  }
   response.writeHead(200, { 'Content-Type': 'application/json' });
   response.end(JSON.stringify({ data: [
     { id: 'a/petit', context_length: 8192, supported_parameters: ['tools'] },
@@ -1725,6 +1752,26 @@ await check('une réponse en Markdown reçue en jetons se rend mise en forme, es
   await answer.locator('.code-copy').click();
   await answer.locator('.code-copy').filter({ hasText: /Copié|Copie impossible/ }).waitFor();
   await page.unroute('**/api/agent/chat/stream');
+});
+
+await check('une vraie réponse en flux garde les espaces entre les mots, du fournisseur à l’écran', async () => {
+  // Sans simulation de /chat/stream : le fournisseur découpe comme un vrai tokenizer, et ce que l'agent
+  // relaie passe par le cadrage SSE de Spring puis par le découpeur de la console. Une espace perdue
+  // à l'un des trois étages colle les mots (« Bonjour,voici »).
+  await page.goto(`${BASE}/#/chat`);
+  await page.locator('#stream-mode').check();
+  const before = await page.locator('#transcript .markdown-body').count();
+  await page.locator('#prompt').fill(`Classe les topics ${SPACED_MARKER}`);
+  await page.locator('#send').click();
+  await page.waitForFunction((count) => {
+    const answers = document.querySelectorAll('#transcript .markdown-body');
+    return answers.length > count && /orders/.test(answers[answers.length - 1].innerText);
+  }, before);
+  const answer = page.locator('#transcript .markdown-body').last();
+  const text = await answer.innerText();
+  assert.match(text, /Bonjour, voici le classement :/);
+  assert.match(text, /Le topic demo\.app\.topic domine, suivi de orders\./);
+  assert.deepEqual(await answer.locator('.chat-table tbody td').allInnerTexts(), ['1', 'demo.app.topic']);
 });
 
 await check('les questions de relance arrivent sous la réponse, se placent dans le champ sans partir, et se débrayent', async () => {
