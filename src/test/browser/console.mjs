@@ -1754,6 +1754,52 @@ await check('une réponse en Markdown reçue en jetons se rend mise en forme, es
   await page.unroute('**/api/agent/chat/stream');
 });
 
+await check('un tableau large défile sans couper ses mots, et un tableau long garde son en-tête', async () => {
+  // `overflow-wrap: anywhere` écrasait les colonnes au lieu de faire défiler : « 4 000 000 » se lisait
+  // un chiffre par ligne sur un téléphone, et quarante lignes repoussaient la saisie hors de vue.
+  const head = '| Topic | Partitions | Messages | Débit | Retard | Dernier message | Rétention | Statut |';
+  const rows = Array.from({ length: 40 }, (_, i) => `| demo.app.topic.${i}-commandes | 12 | 4 000 000 | 1 250 | 32 000 | 2026-12-01T07:00:00Z | 7 jours | ACTIF |`);
+  const tokens = ['Tableau :\n\n', head, '\n|---|---:|---:|---:|---:|---|---|---|\n', rows.join('\n'), '\n\nFin.'];
+  const body = 'event: conversation\ndata: conv-wide\n\n'
+    + tokens.map((t) => `event: token\n${t.split('\n').map((l) => `data: ${l}`).join('\n')}\n\n`).join('')
+    + 'event: done\ndata: ok\n\n';
+  await page.route('**/api/agent/chat/stream', (route) => route.fulfill({ status: 200,
+    headers: { 'Content-Type': 'text/event-stream' }, body }));
+  await page.setViewportSize({ width: 390, height: 900 });
+  try {
+    await page.goto(`${BASE}/#/chat`);
+    await page.locator('#stream-mode').check();
+    // La transcription garde les tableaux des cas précédents : attendre celui de cette réponse.
+    const before = await page.locator('#transcript .chat-table-wrap').count();
+    await page.locator('#prompt').fill('Tableau large');
+    await page.locator('#send').click();
+    await page.waitForFunction((count) => {
+      const wraps = document.querySelectorAll('#transcript .chat-table-wrap');
+      return wraps.length > count && wraps[wraps.length - 1].querySelectorAll('tbody tr').length === 40;
+    }, before);
+    const wrap = page.locator('#transcript .chat-table-wrap').last();
+    const size = await wrap.evaluate((node) => ({ width: node.clientWidth, content: node.scrollWidth,
+      height: node.clientHeight, total: node.scrollHeight, viewport: innerHeight,
+      // Les lignes du texte, pas la hauteur de la cellule : celle-ci est celle de sa ligne de tableau.
+      numberLines: (() => {
+        const range = document.createRange();
+        range.selectNodeContents(node.querySelectorAll('tbody tr:first-child td')[2]);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      })() }));
+    assert.ok(size.content > size.width, `le tableau défile horizontalement au lieu d’écraser ses colonnes (${JSON.stringify(size)})`);
+    assert.equal(size.numberLines, 1, '« 4 000 000 » tient sur une ligne');
+    assert.ok(size.height < size.total && size.height <= size.viewport * 0.7 + 1, 'un tableau long est borné en hauteur');
+    await wrap.evaluate((node) => { node.scrollTop = 600; });
+    const offset = await wrap.evaluate((node) => Math.round(node.querySelector('thead th').getBoundingClientRect().top
+      - node.getBoundingClientRect().top));
+    assert.ok(Math.abs(offset) <= 1, `l’en-tête reste collé en haut (${offset} px)`);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'la page elle-même ne déborde pas');
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 1000 });
+    await page.unroute('**/api/agent/chat/stream');
+  }
+});
+
 await check('une vraie réponse en flux garde les espaces entre les mots, du fournisseur à l’écran', async () => {
   // Sans simulation de /chat/stream : le fournisseur découpe comme un vrai tokenizer, et ce que l'agent
   // relaie passe par le cadrage SSE de Spring puis par le découpeur de la console. Une espace perdue
@@ -1817,6 +1863,43 @@ await check('les questions de relance arrivent sous la réponse, se placent dans
   await page.locator('#suggestions-switch').waitFor();
   assert.equal(await page.locator('#suggestions-mode').isChecked(), false);
   await page.evaluate(() => localStorage.removeItem('kex.agent.chat.suggestions'));
+  await page.unroute('**/api/agent/chat/suggestions');
+  await page.unroute('**/api/agent/chat/stream');
+});
+
+await check('une suggestion envoyée telle quelle est signalée, une suggestion retouchée ne l’est pas', async () => {
+  const stream = 'event: conversation\ndata: conv-used\n\nevent: token\ndata: Réponse.\n\nevent: done\ndata: ok\n\n';
+  const used = [];
+  await page.route('**/api/agent/chat/stream', (route) => route.fulfill({ status: 200,
+    headers: { 'Content-Type': 'text/event-stream' }, body: stream }));
+  await page.route('**/api/agent/chat/suggestions', (route) => route.fulfill({ status: 200,
+    contentType: 'application/json', body: JSON.stringify({ suggestions: ['Et le groupe orders ?'], reason: null }) }));
+  await page.route('**/api/agent/chat/suggestions/used', (route) => {
+    used.push(route.request().method());
+    route.fulfill({ status: 204 });
+  });
+  await page.goto(`${BASE}/#/chat`);
+  await page.locator('#suggestions-switch').waitFor();
+  // Le cas précédent laisse l'interrupteur éteint, et changer d'ancre ne recharge pas la page.
+  await page.locator('#suggestions-mode').check();
+  await page.locator('#stream-mode').check();
+  await page.locator('#prompt').fill('Quels topics ?');
+  await page.locator('#send').click();
+  const chip = page.locator('#transcript .suggestion-chip').last();
+  await chip.waitFor();
+  await chip.click();
+  await page.locator('#send').click();
+  await page.waitForFunction(() => document.querySelectorAll('#transcript .suggestion-chip').length > 0
+    && document.querySelectorAll('#transcript .turn').length >= 4);
+  assert.deepEqual(used, ['POST'], 'la suggestion envoyée telle quelle est comptée');
+  // Retouchée avant l'envoi : c'est la question de la personne.
+  await page.locator('#transcript .suggestion-chip').last().click();
+  await page.locator('#prompt').fill('Et le groupe orders depuis hier ?');
+  await page.locator('#send').click();
+  await page.waitForFunction(() => document.querySelectorAll('#transcript .turn').length >= 6);
+  await page.waitForTimeout(300);
+  assert.deepEqual(used, ['POST'], 'une question retouchée n’est pas comptée');
+  await page.unroute('**/api/agent/chat/suggestions/used');
   await page.unroute('**/api/agent/chat/suggestions');
   await page.unroute('**/api/agent/chat/stream');
 });

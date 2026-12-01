@@ -47,7 +47,26 @@ class SuggestionServiceTest {
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
         beans.addBean("chatModel", model);
         return new SuggestionService(beans.getBeanProvider(ChatModel.class),
-                new SuggestionProperties(true, 3, timeout, 6000), CircuitBreakerRegistry.ofDefaults());
+                new SuggestionProperties(true, 3, timeout, 6000), CircuitBreakerRegistry.ofDefaults(), meters);
+    }
+
+    private final io.micrometer.core.instrument.simple.SimpleMeterRegistry meters =
+            new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+
+    @Test
+    void compte_ce_qui_est_propose_ce_qui_echoue_et_ce_qui_est_envoye() {
+        service("""
+                {"suggestions": ["Quel est le retard du groupe orders ?", "Depuis quand ce topic est-il vide ?"]}""", Duration.ZERO, Duration.ofSeconds(5)).suggest("a", "q", "r");
+        service("rien d'exploitable", Duration.ZERO, Duration.ofSeconds(5)).suggest("a", "q", "r");
+        service("{}", Duration.ofSeconds(2), Duration.ofMillis(50)).suggest("a", "q", "r");
+        var used = service("{}", Duration.ZERO, Duration.ofSeconds(5));
+        used.recordUsed();
+
+        assertThat(meters.counter("kex.agent.suggestions.calls", "outcome", "offered").count()).isEqualTo(1.0);
+        assertThat(meters.counter("kex.agent.suggestions.calls", "outcome", "empty").count()).isEqualTo(1.0);
+        assertThat(meters.counter("kex.agent.suggestions.calls", "outcome", "timeout").count()).isEqualTo(1.0);
+        assertThat(meters.counter("kex.agent.suggestions.offered").count()).isEqualTo(2.0);
+        assertThat(meters.counter("kex.agent.suggestions.used").count()).isEqualTo(1.0);
     }
 
     @Test

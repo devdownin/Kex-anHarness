@@ -75,6 +75,17 @@ part sans clic (`kex.agent.supervision.schedule.enabled`). Budget épuisé, l'é
 après coup.
 Les [réservations persistées](VERIFIED-LEARNING-BUDGETS.md) couvrent tous les tours LLM, les flux interrompus et les coûts configurés des outils. Le profil `shared-memory` partage les budgets entre répliques via JDBC.
 
+### Questions de relance
+
+| Métrique | Étiquettes | Sens |
+|---|---|---|
+| `kex_agent_suggestions_calls_total` | `outcome` (`offered`, `empty`, `timeout`, `failed`, `unavailable`) | Un appel au modèle pour des suggestions, et son issue |
+| `kex_agent_suggestions_offered_total` | — | Questions proposées sous une réponse |
+| `kex_agent_suggestions_used_total` | — | Questions envoyées telles quelles après un clic (signalées par la console) |
+
+Chaque suggestion coûte un appel au modèle. `used / offered` dit si cet appel en vaut la peine : une
+question retouchée avant l'envoi devient celle de la personne et n'est pas comptée.
+
 ### Outils
 
 | Métrique | Couvre | Étiquettes |

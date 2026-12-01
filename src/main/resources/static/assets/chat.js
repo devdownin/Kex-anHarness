@@ -311,6 +311,7 @@ async function offerSuggestions(turn, question, answer) {
     button.addEventListener('click', () => {
       const field = $('#prompt');
       field.value = text;
+      placedSuggestion = text;
       resizeComposer(field);
       field.focus();
     });
@@ -318,6 +319,19 @@ async function offerSuggestions(turn, question, answer) {
   }
   turn.append(box);
   if (stick) transcript.scrollTop = transcript.scrollHeight;
+}
+
+// La dernière suggestion placée dans le champ. Envoyée telle quelle, elle est signalée au serveur
+// (kex.agent.suggestions.used) : seule la console sait qu'une question vient d'une puce, et sans ce
+// signal rien ne dirait si l'appel au modèle qui les produit en vaut la peine. Retouchée, elle
+// devient la question de la personne et n'est pas comptée.
+let placedSuggestion = null;
+
+function reportUsedSuggestion(message) {
+  const used = placedSuggestion !== null && message === placedSuggestion.trim();
+  placedSuggestion = null;
+  if (!used) return;
+  featureApi('suggestions', '/api/agent/chat/suggestions/used', { method: 'POST' }).catch(() => {});
 }
 
 function wireSuggestionsToggle() {
@@ -957,6 +971,7 @@ export function wire(onUnauthorized) {
     if (!message) return;
 
     clearSuggestions();
+    reportUsedSuggestion(message);
     addTurn('user', message);
     field.value = '';
     resizeComposer(field);

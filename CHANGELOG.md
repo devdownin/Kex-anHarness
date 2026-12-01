@@ -6,6 +6,12 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Mesure des questions de relance** : `kex_agent_suggestions_calls_total{outcome}`,
+  `kex_agent_suggestions_offered_total` et `kex_agent_suggestions_used_total`. Une question proposée puis envoyée
+  telle quelle est signalée par la console (`POST /api/agent/chat/suggestions/used`) ; retouchée, elle n'est pas
+  comptée. `used / offered` dit si l'appel au modèle qui les produit en vaut la peine.
+- **Copier une réponse partielle** dans l'espace utilisateur : les exports de synthèse n'existaient que pour une
+  réponse complète.
 - **Questions de relance sous une réponse du chat.** Après une réponse confirmée de bout en bout, la console propose
   de une à trois questions liées à la question et à la réponse ; un clic place la question dans le champ de saisie,
   rien ne part sans la personne. Un appel au modèle à part (`POST /api/agent/chat/suggestions`), sans outil ni
@@ -24,6 +30,8 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ### Corrigé
 
+- **Un tableau large défile au lieu d'écraser ses colonnes**, dans la console comme dans l'espace utilisateur.
+  Les nombres ne se coupent plus, un tableau long est borné en hauteur et garde son en-tête.
 - **Un cycle en échec ne s'affiche plus « aucune intervention requise ».** La synthèse de la vue
   d'ensemble gardait son point vert sous un en-tête « EN ERREUR », et comptait « 0 alerte » d'un
   cycle qui n'avait rien relevé. Un processus inconnu n'est plus compté comme sain.
@@ -49,6 +57,8 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
   `docs/TOOL-CONTROLS.md`.
 
 ### Modifié
+- **Questions de relance coupées par défaut sous les profils `ollama` et `vllm`** : sur un CPU, ce second appel
+  après chaque réponse double l'attente. `KEX_AGENT_SUGGESTIONS_ENABLED=true` les rallume.
 
 - **Performances.** Console servie compressée et revalidée par ETag (304) au lieu de `no-store` ;
   cache Anthropic étendu à l'historique, avec un bloc système stable séparé de ce que la demande

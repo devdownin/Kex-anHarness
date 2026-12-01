@@ -64,11 +64,37 @@ public class SuggestionService {
     private final SuggestionProperties properties;
     private final CircuitBreaker modelCircuitBreaker;
 
+    private final io.micrometer.core.instrument.MeterRegistry meters;
+
     public SuggestionService(ObjectProvider<ChatModel> models, SuggestionProperties properties,
                              CircuitBreakerRegistry circuitBreakerRegistry) {
+        this(models, properties, circuitBreakerRegistry, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public SuggestionService(ObjectProvider<ChatModel> models, SuggestionProperties properties,
+                             CircuitBreakerRegistry circuitBreakerRegistry,
+                             io.micrometer.core.instrument.MeterRegistry meters) {
         this.models = models;
         this.properties = properties;
         this.modelCircuitBreaker = circuitBreakerRegistry.circuitBreaker("agent-model");
+        this.meters = meters;
+    }
+
+    /**
+     * Chaque suggestion coûte un appel au modèle : sans mesure de ce qui est proposé et de ce qui est
+     * réellement envoyé, rien ne dit si l'appel en vaut la peine. Le rapport
+     * {@code kex.agent.suggestions.used / kex.agent.suggestions.offered} répond à cette question.
+     */
+    private void count(String outcome, int offered) {
+        if (meters == null) return;
+        meters.counter("kex.agent.suggestions.calls", "outcome", outcome).increment();
+        if (offered > 0) meters.counter("kex.agent.suggestions.offered").increment(offered);
+    }
+
+    /** Une suggestion envoyée telle quelle par la personne, sans retouche. */
+    public void recordUsed() {
+        if (meters != null) meters.counter("kex.agent.suggestions.used").increment();
     }
 
     public record Suggestions(List<String> suggestions, String reason) {
@@ -80,6 +106,7 @@ public class SuggestionService {
     public Suggestions suggest(String owner, String question, String answer) {
         // Le fournisseur est déjà déclaré en panne : un appel de plus ne ferait qu'attendre son refus.
         if (modelCircuitBreaker.getState() == CircuitBreaker.State.OPEN) {
+            count("unavailable", 0);
             return Suggestions.none("Le fournisseur du modèle est indisponible");
         }
         String bounded = answer.length() > properties.maxAnswerCharacters()
@@ -96,15 +123,18 @@ public class SuggestionService {
         try {
             List<String> suggestions = parse(call.get(properties.timeout().toMillis(), TimeUnit.MILLISECONDS),
                     question, properties.max());
+            count(suggestions.isEmpty() ? "empty" : "offered", suggestions.size());
             return suggestions.isEmpty() ? Suggestions.none("Le modèle n'a proposé aucune suggestion exploitable")
                     : new Suggestions(suggestions, null);
         }
         catch (TimeoutException ex) {
             call.cancel(true);
+            count("timeout", 0);
             return Suggestions.none("Le modèle n'a pas proposé de suggestion à temps");
         }
         catch (ExecutionException ex) {
             log.warn("Suggestions de relance indisponibles", ex.getCause());
+            count("failed", 0);
             return Suggestions.none("Le fournisseur du modèle n'a pas pu proposer de suggestion");
         }
         catch (InterruptedException ex) {

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Kex Agent AI Contributors
 import { $, api, credentials, el, failure, headers } from './core.js';
 import { presentedResponse, drawValidation, drawConsultations } from './user-presentation.js';
-import { renderMarkdown } from './markdown-view.js';
+import { renderMarkdown, copyText } from './markdown-view.js';
 import { resultIssue, drawEvidence, drawFindings, drawToolEvidence } from './user-evidence.js';
 import { drawTables, drawJson, resultStatus, rememberDetails, drawExports, drawMetrics } from './user-results.js';
 import { drawWork, drawRunActivity, resultSections } from './user-work.js';
@@ -289,6 +289,10 @@ function drawDetail() {
     else if (t.role === 'agent' && t.text && !(current.status === 'RUNNING' && t === current.turns.at(-1))) {
       // Une réponse reçue en partie ou interrompue se lit aussi mise en forme : son texte est du Markdown comme l'autre.
       const partial = el('div', 'answer evidence-text'); partial.append(renderMarkdown(t.text)); article.append(partial);
+      // Les exports de synthèse n'existent que pour une réponse complète : sans ce bouton, ce qui a été
+      // reçu avant l'interruption ne pouvait être repris qu'en le sélectionnant à la main.
+      const copy = button('Copier la réponse reçue', async () => { copy.textContent = await copyText(t.text) ? 'Copiée' : 'Copie impossible'; setTimeout(() => { copy.textContent = 'Copier la réponse reçue'; }, 1600); });
+      copy.classList.add('partial-copy'); article.append(copy);
     } else article.append(el('div', 'answer', t.role === 'agent' && current.status === 'RUNNING' && t === current.turns.at(-1) ? 'Kex prépare votre réponse…' : t.text || 'En attente de la réponse…'));
     if (t.role === 'agent' && t.completed && result?.kind !== 'clarification') { const provenance = { sources: t.sources || [], tools: t.tools || [], presentation: t.presentation || null, receivedAt: t.receivedAt || null }; drawFindings(article, result?.findings, t.sources, t.tools); drawMetrics(article, Array.isArray(result?.metrics) ? result.metrics.map(m => ({ ...m, provenance })) : []); drawTables(article, result?.tables, provenance); drawJson(article, t.text, provenance); drawExports(article, t, provenance); }
     if (t.evidence?.message && (t.evidence.status === 'UNSUPPORTED' || t.evidence.status === 'UNVERIFIABLE')) {

@@ -102,4 +102,19 @@ class LlmConnectionConfigTest {
             assertThat(mvc).as(String.join("+", files) + " : requête asynchrone").isGreaterThan(exchange);
         }
     }
+
+    @Test
+    void les_profils_locaux_coupent_les_suggestions_que_le_fournisseur_heberge_garde() throws IOException {
+        // Un second appel après chaque réponse double l'attente sur un CPU : coupé en local, gardé ailleurs.
+        assertThat(flag("kex.agent.suggestions.enabled", "application.yml")).isTrue();
+        for (String profile : new String[] {"application-ollama.yml", "application-vllm.yml"}) {
+            assertThat(flag("kex.agent.suggestions.enabled", "application.yml", profile)).as(profile).isFalse();
+        }
+    }
+
+    private static boolean flag(String key, String... yamlFiles) throws IOException {
+        MutablePropertySources sources = sources(yamlFiles);
+        return new Binder(ConfigurationPropertySources.from(sources), new PropertySourcesPlaceholdersResolver(sources))
+                .bind(key, Boolean.class).orElseThrow(() -> new IllegalStateException(key + " n'est posé nulle part"));
+    }
 }

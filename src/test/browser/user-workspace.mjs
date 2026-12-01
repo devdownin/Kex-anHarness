@@ -115,6 +115,9 @@ try {
     await body.locator('.code-copy').click(); await body.locator('.code-copy').filter({ hasText: /Copié|Copie impossible/ }).waitFor();
     mode = 'partial'; await page.locator('#followup').fill('Précise les limites'); await page.locator('#followup-send').click();
     await page.locator('#run-status').getByText('Résultat partiel', { exact: true }).waitFor();
+    // Une réponse partielle n'a pas les exports d'une synthèse : elle garde au moins sa copie.
+    const partialCopy = page.locator('#turns .partial-copy').last();
+    await partialCopy.click(); await partialCopy.filter({ hasText: /Copiée|Copie impossible/ }).waitFor();
     mode = 'error'; await page.locator('#followup').fill('Nouvelle vérification'); await page.locator('#followup-send').click();
     await page.locator('#run-status').getByText('Traitement interrompu', { exact: true }).waitFor();
     assert.equal(await page.locator('#turns .turn-retry').count(), 1, 'une erreur propose un bouton Réessayer');

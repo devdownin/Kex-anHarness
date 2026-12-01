@@ -47,4 +47,14 @@ class ChatSuggestionController {
                 request.question(), request.answer());
         return new SuggestionResponse(result.suggestions(), result.reason());
     }
+
+    /**
+     * La console le signale quand une suggestion part telle quelle : c'est la seule mesure de son
+     * utilité, le serveur ne pouvant pas distinguer seul une question tapée d'une question cliquée.
+     */
+    @PostMapping("/suggestions/used")
+    @org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    void used() {
+        suggestions.recordUsed();
+    }
 }
