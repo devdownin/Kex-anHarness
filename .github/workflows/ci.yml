@@ -151,7 +151,10 @@ jobs:
     needs: build
     # Playwright 1.56.1 ne fournit pas les dépendances Chromium pour Ubuntu 26.04.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Les parcours prennent ~7 min ; les deux `playwright install --with-deps` passent par le miroir apt
+    # d'Ubuntu, qui a mis ~8 min à lui seul pour WebKit le 2026-12-01. À 15 min, un miroir lent annulait
+    # le job sans qu'aucun test n'ait échoué.
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
