@@ -1695,7 +1695,10 @@ table.grid tr.just-changed td, .compact-card.just-changed { animation: change-ar
 .markdown-body h3.chat-header { font-size: 16px; }
 .markdown-body h4.chat-header { font-size: 15px; }
 .markdown-body h5.chat-header { font-size: 14px; }
-.chat-table-wrap { max-width: 100%; overflow-x: auto; }
+/* Un tableau plus large que la bulle défile au lieu d'écraser ses colonnes, et un tableau long reste
+   borné en hauteur, son en-tête collé en haut : sans cela, `overflow-wrap: anywhere` coupait chaque
+   nombre lettre par lettre sur un téléphone et quarante lignes repoussaient la saisie hors de vue. */
+.chat-table-wrap { max-width: 100%; max-height: min(70vh, 36rem); overflow: auto; }
 /* Les questions de relance : sous la bulle, à sa largeur, des puces qui passent à la ligne. */
 .turn-suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; max-width: 100%; }
 .turn-suggestions-label { font-size: 11px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; margin-right: 2px; }
@@ -1707,8 +1710,15 @@ table.grid tr.just-changed td, .compact-card.just-changed { animation: change-ar
 .suggestion-chip:hover { background: var(--accent-soft); border-color: var(--accent); }
 .suggestion-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chat-table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-.chat-table th, .chat-table td { padding: 4px 10px; border: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }
-.chat-table thead th { font-weight: 700; color: var(--ink); background: var(--surface-2); }
+.chat-table th, .chat-table td {
+  padding: 4px 10px; border: 1px solid var(--line); text-align: left;
+  min-width: 6ch; max-width: 40ch; overflow-wrap: break-word;
+}
+.chat-table td.chat-num { white-space: nowrap; }
+.chat-table thead th {
+  font-weight: 700; color: var(--ink); background: var(--surface-2);
+  position: sticky; top: 0; z-index: 1; box-shadow: 0 1px 0 var(--line);
+}
 
 .inline-code {
   font-family: var(--mono);

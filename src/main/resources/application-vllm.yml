@@ -26,5 +26,10 @@ kex:
     # Un modèle local met des minutes là où un modèle hébergé met des secondes : les 120 s livrées
     # couperaient l'échange avant la fin du premier appel.
     request-timeout: 600s
+    # Les questions de relance sont un second appel au modèle après chaque réponse : sur un CPU, il
+    # double l'attente et occupe le seul modèle pendant que la personne lit. Rallumables par
+    # KEX_AGENT_SUGGESTIONS_ENABLED=true.
+    suggestions:
+      enabled: ${KEX_AGENT_SUGGESTIONS_ENABLED:false}
     knowledge:
       enabled: false

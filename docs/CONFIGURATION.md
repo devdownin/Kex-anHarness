@@ -64,7 +64,7 @@ arrive.
 | `oidc.tenant-claim` | *(vide)* | Claim porteur du locataire. Vide, tous les porteurs partagent `default-tenant` |
 | `oidc.default-tenant` | `default` | Locataire de tous les porteurs de jeton quand `tenant-claim` est vide |
 | `request-timeout` | `120s` | Attente maximale d'un échange, tours d'outils compris |
-| `suggestions.enabled` | `true` (`KEX_AGENT_SUGGESTIONS_ENABLED`) | Questions de relance sous une réponse du chat. `false` : ni route `POST /api/agent/chat/suggestions`, ni appel au modèle, ni interrupteur dans la console. La console a aussi le sien, retenu par navigateur |
+| `suggestions.enabled` | `true` (`KEX_AGENT_SUGGESTIONS_ENABLED`) | Questions de relance sous une réponse du chat. `false` : ni route `POST /api/agent/chat/suggestions`, ni appel au modèle, ni interrupteur dans la console. La console a aussi le sien, retenu par navigateur. **`false` sous les profils `ollama` et `vllm`** : sur un CPU, ce second appel après chaque réponse double l'attente. Mesure de l'usage : `kex_agent_suggestions_*` ([OBSERVABILITE](OBSERVABILITE.md#questions-de-relance)) |
 | `suggestions.max` | `3` | De 1 à 3 suggestions au plus |
 | `suggestions.timeout` | `30s` | Au-delà, aucune suggestion plutôt qu'une attente |
 | `suggestions.max-answer-characters` | `6000` | Ce qui est relu de la réponse pour proposer une suite |

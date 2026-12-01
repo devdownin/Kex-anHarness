@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 10
 - [Persistance et migrations](#persistance-et-migrations) — 3
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 24
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 25
 - [Tests](#tests) — 12
 - [CI, image et publication](#ci-image-et-publication) — 7
 - [Protocole A2A](#protocole-a2a) — 4
@@ -687,6 +687,14 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   côté `chat.js`, un événement `error` en fin de flux réécrivait la bulle entière en texte brut. Les deux
   analyseurs sautent désormais les extraits entre backticks, et `chat.js` laisse le Markdown partiel en
   forme en ajoutant l'erreur sous la bulle.
+
+- **`overflow-wrap: anywhere` sur une cellule empêche le tableau de défiler.** Le conteneur avait
+  `overflow-x: auto`, mais une cellule qui peut se couper n'importe où n'impose aucune largeur
+  minimale : le navigateur écrasait les colonnes à la largeur de la bulle au lieu de faire défiler, et
+  sur un téléphone « 4 000 000 » ou un nom de topic se lisait un caractère par ligne. Quarante lignes
+  repoussaient en plus la saisie hors de vue. Les cellules se coupent entre les mots (`break-word`,
+  6 à 40 caractères), une colonne alignée à droite ne se coupe pas (`chat-num`), le conteneur est
+  borné en hauteur avec un en-tête collant. `console.mjs` le mesure à 390 px.
 
 ## Tests
 

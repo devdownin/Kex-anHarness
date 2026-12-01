@@ -54,4 +54,10 @@ class ChatSuggestionControllerTest {
                 .content("""
                         {"question":"q"}""")).hasStatus4xxClientError();
     }
+
+    @Test
+    void une_suggestion_envoyee_telle_quelle_est_comptee() {
+        assertThat(mvc.post().uri("/api/agent/chat/suggestions/used")).hasStatus(204);
+        org.mockito.Mockito.verify(suggestions).recordUsed();
+    }
 }

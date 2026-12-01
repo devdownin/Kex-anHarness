@@ -92,6 +92,9 @@ function table(block, options) {
     const node = make(tag);
     if (tag === 'th') node.scope = 'col';
     if (block.align[i]) node.style.textAlign = block.align[i];
+    // Une colonne alignée à droite est une colonne de nombres : « 4 000 000 » ne se coupe pas à
+    // ses espaces fines, le tableau défile plutôt.
+    if (tag === 'td' && block.align[i] === 'right') node.classList.add('chat-num');
     appendInline(nodes, node, options);
     return node;
   };
