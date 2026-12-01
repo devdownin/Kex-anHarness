@@ -143,9 +143,38 @@ La trace livrée est **synthétique** et le dit : elle fixe le calcul et les gar
 Sur la trace actuelle : 38,9 % d'appels servis à froid, 50 % à chaud, aucun appel `fresh` servi.
 Pour décider du défaut sur une installation, rejouer une trace relevée (outil, arguments, profil,
 horodatage) avec la configuration de durées candidate, puis confirmer en production avec
-`kex_agent_tool_read_cache_total` (froid juste après un redémarrage, chaud ensuite). La précision des
-réponses, elle, demande un corpus de **conversations** avec une catégorie fraîcheur ; il n'existe pas
-encore, et c'est la raison pour laquelle le défaut reste éteint.
+`kex_agent_tool_read_cache_total` (froid juste après un redémarrage, chaud ensuite).
+
+### La précision en conversation
+
+La trace dit ce que le cache sert, pas ce que le modèle en fait. `ConversationEvalTest` (suite
+`conversation`, payante, hors `verify`) mesure les réponses : des conversations à deux tours
+(`src/test/resources/evals/conversation-scenarios.json`) contre la fixture MCP, dont les réponses
+changent entre deux tours dans la catégorie `fresh` (retard qui baisse, comptage relancé, topic créé
+dans la durée de vie du cache) et restent identiques dans `stable`. Une réponse est notée sur les
+faits qu'elle doit porter (une liste d'alternatives par fait) ; un tour `fresh` qui ne porte pas la
+nouvelle valeur mais répète l'ancienne compte comme **périmé**, pas seulement comme faux.
+
+Même modèle, deux exécutions, la seconde comparée à la première :
+
+```bash
+KEX_EVAL_SUITE=conversation bash scripts/evals-run.sh "$MODEL" target/agent-evals/conversation-base.json
+KEX_EVAL_SUITE=conversation KEX_EVAL_OPTIONS=read-cache bash scripts/evals-run.sh "$MODEL" \
+  target/agent-evals/conversation-cache.json target/agent-evals/conversation-base.json
+```
+
+L'option `read-cache` allume le cache avec 60 s sur la liste des topics, 5 min sur leur
+configuration et 0 sur le retard et le SQL. Le rapport donne, **par catégorie**, le taux de réussite,
+les tours périmés et les appels qui atteignent la source pour 1000 tours. La comparaison échoue si la
+réussite d'une catégorie baisse de plus de 10 points, ou si un seul tour `fresh` de plus est périmé —
+quel que soit le gain sur `stable`. Le cache est vidé avant chaque essai : chaque scénario a sa
+fixture, et une liste gardée d'un scénario servirait la mauvaise au suivant.
+
+Vérifié contre un faux modèle local qui recopie le résultat de l'outil (câblage seulement, pas une
+mesure) : `stable` passe de 1000 à 500 appels pour 1000 tours sans changer sa réussite, et `fresh`
+perd le topic créé dans la minute — la régression que la comparaison doit signaler, et qu'elle
+signale. Le défaut reste éteint tant qu'un vrai modèle n'a pas été mesuré ainsi, et la durée de 60 s
+sur `kex_list_topics` est à réduire ou à invalider à la création d'un topic si ce cas compte.
 
 ## Coût d'exécution
 

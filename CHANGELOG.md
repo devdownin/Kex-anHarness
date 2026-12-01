@@ -5,6 +5,9 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- **Corpus d'évaluation de conversations** (`ConversationEvalTest`, `KEX_EVAL_SUITE=conversation`) : six conversations à deux tours, catégories `stable` et `fresh`, pour mesurer le cache des lectures d'outils là où il agit. Réussite, tours périmés et appels à la source pour 1000 tours par catégorie ; la comparaison avec une référence échoue sur toute réponse `fresh` périmée de plus. Option de harnais `read-cache` (`KEX_EVAL_OPTIONS`).
+
 ## [0.43.0] — 2026-12-01
 
 ### Ajouté

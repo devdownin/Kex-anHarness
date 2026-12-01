@@ -44,6 +44,15 @@ public record AgentEvalHarness(String label, String fingerprint, List<Skill> ski
         options.put("selection", Map.of("kex.agent.tools.selection-enabled", "true"));
         options.put("completion-gate", Map.of("kex.agent.harness.completion-gate.enabled", "true"));
         options.put("budget-reminder", Map.of("kex.agent.harness.budget-reminder.enabled", "true"));
+        // Les durées de docs/HARNESS-CONTEXT.md : la liste et la configuration des topics gardées, le
+        // retard et le comptage SQL déclarés en lecture jamais gardée. C'est cette configuration que
+        // le corpus de conversations mesure, pas une autre plus favorable.
+        options.put("read-cache", Map.of(
+                "kex.agent.tools.read-cache.enabled", "true",
+                "kex.agent.tools.read-cache.ttl.kex_list_topics", "60s",
+                "kex.agent.tools.read-cache.ttl.kex_topic_configuration", "5m",
+                "kex.agent.tools.read-cache.ttl.kex_consumer_lag", "0s",
+                "kex.agent.tools.read-cache.ttl.kex_sql_query", "0s"));
         return Map.copyOf(options);
     }
 

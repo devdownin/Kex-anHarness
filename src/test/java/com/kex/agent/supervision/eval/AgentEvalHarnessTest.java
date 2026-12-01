@@ -50,10 +50,20 @@ class AgentEvalHarnessTest {
     }
 
     @Test
+    void l_option_read_cache_garde_les_listes_et_jamais_les_mesures() {
+        Map<String, String> properties = AgentEvalHarness.BASE.withOptions("read-cache").properties();
+
+        assertThat(properties).containsEntry("kex.agent.tools.read-cache.enabled", "true")
+                .containsEntry("kex.agent.tools.read-cache.ttl.kex_list_topics", "60s")
+                .containsEntry("kex.agent.tools.read-cache.ttl.kex_consumer_lag", "0s")
+                .containsEntry("kex.agent.tools.read-cache.ttl.kex_sql_query", "0s");
+    }
+
+    @Test
     void une_option_mal_orthographiee_arrete_l_execution_avant_tout_appel_payant() {
         assertThatThrownBy(() -> AgentEvalHarness.BASE.withOptions("compactoin"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("compactoin")
-                .hasMessageContaining("budget-reminder, compaction, completion-gate, discovery, results, selection");
+                .hasMessageContaining("budget-reminder, compaction, completion-gate, discovery, read-cache, results, selection");
     }
 }
