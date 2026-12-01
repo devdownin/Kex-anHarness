@@ -93,6 +93,11 @@ question retouchée avant l'envoi devient celle de la personne et n'est pas comp
 | `spring_ai_tool_call_seconds` | Les outils choisis par le modèle, via Spring AI | `tool_name`, `error` |
 | `kex_mcp_tool_call_seconds` | `POST /mcp/servers/{connection}/tools/{tool}`, l'appel direct | `connection`, `tool`, `error` |
 | `kex_mcp_server_up` | 1 si le client MCP de cette connexion est initialisé, 0 sinon | `connection` |
+| `kex_agent_tool_read_cache_total` | Le cache des lectures d'outils ([HARNESS-CONTEXT](HARNESS-CONTEXT.md#cache-des-lectures-doutils)) | `tool`, `outcome` (`hit`, `miss`, `bypass`, `uncached`) |
+
+`hit / (hit + miss)` par outil donne le taux de succès du cache, à lire sur une fenêtre juste après un
+redémarrage (à froid) puis sur une fenêtre ultérieure (à chaud) ; `bypass` compte ce que la
+supervision et les automatisations ont lu à la source.
 
 Le second existe parce que le chemin direct ne passe pas par Spring AI : sans lui, la latence et les
 échecs de cet endpoint ne seraient mesurés nulle part.

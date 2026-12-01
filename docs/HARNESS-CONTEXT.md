@@ -197,3 +197,48 @@ les quotas partagés sur H2 avec la migration réelle, les offsets Unicode, la c
 du contexte, le budget et l'isolation des diagnostics. Aucun fournisseur LLM payant
 n'est appelé par ces tests. La qualité des résumés et diagnostics exige aussi vos évaluations
 sur un modèle réel ; aucun gain de coût, de latence ou de qualité n'est présumé.
+
+## Cache des lectures d'outils
+
+Les mêmes questions reviennent d'un échange à l'autre : la liste des topics, la configuration d'un
+topic. Chaque fois, c'est un appel MCP, parfois une requête Flink, puis le même texte dans le prompt.
+`ToolReadCache` les sert une fois pour tous les appelants, devant les outils que le modèle appelle
+(`RecordingToolCallbackProvider`), connexion déclarée comme serveurs ajoutés à chaud. C'est l'idée de
+la passerelle de recherche de DoorDash — un cache exact devant les fournisseurs, sorti de l'appel au
+modèle —, appliquée aux outils MCP. Le cache sémantique de leur passerelle n'est pas repris : deux
+arguments proches peuvent désigner deux topics distincts.
+
+```yaml
+kex:
+  agent:
+    tools:
+      read-cache:
+        enabled: true
+        ttl:
+          kex_list_topics: 60s
+          kex_topic_configuration: 5m
+          kex_consumer_lag: 0s     # une lecture, jamais gardée
+          kex_sql_query: 0s
+```
+
+- **Seuls les outils nommés sont servis.** Kex ne sait pas qu'un outil MCP est sans effet ; le
+  servir depuis le cache sauterait l'effet. `0s` déclare une lecture qu'on ne garde pas. Un outil
+  absent de la table vide, à chaque appel, ce que le cache tient de sa connexion : rien ne dit qu'il
+  n'a rien écrit.
+- **Un résultat servi dit son âge** : `<tool_result … cached="true" age-seconds="42">`, et le prompt
+  système demande au modèle de le dire quand il cite une mesure qui a pu changer.
+- **La supervision et les automatisations lisent la source** (`bypass-tasks`, `DIAGNOSTIC` et
+  `TRIAGE`) ; ce qu'elles lisent n'est pas gardé pour les autres. Le contexte d'outils peut aussi
+  porter `kex.tool-cache.bypass: true`.
+- **La politique passe d'abord** : un résultat gardé n'atteint pas un appelant à qui l'outil est
+  refusé, ni une tâche qui ne l'a pas dans sa liste.
+- **Une erreur n'est jamais gardée** : un outil en échec lève une exception, y compris pour un serveur
+  ajouté à chaud (`DynamicMcpToolCallbackProvider`).
+- La clé est l'outil et ses arguments, au seul ordre des champs près : ni la casse ni les espaces ne
+  sont normalisés.
+- Un appel servi reste un appel d'outil pour le collecteur de l'échange : la console et le contrôle
+  des chiffres de la réponse le voient comme les autres.
+
+Le cache vit dans le processus : chaque réplique a le sien, et un redémarrage le vide. Mesure :
+`kex_agent_tool_read_cache_total{tool,outcome}` ([OBSERVABILITE](OBSERVABILITE.md#outils)). Avant de
+l'allumer, la méthode de [AGENT-EVALUATIONS](AGENT-EVALUATIONS.md#mesurer-le-cache-des-lectures-avant-den-changer-le-défaut).

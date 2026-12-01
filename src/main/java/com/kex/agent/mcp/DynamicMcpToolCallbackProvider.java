@@ -59,7 +59,16 @@ public class DynamicMcpToolCallbackProvider implements ToolCallbackProvider {
                 catch (Exception ex) {
                     throw new IllegalArgumentException("Arguments MCP invalides", ex);
                 }
-                return String.join("\n", catalog.call(connection, tool.name(), arguments, context == null ? Map.of() : context.getContext()).content());
+                McpToolResult result = catalog.call(connection, tool.name(), arguments, context == null ? Map.of() : context.getContext());
+                String text = String.join("\n", result.content());
+                // Comme les outils de Spring AI pour une connexion déclarée : une erreur d'outil est une
+                // exception, que Spring AI rend au modèle sous forme de message. Rendue comme un résultat,
+                // elle passait pour une réponse et le cache des lectures l'aurait servie à d'autres.
+                if (result.error()) {
+                    throw new org.springframework.ai.tool.execution.ToolExecutionException(getToolDefinition(),
+                            new IllegalStateException(text.isBlank() ? "L'outil " + tool.name() + " a échoué" : text));
+                }
+                return text;
             }
         };
     }

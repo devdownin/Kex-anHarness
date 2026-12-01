@@ -13,7 +13,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 12
 - [Modèle et conversation](#modèle-et-conversation) — 25
-- [Serveurs MCP](#serveurs-mcp) — 8
+- [Serveurs MCP](#serveurs-mcp) — 9
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 10
 - [Persistance et migrations](#persistance-et-migrations) — 3
@@ -368,6 +368,13 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   met en cache `tools/list` après le premier appel et appelle toutes les connexions héritées :
   `AgentReliabilityEvalTest` surcharge la connexion `kafka-explorer` d'`application.yml` vers sa
   fixture locale et appelle `invalidateCache()` entre chaque scénario.
+
+- **Une erreur d'outil d'un serveur ajouté à chaud est une exception, comme ailleurs.** Les outils
+  Spring AI d'une connexion déclarée lèvent `ToolExecutionException` sur `isError` ; ceux de
+  `DynamicMcpToolCallbackProvider` rendaient le texte d'erreur comme un résultat. Le modèle lisait
+  donc un échec comme une réponse, et le cache des lectures d'outils l'aurait gardé et servi à
+  d'autres appelants. Spring AI rend l'exception au modèle sous forme de message : il lit le même
+  texte, mais plus rien ne le prend pour une donnée.
 
 ## Supervision, décisions et mesures
 

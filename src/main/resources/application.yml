@@ -208,6 +208,20 @@ kex:
           denied: ${KEX_SPECTRA_ASK_DENIED:true}
         spectra_status:
           denied: ${KEX_SPECTRA_STATUS_DENIED:true}
+      # Cache partagé des lectures d'outils que le modèle fait (ToolReadCache). Éteint : il n'a pas
+      # encore été mesuré ici (docs/AGENT-EVALUATIONS.md). Seuls les outils nommés sous ttl sont servis,
+      # avec leur âge dans la balise tool_result. 0s déclare une lecture jamais gardée ; un outil
+      # absent de la table vide, à chaque appel, ce que le cache tient de sa connexion.
+      read-cache:
+        enabled: ${KEX_AGENT_TOOLS_READ_CACHE_ENABLED:false}
+        max-entries: 1000
+        # La supervision et les automatisations concluent sur l'état présent : elles lisent la source.
+        bypass-tasks: [DIAGNOSTIC, TRIAGE]
+        ttl: {}
+          # kex_list_topics: 60s
+          # kex_topic_configuration: 5m
+          # kex_consumer_lag: 0s
+          # kex_sql_query: 0s
     tasks:
       enabled: ${KEX_AGENT_TASKS_ENABLED:false}
       store-path: ${KEX_AGENT_TASKS_STORE_PATH:${user.home}/.kex-agent-ai/tasks}

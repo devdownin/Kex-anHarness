@@ -116,6 +116,37 @@ déchargement. Une option sans effet mesuré ici n'est donc pas une option inuti
 longue ; elle n'est simplement pas couverte par ce corpus. La sélection et la découverte d'outils,
 elles, changent ce que le modèle voit dès le premier appel.
 
+## Mesurer le cache des lectures avant d'en changer le défaut
+
+Le [cache des lectures d'outils](HARNESS-CONTEXT.md#cache-des-lectures-doutils) est éteint par
+défaut. La méthode reprend celle de DoorDash pour sa passerelle de recherche : un jeu figé, un coût
+pour 1000 requêtes, un taux de succès à froid et à chaud, et une précision **par catégorie**. Sur les
+questions où la fraîcheur compte (FreshQA), leur passerelle perdait face à la recherche intégrée
+alors que la moyenne ne bougeait pas : une moyenne cache le seul échec qui compte.
+
+Ce corpus ne peut pas le mesurer. Il ne contient que des cycles de supervision, que le cache laisse
+lire la source (`bypass-tasks`), et il juge un essai sur les appels **reçus** par le serveur MCP de
+fixtures : un résultat servi depuis le cache y passerait pour un outil non appelé.
+
+`ToolReadCacheReplayTest` mesure donc sans modèle ni fournisseur, dans `./mvnw verify` :
+
+- une trace figée d'appels d'outils (`src/test/resources/evals/tool-read-trace.json`), chacun rangé
+  en `stable` (liste et configuration des topics) ou `fresh` (retard, comptage SQL) ;
+- rejouée deux fois sur la même horloge, cache conservé : à froid, puis à chaud ;
+- le test imprime la part d'appels servis, les appels qui atteignent la source pour 1000 appels du
+  modèle, et l'âge du plus vieux résultat servi ;
+- il échoue si un appel `fresh` est servi depuis le cache, si un résultat servi dépasse la plus
+  longue durée déclarée, ou si la supervision en reçoit un. Un second cas pose 120 s sur le retard
+  et vérifie que la catégorie `fresh` le montre, même si la moyenne s'améliore.
+
+La trace livrée est **synthétique** et le dit : elle fixe le calcul et les garanties, pas un gain.
+Sur la trace actuelle : 38,9 % d'appels servis à froid, 50 % à chaud, aucun appel `fresh` servi.
+Pour décider du défaut sur une installation, rejouer une trace relevée (outil, arguments, profil,
+horodatage) avec la configuration de durées candidate, puis confirmer en production avec
+`kex_agent_tool_read_cache_total` (froid juste après un redémarrage, chaud ensuite). La précision des
+réponses, elle, demande un corpus de **conversations** avec une catégorie fraîcheur ; il n'existe pas
+encore, et c'est la raison pour laquelle le défaut reste éteint.
+
 ## Coût d'exécution
 
 Chaque essai enregistre `toolCalls` (appels reçus par le serveur MCP de fixtures), `inputTokens` et
