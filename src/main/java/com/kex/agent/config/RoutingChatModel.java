@@ -56,6 +56,7 @@ public final class RoutingChatModel implements ChatModel {
     public static final String DECISION_CONTEXT_KEY = "kex.model-decision";
     private static final String BREAKER_PREFIX = "kex-model-";
     private static final int MAX_SHADOW_SAMPLES = 50;
+    static final int MAX_CONCURRENT_SHADOWS = 4;
     private static final Logger log = LoggerFactory.getLogger(RoutingChatModel.class);
 
     private final LlmRoutingProperties properties;
@@ -63,6 +64,7 @@ public final class RoutingChatModel implements ChatModel {
     private final Map<String, CircuitBreaker> circuitBreakers;
     private final MeterRegistry meters;
     private final Deque<ShadowSample> shadowSamples = new ConcurrentLinkedDeque<>();
+    private final java.util.concurrent.Semaphore shadowSlots = new java.util.concurrent.Semaphore(MAX_CONCURRENT_SHADOWS);
 
     RoutingChatModel(LlmRoutingProperties properties, Map<String, ChatModel> models) {
         this(properties, models, null, null);
@@ -77,13 +79,31 @@ public final class RoutingChatModel implements ChatModel {
             this.circuitBreakers = Map.of();
         }
         else {
-            CircuitBreakerConfig shared = circuitBreakerRegistry.getConfiguration("agent-model")
-                    .orElse(circuitBreakerRegistry.getDefaultConfig());
+            // Une destination s'ouvre sur ce qui fait basculer (transport, 429, 5xx), pas sur ce
+            // qu'elle refuse pour une seule requête : les exclusions de « agent-model » s'appliquent.
+            CircuitBreakerConfig shared = CircuitBreakerConfig.from(circuitBreakerRegistry
+                    .getConfiguration("agent-model").orElse(circuitBreakerRegistry.getDefaultConfig()))
+                    .recordException(RoutingChatModel::providerUnavailable)
+                    .build();
             Map<String, CircuitBreaker> breakers = new LinkedHashMap<>();
             this.models.keySet().forEach(name -> breakers.put(name,
                     circuitBreakerRegistry.circuitBreaker(BREAKER_PREFIX + name, shared)));
             this.circuitBreakers = Map.copyOf(breakers);
         }
+    }
+
+    /**
+     * Le routeur sous les décorateurs que {@code BudgetConfig} pose sur le modèle principal
+     * (compaction, budget), ou {@code null} s'il n'y en a pas.
+     */
+    public static RoutingChatModel find(ChatModel model) {
+        for (int depth = 0; model != null && depth < 8; depth++) {
+            if (model instanceof RoutingChatModel router) return router;
+            if (model instanceof com.kex.agent.harness.ContextManagingChatModel managed) model = managed.delegate();
+            else if (model instanceof BudgetedChatModel budgeted) model = budgeted.delegate();
+            else return null;
+        }
+        return null;
     }
 
     /** État courant du disjoncteur de chaque destination, pour la vue d'administration Modèle. */
@@ -152,6 +172,8 @@ public final class RoutingChatModel implements ChatModel {
         List<String> route = resolved.candidates();
         AtomicBoolean emitted = new AtomicBoolean();
         AtomicBoolean decided = new AtomicBoolean();
+        java.util.concurrent.atomic.AtomicInteger chars = new java.util.concurrent.atomic.AtomicInteger();
+        long startNanos = System.nanoTime();
         String name = route.get(index);
         CircuitBreaker breaker = circuitBreakers.get(name);
         Flux<ChatResponse> call = Flux.defer(() -> models.get(name).stream(forEndpoint(prompt, name)));
@@ -160,6 +182,7 @@ public final class RoutingChatModel implements ChatModel {
         }
         return call.doOnNext(response -> {
             emitted.set(true);
+            chars.addAndGet(responseLength(response));
             if (decided.compareAndSet(false, true)) {
                 boolean fallback = index > 0;
                 recordDecision(prompt, resolved, name, fallback);
@@ -171,6 +194,10 @@ public final class RoutingChatModel implements ChatModel {
                 recordDecision(prompt, resolved, name, fallback);
                 recordMetric("kex.model.calls", name, resolved.resolvedTask(), fallback ? "fallback_success" : "success");
             }
+            // Le chat passe par ici : sans ce rejeu, le shadow ne comparait que les appels
+            // bloquants (supervision, assistant SQL) et jamais la conversation elle-même.
+            maybeLaunchShadow(prompt, resolved.resolvedTask(), name,
+                    Math.max(0L, (System.nanoTime() - startNanos) / 1_000_000L), chars.get());
         }).onErrorResume(failure -> {
             recordMetric("kex.model.calls", name, resolved.resolvedTask(),
                     isCircuitOpen(failure) ? "circuit_open" : "error");
@@ -270,6 +297,12 @@ public final class RoutingChatModel implements ChatModel {
             return;
         }
         String shadowEndpoint = shadow.endpoint();
+        // Un fil virtuel par rejeu ne coûte rien ici, mais chacun est un appel facturé chez le
+        // fournisseur candidat : au-delà du plafond, l'échantillon est sauté plutôt qu'empilé.
+        if (!shadowSlots.tryAcquire()) {
+            recordMetric("kex.model.shadow", shadowEndpoint, task, "skipped");
+            return;
+        }
         Thread.ofVirtual().name("kex-shadow-replay").start(() -> {
             long shadowStart = System.nanoTime();
             try {
@@ -290,6 +323,9 @@ public final class RoutingChatModel implements ChatModel {
                         primaryLatencyMillis, shadowLatency, primaryChars, null, ex.getClass().getSimpleName()));
                 recordMetric("kex.model.shadow", shadowEndpoint, task, "error");
                 log.debug("Shadow replay failed on {}: {}", shadowEndpoint, ex.getMessage());
+            }
+            finally {
+                shadowSlots.release();
             }
         });
     }
@@ -436,6 +472,11 @@ public final class RoutingChatModel implements ChatModel {
 
     static boolean eligible(Throwable failure) {
         if (Thread.currentThread().isInterrupted()) return false;
+        return providerUnavailable(failure);
+    }
+
+    /** Transport, 429 ou 5xx : la destination ne répond pas, une autre peut le faire. */
+    static boolean providerUnavailable(Throwable failure) {
         Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         boolean transportFailure = false;
         for (Throwable cause = failure; cause != null && visited.add(cause); cause = cause.getCause()) {

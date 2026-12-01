@@ -169,6 +169,26 @@ public record LlmRoutingProperties(
         return routes.getOrDefault(task, routes.get(Task.CHAT));
     }
 
+    /**
+     * Les routes dont la bascule ne peut pas aller au bout : chaque destination a son propre délai,
+     * et leur somme dépasse le plafond de l'échange entier. La dernière destination est alors coupée
+     * par {@code kex.agent.request-timeout} avant d'avoir pu répondre — un secours qui n'en est pas un.
+     */
+    public List<String> routesBeyond(java.time.Duration exchange) {
+        List<String> slow = new java.util.ArrayList<>();
+        routes.forEach((task, names) -> {
+            java.time.Duration total = java.time.Duration.ZERO;
+            for (String name : names) {
+                Endpoint endpoint = endpoints.get(name);
+                if (endpoint != null) total = total.plus(endpoint.timeout());
+            }
+            if (names.size() > 1 && total.compareTo(exchange) > 0) {
+                slow.add("%s (%s : %ds cumulés)".formatted(task, String.join(" → ", names), total.toSeconds()));
+            }
+        });
+        return slow.stream().sorted().toList();
+    }
+
     public record Endpoint(
             Provider provider,
             String baseUrl,

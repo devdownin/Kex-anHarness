@@ -309,4 +309,43 @@ class RoutingChatModelTest {
         assertThat(decisionBeta.get().endpoint()).isEqualTo("cand");
         assertThat(decisionBeta.get().reason()).contains("Promotion canary");
     }
+
+    @Test
+    void le_shadow_rejoue_aussi_le_flux_et_saute_un_echantillon_au_dela_du_plafond() throws Exception {
+        // Le chat est un flux : sans ce rejeu, le shadow ne comparait jamais la conversation.
+        ChatModel primary = mock(ChatModel.class);
+        ChatModel candidate = mock(ChatModel.class);
+        given(primary.stream(any(Prompt.class))).willAnswer(invocation -> Flux.just(
+                new ChatResponse(List.of(new Generation(new org.springframework.ai.chat.messages.AssistantMessage("bon")))),
+                new ChatResponse(List.of(new Generation(new org.springframework.ai.chat.messages.AssistantMessage("jour"))))));
+        var release = new java.util.concurrent.CountDownLatch(1);
+        given(candidate.call(any(Prompt.class))).willAnswer(invocation -> {
+            release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            return new ChatResponse(List.of(new Generation(new org.springframework.ai.chat.messages.AssistantMessage("shadow"))));
+        });
+        var ep = new LlmRoutingProperties.Endpoint(LlmRoutingProperties.Provider.VLLM, "http://localhost:8000/v1",
+                null, "m", Duration.ofSeconds(30), 2048, 0.2);
+        var props = new LlmRoutingProperties(true, true, java.util.Set.of(),
+                Map.of("main", ep, "cand", ep), Map.of(LlmRoutingProperties.Task.CHAT, List.of("main")),
+                new LlmRoutingProperties.ShadowConfig(true, "cand", 1.0, java.util.Set.of()), null);
+        var meters = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        var router = new RoutingChatModel(props, Map.of("main", primary, "cand", candidate), null, meters);
+
+        // Les rejeux restent bloqués : le plafond se remplit, l'échantillon suivant est sauté.
+        for (int i = 0; i <= RoutingChatModel.MAX_CONCURRENT_SHADOWS; i++) {
+            StepVerifier.create(router.stream(new Prompt("salut"))).expectNextCount(2).verifyComplete();
+        }
+        assertThat(meters.counter("kex.model.shadow", "endpoint", "cand", "task", "CHAT", "outcome", "skipped").count())
+                .isEqualTo(1.0);
+
+        release.countDown();
+        long deadline = System.currentTimeMillis() + 3000;
+        while (router.recentShadowSamples().size() < RoutingChatModel.MAX_CONCURRENT_SHADOWS
+                && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20);
+        }
+        assertThat(router.recentShadowSamples()).hasSize(RoutingChatModel.MAX_CONCURRENT_SHADOWS);
+        // Longueur du flux entier, pas du dernier fragment.
+        assertThat(router.recentShadowSamples().getFirst().primaryCharacters()).isEqualTo("bonjour".length());
+    }
 }

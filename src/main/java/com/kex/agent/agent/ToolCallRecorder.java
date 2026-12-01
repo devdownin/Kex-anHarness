@@ -78,6 +78,21 @@ public final class ToolCallRecorder {
      * l'autre.
      */
     public static <T> T timed(ToolContext toolContext, String tool, Supplier<T> call) {
+        AgentExecution execution = toolContext == null
+                || !(toolContext.getContext().get(AgentExecution.CONTEXT_KEY) instanceof AgentExecution active)
+                ? null : active;
+        if (execution == null) {
+            return recorded(toolContext, tool, call);
+        }
+        execution.toolStarted();
+        try {
+            return recorded(toolContext, tool, call);
+        } finally {
+            execution.toolFinished();
+        }
+    }
+
+    private static <T> T recorded(ToolContext toolContext, String tool, Supplier<T> call) {
         ToolCallRecorder recorder = toolContext == null ? null
                 : from(toolContext.getContext().get(CONTEXT_KEY));
         if (recorder == null) {

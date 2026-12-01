@@ -7,10 +7,24 @@ import java.time.Duration;
 public class AgentTimeoutException extends RuntimeException {
 
     private final String conversationId;
+    private final boolean duringTool;
 
     public AgentTimeoutException(Duration timeout, String conversationId) {
+        this(timeout, conversationId, false);
+    }
+
+    public AgentTimeoutException(Duration timeout, String conversationId, boolean duringTool) {
         super("Pas de réponse complète en %ds".formatted(timeout.toSeconds()));
         this.conversationId = conversationId;
+        this.duringTool = duringTool;
+    }
+
+    /**
+     * Le plafond est tombé pendant qu'un outil tournait : c'est l'outil qui a pris le temps, pas
+     * le modèle. Le disjoncteur du modèle ne doit pas le compter (voir {@code ModelFailures}).
+     */
+    public boolean duringTool() {
+        return duringTool;
     }
 
     /**

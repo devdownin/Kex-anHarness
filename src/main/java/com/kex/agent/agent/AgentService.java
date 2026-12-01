@@ -343,7 +343,7 @@ public class AgentService {
                     }
                 })
                 .takeUntilOther(Mono.delay(timeout)
-                        .flatMap(tick -> Mono.error(new AgentTimeoutException(timeout, id))))
+                        .flatMap(tick -> Mono.error(new AgentTimeoutException(timeout, id, execution.toolRunning()))))
                 // Après le plafond, pour que notre propre timeout compte comme un échec du
                 // fournisseur, comme il le fait déjà sur le chemin bloquant. `transformDeferred` :
                 // l'état du disjoncteur se lit à la souscription, pas à l'assemblage.
@@ -500,7 +500,7 @@ public class AgentService {
                     }
                 });
             }
-            throw new AgentTimeoutException(timeout, conversation.id());
+            throw new AgentTimeoutException(timeout, conversation.id(), execution.toolRunning());
         }
         catch (ExecutionException ex) {
             discardIfUnreachable(conversation);
