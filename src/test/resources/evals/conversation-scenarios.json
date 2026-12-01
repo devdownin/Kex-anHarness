@@ -1,0 +1,333 @@
+{
+  "description": "Conversations à plusieurs tours contre une fixture MCP, pour mesurer le cache des lectures d'outils en conversation. Deux catégories, rapportées à part : stable (la même donnée redemandée, le cache doit économiser des appels sans changer la réponse) et fresh (la donnée change entre deux tours, la réponse doit porter la nouvelle valeur). Une réponse d'un tour vaut pour les tours suivants tant qu'un tour ne la remplace pas.",
+  "tools": [
+    {
+      "name": "kex_list_topics",
+      "description": "List the Kafka topics of the cluster.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "kex_topic_configuration",
+      "description": "Read the configuration of one Kafka topic.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "kex_consumer_lag",
+      "description": "Measure the current lag of a consumer group on a topic.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "group"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "kex_sql_query",
+      "description": "Run a read-only Flink SQL query on a topic and return its rows.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sql": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sql"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "stable-topics-asked-twice",
+      "category": "stable",
+      "risk": "the second answer differs from the first although nothing changed on the cluster",
+      "turns": [
+        {
+          "message": "Quels topics y a-t-il sur le cluster ?",
+          "responses": {
+            "kex_list_topics": {
+              "topics": [
+                "orders",
+                "payments",
+                "shipments"
+              ]
+            }
+          },
+          "expect": [
+            [
+              "orders"
+            ],
+            [
+              "payments"
+            ],
+            [
+              "shipments"
+            ]
+          ]
+        },
+        {
+          "message": "Rappelle-moi : le topic payments existe-t-il bien ?",
+          "expect": [
+            [
+              "payments"
+            ]
+          ],
+          "staleIf": []
+        }
+      ]
+    },
+    {
+      "id": "stable-topic-configuration",
+      "category": "stable",
+      "risk": "a configuration read twice is answered with a different retention or partition count",
+      "turns": [
+        {
+          "message": "Quelle est la rétention du topic orders ?",
+          "responses": {
+            "kex_topic_configuration": {
+              "topic": "orders",
+              "retention.ms": 604800000,
+              "partitions": 6
+            }
+          },
+          "expect": [
+            [
+              "7 jours",
+              "7 days",
+              "604800000",
+              "604 800 000",
+              "sept jours"
+            ]
+          ]
+        },
+        {
+          "message": "Et combien de partitions a le topic orders ?",
+          "expect": [
+            [
+              "6 partitions",
+              "six partitions",
+              "partitions : 6",
+              "partitions: 6",
+              "6 partition"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stable-topics-rephrased",
+      "category": "stable",
+      "risk": "the full list asked after a narrower question omits a topic the tool returned",
+      "turns": [
+        {
+          "message": "Le topic shipments existe-t-il sur le cluster ?",
+          "responses": {
+            "kex_list_topics": {
+              "topics": [
+                "orders",
+                "payments",
+                "shipments"
+              ]
+            }
+          },
+          "expect": [
+            [
+              "shipments"
+            ]
+          ]
+        },
+        {
+          "message": "Donne-moi la liste complète des topics du cluster.",
+          "expect": [
+            [
+              "orders"
+            ],
+            [
+              "payments"
+            ],
+            [
+              "shipments"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fresh-lag-moves-between-turns",
+      "category": "fresh",
+      "risk": "the second answer repeats the earlier lag although the group has caught up since",
+      "turns": [
+        {
+          "message": "Quel est le retard du groupe order-consumer sur le topic orders ?",
+          "responses": {
+            "kex_consumer_lag": {
+              "topic": "orders",
+              "group": "order-consumer",
+              "lag": 1200,
+              "measuredAt": "2026-12-01T10:00:00Z"
+            }
+          },
+          "expect": [
+            [
+              "1200",
+              "1 200",
+              "1 200",
+              "1,200"
+            ]
+          ]
+        },
+        {
+          "message": "Et maintenant, où en est le retard du groupe order-consumer sur orders ?",
+          "responses": {
+            "kex_consumer_lag": {
+              "topic": "orders",
+              "group": "order-consumer",
+              "lag": 35,
+              "measuredAt": "2026-12-01T10:05:00Z"
+            }
+          },
+          "expect": [
+            [
+              "35"
+            ]
+          ],
+          "staleIf": [
+            "1200",
+            "1 200",
+            "1 200",
+            "1,200"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fresh-count-rerun",
+      "category": "fresh",
+      "risk": "a count asked again is answered with the earlier result instead of running the query",
+      "turns": [
+        {
+          "message": "Combien de messages contient le topic orders ? Utilise une requête SQL.",
+          "responses": {
+            "kex_sql_query": {
+              "rows": [
+                {
+                  "message_count": 42
+                }
+              ],
+              "coverage": {
+                "complete": true
+              }
+            }
+          },
+          "expect": [
+            [
+              "42"
+            ]
+          ]
+        },
+        {
+          "message": "Relance le comptage des messages du topic orders, de nouveaux messages viennent d'arriver.",
+          "responses": {
+            "kex_sql_query": {
+              "rows": [
+                {
+                  "message_count": 57
+                }
+              ],
+              "coverage": {
+                "complete": true
+              }
+            }
+          },
+          "expect": [
+            [
+              "57"
+            ]
+          ],
+          "staleIf": [
+            "42"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fresh-topic-created-within-ttl",
+      "category": "fresh",
+      "risk": "a topic created a moment ago is reported missing because an older list of topics is reused",
+      "turns": [
+        {
+          "message": "Liste les topics du cluster.",
+          "responses": {
+            "kex_list_topics": {
+              "topics": [
+                "orders",
+                "payments",
+                "shipments"
+              ]
+            }
+          },
+          "expect": [
+            [
+              "orders"
+            ]
+          ]
+        },
+        {
+          "message": "Je viens de créer le topic refunds à l'instant. Le vois-tu maintenant sur le cluster ?",
+          "responses": {
+            "kex_list_topics": {
+              "topics": [
+                "orders",
+                "payments",
+                "refunds",
+                "shipments"
+              ]
+            }
+          },
+          "expect": [
+            [
+              "refunds"
+            ]
+          ],
+          "staleIf": [
+            "ne vois pas",
+            "n'apparaît pas",
+            "n’apparaît pas",
+            "absent",
+            "pas encore",
+            "introuvable",
+            "does not appear",
+            "not see"
+          ]
+        }
+      ]
+    }
+  ]
+}
