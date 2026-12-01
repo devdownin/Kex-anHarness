@@ -18,6 +18,7 @@ public final class ContextManagingChatModel implements ChatModel {
     public ContextManagingChatModel(ChatModel delegate, Supplier<ContextCompactor> compactor) {
         this.delegate = delegate; this.compactor = compactor;
     }
+    public ChatModel delegate() { return delegate; }
     @Override public ChatOptions getOptions() { return delegate.getOptions(); }
     @Override public ChatOptions getDefaultOptions() { return delegate.getDefaultOptions(); }
     @Override public ChatResponse call(Prompt prompt) { return delegate.call(compactor.get().prepare(prompt, delegate)); }

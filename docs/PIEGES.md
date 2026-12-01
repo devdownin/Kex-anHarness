@@ -12,7 +12,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 12
-- [Modèle et conversation](#modèle-et-conversation) — 20
+- [Modèle et conversation](#modèle-et-conversation) — 25
 - [Serveurs MCP](#serveurs-mcp) — 8
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 10
@@ -281,6 +281,41 @@ Appel du fournisseur, flux SSE, mémoire de conversation, cache, métriques de j
   `UNKNOWN` avec `tool_calls = 0`, et un `response_format: json_schema` simultané bloquait tout appel
   d'outil. `JsonSchemaOutputConverter` adapte désormais la consigne selon `toolsAvailable` pour inviter
   explicitement le modèle à appeler d'abord les outils avant de formater sa réponse finale.
+
+- **Une configuration Resilience4j se relit par son nom seulement si elle a été enregistrée sous ce
+  nom.** `registry.circuitBreaker("agent-model", config)` crée une instance, pas une configuration
+  nommée : `RoutingChatModel` relisait `getConfiguration("agent-model")`, recevait un `Optional`
+  vide et retombait sur la configuration par défaut, qui compte toute exception. Un 400 (prompt trop
+  long, schéma d'outil refusé) ouvrait ainsi la destination pour tout le monde au bout de cinq
+  appels. Le test de routage passait par `addConfiguration` et ne pouvait pas le voir. La
+  configuration est désormais enregistrée (`addConfiguration`), une destination ne s'ouvre que sur
+  ce qui fait basculer (transport, 429, 5xx), et `ModelFailures` dit pour les trois lecteurs —
+  disjoncteurs, budget, routage — ce qu'un échec révèle du fournisseur. Le test lit le registre de
+  production (`ModelFailuresTest`).
+
+- **Un décorateur posé par un `BeanPostProcessor` cache le type du bean qu'il enveloppe.** Avec la
+  compaction, `BudgetConfig` remplace le `RoutingChatModel` par un `ContextManagingChatModel` ; la
+  vue Modèle, qui cherchait le routeur par son type, ne le trouvait plus et perdait l'état des
+  disjoncteurs et les échantillons shadow sans le signaler. Elle part du modèle principal et
+  déroule les décorateurs (`RoutingChatModel.find`).
+
+- **Un essai refusé avant toute génération ne garde pas sa réservation de budget.** Connexion
+  impossible, 4xx (hors 408), 503 ou 529 : rien n'a pu être facturé, mais la réservation entière —
+  prompt et plafond de sortie — restait comptée, et la bascule la multipliait. Pendant une panne, un
+  locataire épuisait son budget sans avoir consommé un jeton. Elle est rendue ; un délai, un 500,
+  502 ou 504, ou un flux qui a déjà livré un fragment restent ambigus et la gardent.
+
+- **Le plafond de l'échange tombé pendant un outil n'est pas une panne du modèle.** Le disjoncteur
+  `agent-model` entoure toute la boucle d'outils : un outil MCP lent qui portait l'échange au-delà de
+  `kex.agent.request-timeout` comptait contre le modèle, et quelques-uns le coupaient pour tous.
+  `AgentExecution` sait qu'un outil tourne (`ToolCallRecorder.timed`), et `AgentTimeoutException`
+  le porte (`duringTool`) jusqu'au disjoncteur, qui l'ignore.
+
+- **Le shadow rejoue le flux, pas seulement l'appel bloquant.** Il n'était lancé que depuis `call()` :
+  le chat, qui passe par `stream()`, n'était jamais comparé, et seuls la supervision et l'assistant
+  SQL alimentaient les échantillons. Les rejeux simultanés sont plafonnés
+  (`RoutingChatModel.MAX_CONCURRENT_SHADOWS`) : au-delà, l'échantillon est sauté et compté
+  (`kex.model.shadow{outcome="skipped"}`) plutôt qu'empilé sur une destination facturée.
 
 ## Serveurs MCP
 

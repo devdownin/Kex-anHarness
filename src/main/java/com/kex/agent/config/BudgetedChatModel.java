@@ -25,13 +25,21 @@ public final class BudgetedChatModel implements ChatModel {
     public BudgetedChatModel(ChatModel delegate, Supplier<TokenBudgetService> budgets) {
         this.delegate = delegate; this.budgets = budgets;
     }
+    public ChatModel delegate() { return delegate; }
     @Override public ChatOptions getOptions() { return delegate.getOptions(); }
     @Override public ChatOptions getDefaultOptions() { return delegate.getOptions(); }
     @Override public ChatResponse call(Prompt prompt) {
         TokenBudgetService service = budgets.get();
         Prompt bounded = prepare(prompt, service);
         BudgetRepository.Reservation reservation = reserve(bounded, service);
-        ChatResponse response = delegate.call(bounded);
+        ChatResponse response;
+        try {
+            response = delegate.call(bounded);
+        }
+        catch (RuntimeException failure) {
+            refundIfUnbilled(service, reservation, failure);
+            throw failure;
+        }
         service.settle(reservation, AgentUsage.from(response));
         return response;
     }
@@ -41,16 +49,33 @@ public final class BudgetedChatModel implements ChatModel {
             Prompt bounded = prepare(prompt, service);
             BudgetRepository.Reservation reservation = reserve(bounded, service);
             AtomicReference<AgentUsage> measured = new AtomicReference<>();
+            java.util.concurrent.atomic.AtomicBoolean emitted = new java.util.concurrent.atomic.AtomicBoolean();
             return delegate.stream(bounded).doOnNext(response -> {
+                emitted.set(true);
                 AgentUsage usage = AgentUsage.from(response);
                 // Provider usage chunks are cumulative; never add all streaming snapshots.
                 if (usage != null && usage.inputTokens() != null && usage.outputTokens() != null
                         && (measured.get() == null || usage.total() >= measured.get().total())) measured.set(usage);
-            }).doOnComplete(() -> service.settle(reservation, measured.get()));
-            // Error, cancellation or timeout: do not refund an unknown provider charge.
+            }).doOnComplete(() -> service.settle(reservation, measured.get()))
+                    // Un refus avant le premier fragment n'a rien généré : la réservation est rendue.
+                    // Après un fragment, ou sur délai et annulation, la facture reste inconnue et
+                    // la réservation est gardée, par prudence.
+                    .doOnError(failure -> {
+                        if (!emitted.get()) refundIfUnbilled(service, reservation, failure);
+                    });
         });
     }
-    private Prompt prepare(Prompt prompt, TokenBudgetService service) {
+    /**
+     * Sans ce remboursement, chaque essai refusé (connexion impossible, 429, 503) gardait sa
+     * réservation entière — prompt et plafond de sortie — et la bascule la multipliait : pendant une
+     * panne, un locataire épuisait son budget sans avoir consommé un seul jeton.
+     */
+    private static void refundIfUnbilled(TokenBudgetService service, BudgetRepository.Reservation reservation,
+                                         Throwable failure) {
+        if (ModelFailures.unbilled(failure)) service.settle(reservation, new AgentUsage(0, 0));
+    }
+
+        private Prompt prepare(Prompt prompt, TokenBudgetService service) {
         ChatOptions defaults = delegate.getOptions();
         if (defaults instanceof org.springframework.ai.openai.OpenAiChatOptions options) {
             var builder = options.mutate();
