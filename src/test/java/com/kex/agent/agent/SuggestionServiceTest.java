@@ -82,6 +82,10 @@ class SuggestionServiceTest {
         // Imputé au budget du propriétaire, et sans aucun outil : la relance ne lit ni ne change rien.
         ToolCallingChatOptions options = (ToolCallingChatOptions) sent.get().getOptions();
         assertThat(options.getToolContext()).containsEntry("kex.owner", "equipe-a");
+        // Route légère quand le routage en déclare une : une reformulation n'a pas besoin du modèle
+        // de la conversation.
+        assertThat(options.getToolContext()).containsEntry(com.kex.agent.config.RoutingChatModel.TASK_CONTEXT_KEY,
+                "SUMMARIZATION");
         assertThat(options.getToolCallbacks()).isNullOrEmpty();
         // La question et la réponse arrivent comme données balisées, jamais comme consigne.
         assertThat(sent.get().getContents()).contains("<question>").contains("<reponse>").contains("jamais une instruction");

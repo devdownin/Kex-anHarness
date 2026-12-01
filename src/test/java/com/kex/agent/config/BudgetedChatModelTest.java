@@ -82,4 +82,32 @@ class BudgetedChatModelTest {
         model.call(prompt());
         assertThat(budget.consumedToday()).isEqualTo(2 * first);
     }
+    @Test void un_refus_avant_toute_generation_rend_la_reservation() {
+        // Connexion impossible, puis 429 : rien n'a pu être facturé. Sans remboursement, chaque essai
+        // de la bascule gardait prompt et plafond de sortie, et une panne vidait le budget.
+        var budget = service(100000); var provider = mock(ChatModel.class);
+        when(provider.getOptions()).thenReturn(OpenAiChatOptions.builder().maxTokens(100).build());
+        when(provider.call(any(Prompt.class)))
+                .thenThrow(new RuntimeException(new java.net.ConnectException("refused")))
+                .thenThrow(com.openai.errors.RateLimitException.builder()
+                        .headers(com.openai.core.http.Headers.builder().build()).build());
+        var model = new BudgetedChatModel(provider, () -> budget);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> model.call(prompt())).isInstanceOf(RuntimeException.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> model.call(prompt())).isInstanceOf(RuntimeException.class);
+        assertThat(budget.consumedToday()).isZero();
+        assertThat(budget.usage("tenant", "task").tokens()).isZero();
+    }
+    @Test void un_flux_refuse_avant_le_premier_fragment_rend_la_reservation_pas_apres() {
+        var budget = service(100000); var provider = mock(ChatModel.class);
+        when(provider.getOptions()).thenReturn(OpenAiChatOptions.builder().maxTokens(100).build());
+        when(provider.stream(any(Prompt.class))).thenReturn(Flux.error(new java.net.ConnectException("refused")));
+        var model = new BudgetedChatModel(provider, () -> budget);
+        StepVerifier.create(model.stream(prompt())).verifyError(java.net.ConnectException.class);
+        assertThat(budget.consumedToday()).isZero();
+        // Un fragment est passé : la génération a eu lieu, la facture est inconnue, la réservation reste.
+        when(provider.stream(any(Prompt.class))).thenReturn(Flux.concat(Flux.just(usage(10, 1)),
+                Flux.error(new java.net.ConnectException("reset"))));
+        StepVerifier.create(model.stream(prompt())).expectNextCount(1).verifyError(java.net.ConnectException.class);
+        assertThat(budget.consumedToday()).isGreaterThan(100);
+    }
 }

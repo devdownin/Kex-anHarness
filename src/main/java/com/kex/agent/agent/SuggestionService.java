@@ -62,6 +62,7 @@ public class SuggestionService {
 
     private final ObjectProvider<ChatModel> models;
     private final SuggestionProperties properties;
+    static final String SUGGESTION_TASK = "SUMMARIZATION";
     private final CircuitBreaker modelCircuitBreaker;
 
     private final io.micrometer.core.instrument.MeterRegistry meters;
@@ -116,8 +117,11 @@ public class SuggestionService {
                 .user("<question>\n" + question + "\n</question>\n<reponse>\n" + bounded + "\n</reponse>")
                 .options(ToolCallingChatOptions.builder().maxTokens(300).temperature(0.4))
                 // Le propriétaire rend l'appel imputable à son budget (BudgetedChatModel le lit dans le
-                // contexte d'outils) ; aucun outil n'est fourni pour autant.
-                .toolContext(Map.of("kex.owner", owner))
+                // contexte d'outils) ; aucun outil n'est fourni pour autant. Le profil SUMMARIZATION
+                // envoie ce court travail de reformulation sur la route légère quand le routage en
+                // déclare une, au lieu du modèle de la conversation ; sans route dédiée, CHAT répond.
+                .toolContext(Map.of("kex.owner", owner,
+                        com.kex.agent.config.RoutingChatModel.TASK_CONTEXT_KEY, SUGGESTION_TASK))
                 .call().content());
         Thread.ofVirtual().name("kex-suggestions").start(call);
         try {

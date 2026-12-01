@@ -11,6 +11,7 @@ import java.util.Map;
 
 import com.kex.agent.knowledge.KnowledgeProperties;
 import com.kex.agent.supervision.ModelAvailability;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.bind.Binder;
@@ -37,7 +38,9 @@ public class LlmViewService implements ModelAvailability {
     private final AgentProperties agent;
     private final KnowledgeProperties knowledge;
     private final LocalModelProperties local;
-    private final ObjectProvider<RoutingChatModel> routingModel;
+    // Le modèle principal, pas RoutingChatModel par son type : avec la compaction active, le
+    // post-processeur de BudgetConfig l'enveloppe, et une recherche par type ne le trouvait plus.
+    private final ObjectProvider<ChatModel> primaryModel;
 
     LlmViewService(Environment environment, AgentProperties agent, KnowledgeProperties knowledge,
                    LocalModelProperties local) {
@@ -46,12 +49,16 @@ public class LlmViewService implements ModelAvailability {
 
     @Autowired
     LlmViewService(Environment environment, AgentProperties agent, KnowledgeProperties knowledge,
-                   LocalModelProperties local, ObjectProvider<RoutingChatModel> routingModel) {
+                   LocalModelProperties local, ObjectProvider<ChatModel> primaryModel) {
         this.environment = environment;
         this.agent = agent;
         this.knowledge = knowledge;
         this.local = local;
-        this.routingModel = routingModel;
+        this.primaryModel = primaryModel;
+    }
+
+    private RoutingChatModel router() {
+        return primaryModel == null ? null : RoutingChatModel.find(primaryModel.getIfUnique());
     }
 
     public LlmView describe() {
@@ -131,8 +138,12 @@ public class LlmViewService implements ModelAvailability {
             warnings.add("Des fournisseurs hébergés sont configurés : une bascule peut leur transmettre les prompts et résultats d'outils.");
         }
         if (agent.logInteractions()) warnings.add("kex.agent.log-interactions est actif : prompts et réponses sont journalisés.");
-        Map<String, String> circuitStates = routingModel == null || routingModel.getIfAvailable() == null
-                ? Map.of() : routingModel.getIfAvailable().endpointCircuitStates();
+        List<String> slow = routing.routesBeyond(agent.requestTimeout());
+        if (!slow.isEmpty()) warnings.add("Délais cumulés au-delà de kex.agent.request-timeout ("
+                + agent.requestTimeout().toSeconds() + " s) : la dernière destination de secours serait coupée — "
+                + String.join(", ", slow) + ".");
+        RoutingChatModel router = router();
+        Map<String, String> circuitStates = router == null ? Map.of() : router.endpointCircuitStates();
         Map<String, List<String>> routes = new LinkedHashMap<>();
         routing.routes().forEach((task, list) -> routes.put(task.name(), list));
         List<LlmView.RoutingEndpointView> endpoints = new ArrayList<>();
@@ -158,8 +169,7 @@ public class LlmViewService implements ModelAvailability {
                 routing.allowedPrivateHosts().stream().sorted().toList(),
                 routes,
                 endpoints,
-                routingModel == null || routingModel.getIfAvailable() == null
-                        ? List.of() : routingModel.getIfAvailable().recentShadowSamples(),
+                router == null ? List.of() : router.recentShadowSamples(),
                 shadowView,
                 canaryView);
         return new LlmView("routing", "Routage par tâche", endpoint.model(), safeUrl(endpoint.baseUrl()), hosted,

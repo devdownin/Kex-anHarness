@@ -12,6 +12,7 @@ public final class AgentExecution {
     public static final String CONTEXT_KEY = "kex.execution";
 
     private final AtomicBoolean cancelled = new AtomicBoolean();
+    private final java.util.concurrent.atomic.AtomicInteger toolsRunning = new java.util.concurrent.atomic.AtomicInteger();
     private final AtomicReference<com.kex.agent.config.RoutingDecision> routingDecision = new AtomicReference<>();
     private final AgentExecution parent;
     private final long deadline;
@@ -25,6 +26,21 @@ public final class AgentExecution {
     }
     public AgentExecution child(java.time.Duration timeout) {
         return new AgentExecution(this, System.nanoTime() + timeout.toNanos());
+    }
+
+    /** Un outil commence ou finit : le plafond qui tombe entre les deux est imputé à l'outil. */
+    public void toolStarted() {
+        toolsRunning.incrementAndGet();
+        if (parent != null) parent.toolStarted();
+    }
+
+    public void toolFinished() {
+        toolsRunning.decrementAndGet();
+        if (parent != null) parent.toolFinished();
+    }
+
+    public boolean toolRunning() {
+        return toolsRunning.get() > 0;
     }
 
     public void cancel() {

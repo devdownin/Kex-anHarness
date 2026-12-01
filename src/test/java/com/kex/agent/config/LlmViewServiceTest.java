@@ -178,4 +178,50 @@ class LlmViewServiceTest {
             assertThat(canary.tasks()).containsExactly("REASONING");
         });
     }
+
+    @Test
+    void retrouve_le_routeur_sous_la_compaction_et_le_budget() {
+        // Avec la compaction, BudgetConfig enveloppe le routeur : une recherche par type ne le
+        // trouvait plus, et la vue perdait l'état des disjoncteurs sans le dire.
+        environment.setProperty("kex.models.enabled", "true");
+        environment.setProperty("kex.models.routes.chat[0]", "m1");
+        environment.setProperty("kex.models.endpoints.m1.provider", "VLLM");
+        environment.setProperty("kex.models.endpoints.m1.baseUrl", "http://127.0.0.1:8000/v1");
+        environment.setProperty("kex.models.endpoints.m1.model", "local");
+        var props = org.springframework.boot.context.properties.bind.Binder.get(environment)
+                .bind("kex.models", LlmRoutingProperties.class).get();
+        var registry = io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry.ofDefaults();
+        var router = new RoutingChatModel(props, Map.of("m1", org.mockito.Mockito.mock(
+                org.springframework.ai.chat.model.ChatModel.class)), registry, null);
+        registry.circuitBreaker("kex-model-m1").transitionToOpenState();
+        var wrapped = new com.kex.agent.harness.ContextManagingChatModel(
+                new BudgetedChatModel(router, () -> null), () -> null);
+        assertThat(RoutingChatModel.find(wrapped)).isSameAs(router);
+
+        var beans = new org.springframework.beans.factory.support.StaticListableBeanFactory();
+        beans.addBean("chatModel", wrapped);
+        var view = new LlmViewService(environment, agentProperties, knowledgeProperties, new LocalModelProperties(""),
+                beans.getBeanProvider(org.springframework.ai.chat.model.ChatModel.class)).describe();
+        assertThat(view.routing().endpoints().getFirst().circuitState()).isEqualTo("OPEN");
+    }
+
+    @Test
+    void signale_une_route_dont_les_delais_cumules_depassent_le_plafond_de_l_echange() {
+        environment.setProperty("kex.models.enabled", "true");
+        environment.setProperty("kex.models.routes.chat[0]", "a");
+        environment.setProperty("kex.models.routes.chat[1]", "b");
+        environment.setProperty("kex.models.routes.chat[2]", "c");
+        for (String name : java.util.List.of("a", "b", "c")) {
+            environment.setProperty("kex.models.endpoints." + name + ".provider", "VLLM");
+            environment.setProperty("kex.models.endpoints." + name + ".baseUrl", "http://127.0.0.1:8000/v1");
+            environment.setProperty("kex.models.endpoints." + name + ".model", name);
+        }
+        // Trois destinations à 45 s par défaut : 135 s, au-delà des 120 s de l'échange.
+        assertThat(service.describe().warnings()).anySatisfy(warning -> assertThat(warning)
+                .contains("kex.agent.request-timeout").contains("CHAT (a → b → c : 135s cumulés)"));
+
+        environment.setProperty("kex.models.endpoints.c.timeout", "20s");
+        assertThat(service.describe().warnings()).noneSatisfy(warning -> assertThat(warning)
+                .contains("kex.agent.request-timeout"));
+    }
 }

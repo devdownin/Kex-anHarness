@@ -40,10 +40,17 @@ class ResilienceConfig {
         CircuitBreakerRegistry registry = CircuitBreakerRegistry.of(defaults);
         // Une erreur de validation (schéma vide, connexion inconnue) n'est pas une panne du
         // fournisseur : seules les exceptions remontées par les SDK Anthropic/OpenAI et notre
-        // propre plafond de temps comptent contre ce disjoncteur.
-        registry.circuitBreaker("agent-model", CircuitBreakerConfig.from(defaults)
+        // propre plafond de temps comptent contre ce disjoncteur — et parmi elles, ni une requête
+        // refusée pour elle-même (400, 413, 422), ni un plafond atteint pendant un outil.
+        CircuitBreakerConfig model = CircuitBreakerConfig.from(defaults)
                 .recordExceptions(AnthropicException.class, OpenAIException.class, AgentTimeoutException.class)
-                .build());
+                .ignoreException(ModelFailures::notAProviderOutage)
+                .build();
+        // Enregistrée sous son nom, pas seulement comme instance : RoutingChatModel la relit par
+        // getConfiguration("agent-model") pour ses disjoncteurs par destination, et sans cette
+        // ligne il recevait la configuration par défaut, qui compte n'importe quelle exception.
+        registry.addConfiguration("agent-model", model);
+        registry.circuitBreaker("agent-model", model);
         registry.circuitBreaker("mcp-tool");
         TaggedCircuitBreakerMetrics.ofCircuitBreakerRegistry(registry).bindTo(meterRegistry);
         return registry;

@@ -32,6 +32,14 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 - **Un tableau large défile au lieu d'écraser ses colonnes**, dans la console comme dans l'espace utilisateur.
   Les nombres ne se coupent plus, un tableau long est borné en hauteur et garde son en-tête.
+- **Orchestration des modèles (audit).** Les disjoncteurs par destination du routage relisaient une
+  configuration jamais enregistrée et comptaient toute exception : un 400 coupait la destination pour
+  tous. Un essai refusé avant toute génération (connexion, 429, 503…) rend sa réservation de budget au
+  lieu de la garder, bascule comprise. Un plafond d'échange atteint pendant un outil MCP ne compte
+  plus contre le disjoncteur du modèle. La vue Modèle retrouve l'état des disjoncteurs et les
+  échantillons shadow quand la compaction est active. Le shadow rejoue aussi le chat en flux, avec au
+  plus quatre rejeux simultanés. Les suggestions passent par la route `SUMMARIZATION`. Une route dont
+  les délais cumulés dépassent `kex.agent.request-timeout` est signalée au démarrage et dans la vue.
 - **Un cycle en échec ne s'affiche plus « aucune intervention requise ».** La synthèse de la vue
   d'ensemble gardait son point vert sous un en-tête « EN ERREUR », et comptait « 0 alerte » d'un
   cycle qui n'avait rien relevé. Un processus inconnu n'est plus compté comme sain.
