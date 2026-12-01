@@ -19,7 +19,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Persistance et migrations](#persistance-et-migrations) — 3
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 25
 - [Tests](#tests) — 12
-- [CI, image et publication](#ci-image-et-publication) — 7
+- [CI, image et publication](#ci-image-et-publication) — 8
 - [Protocole A2A](#protocole-a2a) — 4
 
 ## Démarrage et configuration
@@ -783,6 +783,13 @@ Mockito, Playwright, scripts navigateur et leur indépendance.
 ## CI, image et publication
 
 Workflows, cache, image Docker, scan, versions publiées.
+
+- **Une installation lente ne partage pas le job des tests.** Le job `browser` installait aussi
+  WebKit (`playwright install --with-deps webkit`), qui passe par le miroir apt d'Ubuntu : le
+  2026-12-01, de 8 à 21 min pour cette seule étape. À 15 puis à 30 min, le job était annulé alors que
+  tous ses parcours avaient réussi, ce qui se lit comme un échec de la PR. WebKit a son job,
+  `browser-webkit` (45 min, cache Playwright à lui), et `browser` reste à 15 min sans dépendre du
+  miroir.
 
 - **Sur un tag, c'est lui qui fixe la version publiée, jamais une saisie séparée.** `publish.yml`
   réaligne le pom de son propre checkout sur le tag (`versions:set`, jamais commité) avant de

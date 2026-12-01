@@ -272,20 +272,6 @@ jobs:
           KEX_SCREENSHOT_DIR: ${{ runner.temp }}/surfaces
         run: node src/test/browser/surfaces.mjs
 
-      # Le même parcours sous WebKit, le moteur de Safari : le verre y passe par
-      # -webkit-backdrop-filter, et ses replis ne se vérifient pas sous Chromium.
-      - name: Check the surface system under WebKit
-        env:
-          PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
-          KEX_AGENT_URL: http://localhost:8081
-          KEX_AGENT_API_KEY: ci-secret
-          KEX_SCREENSHOT_DIR: ${{ runner.temp }}/surfaces
-          KEX_BROWSER: webkit
-        run: |
-          set -euo pipefail
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps webkit
-          node src/test/browser/surfaces.mjs
-
       - name: Upload the surface screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4
@@ -304,6 +290,114 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4
         with:
           name: agent-browser-log
+          path: ${{ runner.temp }}/agent.log
+          retention-days: 7
+
+  # Le parcours des surfaces sous WebKit, le moteur de Safari : le verre y passe par
+  # -webkit-backdrop-filter, et ses replis ne se vérifient pas sous Chromium. Job à part, car
+  # `playwright install --with-deps webkit` passe par le miroir apt d'Ubuntu, qui a pris de 8 à 21 min
+  # le 2026-12-01 : dans le job `browser`, cette attente coupait les parcours Chromium sans qu'aucun
+  # test n'ait échoué.
+  browser-webkit:
+    needs: build
+    # Playwright 1.56.1 ne fournit pas les dépendances Chromium pour Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      # Lecture seule : le cache est écrit par le job `build` de ci.yml (voir là-bas).
+      - name: Restore Maven repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.mvn/**') }}
+          restore-keys: maven-${{ runner.os }}-
+
+      # Réessais du téléchargement de Maven quand le cache est vide : voir ci.yml, job `build`.
+      - name: Fetch Maven
+        run: for attempt in 1 2 3 4; do ./mvnw -q -v > /dev/null && exit 0; sleep $((attempt * 15)); done; exit 1
+
+      # Pas de setup-node : les exécuteurs GitHub embarquent Node et npm, et le script n'utilise
+      # que des API stables depuis Node 18. Une action de plus, c'est une empreinte de plus à
+      # épingler et à suivre pour une version dont on n'a pas besoin.
+      # Le jar seulement : la suite a déjà tourné dans le job `build`, la relancer ici ne
+      # vérifierait rien de plus et doublerait le temps de restitution.
+      - name: Package the agent
+        run: ./mvnw -B --no-transfer-progress -DskipTests package
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-webkit-1.56.1
+
+      # Même installation que le job `browser`, hors de l'arborescence.
+      - name: Install WebKit
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-package-lock playwright@1.56.1
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps webkit
+
+      # Même démarrage que le job `browser` (voir là-bas).
+      - name: Start the agent
+        run: |
+          set -euo pipefail
+          java -jar target/kex-agent-ai-*.jar \
+            --server.port=8081 \
+            --kex.agent.api-key=ci-secret \
+            --kex.agent.supervision.processes[0].id=order-integration \
+            --kex.agent.supervision.processes[0].name='Order Integration' \
+            --kex.agent.supervision.processes[1].id=customer-import \
+            --kex.agent.supervision.processes[1].name='Customer Import' \
+            --spring.ai.mcp.client.enabled=false \
+            --spring.ai.model.chat=openai \
+            --spring.ai.model.embedding=none \
+            --spring.ai.openai.api-key=ci-dummy \
+            --spring.ai.openai.base-url=http://127.0.0.1:8098 \
+            --spring.ai.openai.chat.options.model=c/moyen \
+            > "$RUNNER_TEMP/agent.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8081/actuator/health > /dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:8081/actuator/health
+
+      - name: Check the surface system under WebKit
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          KEX_AGENT_URL: http://localhost:8081
+          KEX_AGENT_API_KEY: ci-secret
+          KEX_SCREENSHOT_DIR: ${{ runner.temp }}/surfaces
+          KEX_BROWSER: webkit
+        run: node src/test/browser/surfaces.mjs
+
+      - name: Upload the surface screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4
+        with:
+          name: console-surfaces-webkit
+          path: ${{ runner.temp }}/surfaces
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Agent logs on failure
+        if: failure()
+        run: cat "$RUNNER_TEMP/agent.log" || true
+
+      - name: Upload agent logs on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4
+        with:
+          name: agent-browser-webkit-log
           path: ${{ runner.temp }}/agent.log
           retention-days: 7
 
