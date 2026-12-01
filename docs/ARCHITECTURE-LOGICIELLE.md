@@ -141,8 +141,8 @@ flowchart TB
 |---|---|
 | `AgentConfig` | `ChatClient` de l'agent (`MessageChatMemoryAdvisor`, `QuestionAnswerAdvisor` optionnel, `SimpleLoggerAdvisor` optionnel) et `ChatMemory` (`BoundedChatMemory`). |
 | `BudgetConfig` | `BeanPostProcessor` qui décore tout `ChatModel` (voir §7). |
-| `BudgetedChatModel`, `RoutingChatModel`, `LlmRoutingConfig` | Budget de jetons ; routage entre modèles déclarés (`kex.models`). |
-| `LlmCatalogService`, `LlmViewService`, `LlmViewController`, `LlmProviderCheck` | Catalogue des modèles, vue console, avertissement de démarrage sur la configuration du fournisseur. |
+| `BudgetedChatModel`, `RoutingChatModel`, `LlmRoutingConfig` | Budget de jetons ; routage par profil de tâche (`kex.models`), filtrage par capacités, disjoncteur isolé par endpoint, Canary et Shadow Mode A. |
+| `LlmCatalogService`, `LlmViewService`, `LlmView`, `LlmViewController`, `LlmProviderCheck` | Catalogue des modèles, vue console (routes, `ShadowView`, `CanaryView`), avertissement de démarrage sur la configuration du fournisseur. |
 | `SecurityConfig`, `ApiKeyAuthFilter`, `ApiKeyAuthenticationEntryPoint`, `ApiKeyAwareBearerTokenResolver`, `JwtActorConverter`, `ActorIdentity`, `ApiRole` | Authentification bearer / JWT, rôles, identité d'audit (§6). |
 | `RateLimitFilter`, `TokenBucket`, `InMemoryRateLimiter`, `JdbcRateLimiter` | Limite de débit par clé, locale ou partagée. |
 | `AgentToolRegistry`, `RecordingToolCallbackProvider` | Outils internes exposés au modèle ; enveloppe `<tool_result trust="untrusted">` de chaque résultat. |
@@ -234,8 +234,9 @@ n'existe que sous cette propriété.
 ### 4.12 `workspace` — espace utilisateur
 
 `WorkspaceService`, `WorkspaceController`, `WorkspaceStore`, `WorkspaceRequest`,
-`WorkspaceResultContract` : demandes d'un utilisateur `CHAT`, en flux, reprenables, liables à
-une tâche durable.
+`WorkspaceResultContract`, ainsi que les missions guidées (`MissionController`, `MissionService`,
+`MissionCatalog`, `MissionEvaluator`, `MissionStore`, `MissionModels`) : demandes d'un utilisateur
+`CHAT`, en flux, reprenables, preuves structurées et liens vers une tâche durable.
 
 ### 4.13 `automation`
 
@@ -259,15 +260,17 @@ une tâche durable.
 | Délégations et orchestration | `A2aDelegationRecord`, `A2aDelegationRepository`, `FileA2aDelegationRepository`, `JdbcA2aDelegationRepository`, `A2aTaskLifecycleService`, `A2aDelegationController`, `A2aMissionPlan`, `A2aMissionResult`, `A2aMissionOrchestrator`, `A2aMissionController` |
 | Observabilité | `A2aMetrics`, `A2aMetricsController` (`/api/agent/a2a/metrics`) |
 
-### 4.15 `kafka`
+### 4.16 `kafka`
 
 Vue technique, sans recalcul : `KafkaViewService` (topics, lag via `MeasuredValue`),
+assistant Flink SQL gouverné (`KafkaSqlAssistController`, `KafkaSqlAssistService`,
+`KafkaSqlAssistRequest`, `KafkaSqlAssistResponse`),
 `ForecastViewService`, `ForecastResourceService`, `ForecastReadinessService`,
 `ForecastAssociationService` (`File…`/`Jdbc…` repository).
 
 ## 5. Surface HTTP
 
-114 points d'entrée. Préfixe commun `/api/agent`.
+Surface exposée sous le préfixe commun `/api/agent` :
 
 | Contrôleur | Base | Routes |
 |---|---|---|
@@ -277,12 +280,12 @@ Vue technique, sans recalcul : `KafkaViewService` (topics, lag via `MeasuredValu
 | `McpSkillImportController` | `/skills/import` | `POST /{connection}` (`?name=` répétable) : importe les compétences publiées par un serveur MCP, en revue `PENDING` |
 | `CharterController` | `/charter` | GET, PUT, `versions` |
 | `TaskController` | `/tasks` | GET, POST, `{id}`, `bindings`, `plan`, `{id}/approve`, `{id}/run`, `{id}/cancel` |
-| `WorkspaceController` | `/workspace/requests` | GET, `{id}`, `stream` (SSE), `{id}/recover/stream` (SSE), `{id}/plan` |
+| `WorkspaceController`, `MissionController` | `/workspace/requests`, `/workspace/missions` | GET, `{id}`, `stream` (SSE), `{id}/recover/stream` (SSE), `{id}/plan`, missions guidées |
 | `MemoryController`, `LongTermMemoryController` | `/memory`, `/memory/summaries` | lecture, suppression, `contradict` |
 | `KnowledgeController` | `/knowledge` | GET, POST, DELETE |
 | `McpCatalogController` | `/mcp/catalog` | GET, `{id}/install`, `discover`, `discover/{sourceId}/{candidateId}/install` |
 | `KexMcpServerController` | `/mcp-server` | GET (description), POST JSON-RPC |
-| `KafkaViewController` | `/kafka` | `topics`, `topics/{topic}/lag` |
+| `KafkaViewController`, `KafkaSqlAssistController` | `/kafka` | `topics`, `topics/{topic}/lag`, `POST /sql/assist` (génération Flink SQL + validation MCP bornée) |
 | `ForecastViewController`, `ForecastResourceController`, `ForecastAssociationController` | `/forecasts` | `metrics`, `breaches`, `series/{seriesId}` (+ `resources`), `readiness`, `processes/{id}` (+ `associations` GET/PUT) |
 | `AutomationController` | `/automations` | GET, POST, `audit`, `{id}` (PUT, DELETE) |
 | `LlmViewController` | `/llm` | GET, `models` |
@@ -406,8 +409,10 @@ la tâche orpheline pour un timeout).
    (`CycleInProgressException`) ;
 2. sans processus déclaré, termine sur un état vide honnête ;
 3. vérifie le budget de jetons **avant** d'appeler le modèle ;
-4. lance un échange structuré par processus (`askStructuredReadOnly`) ; ne garde de chacun que
-   les lignes de son propre processus ;
+4. lance un échange structuré par processus (`askStructuredReadOnly` ou, si
+   `kex.agent.supervision.two-phase-reasoning` vaut `true`, phase 1 de collecte MCP en
+   `DIAGNOSTIC` suivie d'une phase 2 de synthèse JSON en `REASONING` sans outil) ; ne garde de
+   chacun que les lignes de son propre processus ;
 5. `CycleAnalysis.findings` écarte toute anomalie sans observation citant un appel d'outil
    abouti ; un processus dont l'analyse a échoué passe en `UNKNOWN` ;
 6. une fenêtre de maintenance tait alertes et décisions, jamais l'observation ;

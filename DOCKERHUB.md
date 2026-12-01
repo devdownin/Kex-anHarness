@@ -1,6 +1,6 @@
 # Kex-anHarness
 
-**Governed AI agent with MCP tools, A2A v1.0.1 multi-agent orchestration, supervision and human approvals.** It watches your integration
+**Governed AI agent with MCP tools, task-based multi-model routing, A2A v1.0.1 multi-agent orchestration, supervision and human approvals.** It watches your integration
 processes — Kafka out of the box — explains what it sees, and asks a named human before it acts,
 every decision carrying its confidence, its evidence and an audit trail.
 
@@ -85,6 +85,13 @@ with the same governance guarantees as MCP:
 - Managed directly in the Control Center (**Agents A2A** in *Intégrations*, **Délégations A2A** in *Tâches*).
   [Full A2A architecture & configuration](https://github.com/devdownin/Kex-anHarness/blob/main/docs/A2A-ROADMAP.md).
 
+## Multi-model routing, two-phase supervision & Flink SQL Assistant
+
+- **Task-based Model Router (`kex.models.*`)** — routes `CHAT`, `TRIAGE`, `DIAGNOSTIC`, `REASONING`, `CODING`, `SQL`, `EXTRACTION` and `SUMMARIZATION` across multiple endpoints (Anthropic, OpenRouter, Ollama, vLLM, llama-server) with capability filtering, per-endpoint circuit breakers (`agent-model-<endpoint>`), deterministic Canary routing and asynchronous Shadow Mode A under an isolated budget.
+- **Two-phase supervision (`KEX_AGENT_SUPERVISION_TWO_PHASE_REASONING=true`)** — splits MCP tool collection (`DIAGNOSTIC`) from structured JSON synthesis (`REASONING`) while keeping every anomaly anchored to verified tool calls.
+- **Governed Flink SQL Assistant** — `POST /api/agent/kafka/sql/assist` (and the panel inside **Intégrations → Cluster Kafka**) validates candidate queries through a bounded read-only MCP loop (`VALIDATE`/`EXPLAIN`), never auto-executing anything.
+  [Full Model Routing roadmap & local evals](https://github.com/devdownin/Kex-anHarness/blob/main/docs/MODEL-ROUTING-ROADMAP.md).
+
 ## A second MCP server: SpectraLLM
 
 [SpectraLLM](https://github.com/devdownin/SpectraLLM) 0.10.0+ serves its indexed documentation over
@@ -140,6 +147,8 @@ as unmeasured.
 | `SPECTRALLM_URL`, `SPECTRA_API_KEY` | SpectraLLM's API and key, sent as `X-API-Key` to that URL only — see above |
 | `KEX_AGENT_TASKS_ENABLED` | `true` turns on durable tasks (plan, approval, execution). Off, the **Tâches** screen says so and names this variable |
 | `KEX_A2A_SERVER_ENABLED` | `true` exposes the read-only A2A v1.0.1 Agent Card and JSON-RPC/SSE endpoints (off by default). Set `KEX_A2A_SERVER_PUBLIC_BASE_URL` explicitly |
+| `KEX_MODELS_ENABLED` | `true` activates task-based multi-model routing (`kex.models.*`), Canary and Shadow Mode A |
+| `KEX_AGENT_SUPERVISION_TWO_PHASE_REASONING` | `true` splits supervision into Phase 1 MCP collection (`DIAGNOSTIC`) and Phase 2 JSON synthesis (`REASONING`) |
 
 An unreachable MCP server never blocks startup: the agent boots, says so, and keeps serving what it
 still can. [Every setting, with its reasons](https://github.com/devdownin/Kex-anHarness/blob/main/docs/CONFIGURATION.md).

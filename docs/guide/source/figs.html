@@ -15,6 +15,7 @@ body{margin:0;font-family:"DejaVu Sans",Arial,sans-serif;background:#fff;color:#
 .cap{font-size:13px;color:#4c586b;margin-top:4px}
 .center{border-width:3px;background:#dcf2ee;font-size:16px}
 .lbl{font-size:12px;color:#4c586b;text-align:center}
+code{font-family:"Consolas","DejaVu Sans Mono",monospace;font-size:13px;background:rgba(22,125,115,.1);color:#0f5f57;padding:1px 5px;border-radius:4px}
 </style></head><body>
 
 <div class="fig" id="f1">
@@ -87,6 +88,77 @@ body{margin:0;font-family:"DejaVu Sans",Arial,sans-serif;background:#fff;color:#
   <div class="box violet" style="flex:1"><b>3. Boucle modèle</b>le modèle répond ou demande un outil, autant de tours que nécessaire</div>
   <div class="arrow" style="align-self:center">→</div>
   <div class="box" style="flex:1"><b>4. Restitution</b>texte en direct (SSE), consommation, résumé non vérifié</div>
+ </div>
+</div>
+
+<div class="fig" id="f5">
+ <div class="col">
+  <div class="box center"><b>Harnais gouverné Kex-anHarness — Les 4 familles d’outils à disposition</b>
+   <div class="cap">Le modèle choisit un outil ; le harnais contrôle droits, disjoncteurs et restitution</div>
+  </div>
+  <div class="row">
+   <div class="box violet" style="flex:1">
+    <b>1. Outils locaux (interne · local-tool)</b>
+    Mémoire : <code>remember_fact</code>, <code>recall_facts</code><br/>
+    Harnais (opt-in) : <code>read_tool_result</code>, <code>discover_tools</code>, <code>invoke_discovered_tool</code>, <code>delegate_diagnostic</code>
+   </div>
+   <div class="box" style="flex:1">
+    <b>2. MCP consommés (mcp-tool-&lt;connexion&gt;)</b>
+    Kafka SQL Explorer : topics, SQL, lag, DLQ, audits &amp; TimesFM (25 outils)<br/>
+    SpectraLLM : <code>spectra_search</code>… (<code>spectra_ask</code> refusé)<br/>
+    Autoroutes : <code>consulter_anomalies</code> · <code>declarer_anomalies</code> (governed-only)
+   </div>
+  </div>
+  <div class="row">
+   <div class="box grey" style="flex:1">
+    <b>3. Kex comme serveur MCP (kex.mcp.server.enabled)</b>
+    7 outils lecture (<code>harness_status</code>, <code>harness_overview</code>, <code>harness_alerts</code>…)<br/>
+    + <code>harness_approve_decision</code> / <code>harness_reject_decision</code> gouvernés
+   </div>
+   <div class="box warn" style="flex:1">
+    <b>4. Pairs multi-agents A2A v1.0.1 (a2a-agent-&lt;id&gt;)</b>
+    Registre approuvé ADMIN · JSON-RPC &amp; SSE · <code>Redirect.NEVER</code><br/>
+    Anti-boucles (<code>hopCount</code>/<code>visited</code>) · Missions MCP + A2A
+   </div>
+  </div>
+ </div>
+</div>
+
+<div class="fig" id="f6">
+ <div class="col">
+  <div class="row">
+   <div class="box grey" style="flex:1"><b>1. Sélection</b>catalogue autorisé ou top-K lexical</div>
+   <div class="arrow" style="align-self:center">→</div>
+   <div class="box red" style="flex:1"><b>2. Politique</b>exclut <code>denied</code> ; cache <code>governed-only</code> au modèle</div>
+   <div class="arrow" style="align-self:center">→</div>
+   <div class="box warn" style="flex:1"><b>3. Disjoncteur</b><code>mcp-tool-&lt;connexion&gt;</code>, <code>local-tool</code> ou A2A</div>
+  </div>
+  <div class="arrow">↓</div>
+  <div class="row">
+   <div class="box violet" style="flex:1"><b>6. Contrôles finaux</b>vérif. des chiffres (≥ 3) &amp; ancrage outil</div>
+   <div class="arrow" style="align-self:center">←</div>
+   <div class="box" style="flex:1"><b>5. Enveloppe</b><code>&lt;tool_result trust="untrusted"&gt;</code> (donnée, pas consigne)</div>
+   <div class="arrow" style="align-self:center">←</div>
+   <div class="box grey" style="flex:1"><b>4. Troncature</b>coupe tête+queue + SHA-256 ou pages</div>
+  </div>
+ </div>
+</div>
+
+<div class="fig" id="f7">
+ <div class="col">
+  <div class="box center"><b>De la question métier à l’outil appelé et au résultat vérifiable</b></div>
+  <div class="row">
+   <div class="box" style="flex:1"><b>Explorer &amp; Schéma</b>« Que contient demo.orders ? » → <code>kex_preview_messages</code>, <code>kex_infer_schema</code></div>
+   <div class="box violet" style="flex:1"><b>Flink SQL gouverné</b>« Agrège les commandes » → <code>POST /kafka/sql/assist</code> (boucle <code>VALIDATE</code>, 0 exéc. auto)</div>
+  </div>
+  <div class="row">
+   <div class="box" style="flex:1"><b>Lag &amp; DLQ</b>« Le retard monte-t-il ? » → <code>kex_consumer_lag_trend</code>, <code>kex_dlq_review</code></div>
+   <div class="box grey" style="flex:1"><b>Prévisions TimesFM</b>« Seuils dépassés demain ? » → <code>kex_list_predicted_threshold_breaches</code></div>
+  </div>
+  <div class="row">
+   <div class="box grey" style="flex:1"><b>Runbooks (SpectraLLM)</b>« Quelle procédure suivre ? » → <code>spectra_search</code>, <code>spectra_preview_document</code></div>
+   <div class="box warn" style="flex:1"><b>Action supervisée &amp; A2A</b>« Déclare l’anomalie » → <code>declarer_anomalies</code> (humain) ou mission A2A</div>
+  </div>
  </div>
 </div>
 </body></html>

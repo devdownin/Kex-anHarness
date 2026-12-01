@@ -107,14 +107,15 @@ function table(header, rows, widths) {
   }), new Paragraph({ children: [], spacing: { after: 80 } })];
 }
 
-const sizes = { f1: [2000, 818], f2: [2000, 624], f3: [2000, 1280], f4: [2000, 358] };
 let figNo = 0;
 function figure(id, caption, widthPx = 620) {
-  const [w, h] = sizes[id];
+  const data = fs.readFileSync(path.join(DIR, `${id}.png`));
+  const w = data.readUInt32BE(16);
+  const h = data.readUInt32BE(20);
   figNo += 1;
   return [
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120, after: 60 }, keepNext: true,
-      children: [new ImageRun({ type: 'png', data: fs.readFileSync(path.join(DIR, `${id}.png`)),
+      children: [new ImageRun({ type: 'png', data,
         transformation: { width: widthPx, height: Math.round(widthPx * h / w) },
         altText: { title: caption, description: caption, name: id } })] }),
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 200 },
@@ -127,24 +128,24 @@ function figure(id, caption, widthPx = 620) {
 const cover = [
   new Paragraph({ spacing: { before: 2600, after: 0 }, children: [new TextRun({ text: 'KEX-ANHARNESS (KEX AGENT AI)', bold: true, size: 24, color: ACCENT, characterSpacing: 60 })] }),
   new Paragraph({ spacing: { before: 120, after: 120 }, children: [new TextRun({ text: 'Comprendre l’agent', bold: true, size: 64, color: INK })] }),
-  new Paragraph({ spacing: { after: 480 }, children: [new TextRun({ text: 'Guide pédagogique : fonctionnement, A2A v1.0.1, harnais SIM, algorithmes, gains et contraintes', size: 28, color: MUTED })] }),
+  new Paragraph({ spacing: { after: 480 }, children: [new TextRun({ text: 'Guide pédagogique : fonctionnement, routage multi-modèle, A2A v1.0.1, assistant Flink SQL, algorithmes, gains et contraintes', size: 28, color: MUTED })] }),
   new Paragraph({ border: { top: { style: BorderStyle.SINGLE, size: 12, color: ACCENT, space: 12 } }, spacing: { after: 80 },
     children: [new TextRun({ text: 'Public : exploitants, développeurs, responsables techniques — aucune connaissance préalable de l’IA requise.', size: 22, color: MUTED })] }),
-  new Paragraph({ children: [new TextRun({ text: 'Version décrite : branche principale du 29 novembre 2026 (Java 21, Spring Boot 4.2, Spring AI 2, MCP & A2A v1.0.1).', size: 22, color: MUTED })] }),
+  new Paragraph({ children: [new TextRun({ text: 'Version décrite : v0.43.0 du 1er décembre 2026 (Java 21, Spring Boot 4.2, Spring AI 2.1, MCP & A2A v1.0.1).', size: 22, color: MUTED })] }),
   new Paragraph({ children: [new PageBreak()] }),
   new Paragraph({ children: [new TextRun({ text: 'Sommaire', bold: true, size: 36, color: INK })], spacing: { after: 200 } }),
   ...[
     ['1', 'Avant de commencer', 'à qui s’adresse ce guide, comment le lire'],
     ['2', 'L’agent en une page', 'quatre rôles, une analogie'],
     ['3', 'Vocabulaire essentiel', 'les vingt termes à connaître'],
-    ['4', 'Architecture d’ensemble', 'briques, modules, stockage'],
-    ['5', 'Comment l’agent répond à une question', 'de l’entrée à la réponse, flux SSE et garde-fous'],
-    ['6', 'Le cycle de supervision', 'garde-fous, relevé, preuves, états'],
+    ['4', 'Architecture d’ensemble', 'briques, modules, stockage et carte des outils'],
+    ['5', 'Comment l’agent répond à une question', 'routage par tâche, parcours gouverné des outils et exemples'],
+    ['6', 'Le cycle de supervision', 'garde-fous, relevé en 1 ou 2 temps, preuves, états'],
     ['7', 'Décisions et autonomie gouvernée', 'capacités, arbre de décision, vérification'],
     ['8', 'Les tâches durables', 'cycle de vie, troncature tête+queue, reprise prudente'],
     ['9', 'Mémoire, apprentissage et harnais SIM', 'mémoire, compétences, provenance modèle, charte, journal SIM'],
     ['10', 'L’orchestration multi-agents (A2A v1.0.1)', 'registre, découverte gouvernée, serveur A2A, délégations et missions'],
-    ['11', 'Les algorithmes, un par un', 'vingt mécanismes détaillés'],
+    ['11', 'Les algorithmes, un par un', 'vingt-deux mécanismes détaillés'],
     ['12', 'Les gains apportés', 'ce que l’agent change'],
     ['13', 'Les contraintes et les limites', 'ce qu’il ne fait pas et réglages LLM local'],
     ['14', 'Mettre en route', 'démarrage et réglages clés'],
@@ -248,13 +249,16 @@ const s4 = [
     ['`harness`', 'Contexte long et garde-fous : compaction, résultats paginés, délégation interne, verrou pré-clôture (`CompletionGate`), rappel de budget (`ToolBudgetReminder`) et journal SIM (`SelfImprovementMemory`).'],
     ['`knowledge`', 'Base documentaire facultative interrogée par similarité.'],
     ['`channels`', 'Notifications Slack, Teams, e-mail ; rappels entrants signés.'],
-    ['`kafka`', 'Vues techniques du cluster et des prévisions, construites à partir des outils d’Explorer.'],
-    ['`web`, `config`', 'API REST, sécurité, limites de débit, câblage du modèle.'],
+    ['`kafka`', 'Vues techniques du cluster et des prévisions TimesFM, et assistant Flink SQL gouverné (`POST /api/agent/kafka/sql/assist`).'],
+    ['`web`, `config`, `workspace`', 'API REST, sécurité, limites de débit, routage multi-modèle (`RoutingChatModel`), espace `/app` et missions guidées.'],
   ], [22, 78]),
   H2('4.3 Deux modes de stockage'),
   P('Par défaut, l’agent conserve son état dans des **fichiers** (sous `/var/lib/kex` dans l’image Docker) ou en mémoire. Ce mode convient à une instance unique.'),
   P('Avec le profil `shared-memory`, tout l’état passe dans **PostgreSQL** : mémoire, décisions, audit, verrous, budgets, tâches. C’est la condition pour faire tourner plusieurs instances derrière un répartiteur de charge sans qu’elles se marchent dessus. Le schéma de la base est créé et mis à jour par des migrations Flyway versionnées.'),
   ...attention('Sans le profil `shared-memory`, chaque instance tient ses propres verrous et compteurs. Deux instances lanceraient chacune leur cycle, et leurs actions partiraient en double. Une seule réplique, donc, hors de ce profil.'),
+  H2('4.4 La carte des outils à disposition'),
+  P('L’agent regroupe ses outils en quatre familles distinctes : outils locaux internes (`remember_fact`, `recall_facts` et outils optionnels du harnais), serveurs MCP consommés (Kafka SQL Explorer, TimesFM, SpectraLLM, Autoroutes ou serveurs dynamiques), serveur MCP exposé par Kex lui-même (`harness_*`), et pairs multi-agents A2A v1.0.1. Chaque famille possède son propre disjoncteur et ses règles d’autorisation.'),
+  ...figure('f5', 'Les quatre familles d’outils à disposition dans l’agent'),
 ];
 
 const s5 = [
@@ -271,6 +275,7 @@ const s5 = [
   P('Avant de solliciter le modèle, l’agent assemble ce que celui-ci doit savoir :'),
   ...bullets([
     '**le budget** : il réserve les jetons nécessaires sur le budget journalier, et refuse si le plafond est atteint (11.2) ;',
+    '**la route de modèle** : si `kex.models.enabled=true`, `RoutingChatModel` choisit l’endpoint selon le profil de tâche (`CHAT`, `DIAGNOSTIC`, `REASONING`, `SQL`…), les capacités requises, le routage Canary et l’état des disjoncteurs (11.21) ;',
     '**les outils** : il prend la liste des outils autorisés, en retire ceux que la politique interdit, et peut n’en garder qu’un sous-ensemble pertinent (11.3) ;',
     '**le contexte durable** : la charte de l’installation, les compétences invariantes en entier, et un index des compétences de domaine que le modèle peut lire à la demande ;',
     '**la connaissance** : si la base documentaire est active, les passages les plus proches de la question ;',
@@ -285,14 +290,18 @@ const s5 = [
     'Le modèle lit le résultat et décide : rédiger la réponse, ou appeler un autre outil. La boucle continue autant de tours que nécessaire.',
     'Un **plafond de durée** borne l’échange entier ({{request_timeout}} par défaut), pas seulement le silence entre deux morceaux de réponse (11.6).',
   ]),
+  ...figure('f6', 'Le parcours gouverné d’un appel d’outil, en six garde-fous'),
   H2('5.4 Restitution'),
-  P('La réponse arrive mot à mot dans la console par un flux SSE. Dès qu’un outil démarre, un événement `tool-start` nomme cet outil en direct afin que l’opérateur sache ce qui est interrogé au lieu de fixer un curseur immobile. À la fin, l’agent enregistre la consommation réelle de jetons, libère la part de budget non utilisée et dépose en mémoire long terme un **résumé non vérifié** de l’échange. Ce résumé ne devient « vérifié » qu’après confirmation.'),
+  P('La réponse arrive mot à mot dans la console par un flux SSE. Dès qu’un outil démarre, un événement `tool-start` nomme cet outil en direct afin que l’opérateur sache ce qui est interrogé au lieu de fixer un curseur immobile, et l’événement de métadonnées affiche la pastille de routage retenue (`resolvedTask`, endpoint, éventuelle bascule). À la fin, l’agent enregistre la consommation réelle de jetons, libère la part de budget non utilisée et dépose en mémoire long terme un **résumé non vérifié** de l’échange. Ce résumé ne devient « vérifié » qu’après confirmation. Dans l’espace utilisateur `/app`, des **missions guidées** préparent aussi des enquêtes cadrées avec rubrique de preuves et badges d’équipe.'),
   P('Deux garde-fous optionnels du harnais (désactivés par défaut) renforcent la boucle sur les échanges complexes : un **rappel unique de budget d’outils** à 80 % de `maxToolCalls` (algorithme 11.20) pour inviter le modèle à synthétiser avant coupure, et un **verrou borné pré-clôture** (`CompletionGate`) qui empêche de conclure en silence juste après un échec d’outil ou sans mesure.'),
   ...attention('Si l’appel échoue (fournisseur injoignable, clé refusée, délai dépassé), l’agent rend une erreur **502** ou **504** qui le dit. Il ne recopie jamais le 401 du fournisseur : on confondrait sinon « votre clé Kex est refusée » et « la clé du fournisseur est fausse ».'),
   H2('5.5 Les chiffres de la réponse sont contrôlés'),
   P('Un modèle peut écrire « 120 000 messages de retard » sans qu’aucun outil ait rien mesuré de tel, et la phrase se lit comme une mesure. Une fois la réponse terminée, l’agent compare donc les **chiffres qu’elle cite** à ceux que les outils ont réellement rendus (algorithme 11.14). Si certains ne s’y retrouvent pas, la console affiche une **note** sous la réponse : « Chiffres non retrouvés tels quels dans les résultats des outils ».'),
   ...attention('C’est une **alerte**, jamais un refus : la réponse reste affichée. Une somme ou un ratio calculé par le modèle à partir de mesures légitimes n’est pas retrouvé tel quel et sera signalé à tort. La note dit « tels quels » pour cette raison.'),
   ...retenir('Le modèle **choisit** les outils, l’agent les **exécute** et **contrôle** tout le reste : droits, budget, durée, robustesse, traitement des résultats comme données non fiables, et cohérence des chiffres annoncés.'),
+  H2('5.6 Quelle question déclenche quel outil ?'),
+  P('La figure suivante relie six questions courantes d’exploitation aux outils mobilisés par l’agent et aux garde-fous appliqués à chaque cas (voir aussi `docs/CARTE-OUTILS.md`).'),
+  ...figure('f7', 'De la question métier à l’outil appelé et au résultat vérifiable'),
 ];
 
 const s6 = [
@@ -307,7 +316,8 @@ const s6 = [
     'Si le **budget de jetons** du jour est épuisé, le cycle s’arrête avant d’appeler le modèle. Un cycle planifié n’a pas d’humain pour voir la facture : ce plafond est son seul frein.',
   ]),
   H2('6.2 Étape 2 — Le relevé'),
-  P('Pour chaque processus, l’agent ouvre **un échange séparé** avec le modèle, en lecture seule : seuls les outils de lecture sont permis. Il demande une réponse **structurée**, conforme à un schéma JSON (états, anomalies, observations). Cette structure est validée avant d’être utilisée. Un échange par processus évite qu’une analyse déborde sur une autre ; une ligne qui parlerait d’un autre processus est écartée à la fusion.'),
+  P('Pour chaque processus, l’agent ouvre **un échange séparé** avec le modèle (avec au plus {{analysis_parallelism}} échanges simultanés), en lecture seule : seuls les outils de lecture sont permis. Il demande une réponse **structurée**, conforme à un schéma JSON (états, anomalies, observations). Cette structure est validée avant d’être utilisée. Un échange par processus évite qu’une analyse déborde sur une autre ; une ligne qui parlerait d’un autre processus est écartée à la fusion.'),
+  P('Lorsque l’option `kex.agent.supervision.two-phase-reasoning` vaut `true` (par défaut `{{two_phase_reasoning}}`), ce relevé se découpe en **deux temps** : une phase 1 sous profil `DIAGNOSTIC` collecte les mesures MCP (tout en gardant `JsonSchemaOutputConverter` compatible avec les appels d’outils), puis une phase 2 sous profil `REASONING` rédige le JSON structuré sans aucun outil exposé. Les appels d’outils réussis en phase 1 restent conservés pour l’étape de tri des preuves, et un événement « Routage d’analyse » trace les deux routes empruntées.'),
   H2('6.3 Étape 3 — Le tri des preuves'),
   P('C’est une règle centrale : **une anomalie sans outil cité n’est qu’une affirmation**. Chaque anomalie doit s’appuyer sur une observation qui cite un appel d’outil **réussi** pendant ce cycle. Sinon, elle est écartée : pas d’alerte, pas de décision. Le déroulé du cycle indique combien d’anomalies ont été écartées et pourquoi.'),
   ...exemple('Le modèle affirme « le consumer orders-sync est bloqué » mais n’a appelé aucun outil de retard pendant le cycle. L’anomalie est écartée et le processus passe en UNKNOWN, faute de mesure. S’il avait appelé l’outil et observé un retard de 120 000 messages, l’anomalie serait retenue.'),
@@ -478,7 +488,7 @@ const algo = (title, objectif, principe, details, ex) => [
 
 const s10 = [
   H1('11. Les algorithmes, un par un'),
-  P('Ce chapitre décrit chaque algorithme (vingt mécanismes) avec la même grille : son **objectif**, son **principe**, ses détails et un **exemple** chiffré. Aucun n’est une « boîte noire » : tous sont déterministes, à l’exception des réponses du modèle lui-même.'),
+  P('Ce chapitre décrit chaque algorithme (vingt-deux mécanismes) avec la même grille : son **objectif**, son **principe**, ses détails et un **exemple** chiffré. Aucun n’est une « boîte noire » : tous sont déterministes, à l’exception des réponses du modèle lui-même.'),
 
   ...algo('11.1 Le seau à jetons (limite de débit)',
     'Empêcher qu’une clé API sature l’agent, tout en tolérant de courtes rafales.',
@@ -644,6 +654,22 @@ const s10 = [
       '`ToolBudgetReminder` ne se déclenche qu’une seule fois par échange et reste muet si `maxToolCalls < 4` ;',
       'inspirés d’`ExecutionGatingInterlock` et des rappels de budget d’`arXiv:2611.18856v1` (§F.2, §F.5).'],
     'Avec `maxToolCalls = 10`, dès le 8e appel d’outil, `ToolBudgetReminder` rappelle qu’il reste 2 appels pour synthétiser. Si le dernier appel (`kex_consumer_lag`) échoue et que la réponse dit « tout est nominal », `CompletionGate` demande une reformulation honnête une seule fois.'),
+
+  ...algo('11.21 Le routage multi-modèle par tâche, le Canary et le Shadow Mode A',
+    'Choisir le bon modèle pour chaque type de demande sans exposer un modèle spécialisé à des tâches qu’il ne sait pas faire ni casser la production.',
+    '`RoutingChatModel` classe chaque appel dans un profil de tâche (`CHAT`, `TRIAGE`, `DIAGNOSTIC`, `REASONING`, `CODING`, `SQL`, `EXTRACTION`, `SUMMARIZATION`), écarte avant envoi tout endpoint incompatible par `Capabilities` (par exemple sans `tool-calling`), vérifie son disjoncteur isolé `agent-model-<endpoint>` et bascule sur le suivant en cas d’erreur transport ou HTTP 429/5xx.',
+    ['**routage Canary** : un endpoint candidat reçoit une fraction déterministe du trafic (hachage SHA-256 de la clé de routage), éventuellement limitée à certains locataires ou profils de tâche ;',
+      '**Shadow Replay Mode A** : un échantillon asynchrone rejoue la même requête sur un endpoint témoin avec zéro outil MCP et sous le budget isolé `kex-shadow` — sans jamais bloquer ni facturer le locataire principal ;',
+      'la décision retenue (`RoutingDecision`) est émise dans les métadonnées SSE, dans le chat (`resolvedTask`) et dans l’onglet Configuration (`ShadowView`, `CanaryView`).'],
+    'Une requête de diagnostic demande des outils MCP (`toolCallingRequired=true`). La route `reasoning` déclare `[reasoner-sans-outils, claude-main]`. `RoutingChatModel` écarte `reasoner-sans-outils` avant tout appel HTTP et sollicite directement `claude-main`, puis lance en parallèle un replay Shadow Mode A sur l’endpoint témoin.'),
+
+  ...algo('11.22 L’assistant Flink SQL gouverné à validation bornée',
+    'Rédiger une requête Flink SQL syntaxiquement et sémantiquement valide à partir d’une question en français sans jamais laisser un modèle exécuter du SQL ou modifier le cluster.',
+    'Sur `POST /api/agent/kafka/sql/assist` (et dans le volet **Intégrations → Cluster Kafka**), l’agent route la rédaction vers le profil `SQL` avec **zéro outil exposé au modèle**. Le serveur exécute ensuite une boucle déterministe de validation MCP en lecture seule (`VALIDATE`/`EXPLAIN`) avec au plus **deux corrections automatiques** guidées par l’erreur retournée par Kafka SQL Explorer.',
+    ['la boucle s’arrête au plus à 3 essais (1 rédaction initiale + 2 corrections) et renvoie le verdict explicite (`VALID`, `INVALID` ou `UNAVAILABLE`) ;',
+      'aucune requête générée n’est exécutée automatiquement : l’opérateur relit la requête et le plan dans Kafka SQL Explorer et choisit seul de la lancer ;',
+      'le panneau de la console propose aussi de pré-remplir les topics Kafka observés pour cadrer la génération.'],
+    'Question : « Compter les commandes par statut sur demo.orders ». Essai 1 : l’outil MCP `VALIDATE` signale une colonne inexistante ; le serveur réinjecte l’erreur ; essai 2 : `VALID` ; la requête validée s’affiche prête à copier, sans aucune exécution côté Flink.'),
 ];
 
 const s11 = [
@@ -663,6 +689,8 @@ const s11 = [
     ['**Ouverture**', 'Protocoles standards MCP et A2A v1.0.1 : nouveaux outils et pairs distants sans modifier l’agent ; Kex lui-même exposé en serveur MCP et A2A.'],
     ['**Transitions de modèle sécurisées**', 'Provenance SIM sur les rejeux de compétences, détection des compétences non vérifiées sur un nouveau modèle et journal `docs/harness-sim.json`.'],
     ['**Indépendance vis-à-vis du fournisseur**', 'Anthropic, OpenAI ou modèle local (Ollama, vLLM, llama-server) : un réglage, pas une réécriture.'],
+    ['**Routage multi-modèle maîtrisé**', 'Un modèle rapide en chat, un spécialiste en SQL ou raisonnement : filtrage par capacités, disjoncteur isolé, Canary et Shadow Mode A sans impacter l’utilisateur.'],
+    ['**Assistance Flink SQL gouvernée**', 'Propositions Flink SQL validées par boucle MCP déterministe en lecture seule, jamais exécutées à l’insu de l’opérateur.'],
     ['**Passage à l’échelle**', 'Profil `shared-memory` : plusieurs instances partagent état, verrous et budgets.'],
   ], [30, 70]),
   ...retenir('Le gain principal n’est pas l’automatisation pour elle-même, mais une **automatisation dont on peut se fier aux affirmations** : chaque état est mesuré, chaque action est autorisée, vérifiée et tracée.'),
@@ -704,7 +732,8 @@ const s12 = [
   ...bullets([
     'activer la **sélection d’outils** (`kex.agent.tools.selection-enabled=true`, par exemple 8 outils max) afin de réduire le pré-remplissage initial (~2 800 jetons au lieu de ~8 000 avec 21 schémas MCP) ;',
     'côté `llama-server` avec Gemma 4, désactiver la réflexion dans le gabarit de chat via `--chat-template-kwargs {"enable_thinking":false}` plutôt que `--reasoning-budget 0` seul, qui coupe la réflexion mais laisse une phrase de raisonnement interne dans le texte final ;',
-    'adapter les trois délais emboîtés (`spring.ai.openai.timeout`, `kex.agent.request-timeout`, `spring.mvc.async.request-timeout`) et couper les réessais (`spring.ai.openai.max-retries=0`).',
+    'adapter les trois délais emboîtés (`spring.ai.openai.timeout`, `kex.agent.request-timeout`, `spring.mvc.async.request-timeout`) et couper les réessais (`spring.ai.openai.max-retries=0`) ;',
+    'en sortie structurée avec outils, Kex n’impose plus la contrainte native `json_schema` ni le préambule exclusif « Réponds uniquement par un objet JSON… » tant que des outils MCP sont exposés (`JsonSchemaOutputConverter`), et propose `kex.agent.supervision.two-phase-reasoning=true` pour séparer collecte MCP (`DIAGNOSTIC`) et synthèse JSON (`REASONING`) lorsque le modèle peine à faire les deux dans le même tour.',
   ]),
   ...attention('Une fonctionnalité désactivée n’est pas une panne. Une route conditionnée par une propriété répond 404 quand la propriété est fausse ; la console le sait par `whoami` et n’affiche pas d’erreur.'),
 ];
@@ -726,6 +755,9 @@ const s13 = [
     ['`kex.agent.supervision.approval-timeout`', '{{approval_timeout_short}}', 'Délai avant expiration d’une décision en attente.'],
     ['`kex.agent.supervision.schedule.enabled`', 'false', 'Cycle planifié (avec `shared-memory` ou instance unique déclarée).'],
     ['`kex.agent.supervision.schedule.interval`', '{{schedule_interval_short}}', 'Battement du planificateur.'],
+    ['`kex.agent.supervision.analysis-parallelism`', '{{analysis_parallelism}}', 'Nombre maximal de processus analysés en parallèle dans un cycle.'],
+    ['`kex.agent.supervision.two-phase-reasoning`', '{{two_phase_reasoning}}', 'Séparer collecte MCP (`DIAGNOSTIC`) et synthèse JSON (`REASONING`).'],
+    ['`kex.models.enabled`', 'false', 'Routeur multi-modèle par profil de tâche, Canary et Shadow Mode A.'],
     ['`kex.agent.token-budget.daily-limit`', '{{daily_limit}}', 'Plafond journalier de jetons (0 = aucun).'],
     ['`kex.agent.rate-limit.requests-per-minute`', '{{rate}}', 'Débit par clé API (réserve de {{burst}}).'],
     ['`kex.agent.tools.selection-enabled`', 'false', 'Sélection lexicale d’outils ({{tools_selected}} au plus) — recommandé sur LLM local CPU.'],
@@ -742,7 +774,10 @@ const s13 = [
   ...bullets([
     '`docs/ARCHITECTURE-LOGICIELLE.md` : la référence technique, paquet par paquet.',
     '`docs/ARCHITECTURE.md` : le journal des décisions et leurs raisons.',
+    '`docs/CARTE-OUTILS.md` : carte visuelle des outils, parcours gouverné et exemples métier.',
     '`docs/CONFIGURATION.md` : toutes les propriétés.',
+    '`docs/MODEL-ROUTING-ROADMAP.md` : routage multi-modèle (`kex.models`), Canary, Shadow Mode A et passerelle P4.',
+    '`docs/AGENT-EVALUATIONS.md` : suites d’évaluation, seuils `p50`/`p95` et banc local.',
     '`docs/A2A-ROADMAP.md` : architecture, matrice de conformité et feuilles de route A2A v1.0.1.',
     '`docs/HARNESS-CONTEXT.md` et `docs/harness-sim.json` : contexte long, garde-fous et journal d’évolution SIM.',
     '`docs/OBSERVABILITE.md` : métriques Prometheus (LLM, MCP, A2A) et traces.',

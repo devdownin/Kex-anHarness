@@ -5,6 +5,28 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.43.0] — 2026-12-01
+
+### Ajouté
+- **Supervision en deux temps** (`kex.agent.supervision.two-phase-reasoning`, `false` par défaut) : sépare optionnellement la collecte MCP en lecture seule (`DIAGNOSTIC`) de la synthèse JSON structurée sans outil (`REASONING`), en conservant les appels d'outils de phase 1 pour l'ancrage des anomalies, en traçant un événement de cycle `Routage d'analyse` et en purgeant les deux conversations `-collect` / `-reason`.
+- **Observabilité P3 Canary et Shadow Mode A dans la console** : exposition de `LlmView.ShadowView` et `CanaryView` depuis `/api/agent/llm`, affichage dans l'onglet Configuration (`llm.js`), et pastille `resolvedTask` dans la conversation (`chat.js`).
+- **Volet Assistant Flink SQL gouverné dans la console** : génération en lecture seule sous profil `SQL` avec pré-remplissage des topics observés, validation MCP bornée (`VALIDATE`/`EXPLAIN`) et parcours Playwright dédié dans `src/test/browser/console.mjs`.
+- **Recette `Looped-Qwen3.8-27B` (`v3.1`) et baseline locale P0.5** : prérequis CUDA / `mlx-serve` et mesures de référence locales (`gemma-4-e4b-it`).
+
+### Corrigé
+- **Adaptation tool-first en sortie structurée** (`JsonSchemaOutputConverter(schema, toolsAvailable)`) et `AgentService.askStructured(...)` : n'impose plus le schéma JSON en mode natif ni le préambule « Réponds uniquement par un objet JSON… » tant que des outils MCP sont exposés, afin d'éviter le contournement des appels d'outils sur les modèles locaux.
+- **Stabilité des noms d'outils MCP** (`ConnectionTrackingToolNames`) : clé normalisée par nom d'outil seul pour éviter les renommages `alt_1_*` lors du rafraîchissement des clients MCP.
+- **Isolation MCP d'`AgentReliabilityEvalTest`** : surcharge vers `AgentEvalMcpServer` et invalidation explicite du cache `SyncMcpToolCallbackProvider` entre scénarios ; ajout de deux entrées dans `docs/PIEGES.md`.
+
+## [0.42.0] — 2026-11-30
+
+### Ajouté
+- **Durcissement P2 & P3 du routeur multi-modèle** (`RoutingChatModel`) : disjoncteurs isolés par endpoint (`agent-model-<endpoint>`), 8 profils de tâche (`CHAT`, `TRIAGE`, `DIAGNOSTIC`, `REASONING`, `CODING`, `SQL`, `EXTRACTION`, `SUMMARIZATION`), filtrage pré-appel par `Capabilities`, `allowed-private-hosts`, `extra-body`, Canary déterministe, Shadow Replay *Mode A* asynchrone sous budget `kex-shadow` et traçabilité `RoutingDecision` SSE/UI (`p50`/`p95` dans le scoring d'éval).
+- **Contrats passerelle P4, assistant Flink SQL gouverné et banc local P0.5** : endpoint `POST /api/agent/kafka/sql/assist`, overlay [`compose/loopedqwen.yml`](compose/loopedqwen.yml), banc local OpenAI-compat (`scripts/evals-run.ps1`, suite `kex-reasoner-v1`), et résolution du modèle actif routé dans `SkillCurator` / `SkillProbeService`.
+- **Espace utilisateur `/app` — missions guidées** : missions guidées par profil (`/api/agent/workspace/missions`), rubrique de preuves structurées et badges d'équipe.
+
+## [Historique antérieur conservé]
+
 ### Ajouté
 - **Cache des lectures d'outils** (`kex.agent.tools.read-cache`, éteint par défaut). Les outils nommés par
   l'exploitant, avec leur durée, sont servis une fois pour tous les appelants du modèle ; le résultat servi
