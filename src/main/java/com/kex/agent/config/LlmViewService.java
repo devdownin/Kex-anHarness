@@ -144,13 +144,24 @@ public class LlmViewService implements ModelAvailability {
                     caps.toolCalling(), caps.structuredOutput(), caps.streaming(),
                     caps.maxContextTokens(), circuitStates.getOrDefault(name, "UNKNOWN")));
         });
+        LlmView.ShadowView shadowView = routing.shadow() != null && routing.shadow().enabled()
+                ? new LlmView.ShadowView(true, routing.shadow().endpoint(), routing.shadow().sampleRate(),
+                        routing.shadow().tasks().stream().map(Enum::name).sorted().toList())
+                : new LlmView.ShadowView(false, null, 0.0, List.of());
+        LlmView.CanaryView canaryView = routing.canary() != null && routing.canary().active()
+                ? new LlmView.CanaryView(true, routing.canary().endpoint(), routing.canary().ratio(),
+                        routing.canary().tenants().stream().sorted().toList(),
+                        routing.canary().tasks().stream().map(Enum::name).sorted().toList())
+                : new LlmView.CanaryView(false, null, 0.0, List.of(), List.of());
         LlmView.RoutingView routingView = new LlmView.RoutingView(
                 routing.localOnly(),
                 routing.allowedPrivateHosts().stream().sorted().toList(),
                 routes,
                 endpoints,
                 routingModel == null || routingModel.getIfAvailable() == null
-                        ? List.of() : routingModel.getIfAvailable().recentShadowSamples());
+                        ? List.of() : routingModel.getIfAvailable().recentShadowSamples(),
+                shadowView,
+                canaryView);
         return new LlmView("routing", "Routage par tâche", endpoint.model(), safeUrl(endpoint.baseUrl()), hosted,
                 false, true, "kex.models.endpoints.<nom>.api-key", endpoint.maxTokens(), endpoint.temperature(),
                 environment.getProperty("spring.ai.tools.limits.max-total-tool-calls", Integer.class),

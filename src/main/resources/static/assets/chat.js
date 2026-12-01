@@ -532,12 +532,12 @@ function renderUsage(turn, usage) {
   bar.prepend(chip);
 }
 
-/** Affiche discrètement l'endpoint et le modèle retenus par le routeur pour ce tour. */
+/** Affiche discrètement le profil, l'endpoint et le modèle retenus par le routeur pour ce tour. */
 function renderRouting(turn, routing) {
   if (!routing || !routing.endpoint) return;
   turn.querySelector('.routing-chip')?.remove();
   const bar = ensureTurnActions(turn);
-  const label = [routing.endpoint, routing.model].filter(Boolean).join(' · ')
+  const label = [routing.resolvedTask, routing.endpoint, routing.model].filter(Boolean).join(' · ')
     + (routing.fallbackUsed ? ' (bascule)' : '');
   const chip = el('span', 'chip routing-chip', label);
   chip.title = routing.reason || `Profil ${routing.resolvedTask || ''}`;

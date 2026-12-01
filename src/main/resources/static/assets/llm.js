@@ -200,6 +200,19 @@ function routingSummary(routing) {
     stack.append(definition('Hôtes privés autorisés (localOnly)',
       el('span', 'mono', routing.allowedPrivateHosts.join(', '))));
   }
+  if (routing.canary?.active) {
+    const rate = `${Math.round(Number(routing.canary.ratio || 0) * 100)} %`;
+    const tenants = (routing.canary.tenants || []).length ? routing.canary.tenants.join(', ') : 'tous locataires';
+    const tasks = (routing.canary.tasks || []).length ? routing.canary.tasks.join(', ') : 'toutes tâches';
+    stack.append(definition('Canary actif',
+      el('span', 'mono', `${routing.canary.endpoint} · ${rate} · ${tenants} · ${tasks}`)));
+  }
+  if (routing.shadow?.enabled) {
+    const sample = `${Math.round(Number(routing.shadow.sampleRate || 0) * 100)} %`;
+    const tasks = (routing.shadow.tasks || []).length ? routing.shadow.tasks.join(', ') : 'toutes tâches';
+    stack.append(definition('Shadow Mode A',
+      el('span', 'mono', `${routing.shadow.endpoint} · échantillon ${sample} · ${tasks}`)));
+  }
   (routing.endpoints || []).forEach((ep) => {
     const row = el('div', 'confirm-row');
     const circuit = CIRCUIT_STATES[ep.circuitState] || { state: 'UNKNOWN', label: ep.circuitState || 'Inconnu' };

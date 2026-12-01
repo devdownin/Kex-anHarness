@@ -138,4 +138,44 @@ class LlmViewServiceTest {
         assertThat(view.routing().endpoints()).hasSize(1);
         assertThat(service.keyKnownMissing()).isFalse();
     }
+
+    @Test
+    void expose_les_reglages_shadow_et_canary_dans_la_vue_routage() {
+        environment.setProperty("kex.models.enabled", "true");
+        environment.setProperty("kex.models.routes.chat[0]", "primary");
+        environment.setProperty("kex.models.routes.sql[0]", "primary");
+        environment.setProperty("kex.models.endpoints.primary.provider", "OPENAI");
+        environment.setProperty("kex.models.endpoints.primary.baseUrl", "https://api.openai.com/v1");
+        environment.setProperty("kex.models.endpoints.primary.apiKey", "key1");
+        environment.setProperty("kex.models.endpoints.primary.model", "gpt-4o");
+        environment.setProperty("kex.models.endpoints.cand.provider", "VLLM");
+        environment.setProperty("kex.models.endpoints.cand.baseUrl", "http://127.0.0.1:8083/v1");
+        environment.setProperty("kex.models.endpoints.cand.apiKey", "kex-local");
+        environment.setProperty("kex.models.endpoints.cand.model", "gemma-4-e4b-it");
+        environment.setProperty("kex.models.shadow.enabled", "true");
+        environment.setProperty("kex.models.shadow.endpoint", "cand");
+        environment.setProperty("kex.models.shadow.sampleRate", "0.15");
+        environment.setProperty("kex.models.shadow.tasks[0]", "SQL");
+        environment.setProperty("kex.models.canary.endpoint", "cand");
+        environment.setProperty("kex.models.canary.ratio", "0.25");
+        environment.setProperty("kex.models.canary.tenants[0]", "ops");
+        environment.setProperty("kex.models.canary.tasks[0]", "REASONING");
+
+        LlmView view = service.describe();
+
+        assertThat(view.routing()).isNotNull();
+        assertThat(view.routing().shadow()).satisfies(shadow -> {
+            assertThat(shadow.enabled()).isTrue();
+            assertThat(shadow.endpoint()).isEqualTo("cand");
+            assertThat(shadow.sampleRate()).isEqualTo(0.15);
+            assertThat(shadow.tasks()).containsExactly("SQL");
+        });
+        assertThat(view.routing().canary()).satisfies(canary -> {
+            assertThat(canary.active()).isTrue();
+            assertThat(canary.endpoint()).isEqualTo("cand");
+            assertThat(canary.ratio()).isEqualTo(0.25);
+            assertThat(canary.tenants()).containsExactly("ops");
+            assertThat(canary.tasks()).containsExactly("REASONING");
+        });
+    }
 }

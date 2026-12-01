@@ -101,6 +101,7 @@ qu'un cycle puisse partir sans qu'un humain clique :
 | `correlation.min-processes` | `3` | Nombre de processus distincts à partir duquel la concomitance est signalée — une heuristique grossière, pas un diagnostic |
 | `simulate-unbound-actions` | `false` | Une capacité sans outil MCP lié se résout en `SIMULATED` plutôt qu'en `FAILED` — ce que l'agent aurait fait, sans le faire, pour calibrer la confiance avant qu'un exécuteur réel n'existe |
 | `analysis-parallelism` | `2` | Un cycle analyse chaque processus dans son propre échange, au plus N à la fois : chacun a son propre plafond d'appels d'outils et son propre délai. Un échec isolé passe ce processus en `UNKNOWN` sans effacer les autres ; tous en échec font un cycle en échec. Baisser à `1` sur un tiers gratuit limité en requêtes par minute |
+| `two-phase-reasoning` | `false` | Sépare la collecte MCP (`DIAGNOSTIC`) de la synthèse structurée JSON sans outil routée vers `REASONING` (mode deux temps pour isoler le raisonnement du tool calling) |
 
 ### `kex.agent.supervision.processes[].thresholds`
 

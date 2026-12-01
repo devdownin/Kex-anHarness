@@ -82,7 +82,15 @@ public record SupervisionProperties(
          * échange pour tous, le plafond d'appels d'outils et le délai se partageaient entre eux : au
          * troisième processus, il n'en restait plus, et son relevé finissait {@code UNKNOWN}.
          */
-        @DefaultValue("2") @Positive int analysisParallelism) {
+        @DefaultValue("2") @Positive int analysisParallelism,
+
+        /**
+         * Découpe l'analyse d'un processus en deux passes : collecte MCP en {@code DIAGNOSTIC}, puis
+         * synthèse structurée sans outil routée vers {@code REASONING}. Utile pour les modèles
+         * spécialisés en raisonnement qui supportent mal le décodage contraint JSON pendant les
+         * appels d'outils.
+         */
+        @DefaultValue("false") boolean twoPhaseReasoning) {
 
     @org.springframework.boot.context.properties.bind.ConstructorBinding
     public SupervisionProperties {
@@ -96,7 +104,18 @@ public record SupervisionProperties(
                                  boolean simulateUnboundActions) {
         this(enabled, processes, mode, confidenceThreshold, thresholds, autonomy, confidenceThresholds, actions,
                 historySize, approvalTimeout, staleAfter, schedule, autoAdjust, learning, correlation,
-                simulateUnboundActions, 2);
+                simulateUnboundActions, 2, false);
+    }
+
+    public SupervisionProperties(boolean enabled, List<MonitoredProcess> processes, ExecutionMode mode,
+                                 double confidenceThreshold, Thresholds thresholds, Map<Capability, Autonomy> autonomy,
+                                 Map<Capability, Double> confidenceThresholds, Map<Capability, ActionBinding> actions,
+                                 int historySize, java.time.Duration approvalTimeout, java.time.Duration staleAfter,
+                                 Schedule schedule, AutoAdjust autoAdjust, Learning learning, Correlation correlation,
+                                 boolean simulateUnboundActions, int analysisParallelism) {
+        this(enabled, processes, mode, confidenceThreshold, thresholds, autonomy, confidenceThresholds, actions,
+                historySize, approvalTimeout, staleAfter, schedule, autoAdjust, learning, correlation,
+                simulateUnboundActions, analysisParallelism, false);
     }
 
     /**

@@ -1856,6 +1856,163 @@ await check('une panne du fournisseur en flux propose de réessayer le même mes
   await page.unroute('**/api/agent/chat/stream');
 });
 
+await check('l’assistant Flink SQL pré-remplit les topics, affiche les verdicts honnêtes et résiste au rafraîchissement', async () => {
+  const posted = [];
+  let attempt = 0;
+  await page.route('**/api/agent/kafka/topics', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      topics: [
+        { name: 'orders', partitions: 6, records: { measured: true, value: 42 } },
+        { name: 'payments', partitions: 3, records: { measured: true, value: 12 } },
+      ],
+      coverage: { complete: true },
+    }),
+  }));
+  await page.route('**/api/agent/kafka/sql/assist', (route) => {
+    attempt += 1;
+    posted.push(route.request().postDataJSON());
+    const payloads = [
+      {
+        conversationId: 'sql-conv-1',
+        dialect: 'FLINK_SQL',
+        sql: 'SELECT COUNT(*) FROM orders;',
+        explanation: 'Compte les événements du topic orders.',
+        validated: true,
+        validationStatus: 'VALID',
+        validationOutput: 'Syntaxe Flink SQL vérifiée.',
+        attempts: 1,
+        uncertainties: ['Vérifier le watermark réel sur event_time'],
+        nextAction: 'Relire puis exécuter manuellement dans Kafka SQL Explorer.',
+        routing: { resolvedTask: 'SQL', endpoint: 'local-sql', provider: 'openai', model: 'gemma-4-e4b-it', fallbackUsed: false },
+      },
+      {
+        conversationId: 'sql-conv-1',
+        dialect: 'FLINK_SQL',
+        sql: 'SELECT * FROM inconnu;',
+        explanation: 'Table supposée.',
+        validated: false,
+        validationStatus: 'INVALID',
+        validationOutput: 'Table inconnu introuvable.',
+        attempts: 3,
+        uncertainties: [],
+        nextAction: 'Corriger le nom de table.',
+      },
+      {
+        conversationId: 'sql-conv-1',
+        dialect: 'KSQLDB',
+        sql: 'SELECT * FROM orders EMIT CHANGES;',
+        explanation: 'Flux ksqlDB.',
+        validated: false,
+        validationStatus: 'UNAVAILABLE',
+        validationOutput: 'Validateur SQL absent.',
+        attempts: 1,
+        uncertainties: [],
+        nextAction: 'Valider manuellement avant exécution.',
+      },
+    ];
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(payloads[attempt - 1]),
+    });
+  });
+
+  try {
+    await reopen('integrations');
+    await page.waitForSelector('#kafka-sql-assist-panel');
+    await page.waitForSelector('#kafka-sql-prefill-topics:not([disabled])');
+
+    await page.locator('#kafka-sql-assist details.advanced > summary').click();
+    await page.locator('#kafka-sql-prefill-topics').click();
+    assert.match(await page.locator('#kafka-sql-catalog').inputValue(), /Topics observés : orders, payments/);
+
+    await page.locator('#kafka-sql-question').fill('Compter les commandes');
+    await page.locator('#kafka-sql-submit').click();
+    await page.waitForSelector('#kafka-sql-output .card');
+
+    assert.equal(posted[0].dialect, 'FLINK_SQL');
+    assert.match(posted[0].catalogContext, /Topics observés : orders, payments/);
+    const cardText = await page.locator('#kafka-sql-output .card').innerText();
+    assert.match(cardText, /Validée \(lecture seule\)/);
+    assert.match(cardText, /SELECT COUNT\(\*\) FROM orders;/);
+    assert.match(cardText, /Vérifier le watermark réel sur event_time/);
+    assert.match(cardText, /SQL · local-sql · openai\/gemma-4-e4b-it/);
+
+    await Promise.all([
+      page.waitForResponse((res) => res.url().includes('/api/agent/kafka/topics')),
+      page.locator('#refresh-tools').click(),
+    ]);
+    assert.match(await page.locator('#kafka-sql-output .card').innerText(), /SELECT COUNT\(\*\) FROM orders;/);
+
+    await page.locator('#kafka-sql-question').fill('Requête invalide');
+    await page.locator('#kafka-sql-submit').click();
+    await page.waitForSelector('#kafka-sql-output .banner.danger');
+    assert.match(await page.locator('#kafka-sql-output .card').innerText(), /Invalide selon le validateur/);
+
+    await page.locator('#kafka-sql-dialect').selectOption('KSQLDB');
+    await page.locator('#kafka-sql-question').fill('Flux orders');
+    await page.locator('#kafka-sql-submit').click();
+    await page.waitForFunction(() =>
+      document.querySelector('#kafka-sql-output .card')?.innerText.includes('Validation indisponible'));
+
+    await page.locator('#kafka-sql-reset').click();
+    assert.equal(await page.locator('#kafka-sql-question').inputValue(), '');
+  } finally {
+    await page.unroute('**/api/agent/kafka/topics');
+    await page.unroute('**/api/agent/kafka/sql/assist');
+  }
+});
+
+await check('la vue Modèle affiche le routage multi-modèles, canary et shadow Mode A', async () => {
+  await page.route('**/api/agent/llm', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      provider: 'routing',
+      label: 'Routage par tâche',
+      model: 'gpt-4o',
+      gateway: false,
+      local: false,
+      apiKeyPresent: true,
+      requestTimeout: 'PT120S',
+      maxHistoryMessages: 40,
+      logInteractions: false,
+      embeddingProvider: 'none',
+      knowledgeEnabled: false,
+      warnings: ['Routage par tâche actif'],
+      routing: {
+        localOnly: false,
+        allowedPrivateHosts: ['llama-cpp'],
+        routes: { CHAT: ['primary'], SQL: ['local-sql'] },
+        endpoints: [
+          { name: 'primary', provider: 'OPENAI', model: 'gpt-4o', toolCalling: true, structuredOutput: true, streaming: true, maxContextTokens: 128000, circuitState: 'CLOSED' },
+          { name: 'local-sql', provider: 'VLLM', model: 'gemma-4-e4b-it', toolCalling: true, structuredOutput: true, streaming: true, maxContextTokens: 32768, circuitState: 'CLOSED' },
+        ],
+        shadow: { enabled: true, endpoint: 'local-sql', sampleRate: 0.1, tasks: ['SQL'] },
+        canary: { active: true, endpoint: 'local-sql', ratio: 0.25, tenants: ['ops'], tasks: ['REASONING'] },
+        recentShadowSamples: [
+          { task: 'SQL', primaryEndpoint: 'primary', shadowEndpoint: 'local-sql', primaryLatencyMillis: 420, shadowLatencyMillis: 910 },
+        ],
+      },
+    }),
+  }));
+
+  try {
+    await reopen('settings');
+    await page.waitForFunction(() => document.querySelector('#llm-config')?.innerText.includes('Canary actif'));
+    const text = await page.locator('#llm-config').innerText();
+    assert.match(text, /Canary actif/);
+    assert.match(text, /local-sql · 25 % · ops · REASONING/);
+    assert.match(text, /Shadow Mode A/);
+    assert.match(text, /local-sql · échantillon 10 % · SQL/);
+    assert.match(text, /SQL : primary \(420 ms\) vs shadow local-sql \(910 ms\)/);
+  } finally {
+    await page.unroute('**/api/agent/llm');
+  }
+});
+
 await check('aucune erreur de script sur le parcours', () => {
   if (scriptErrors.length) console.error('Erreurs navigateur capturées :', JSON.stringify(scriptErrors, null, 2));
   assert.deepEqual(scriptErrors, [], `erreurs navigateur : ${JSON.stringify(scriptErrors)}`);

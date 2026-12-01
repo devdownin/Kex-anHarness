@@ -351,6 +351,9 @@ kex:
       # Un échange par processus, au plus N à la fois : chacun a son propre plafond d'appels
       # d'outils et son propre délai. Un tiers gratuit limité en requêtes par minute se règle ici.
       analysis-parallelism: ${KEX_AGENT_SUPERVISION_ANALYSIS_PARALLELISM:2}
+      # Découpe collecte MCP (DIAGNOSTIC) -> synthèse JSON sans outil (REASONING) pour les modèles
+      # spécialisés en raisonnement qui supportent mal le JSON contraint pendant le tool calling.
+      two-phase-reasoning: ${KEX_AGENT_SUPERVISION_TWO_PHASE_REASONING:false}
       # Historique en mémoire du processus, donc mono-instance. Voir docs/ARCHITECTURE.md.
       history-size: 200
       # Une validation arrivée bien après les faits agirait sur une situation qui n'existe plus.
