@@ -52,12 +52,33 @@ public record LlmView(String provider, String label, String model, String baseUr
                                       Integer maxContextTokens, String circuitState) {
     }
 
+    public record ShadowView(boolean enabled, String endpoint, double sampleRate, List<String> tasks) {
+        public ShadowView {
+            tasks = tasks == null ? List.of() : List.copyOf(tasks);
+        }
+    }
+
+    public record CanaryView(boolean active, String endpoint, double ratio, List<String> tenants,
+                             List<String> tasks) {
+        public CanaryView {
+            tenants = tenants == null ? List.of() : List.copyOf(tenants);
+            tasks = tasks == null ? List.of() : List.copyOf(tasks);
+        }
+    }
+
     public record RoutingView(boolean localOnly, List<String> allowedPrivateHosts,
                               Map<String, List<String>> routes, List<RoutingEndpointView> endpoints,
-                              List<ShadowSample> recentShadowSamples) {
+                              List<ShadowSample> recentShadowSamples,
+                              ShadowView shadow, CanaryView canary) {
         public RoutingView(boolean localOnly, List<String> allowedPrivateHosts,
                            Map<String, List<String>> routes, List<RoutingEndpointView> endpoints) {
-            this(localOnly, allowedPrivateHosts, routes, endpoints, List.of());
+            this(localOnly, allowedPrivateHosts, routes, endpoints, List.of(), null, null);
+        }
+
+        public RoutingView(boolean localOnly, List<String> allowedPrivateHosts,
+                           Map<String, List<String>> routes, List<RoutingEndpointView> endpoints,
+                           List<ShadowSample> recentShadowSamples) {
+            this(localOnly, allowedPrivateHosts, routes, endpoints, recentShadowSamples, null, null);
         }
 
         public RoutingView {

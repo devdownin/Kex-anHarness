@@ -9,11 +9,14 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 
+import com.kex.agent.agent.AgentAnswer;
 import com.kex.agent.agent.AgentService;
 import com.kex.agent.agent.AgentStructuredAnswer;
 import com.kex.agent.agent.TokenBudgetService;
+import com.kex.agent.config.RoutingDecision;
 import com.kex.agent.mcp.McpToolCatalog;
 import com.kex.agent.mcp.McpToolResult;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
@@ -1547,6 +1550,51 @@ class SupervisionServiceTest {
         };
     }
 
+    @Test
+    void en_mode_deux_temps_collecte_en_diagnostic_puis_synthetise_en_reasoning_sans_outil() {
+        SupervisionProperties twoPhase = twoPhase(properties(List.of(ORDERS), Map.of(), Map.of()));
+        SupervisionService service = service(twoPhase);
+        RoutingDecision collectRoute = new RoutingDecision("DIAGNOSTIC", "DIAGNOSTIC", "diag-ep", "openai", "gpt-4o-mini", false, List.of(), "nominal");
+        RoutingDecision synthRoute = new RoutingDecision("REASONING", "REASONING", "reason-ep", "openai", "gemma-4-e4b-it", false, List.of(), "nominal");
+
+        when(agentService.askForTask(eq("kex-internal"), anyString(), anyString(), eq("DIAGNOSTIC")))
+                .thenReturn(new AgentAnswer("c1", "kex_consumer_lag=12421 (lag au-dessus de 1000)", MEASURED, null, "stop", List.of(), null, collectRoute));
+        when(agentService.askStructuredReadOnlyForTask(eq("kex-internal"), anyString(), anyString(), any(), eq("REASONING"), eq(Set.of())))
+                .thenReturn(new AgentStructuredAnswer("s1", anomalyPayload("NOTIFY", 0.9), List.of(), null, "stop", List.of(), synthRoute));
+
+        CycleReport report = service.runCycle("opérateur");
+
+        assertThat(report.failure()).isNull();
+        assertThat(report.anomaliesDetected()).isEqualTo(1);
+        assertThat(report.events()).anySatisfy(ev -> {
+            assertThat(ev.label()).isEqualTo("Routage d'analyse");
+            assertThat(ev.detail()).contains("2 temps").contains("diag-ep").contains("reason-ep");
+        });
+        verify(agentService, never()).askStructured(anyString(), anyString(), any());
+        verify(agentService).clear(org.mockito.ArgumentMatchers.endsWith("-collect"));
+        verify(agentService).clear(org.mockito.ArgumentMatchers.endsWith("-reason"));
+    }
+
+    @Test
+    void en_mode_deux_temps_ecarte_une_anomalie_sans_outil_et_purge_si_la_synthese_echoue() {
+        SupervisionService service = service(twoPhase(properties(List.of(ORDERS), Map.of(), Map.of())));
+
+        when(agentService.askForTask(eq("kex-internal"), anyString(), anyString(), eq("DIAGNOSTIC")))
+                .thenReturn(new AgentAnswer("c1", "Tout semble bloqué.", List.of(), null, "stop"));
+        when(agentService.askStructuredReadOnlyForTask(eq("kex-internal"), anyString(), anyString(), any(), eq("REASONING"), eq(Set.of())))
+                .thenReturn(new AgentStructuredAnswer("s1", anomalyPayload("NOTIFY", 0.9), List.of(), null, "stop"));
+
+        CycleReport ungrounded = service.runCycle("opérateur");
+        assertThat(ungrounded.anomaliesDetected()).isZero();
+
+        when(agentService.askStructuredReadOnlyForTask(eq("kex-internal"), anyString(), anyString(), any(), eq("REASONING"), eq(Set.of())))
+                .thenThrow(new IllegalStateException("synthèse indisponible"));
+        CycleReport failed = service.runCycle("opérateur");
+        assertThat(failed.failure()).contains("synthèse indisponible");
+        verify(agentService, org.mockito.Mockito.times(2)).clear(org.mockito.ArgumentMatchers.endsWith("-collect"));
+        verify(agentService, org.mockito.Mockito.times(2)).clear(org.mockito.ArgumentMatchers.endsWith("-reason"));
+    }
+
     private void analysisReturns(Map<String, Object> content) {
         when(agentService.askStructured(anyString(), anyString(), any()))
                 .thenReturn(new AgentStructuredAnswer("cycle", content, MEASURED, null, "end_turn"));
@@ -1604,6 +1652,14 @@ class SupervisionServiceTest {
                 base.confidenceThreshold(), base.thresholds(), base.autonomy(), base.confidenceThresholds(),
                 base.actions(), base.historySize(), base.approvalTimeout(), base.staleAfter(),
                 base.schedule(), base.autoAdjust(), base.learning(), base.correlation(), true);
+    }
+
+    private static SupervisionProperties twoPhase(SupervisionProperties base) {
+        return new SupervisionProperties(base.enabled(), base.processes(), base.mode(),
+                base.confidenceThreshold(), base.thresholds(), base.autonomy(), base.confidenceThresholds(),
+                base.actions(), base.historySize(), base.approvalTimeout(), base.staleAfter(),
+                base.schedule(), base.autoAdjust(), base.learning(), base.correlation(),
+                base.simulateUnboundActions(), base.analysisParallelism(), true);
     }
 
     private static Map<String, Object> anomalyRow(String processId, String title) {
