@@ -27,16 +27,19 @@ public class AgentToolRegistry {
     private final CircuitBreakerRegistry circuitBreakers;
     private final ToolInvocationPolicy policy;
     private final ObjectProvider<ConnectionTrackingToolNames> toolNames;
+    private final com.kex.agent.tools.ToolReadCache cache;
 
     public AgentToolRegistry(ObjectProvider<ToolCallbackProvider> providers, ObjectProvider<MemoryTools> memory,
                              CircuitBreakerRegistry circuitBreakers, ToolInvocationPolicy policy) {
-        this(providers, memory, circuitBreakers, policy, null);
+        this(providers, memory, circuitBreakers, policy, null, com.kex.agent.tools.ToolReadCache.disabled());
     }
 
     @Autowired
     public AgentToolRegistry(ObjectProvider<ToolCallbackProvider> providers, ObjectProvider<MemoryTools> memory,
                              CircuitBreakerRegistry circuitBreakers, ToolInvocationPolicy policy,
-                             ObjectProvider<ConnectionTrackingToolNames> toolNames) {
+                             ObjectProvider<ConnectionTrackingToolNames> toolNames,
+                             com.kex.agent.tools.ToolReadCache cache) {
+        this.cache = cache;
         this.providers = providers;
         this.memory = memory;
         this.circuitBreakers = circuitBreakers;
@@ -60,7 +63,7 @@ public class AgentToolRegistry {
     public ToolCallback[] callbacks() {
         List<ToolCallback> result = new ArrayList<>();
         providers.orderedStream().forEach(provider -> result.addAll(List.of(
-                new RecordingToolCallbackProvider(provider, this::breakerFor, policy, true).getToolCallbacks())));
+                new RecordingToolCallbackProvider(provider, this::breakerFor, policy, true, cache).getToolCallbacks())));
         // Les outils mémoire disposent déjà de leur collecteur interne, d'où recordCalls=false.
         memory.stream().forEach(tools -> result.addAll(List.of(new RecordingToolCallbackProvider(
                 ToolCallbackProvider.from(ToolCallbacks.from(tools)), circuitBreakers.circuitBreaker("local-tool"), policy, false).getToolCallbacks())));

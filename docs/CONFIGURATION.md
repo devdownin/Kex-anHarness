@@ -68,6 +68,11 @@ arrive.
 | `suggestions.max` | `3` | De 1 à 3 suggestions au plus |
 | `suggestions.timeout` | `30s` | Au-delà, aucune suggestion plutôt qu'une attente |
 | `suggestions.max-answer-characters` | `6000` | Ce qui est relu de la réponse pour proposer une suite |
+| `tools.read-cache.enabled` | `false` (`KEX_AGENT_TOOLS_READ_CACHE_ENABLED`) | Cache partagé des lectures d'outils faites par le modèle ([HARNESS-CONTEXT](HARNESS-CONTEXT.md#cache-des-lectures-doutils)). Éteint tant qu'il n'a pas été mesuré ([AGENT-EVALUATIONS](AGENT-EVALUATIONS.md#mesurer-le-cache-des-lectures-avant-den-changer-le-défaut)) |
+| `tools.read-cache.ttl.<outil>` | *(vide)* | Durée par outil, nom simple ou qualifié par sa connexion. Seuls les outils nommés sont servis ; `0s` déclare une lecture jamais gardée ; un outil absent vide, à chaque appel, ce que le cache tient de sa connexion |
+| `tools.read-cache.bypass-tasks` | `DIAGNOSTIC, TRIAGE` | Profils qui lisent toujours la source : la supervision et les automatisations concluent sur l'état présent |
+| `tools.read-cache.max-entries` | `1000` | Au-delà, la lecture la moins récemment servie part |
+| `tools.read-cache.max-result-characters` | `200000` | Un résultat plus long n'est pas gardé |
 | `rate-limit.enabled` | `true` | Limite de débit sur `/api/agent/chat`, `/chat/stream` et l'invocation directe `POST /mcp/servers/{connection}/tools/{tool}` — l'introspection MCP en lecture reste libre |
 | `rate-limit.requests-per-minute` | `60` | Débit soutenu, **par principal authentifié** — un seau par nom d'`api-keys`, un seul avec `api-key`. Sous `shared-memory` le seau est partagé entre répliques et le seuil vaut pour l'installation ; sinon chaque réplique tient le sien |
 | `rate-limit.burst` | `20` | Pointe tolérée au-delà du débit soutenu, par principal également |

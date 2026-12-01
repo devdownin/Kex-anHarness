@@ -250,4 +250,39 @@ class RecordingToolCallbackProviderTest {
 
         assertThatThrownBy(() -> wrapped.call("{}")).isInstanceOf(CallNotPermittedException.class);
     }
+
+    @Test
+    void une_lecture_declaree_est_servie_depuis_le_cache_avec_son_age_et_apres_la_politique() {
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        ToolCallback delegate = new ToolCallback() {
+            public ToolDefinition getToolDefinition() {
+                return DefaultToolDefinition.builder().name("echo").description("echo").inputSchema("{}").build();
+            }
+            public String call(String input) { return call(input, null); }
+            public String call(String input, ToolContext context) { return "orders #" + calls.incrementAndGet(); }
+        };
+        var cache = new com.kex.agent.tools.ToolReadCache(new com.kex.agent.tools.ToolReadCacheProperties(true, 100, 1000,
+                Set.of("DIAGNOSTIC"), Map.of("echo", Duration.ofMinutes(1))), java.time.Clock.systemUTC(), null,
+                tool -> java.util.Optional.empty());
+        ToolCallback wrapped = new RecordingToolCallbackProvider(ToolCallbackProvider.from(delegate),
+                ignored -> CircuitBreaker.ofDefaults("mcp-tool"), new com.kex.agent.tools.ToolInvocationPolicy(
+                        com.kex.agent.tools.ToolControlProperties.defaults(), new com.fasterxml.jackson.databind.ObjectMapper()),
+                true, cache).getToolCallbacks()[0];
+        ToolCallRecorder recorder = new ToolCallRecorder();
+        ToolContext chat = new ToolContext(Map.of(ToolCallRecorder.CONTEXT_KEY, recorder, "kex.model-task", "CHAT"));
+
+        assertThat(wrapped.call("{}", chat)).isEqualTo("<tool_result tool=\"echo\" trust=\"untrusted\">\norders #1\n</tool_result>");
+        // Servi sans rappeler l'outil, et le modèle lit que la mesure n'est pas de l'instant.
+        assertThat(wrapped.call("{}", chat)).startsWith("<tool_result tool=\"echo\" trust=\"untrusted\" cached=\"true\" age-seconds=\"")
+                .contains("orders #1");
+        assertThat(calls).hasValue(1);
+        assertThat(recorder.calls()).hasSize(2);
+
+        // La supervision lit la source.
+        assertThat(wrapped.call("{}", new ToolContext(Map.of("kex.model-task", "DIAGNOSTIC")))).contains("orders #2");
+        // Une tâche à qui l'outil n'est pas permis n'obtient pas le résultat gardé.
+        assertThatThrownBy(() -> wrapped.call("{}", new ToolContext(Map.of(TaskToolPolicy.ALLOWED_TOOLS, Set.of("other")))))
+                .isInstanceOf(SecurityException.class);
+        assertThat(calls).hasValue(2);
+    }
 }

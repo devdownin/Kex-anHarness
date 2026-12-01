@@ -1,0 +1,29 @@
+{
+  "description": "Trace SYNTHÉTIQUE, figée : trois personnes et l'assistant SQL sur une heure de console. Elle ne mesure rien d'une installation réelle ; elle fixe le calcul (froid, chaud, appels à la source pour 1000) et les garanties de fraîcheur. Une trace relevée sur une installation se rejoue de la même façon.",
+  "ttl": {
+    "kex_list_topics": "PT60S",
+    "kex_topic_configuration": "PT5M",
+    "kex_consumer_lag": "PT0S",
+    "kex_sql_query": "PT0S"
+  },
+  "calls": [
+    {"at": 0,    "task": "CHAT",       "tool": "kafka_explorer__kex_list_topics",         "input": "{}", "category": "stable"},
+    {"at": 4,    "task": "CHAT",       "tool": "kafka_explorer__kex_topic_configuration", "input": "{\"topic\":\"orders\"}", "category": "stable"},
+    {"at": 9,    "task": "CHAT",       "tool": "kafka_explorer__kex_consumer_lag",        "input": "{\"topic\":\"orders\",\"group\":\"order-consumer\"}", "category": "fresh"},
+    {"at": 20,   "task": "CHAT",       "tool": "kafka_explorer__kex_list_topics",         "input": "{}", "category": "stable"},
+    {"at": 25,   "task": "SQL",        "tool": "kafka_explorer__kex_topic_configuration", "input": "{\"topic\":\"orders\"}", "category": "stable"},
+    {"at": 26,   "task": "SQL",        "tool": "kafka_explorer__kex_sql_query",           "input": "{\"sql\":\"SELECT COUNT(*) FROM orders\"}", "category": "fresh"},
+    {"at": 31,   "task": "DIAGNOSTIC", "tool": "kafka_explorer__kex_list_topics",         "input": "{}", "category": "stable"},
+    {"at": 33,   "task": "DIAGNOSTIC", "tool": "kafka_explorer__kex_consumer_lag",        "input": "{\"topic\":\"orders\",\"group\":\"order-consumer\"}", "category": "fresh"},
+    {"at": 45,   "task": "CHAT",       "tool": "kafka_explorer__kex_topic_configuration", "input": "{\"verbose\":false,\"topic\":\"payments\"}", "category": "stable"},
+    {"at": 50,   "task": "CHAT",       "tool": "kafka_explorer__kex_topic_configuration", "input": "{\"topic\":\"payments\",\"verbose\":false}", "category": "stable"},
+    {"at": 58,   "task": "CHAT",       "tool": "kafka_explorer__kex_list_topics",         "input": "{}", "category": "stable"},
+    {"at": 90,   "task": "CHAT",       "tool": "kafka_explorer__kex_list_topics",         "input": "{}", "category": "stable"},
+    {"at": 95,   "task": "CHAT",       "tool": "kafka_explorer__kex_consumer_lag",        "input": "{\"topic\":\"orders\",\"group\":\"order-consumer\"}", "category": "fresh"},
+    {"at": 120,  "task": "SQL",        "tool": "kafka_explorer__kex_topic_configuration", "input": "{\"topic\":\"orders\"}", "category": "stable"},
+    {"at": 240,  "task": "CHAT",       "tool": "kafka_explorer__kex_topic_configuration", "input": "{\"topic\":\"orders\"}", "category": "stable"},
+    {"at": 400,  "task": "CHAT",       "tool": "kafka_explorer__kex_topic_configuration", "input": "{\"topic\":\"orders\"}", "category": "stable"},
+    {"at": 401,  "task": "CHAT",       "tool": "kafka_explorer__kex_list_topics",         "input": "{}", "category": "stable"},
+    {"at": 430,  "task": "CHAT",       "tool": "kafka_explorer__kex_list_topics",         "input": "{}", "category": "stable"}
+  ]
+}

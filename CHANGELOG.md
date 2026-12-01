@@ -6,6 +6,14 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Cache des lectures d'outils** (`kex.agent.tools.read-cache`, éteint par défaut). Les outils nommés par
+  l'exploitant, avec leur durée, sont servis une fois pour tous les appelants du modèle ; le résultat servi
+  porte son âge (`cached="true" age-seconds`) et le prompt demande au modèle de le dire. La supervision et les
+  automatisations lisent toujours la source ; un outil non déclaré vide ce que le cache tient de sa connexion.
+  `kex_agent_tool_read_cache_total{tool,outcome}`. Inspiré de la passerelle de recherche de DoorDash.
+- **Mesurer le cache avant d'en changer le défaut** : `ToolReadCacheReplayTest` rejoue une trace figée à froid
+  puis à chaud, compte les appels à la source pour 1000, et sépare les mesures de l'instant, qui ne doivent
+  jamais être servies depuis le cache (`docs/AGENT-EVALUATIONS.md`).
 - **Mesure des questions de relance** : `kex_agent_suggestions_calls_total{outcome}`,
   `kex_agent_suggestions_offered_total` et `kex_agent_suggestions_used_total`. Une question proposée puis envoyée
   telle quelle est signalée par la console (`POST /api/agent/chat/suggestions/used`) ; retouchée, elle n'est pas
@@ -30,6 +38,8 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ### Corrigé
 
+- **Une erreur d'outil d'un serveur MCP ajouté à chaud n'est plus rendue comme un résultat** : elle lève
+  `ToolExecutionException`, comme pour une connexion déclarée.
 - **Un tableau large défile au lieu d'écraser ses colonnes**, dans la console comme dans l'espace utilisateur.
   Les nombres ne se coupent plus, un tableau long est borné en hauteur et garde son en-tête.
 - **Orchestration des modèles (audit).** Les disjoncteurs par destination du routage relisaient une

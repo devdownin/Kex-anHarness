@@ -3,6 +3,7 @@
 package com.kex.agent.config;
 
 import java.util.Arrays;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -43,6 +44,7 @@ class RecordingToolCallbackProvider implements ToolCallbackProvider {
     private final Function<String, CircuitBreaker> circuitBreakers;
     private final ToolInvocationPolicy policy;
     private final boolean recordCalls;
+    private final com.kex.agent.tools.ToolReadCache cache;
 
     RecordingToolCallbackProvider(ToolCallbackProvider delegate, CircuitBreaker circuitBreaker) {
         this(delegate, circuitBreaker, new ToolInvocationPolicy(ToolControlProperties.defaults(),
@@ -65,16 +67,23 @@ class RecordingToolCallbackProvider implements ToolCallbackProvider {
      */
     RecordingToolCallbackProvider(ToolCallbackProvider delegate, Function<String, CircuitBreaker> circuitBreakers,
                                   ToolInvocationPolicy policy, boolean recordCalls) {
+        this(delegate, circuitBreakers, policy, recordCalls, com.kex.agent.tools.ToolReadCache.disabled());
+    }
+
+    RecordingToolCallbackProvider(ToolCallbackProvider delegate, Function<String, CircuitBreaker> circuitBreakers,
+                                  ToolInvocationPolicy policy, boolean recordCalls,
+                                  com.kex.agent.tools.ToolReadCache cache) {
         this.delegate = delegate;
         this.circuitBreakers = circuitBreakers;
         this.policy = policy;
         this.recordCalls = recordCalls;
+        this.cache = cache;
     }
 
     @Override
     public ToolCallback[] getToolCallbacks() {
         return Arrays.stream(delegate.getToolCallbacks())
-                .map(callback -> new RecordingToolCallback(callback, breakerFor(callback), policy, recordCalls))
+                .map(callback -> new RecordingToolCallback(callback, breakerFor(callback), policy, recordCalls, cache))
                 .toArray(ToolCallback[]::new);
     }
 
@@ -89,7 +98,8 @@ class RecordingToolCallbackProvider implements ToolCallbackProvider {
     }
 
     private record RecordingToolCallback(ToolCallback delegate, CircuitBreaker circuitBreaker,
-                                         ToolInvocationPolicy policy, boolean recordCalls)
+                                         ToolInvocationPolicy policy, boolean recordCalls,
+                                         com.kex.agent.tools.ToolReadCache cache)
             implements ToolCallback {
 
         @Override
@@ -112,16 +122,27 @@ class RecordingToolCallbackProvider implements ToolCallbackProvider {
         @Override
         public String call(String toolInput, ToolContext toolContext) {
             String name = getToolDefinition().name();
+            Map<String, Object> context = toolContext == null ? null : toolContext.getContext();
+            java.util.concurrent.atomic.AtomicReference<java.time.Duration> servedAge = new java.util.concurrent.atomic.AtomicReference<>();
             Supplier<String> invocation = () -> {
                 AgentExecution.ensureActive(toolContext);
                 TaskToolPolicy.check(name, toolContext);
                 policy.check(name, toolInput);
+                // Après les contrôles de politique et de tâche, jamais avant : un résultat en cache ne
+                // doit pas atteindre un appelant à qui l'outil est refusé.
+                var cached = cache.lookup(name, toolInput, context);
+                if (cached.isPresent()) {
+                    servedAge.set(cached.get().age());
+                    return policy.boundResult(name, cached.get().result(), toolInput, toolContext);
+                }
                 if (!(delegate instanceof com.kex.agent.mcp.BudgetedMcpCallback)) com.kex.agent.agent.TokenBudgetService.chargeTool(toolContext == null ? null : toolContext.getContext(), name);
                 AgentExecution.ensureActive(toolContext);
-                return policy.boundResult(name, protect(() -> delegate.call(toolInput, toolContext)), toolInput, toolContext);
+                String raw = protect(() -> delegate.call(toolInput, toolContext));
+                cache.store(name, toolInput, context, raw);
+                return policy.boundResult(name, raw, toolInput, toolContext);
             };
-            return wrapUntrusted(name, recordCalls ? ToolCallRecorder.timed(toolContext, name, invocation)
-                    : invocation.get());
+            String result = recordCalls ? ToolCallRecorder.timed(toolContext, name, invocation) : invocation.get();
+            return servedAge.get() == null ? wrapUntrusted(name, result) : wrapCached(name, result, servedAge.get());
         }
 
         private String protect(Supplier<String> call) {
@@ -136,6 +157,15 @@ class RecordingToolCallbackProvider implements ToolCallbackProvider {
         private static String wrapUntrusted(String toolName, String content) {
             return "<tool_result tool=\"%s\" trust=\"untrusted\">\n%s\n</tool_result>"
                     .formatted(xml(toolName), xml(content));
+        }
+
+        /**
+         * Un résultat servi depuis le cache dit son âge, dans la balise que le modèle lit déjà : une
+         * mesure vieille d'une minute ne doit pas se lire comme celle de l'instant.
+         */
+        private static String wrapCached(String toolName, String content, java.time.Duration age) {
+            return "<tool_result tool=\"%s\" trust=\"untrusted\" cached=\"true\" age-seconds=\"%d\">\n%s\n</tool_result>"
+                    .formatted(xml(toolName), age.toSeconds(), xml(content));
         }
 
         /** Empêche une donnée externe de fermer la balise de confiance ou d'en injecter une autre. */
