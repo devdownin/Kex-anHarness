@@ -1922,9 +1922,9 @@ await check('l’assistant Flink SQL pré-remplit les topics, affiche les verdic
   try {
     await reopen('integrations');
     await page.waitForSelector('#kafka-sql-assist-panel');
-    await page.waitForSelector('#kafka-sql-prefill-topics:not([disabled])');
-
+    // Le bouton de pré-remplissage est dans <details> fermé au départ : ouvrir avant d'attendre sa visibilité.
     await page.locator('#kafka-sql-assist details.advanced > summary').click();
+    await page.waitForSelector('#kafka-sql-prefill-topics:not([disabled])');
     await page.locator('#kafka-sql-prefill-topics').click();
     assert.match(await page.locator('#kafka-sql-catalog').inputValue(), /Topics observés : orders, payments/);
 
