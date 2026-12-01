@@ -11,7 +11,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/devdownin/Kex-anHarness/badge)](https://scorecard.dev/viewer/?uri=github.com/devdownin/Kex-anHarness)
 [![Java 21](https://img.shields.io/badge/Java-21-orange)](pom.xml)
 [![Spring Boot 4.2](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?logo=springboot&logoColor=white)](pom.xml)
-[![Spring AI 2.0](https://img.shields.io/badge/Spring_AI-2.0-6DB33F)](pom.xml)
+[![Spring AI 2.1](https://img.shields.io/badge/Spring_AI-2.1-6DB33F)](pom.xml)
 [![MCP](https://img.shields.io/badge/MCP-stdio_·_SSE_·_streamable--HTTP-5A45FF)](docs/MCP.md)
 [![A2A](https://img.shields.io/badge/A2A-v1.0.1_JSON--RPC_%2B_SSE-0EA5E9)](docs/A2A-ROADMAP.md)
 [![Docker Hub](https://img.shields.io/docker/v/compagnonsdudev/kex-agent-ai?logo=docker&logoColor=white&label=Docker%20Hub&sort=semver)](https://hub.docker.com/r/compagnonsdudev/kex-agent-ai)
@@ -58,7 +58,8 @@ controlled, and every result can be traced.
 - **Built-in Control Center** — observe, understand, decide, act and verify from one interface.
 - **Operational diagnostics** — health history, latency, connection tests and live tool refresh.
 - **Portable configuration** — import and export MCP connections without exposing their secrets.
-- **Multiple model providers** — Anthropic or OpenAI-compatible gateways such as OpenRouter.
+- **Multiple model providers & task-based routing** — Anthropic, OpenAI-compatible gateways (OpenRouter, Ollama, vLLM, llama-server) and multi-model routing (`kex.models.*`) across 8 task profiles (`CHAT`, `TRIAGE`, `DIAGNOSTIC`, `REASONING`, `CODING`, `SQL`, `EXTRACTION`, `SUMMARIZATION`), with pre-call capability filtering, per-endpoint circuit breakers, deterministic Canary and asynchronous Shadow Mode A under an isolated budget.
+- **Governed Flink SQL Assistant & two-phase supervision** — read-only Flink SQL generation and bounded MCP validation (`POST /api/agent/kafka/sql/assist`, never auto-executed) in the console, plus optional two-phase supervision splitting MCP tool collection (`DIAGNOSTIC`) from structured JSON synthesis (`REASONING`).
 - **Kafka ready** — inspect topics, trace business keys, diagnose lag and query live data.
 - **Docker ready** — run the agent alone or start the complete Kafka stack in one command.
 
@@ -141,16 +142,16 @@ The console's screens are in French. In navigation order:
 | **Incidents** | Symptoms, evidence, decisions and timeline of one incident, on one screen |
 | **Processus** (Processes) | Per-process state, delay, coverage and trend, with saved views |
 | **Décisions** | Every decision, its observations, its confidence, and what it actually did |
-| **Conversation** | The chat, streamed, with the tools it ran |
+| **Conversation** | The chat, streamed, with the tools it ran and the resolved model route |
 | **Tâches** (Tasks) | Durable plans: proposal, approval, execution, measured success — opt-in |
 | **Activité** (Activity) | Alerts, decisions, actions and state changes in a single timeline |
 | **Alertes** (Alerts) | Grouped, deduplicated, each tied to a process and a recommendation |
 | **Agent** | Mode, per-capability autonomy and floors, performance, notifications, governance, automations |
-| **Intégrations** | MCP connections — add, test, restrict per tool, diagnose, import/export, invoke — plus the recommended catalogue and the Kafka cluster view |
+| **Intégrations** | MCP connections (add, test, restrict per tool, diagnose, import/export, invoke), governed A2A v1.0.1 peer agents, the recommended catalogue, Kafka cluster view and governed Flink SQL Assistant |
 | **Connaissance** (Knowledge) | Long-term memory, durable summaries, knowledge base |
 | **Système** (System) | Instance health, tokens consumed, HTTP requests, JVM memory |
 | **Audit** | Actor, action, reason, policy version, result, correlation id |
-| **Configuration** | Console preferences, the resolved model, detection thresholds, monitoring, the Kex MCP server |
+| **Configuration** | Console preferences, resolved model, multi-model routes (Canary & Shadow Mode A), detection thresholds, monitoring, Kex MCP server |
 
 **On a fresh install**, the Overview opens with a setup checklist — API token, model key, a
 *reachable* MCP server, declared processes, the first cycle, Kafka — and says, step by step, what is
@@ -327,6 +328,8 @@ not running would make the agent report it as down. Details in
 | `POST` | `/api/agent/supervision/pause` `…/resume` | Stop and restart analysis |
 | `GET` | `/api/agent/kafka/topics` | Topics, with unmeasured values shown as unmeasured, never as zero |
 | `GET` | `/api/agent/kafka/topics/{topic}/lag` | The groups reading a topic, with the tool's own lag verdict |
+| `POST` | `/api/agent/kafka/sql/assist` | Governed Flink SQL generation with bounded read-only MCP validation (never auto-executed) |
+| `GET` | `/api/agent/llm` | Resolved model, multi-model routes, Canary & Shadow Mode A status, endpoint circuit breakers |
 | `GET` | `/api/agent/supervision/alerts` | Deduplicated, prioritized, each carrying its pending action |
 | `GET` | `/api/agent/supervision/performance` | How the agent itself is doing — relevance, autonomy, delays |
 | `GET` | `/api/agent/supervision/audit` | Who did what, why, under which policy, with what result |
@@ -379,7 +382,11 @@ simply stops, which a client cannot tell apart from a finished answer. Exchanges
 | [`docs/CONNAISSANCE.md`](docs/CONNAISSANCE.md) | The knowledge base: why it is off, how to turn it on, how to feed and debug it, and how it compares with SpectraLLM |
 | [`docs/TOOL-CONTROLS.md`](docs/TOOL-CONTROLS.md) | Per-tool rules: denial, read-only retries, allowed argument values, destinations |
 | [`docs/FORECAST-STACK.md`](docs/FORECAST-STACK.md) | The complete Kafka + Explorer + TimesFM stack, its diagnostic, and troubleshooting |
+| [`docs/MODEL-ROUTING-ROADMAP.md`](docs/MODEL-ROUTING-ROADMAP.md) | Task-based multi-model routing (`kex.models`), Canary, Shadow Mode A, local evals and `KafkaExplorer` P4 gateway |
+| [`docs/AGENT-EVALUATIONS.md`](docs/AGENT-EVALUATIONS.md) | Agentic & structured evaluation suites, `p50`/`p95` thresholds and regression gates |
+| [`docs/USER-WORKSPACE.md`](docs/USER-WORKSPACE.md) | The `/app` user workspace: guided starters & missions, approvals, history and team skills |
 | [`docs/EXEMPLES.md`](docs/EXEMPLES.md) | Example prompts per capability, what the agent refuses, and a five-minute demo |
+| [`docs/guide/README.md`](docs/guide/README.md) | Beginner-friendly Word guide: roles, supervision cycle, algorithms, gains and constraints |
 
 ## 🧪 Tests
 
@@ -403,9 +410,9 @@ the agent discovers the stub, its tool, and calls it through the network with th
 | Component | Version |
 |---|---|
 | Java | 21 |
-| Spring Boot | 4.1.1 |
-| Spring AI | 2.0.1 |
-| Model | Anthropic, or any OpenRouter model — one variable apart |
+| Spring Boot | 4.2.0 |
+| Spring AI | 2.1.0 |
+| Model | Anthropic, OpenAI-compatible gateways (OpenRouter, Ollama, vLLM, llama-server) + task-based routing |
 | MCP | `spring-ai-starter-mcp-client` — stdio, SSE, streamable-HTTP |
 
 ## 📖 Give it what your team knows
@@ -433,18 +440,6 @@ and GHCR with an SBOM, after a vulnerability scan of the very image about to be 
 license headers, the format, and a coverage floor, CodeQL runs per pull request and weekly, OpenSSF
 Scorecard weekly, and Dependabot watches Maven, Actions and Docker. Every GitHub Action is pinned by
 commit SHA.
-
-## 🧩 Ecosystem
-
-Three open-source projects, published under the same Docker Hub namespace, each usable on its own and wired to the others through MCP:
-
-| Project | What it does | Image | License |
-|---|---|---|---|
-| [Kafka SQL Explorer](https://github.com/devdownin/Kafkaexplorer) | Explore Kafka, query it in Flink SQL, audit it with AI — and serve it to agents as a read-only MCP server | [`compagnonsdudev/kafkaexplorer`](https://hub.docker.com/r/compagnonsdudev/kafkaexplorer) | AGPL-3.0-or-later |
-| [SpectraLLM](https://github.com/devdownin/SpectraLLM) | Turn your documents into a private, fine-tuned AI — local RAG, fine-tuning, and an MCP server over the corpus | [`compagnonsdudev/spectrallm`](https://hub.docker.com/r/compagnonsdudev/spectrallm) | AGPL-3.0-or-later |
-| **Kex-anHarness** *(this project)* | A governed AI agent that works through MCP tools — supervision, human approvals, audit trail | [`compagnonsdudev/kex-agent-ai`](https://hub.docker.com/r/compagnonsdudev/kex-agent-ai) | GPL-3.0-or-later |
-
-How they fit: Kex-anHarness reads Kafka through Kafka SQL Explorer's MCP server and searches documents through SpectraLLM's; Kafka SQL Explorer can use SpectraLLM as its private LLM provider.
 
 ## 🤝 Contributing
 
@@ -515,6 +510,8 @@ The user workspace supports explicit process/period/environment context and prev
 
 First-time users see a dismissible startup guide explaining requests, results and approvals, with three examples drawn from available team skills and guided starters. Examples prepare the existing form without running it. The guide can be reopened and its dismissal is scoped to the account and tenant on this browser.
 
+Guided missions (`/api/agent/workspace/missions`) also guide operators through profile-based checks with structured evidence sections and team badges.
+
 ## Complete TimesFM stack
 
 Start Kafka, Kafka SQL Explorer, PostgreSQL, TimesFM and Kex-anHarness together:
@@ -539,3 +536,10 @@ Kex-anHarness implements the **Agent2Agent (A2A) v1.0.1** protocol (JSON-RPC 2.0
 - **Control Center integration** — **Agents A2A** in *Intégrations* and **Délégations A2A** in *Tâches*.
 
 See [the A2A architecture & roadmap](docs/A2A-ROADMAP.md), [A2A configuration](docs/CONFIGURATION.md#protocole-a2a-v101-kexa2a) and [A2A observability](docs/OBSERVABILITE.md#protocole-a2a-v101).
+
+## Multi-model routing, two-phase supervision & Flink SQL Assistant
+
+- **Task-based Model Router (`kex.models.*`)** — routes `CHAT`, `TRIAGE`, `DIAGNOSTIC`, `REASONING`, `CODING`, `SQL`, `EXTRACTION` and `SUMMARIZATION` across multiple endpoints with pre-call capability filtering, per-endpoint Resilience4j circuit breakers (`agent-model-<endpoint>`), deterministic Canary routing, asynchronous Shadow Replay *Mode A* under the isolated `kex-shadow` budget, and `RoutingDecision` traces in chat & Configuration.
+- **Two-phase supervision (`kex.agent.supervision.two-phase-reasoning`)** — optional split between MCP tool collection (`DIAGNOSTIC`) and pure JSON synthesis (`REASONING`), keeping every anomaly anchored to Phase 1 tool calls while accommodating reasoner-only endpoints.
+- **Governed Flink SQL Assistant** — `POST /api/agent/kafka/sql/assist` (and the panel inside **Intégrations → Cluster Kafka**) generates candidate Flink SQL queries under the `SQL` profile and runs a bounded deterministic read-only MCP validation loop (`VALIDATE`/`EXPLAIN`), never auto-executing anything.
+- **Local OpenAI-compatible eval bench** — `scripts/evals-run.sh` / `scripts/evals-run.ps1`, `p50`/`p95` latency scoring and the `kex-reasoner-v1` suite; see [the model routing roadmap](docs/MODEL-ROUTING-ROADMAP.md) and [agent evaluations](docs/AGENT-EVALUATIONS.md).

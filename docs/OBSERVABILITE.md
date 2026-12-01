@@ -99,9 +99,18 @@ fournies par Spring Boot.
 
 | Métrique | Origine | Étiquettes utiles |
 |---|---|---|
-| `resilience4j_circuitbreaker_state` | `mcp-tool-<connexion>` par serveur MCP, `mcp-tool` (chemin piloté par le modèle), `a2a-agent-<id>` par agent A2A, `agent-model` | `name`, `state` (`closed`/`open`/`half_open`) |
+| `resilience4j_circuitbreaker_state` | `mcp-tool-<connexion>` par serveur MCP, `mcp-tool` (chemin piloté par le modèle), `a2a-agent-<id>` par agent A2A, `agent-model` (fournisseur unique), `agent-model-<endpoint>` (routeur multi-modèle) | `name`, `state` (`closed`/`open`/`half_open`) |
 | `resilience4j_circuitbreaker_calls_seconds` | idem | `name`, `kind` (`successful`/`failed`/`not_permitted`) |
 | `resilience4j_retry_calls` | `mcp-tool` seulement | `name`, `kind` (`successful_without_retry`/`successful_with_retry`/`failed_with_retry`) |
+
+### Routage multi-modèle
+
+| Métrique / Signal | Couvre | Étiquettes / Détails |
+|---|---|---|
+| `kex_model_calls_total` (`kex.model.calls`) | Chaque sélection effective ou bascule du routeur `RoutingChatModel` | `endpoint`, `task`, `outcome` (`success` / `fallback_success` / `circuit_open` / `error`) |
+| `kex_model_shadow_total` (`kex.model.shadow`) | Replay asynchrone Shadow *Mode A* sous budget `kex-shadow` | `endpoint`, `task`, `outcome` (`ok` / `error`) |
+| `GET /api/agent/llm` | Synthèse console sans secret : endpoints, disjoncteurs, Canary actif (`canary`) et Shadow Mode A (`shadow`) | Rôle `OPERATOR` / `ADMIN` (affiché dans Configuration) |
+| Événement de cycle `"Routage d'analyse"` | Trace du chemin utilisé lorsque `kex.agent.supervision.two-phase-reasoning=true` | Phase 1 `DIAGNOSTIC` (collecte MCP) + Phase 2 `REASONING` (synthèse JSON) |
 
 ### Protocole A2A v1.0.1
 
