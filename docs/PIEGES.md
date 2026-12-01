@@ -784,10 +784,12 @@ Mockito, Playwright, scripts navigateur et leur indépendance.
 
 Workflows, cache, image Docker, scan, versions publiées.
 
-- **La limite d'un job compte aussi ce qu'il installe.** Le job `browser` était borné à 15 min, pour
-  ~7 min de parcours : les deux `playwright install --with-deps` passent par le miroir apt d'Ubuntu,
-  et WebKit y a pris ~8 min à lui seul (le 2026-12-01, deux exécutions de suite). Le job était annulé
-  sans qu'un test ait échoué, ce qui se lit comme un échec de la PR. Il est à 30 min.
+- **Une installation lente ne partage pas le job des tests.** Le job `browser` installait aussi
+  WebKit (`playwright install --with-deps webkit`), qui passe par le miroir apt d'Ubuntu : le
+  2026-12-01, de 8 à 21 min pour cette seule étape. À 15 puis à 30 min, le job était annulé alors que
+  tous ses parcours avaient réussi, ce qui se lit comme un échec de la PR. WebKit a son job,
+  `browser-webkit` (45 min, cache Playwright à lui), et `browser` reste à 15 min sans dépendre du
+  miroir.
 
 - **Sur un tag, c'est lui qui fixe la version publiée, jamais une saisie séparée.** `publish.yml`
   réaligne le pom de son propre checkout sur le tag (`versions:set`, jamais commité) avant de
