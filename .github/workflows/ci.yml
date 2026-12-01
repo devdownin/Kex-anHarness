@@ -248,6 +248,7 @@ jobs:
           node src/test/frontend/user-notifications.mjs
           node src/test/frontend/user-context.mjs
           node src/test/frontend/mcp-services.mjs
+          node src/test/frontend/kafka-sql-assist.mjs
           node src/test/frontend/overview-summary.mjs
           node src/test/frontend/blind-review.mjs
           node src/test/frontend/throttle.mjs

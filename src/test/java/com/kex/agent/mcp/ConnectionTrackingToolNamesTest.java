@@ -58,4 +58,19 @@ class ConnectionTrackingToolNamesTest {
         assertThat(ConnectionTrackingToolNames.connection(null)).isEmpty();
         assertThat(names.connectionOf("outil_jamais_vu")).isEmpty();
     }
+
+    @Test
+    void un_outil_rafraichi_avec_une_autre_description_sur_la_meme_connexion_garde_son_nom() {
+        ConnectionTrackingToolNames names = new ConnectionTrackingToolNames();
+        McpConnectionInfo info = connection("spring-ai-mcp-client - kafka-explorer");
+        McpSchema.Tool initial = McpSchema.Tool.builder().name("kex_consumer_lag").description("Description 1").build();
+        McpSchema.Tool refreshed = McpSchema.Tool.builder().name("kex_consumer_lag").description("Description 2").build();
+
+        String first = names.prefixedToolName(info, initial);
+        String second = names.prefixedToolName(info, refreshed);
+
+        assertThat(first).isEqualTo("kex_consumer_lag");
+        assertThat(second).isEqualTo("kex_consumer_lag");
+        assertThat(names.connectionOf("kex_consumer_lag")).contains("kafka-explorer");
+    }
 }

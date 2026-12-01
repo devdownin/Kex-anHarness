@@ -12,8 +12,8 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 12
-- [Modèle et conversation](#modèle-et-conversation) — 19
-- [Serveurs MCP](#serveurs-mcp) — 7
+- [Modèle et conversation](#modèle-et-conversation) — 20
+- [Serveurs MCP](#serveurs-mcp) — 8
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 10
 - [Persistance et migrations](#persistance-et-migrations) — 3
@@ -274,6 +274,14 @@ Appel du fournisseur, flux SSE, mémoire de conversation, cache, métriques de j
   Le balisage se pose désormais à la sortie, comme dans `RecordingToolCallbackProvider`, et le plafond
   d'extrait suit celui des résultats d'outils (12 000 car.).
 
+- **Une consigne JSON-only en queue de prompt (ou `response_format: json_schema` natif) bloque l'appel d'outils sur Gemma 4.**
+  `ChatModelCallAdvisor` ajoute `JsonSchemaOutputConverter.getFormat()` à la fin du message utilisateur ;
+  rédigé « Réponds uniquement par un objet JSON… » alors que des outils MCP sont exposés (comme dans un
+  cycle `askStructured`), `gemma-4-e4b-it` sous `llama.cpp` (`peg-gemma4`) renvoyait aussitôt un verdict
+  `UNKNOWN` avec `tool_calls = 0`, et un `response_format: json_schema` simultané bloquait tout appel
+  d'outil. `JsonSchemaOutputConverter` adapte désormais la consigne selon `toolsAvailable` pour inviter
+  explicitement le modèle à appeler d'abord les outils avant de formater sa réponse finale.
+
 ## Serveurs MCP
 
 Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
@@ -316,6 +324,15 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   s'appliquait partout, y compris à `McpToolCatalog.call` depuis une décision approuvée : une
   déclaration d'anomalie gouvernée finissait `FAILED`. `governed-only` cache au modèle et à l'appel
   direct ; seul `callGoverned`, réservé à `SupervisionService.execute`, l'atteint. `denied` reste absolu.
+
+- **Un outil MCP rafraîchi avec une autre description est renommé `alt_1_*`, et `SyncMcpToolCallbackProvider` met `tools/list` en cache.**
+  `DefaultMcpToolNamePrefixGenerator` indexe ses noms déjà vus sur le record `McpSchema.Tool` complet
+  (description et schéma inclus), ce qui déclenchait un renommage `alt_1_` lorsqu'un serveur changeait
+  d'outils entre deux scénarios ou rafraîchissements sur la même connexion ; `ConnectionTrackingToolNames`
+  ne transmet donc qu'un descripteur réduit au nom au délégué. De plus, `SyncMcpToolCallbackProvider`
+  met en cache `tools/list` après le premier appel et appelle toutes les connexions héritées :
+  `AgentReliabilityEvalTest` surcharge la connexion `kafka-explorer` d'`application.yml` vers sa
+  fixture locale et appelle `invalidateCache()` entre chaque scénario.
 
 ## Supervision, décisions et mesures
 

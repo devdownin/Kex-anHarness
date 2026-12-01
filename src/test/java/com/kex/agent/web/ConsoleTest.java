@@ -51,7 +51,8 @@ class ConsoleTest {
     void sert_les_ressources_de_la_console_sans_jeton() throws Exception {
         // Les modules sont importés les uns par les autres : un seul 404 casse toute la console.
         for (String asset : List.of("forecasts.js", "console.js", "core.js", "supervision.js", "tools.js", "chat.js",
-                "kafka.js", "memory.js", "llm.js", "console.css", "logo.png")) {
+                "kafka.js", "kafka-sql-assist.js", "kafka-sql-assist-view.js", "memory.js", "llm.js",
+                "console.css", "logo.png")) {
             assertThat(get("/assets/" + asset).statusCode()).as(asset).isEqualTo(200);
         }
     }
@@ -103,7 +104,8 @@ class ConsoleTest {
         // ni le compilateur ni le test de la spécification ne voient.
         String modules = get("/assets/console.js").body() + get("/assets/chat.js").body()
                 + get("/assets/tools.js").body() + get("/assets/supervision.js").body()
-                + get("/assets/kafka.js").body() + get("/assets/llm.js").body();
+                + get("/assets/kafka.js").body() + get("/assets/kafka-sql-assist.js").body()
+                + get("/assets/llm.js").body();
         assertThat(modules)
                 .contains("/api/agent/chat/stream")
                 .contains("/api/agent/conversations/")
@@ -118,7 +120,7 @@ class ConsoleTest {
         // La mise en pause et la reprise partagent un gabarit : c'est le segment qui est cité.
         assertThat(modules).contains("'resume'").contains("'pause'");
         // La vue technique s'adresse à son propre contrôleur.
-        assertThat(modules).contains("/api/agent/kafka").contains("/topics");
+        assertThat(modules).contains("/api/agent/kafka").contains("/topics").contains("/api/agent/kafka/sql/assist");
         // La configuration du modèle aussi, catalogue de la passerelle compris.
         assertThat(modules).contains("/api/agent/llm").contains("/api/agent/llm/models");
     }

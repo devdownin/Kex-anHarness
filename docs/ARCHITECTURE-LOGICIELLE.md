@@ -590,7 +590,7 @@ build. Modules ES natifs :
 | `markdown.js`, `markdown-table.js`, `markdown-view.js` | Le Markdown des réponses : l'arbre (sans DOM, testé sous Node), les tableaux, puis le rendu partagé par le chat et l'espace utilisateur |
 | `tools.js`, `mcp-services.js`, `mcp-ux.js`, `mcp-ux-guard.js`, `mcp-server.js` | Serveurs MCP, invocation, Kex serveur |
 | `skills.js`, `blind-review.js`, `memory.js`, `summaries.js`, `knowledge.js` | Gouvernance de l'apprentissage |
-| `tasks.js`, `automations.js`, `channels.js`, `kafka.js`, `forecasts.js`, `llm.js` | Fonctions dédiées |
+| `tasks.js`, `automations.js`, `channels.js`, `kafka.js`, `kafka-sql-assist.js`, `kafka-sql-assist-view.js`, `forecasts.js`, `llm.js` | Fonctions dédiées |
 | `user-*.js`, `user-workspace.css` | Espace de travail utilisateur (`CHAT`) |
 
 `mcp-services.js` et les autres modules de fonctions pures n'importent aucun module d'interface :

@@ -528,6 +528,25 @@ class AgentServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void adapte_la_consigne_de_sortie_structuree_selon_la_disponibilite_des_outils() {
+        blockingCall();
+        given(callSpec.responseEntity(any(StructuredOutputConverter.class))).willReturn(
+                new ResponseEntity<>(response("{}"), Map.of()));
+        AgentService service = service(Duration.ofSeconds(10));
+
+        service.askStructured("conv-outils", "combien ?", Map.of("type", "object"));
+        service.askStructuredReadOnlyForTask("ops", "conv-sql", "select 1",
+                Map.of("type", "object"), "SQL", java.util.Set.of());
+
+        ArgumentCaptor<StructuredOutputConverter<?>> converters =
+                ArgumentCaptor.forClass(StructuredOutputConverter.class);
+        verify(callSpec, org.mockito.Mockito.times(2)).responseEntity(converters.capture());
+        assertThat(converters.getAllValues().get(0).getFormat()).contains("Appelle d'abord les outils");
+        assertThat(converters.getAllValues().get(1).getFormat()).doesNotContain("outils");
+    }
+
+    @Test
     void borne_l_attente_d_un_appel_bloquant() throws InterruptedException {
         blockingCall();
         CountDownLatch interrupted = new CountDownLatch(1);

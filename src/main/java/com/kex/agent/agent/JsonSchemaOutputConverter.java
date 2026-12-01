@@ -26,8 +26,14 @@ class JsonSchemaOutputConverter implements StructuredOutputConverter<Map<String,
 
     private final String schema;
     private final Schema validator;
+    private final boolean toolsAvailable;
 
     JsonSchemaOutputConverter(Map<String, Object> schema) {
+        this(schema, false);
+    }
+
+    JsonSchemaOutputConverter(Map<String, Object> schema, boolean toolsAvailable) {
+        this.toolsAvailable = toolsAvailable;
         try {
             JsonNode schemaNode = JSON.valueToTree(schema);
             rejectRemoteReferences(schemaNode);
@@ -44,6 +50,13 @@ class JsonSchemaOutputConverter implements StructuredOutputConverter<Map<String,
 
     @Override
     public String getFormat() {
+        if (toolsAvailable) {
+            return """
+                    Appelle d'abord les outils nécessaires pour recueillir les mesures avant de conclure. \
+                    Pour ta réponse finale uniquement, réponds par un objet JSON conforme au schéma ci-dessous, \
+                    sans texte autour et sans bloc de code markdown.
+                    %s""".formatted(schema);
+        }
         return """
                 Réponds uniquement par un objet JSON conforme au schéma ci-dessous, sans texte \
                 autour et sans bloc de code markdown.

@@ -28,6 +28,17 @@ class JsonSchemaOutputConverterTest {
     }
 
     @Test
+    void autorise_d_abord_les_appels_d_outils_quand_des_outils_sont_disponibles() {
+        JsonSchemaOutputConverter withTools = new JsonSchemaOutputConverter(SCHEMA, true);
+        JsonSchemaOutputConverter withoutTools = new JsonSchemaOutputConverter(SCHEMA, false);
+
+        assertThat(withTools.getFormat())
+                .contains("Appelle d'abord les outils")
+                .contains("réponse finale");
+        assertThat(withoutTools.getFormat()).doesNotContain("outils");
+    }
+
+    @Test
     void rend_le_json_du_modele() {
         assertThat(new JsonSchemaOutputConverter(SCHEMA).convert("{\"total\": 8}"))
                 .containsEntry("total", 8);

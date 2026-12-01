@@ -797,6 +797,8 @@ input[type="radio"], input[type="checkbox"] { width: auto; }
 .card-actions { margin-top: auto; }
 .context-actions { margin-bottom: 4px; }
 .card-actions a, .context-actions a { text-decoration: none; }
+.sql-assist-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+.sql-uncertainties { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
 
 /* ── Recherche globale et prise en main ─────────────────────────────── */
 
