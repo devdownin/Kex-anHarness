@@ -381,6 +381,7 @@ simply stops, which a client cannot tell apart from a finished answer. Exchanges
 | [`docs/OBSERVABILITE.md`](docs/OBSERVABILITE.md) | Cost and tool metrics, scraping them, what to alert on |
 | [`docs/CONNAISSANCE.md`](docs/CONNAISSANCE.md) | The knowledge base: why it is off, how to turn it on, how to feed and debug it, and how it compares with SpectraLLM |
 | [`docs/TOOL-CONTROLS.md`](docs/TOOL-CONTROLS.md) | Per-tool rules: denial, read-only retries, allowed argument values, destinations |
+| [`docs/CARTE-OUTILS.md`](docs/CARTE-OUTILS.md) | Visual tool map (FR): the 4 tool families, 6-step governed pipeline, and question → tool matrix |
 | [`docs/FORECAST-STACK.md`](docs/FORECAST-STACK.md) | The complete Kafka + Explorer + TimesFM stack, its diagnostic, and troubleshooting |
 | [`docs/MODEL-ROUTING-ROADMAP.md`](docs/MODEL-ROUTING-ROADMAP.md) | Task-based multi-model routing (`kex.models`), Canary, Shadow Mode A, local evals and `KafkaExplorer` P4 gateway |
 | [`docs/AGENT-EVALUATIONS.md`](docs/AGENT-EVALUATIONS.md) | Agentic & structured evaluation suites, `p50`/`p95` thresholds and regression gates |

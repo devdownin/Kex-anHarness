@@ -56,6 +56,7 @@
             </a>
             <div class="hidden md:flex items-center gap-8 text-sm font-medium">
                 <a href="#screens" class="hover:text-primary transition-colors">Screens</a>
+                <a href="#tools" class="hover:text-primary transition-colors">Tools</a>
                 <a href="#governance" class="hover:text-primary transition-colors">Governance</a>
                 <a href="#ecosystem" class="hover:text-primary transition-colors">Ecosystem</a>
                 <a href="#quickstart" class="px-4 py-2 bg-primary text-surface font-bold rounded hover:bg-white transition-all">Get Started</a>
@@ -105,7 +106,200 @@
         </div>
     </section>
 
-    <section id="governance" class="py-20 bg-surface-light/40">
+    <section id="tools" class="py-20 bg-surface-light/40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
+            <div class="text-center">
+                <h2 class="text-primary font-bold tracking-widest text-sm uppercase mb-4">Tools &amp; Guardrails</h2>
+                <h3 class="text-3xl sm:text-4xl font-bold text-white">What the agent can call — and how every call is governed</h3>
+                <p class="text-slate-400 max-w-3xl mx-auto mt-4">The model chooses the tool; Kex-anHarness owns permissions, circuit breakers, external-data isolation and factual checks.</p>
+            </div>
+
+            <!-- 1. 4 Tool Families with interactive filter -->
+            <div class="space-y-6">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <h4 class="text-xl font-bold text-white">1. Four Tool Families</h4>
+                    <div class="flex flex-wrap gap-2" id="site-tool-filters" role="tablist" aria-label="Filter tool families">
+                        <button type="button" data-family="all" class="site-tf-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-primary bg-primary text-surface cursor-pointer">All</button>
+                        <button type="button" data-family="local" class="site-tf-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-border text-slate-300 hover:border-primary cursor-pointer">Local</button>
+                        <button type="button" data-family="consumed" class="site-tf-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-border text-slate-300 hover:border-primary cursor-pointer">Consumed MCP</button>
+                        <button type="button" data-family="exposed" class="site-tf-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-border text-slate-300 hover:border-primary cursor-pointer">Exposed MCP</button>
+                        <button type="button" data-family="a2a" class="site-tf-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-border text-slate-300 hover:border-primary cursor-pointer">A2A Peers</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" id="site-tool-cards">
+                    <article data-family="local" class="glass-effect p-5 rounded-2xl space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs text-slate-400 font-semibold">1. Local Tools</span>
+                            <span class="text-xs px-2.5 py-0.5 rounded-full border border-secondary/50 text-secondary font-semibold">Local · local-tool</span>
+                        </div>
+                        <h5 class="text-base font-bold text-white">Memory &amp; Long-Context Harness</h5>
+                        <p class="text-xs text-slate-400">Persist owner-scoped facts, paginate oversized stored tool outputs, or opt in to dynamic tool discovery &amp; read-only specialist delegation.</p>
+                        <div class="flex flex-wrap gap-1.5 font-mono text-xs text-primary">
+                            <span class="px-2 py-0.5 rounded bg-black/40 border border-border">remember_fact</span>
+                            <span class="px-2 py-0.5 rounded bg-black/40 border border-border">recall_facts</span>
+                            <span class="px-2 py-0.5 rounded bg-black/40 border border-border">read_tool_result</span>
+                            <span class="px-2 py-0.5 rounded bg-black/40 border border-border">delegate_diagnostic</span>
+                        </div>
+                    </article>
+                    <article data-family="consumed" class="glass-effect p-5 rounded-2xl space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs text-slate-400 font-semibold">2. Consumed MCP</span>
+                            <span class="text-xs px-2.5 py-0.5 rounded-full border border-primary/50 text-primary font-semibold">Read-only · mcp-tool-*</span>
+                        </div>
+                        <h5 class="text-base font-bold text-white">Kafka SQL Explorer &amp; TimesFM</h5>
+                        <p class="text-xs text-slate-400">Topic inspection, Flink SQL, schema inference, key tracing, lag trends, DLQ reviews, cluster health and 5 read-only TimesFM forecast tools.</p>
+                        <div class="flex flex-wrap gap-1.5 font-mono text-xs text-primary">
+                            <span class="px-2 py-0.5 rounded bg-black/40 border border-border">kex_list_topics</span>
+                            <span class="px-2 py-0.5 rounded bg-black/40 border border-border">kex_trace_key</span>
+                            <span class="px-2 py-0.5 rounded bg-black/40 border border-border">kex_consumer_lag_trend</span>
+                            <span class="px-2 py-0.5 rounded bg-black/40 border border-border">kex_forecast_metric</span>
+                        </div>
+                    </article>
+                    <article data-family="consumed" class="glass-effect p-5 rounded-2xl space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs text-slate-400 font-semibold">2. Consumed MCP</span>
+                            <span class="text-xs px-2.5 py-0.5 rounded-full border border-rose-400/50 text-rose-300 font-semibold">Denied by default: spectra_ask</span>
+                        </div>
+                        <h5 class="text-base font-bold text-white">SpectraLLM &amp; Governed Write Extensions</h5>
+                        <p class="text-xs text-slate-400">Read runbooks via SpectraLLM (<span class="font-mono">X-API-Key</span> scoped to URL prefix) while <span class="font-mono">spectra_ask</span> stays denied; optional write tools stay <span class="font-mono">governed-only</span>.</p>
+                        <div class="flex flex-wrap gap-1.5 font-mono text-xs text-primary">
+                            <span class="px-2 py-0.5 rounded bg-black/40 border border-border">spectra_search</span>
+                            <span class="px-2 py-0.5 rounded bg-black/40 border border-border">spectra_preview_document</span>
+                            <span class="px-2 py-0.5 rounded bg-black/40 border border-amber-400/40 text-amber-300">declarer_anomalies (governed-only)</span>
+                        </div>
+                    </article>
+                    <article data-family="exposed" class="glass-effect p-5 rounded-2xl space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs text-slate-400 font-semibold">3. Exposed MCP Server</span>
+                            <span class="text-xs px-2.5 py-0.5 rounded-full border border-primary/50 text-primary font-semibold">Opt-in · Roles + Rate limit</span>
+                        </div>
+                        <h5 class="text-base font-bold text-white">Kex as an MCP Server (for IDEs &amp; Agents)</h5>
+                        <p class="text-xs text-slate-400">When <span class="font-mono">kex.mcp.server.enabled=true</span>, exposes 7 read tools and governed decision approval/rejection (<span class="font-mono">McpGovernedDecisionService</span>).</p>
+                        <div class="flex flex-wrap gap-1.5 font-mono text-xs text-primary">
+                            <span class="px-2 py-0.5 rounded bg-black/40 border border-border">harness_status</span>
+                            <span class="px-2 py-0.5 rounded bg-black/40 border border-border">harness_alerts</span>
+                            <span class="px-2 py-0.5 rounded bg-black/40 border border-amber-400/40 text-amber-300">harness_approve_decision</span>
+                        </div>
+                    </article>
+                    <article data-family="a2a" class="glass-effect p-5 rounded-2xl space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs text-slate-400 font-semibold">4. A2A v1.0.1 Peers</span>
+                            <span class="text-xs px-2.5 py-0.5 rounded-full border border-amber-400/50 text-amber-300 font-semibold">A2A Peer · a2a-agent-*</span>
+                        </div>
+                        <h5 class="text-base font-bold text-white">Multi-Agent Delegations &amp; Missions</h5>
+                        <p class="text-xs text-slate-400">Discovered peers start <span class="font-mono">UNTRUSTED</span> until <span class="font-mono">ADMIN</span> approval. Sequential or parallel MCP + A2A missions enforce SSRF (<span class="font-mono">Redirect.NEVER</span>) &amp; anti-loop guards.</p>
+                        <div class="flex flex-wrap gap-1.5 font-mono text-xs text-primary">
+                            <span class="px-2 py-0.5 rounded bg-black/40 border border-border">JSON-RPC + SSE</span>
+                            <span class="px-2 py-0.5 rounded bg-black/40 border border-border">hopCount / visited</span>
+                        </div>
+                    </article>
+                </div>
+            </div>
+
+            <!-- 2. 6-step Governed Tool Call Pipeline SVG -->
+            <div class="glass-effect rounded-2xl p-6 space-y-4">
+                <div>
+                    <h4 class="text-xl font-bold text-white">2. Inside Every Tool Call — 6 Guardrails</h4>
+                    <p class="text-xs text-slate-400 mt-1">From tool selection to factual number grounding, no raw model output can silently mutate a system or impersonate a measurement.</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <svg viewBox="0 0 1080 150" class="w-full min-w-[780px] h-auto" role="img" aria-label="6-step governed tool call pipeline">
+                        <defs>
+                            <marker id="kex-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#6ee7c8" />
+                            </marker>
+                        </defs>
+                        <g font-family="Inter, sans-serif">
+                            <rect x="6" y="18" width="156" height="112" rx="12" fill="#0f1716" stroke="#2a3a37" stroke-width="2" />
+                            <text x="84" y="46" text-anchor="middle" font-size="13" font-weight="700" fill="#6ee7c8">1. Selection</text>
+                            <text x="84" y="70" text-anchor="middle" font-size="12" fill="#cbd5e1">Authorized catalog</text>
+                            <text x="84" y="88" text-anchor="middle" font-size="12" fill="#94a3b8">or lexical top-K</text>
+
+                            <line x1="164" y1="74" x2="184" y2="74" stroke="#6ee7c8" stroke-width="2" marker-end="url(#kex-arrow)" />
+
+                            <rect x="188" y="18" width="156" height="112" rx="12" fill="#0f1716" stroke="#fb7185" stroke-width="2" />
+                            <text x="266" y="46" text-anchor="middle" font-size="13" font-weight="700" fill="#fda4af">2. Policy Gate</text>
+                            <text x="266" y="70" text-anchor="middle" font-size="12" fill="#cbd5e1">Drops denied tools;</text>
+                            <text x="266" y="88" text-anchor="middle" font-size="12" fill="#94a3b8">hides governed-only</text>
+
+                            <line x1="346" y1="74" x2="366" y2="74" stroke="#6ee7c8" stroke-width="2" marker-end="url(#kex-arrow)" />
+
+                            <rect x="370" y="18" width="156" height="112" rx="12" fill="#0f1716" stroke="#fbbf24" stroke-width="2" />
+                            <text x="448" y="46" text-anchor="middle" font-size="13" font-weight="700" fill="#fcd34d">3. Breaker</text>
+                            <text x="448" y="70" text-anchor="middle" font-size="12" fill="#cbd5e1">Per-server isolation</text>
+                            <text x="448" y="88" text-anchor="middle" font-size="12" fill="#94a3b8">mcp-tool-&lt;conn&gt;</text>
+
+                            <line x1="528" y1="74" x2="548" y2="74" stroke="#6ee7c8" stroke-width="2" marker-end="url(#kex-arrow)" />
+
+                            <rect x="552" y="18" width="156" height="112" rx="12" fill="#0f1716" stroke="#2a3a37" stroke-width="2" />
+                            <text x="630" y="46" text-anchor="middle" font-size="13" font-weight="700" fill="#6ee7c8">4. Head+Tail</text>
+                            <text x="630" y="70" text-anchor="middle" font-size="12" fill="#cbd5e1">SHA-256 + bounds</text>
+                            <text x="630" y="88" text-anchor="middle" font-size="12" fill="#94a3b8">or paginated store</text>
+
+                            <line x1="710" y1="74" x2="730" y2="74" stroke="#6ee7c8" stroke-width="2" marker-end="url(#kex-arrow)" />
+
+                            <rect x="734" y="18" width="156" height="112" rx="12" fill="#0f1716" stroke="#a78bfa" stroke-width="2" />
+                            <text x="812" y="46" text-anchor="middle" font-size="13" font-weight="700" fill="#c4b5fd">5. Envelope</text>
+                            <text x="812" y="70" text-anchor="middle" font-size="12" fill="#cbd5e1">trust=&quot;untrusted&quot;</text>
+                            <text x="812" y="88" text-anchor="middle" font-size="12" fill="#94a3b8">Data, never prompt</text>
+
+                            <line x1="892" y1="74" x2="912" y2="74" stroke="#6ee7c8" stroke-width="2" marker-end="url(#kex-arrow)" />
+
+                            <rect x="916" y="18" width="158" height="112" rx="12" fill="#0f1716" stroke="#6ee7c8" stroke-width="2" />
+                            <text x="995" y="46" text-anchor="middle" font-size="13" font-weight="700" fill="#6ee7c8">6. Verification</text>
+                            <text x="995" y="70" text-anchor="middle" font-size="12" fill="#cbd5e1">Grounding numbers &amp;</text>
+                            <text x="995" y="88" text-anchor="middle" font-size="12" fill="#94a3b8">cited tool evidence</text>
+                        </g>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- 3. Question -> Tool -> Result Matrix -->
+            <div class="space-y-4">
+                <h4 class="text-xl font-bold text-white">3. From Question to Tool to Verifiable Result</h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    <div class="glass-effect p-5 rounded-2xl space-y-2">
+                        <div class="text-xs font-semibold text-primary">Explore &amp; Schema</div>
+                        <div class="text-sm font-bold text-white">“What’s inside demo.orders?”</div>
+                        <div class="text-xs font-mono text-slate-300">kex_preview_messages · kex_infer_schema</div>
+                        <p class="text-xs text-slate-400">Real sampled records and inferred schema, isolated as untrusted external data.</p>
+                    </div>
+                    <div class="glass-effect p-5 rounded-2xl space-y-2">
+                        <div class="text-xs font-semibold text-primary">Governed Flink SQL</div>
+                        <div class="text-sm font-bold text-white">“Aggregate orders by status”</div>
+                        <div class="text-xs font-mono text-slate-300">POST /api/agent/kafka/sql/assist</div>
+                        <p class="text-xs text-slate-400">Zero tools exposed to the LLM; ≤ 2 read-only <span class="font-mono">VALIDATE</span> loops; never auto-executed.</p>
+                    </div>
+                    <div class="glass-effect p-5 rounded-2xl space-y-2">
+                        <div class="text-xs font-semibold text-primary">Lag &amp; DLQ</div>
+                        <div class="text-sm font-bold text-white">“Is consumer lag growing?”</div>
+                        <div class="text-xs font-mono text-slate-300">kex_consumer_lag_trend · kex_dlq_review</div>
+                        <p class="text-xs text-slate-400">Measured delta across two complete readings, or unmeasured; no automatic replay.</p>
+                    </div>
+                    <div class="glass-effect p-5 rounded-2xl space-y-2">
+                        <div class="text-xs font-semibold text-primary">TimesFM Forecasts</div>
+                        <div class="text-sm font-bold text-white">“Which metrics breach tomorrow?”</div>
+                        <div class="text-xs font-mono text-slate-300">kex_list_predicted_threshold_breaches</div>
+                        <p class="text-xs text-slate-400">Q10/Q50/Q90 quantiles and realised accuracy explained without recalculating TimesFM outputs.</p>
+                    </div>
+                    <div class="glass-effect p-5 rounded-2xl space-y-2">
+                        <div class="text-xs font-semibold text-primary">Team Runbooks</div>
+                        <div class="text-sm font-bold text-white">“Which runbook covers this?”</div>
+                        <div class="text-xs font-mono text-slate-300">kex_incident_evidence · spectra_search</div>
+                        <p class="text-xs text-slate-400">Correlates live Kafka evidence with SpectraLLM runbooks while <span class="font-mono">spectra_ask</span> stays blocked.</p>
+                    </div>
+                    <div class="glass-effect p-5 rounded-2xl space-y-2">
+                        <div class="text-xs font-semibold text-amber-300">Supervised Action &amp; A2A</div>
+                        <div class="text-sm font-bold text-white">“Declare anomaly / ask peers”</div>
+                        <div class="text-xs font-mono text-slate-300">declarer_anomalies · A2A missions</div>
+                        <p class="text-xs text-slate-400">Human approval + post-action verification, or multi-agent synthesis with honest <span class="font-mono">PARTIAL</span> reporting.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="governance" class="py-20">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center mb-12">
                 <h2 class="text-primary font-bold tracking-widest text-sm uppercase mb-4">Governance</h2>
@@ -152,7 +346,7 @@
         </div>
     </section>
 
-    <section id="ecosystem" class="py-20">
+    <section id="ecosystem" class="py-20 bg-surface-light/40">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center mb-12">
                 <h2 class="text-primary font-bold tracking-widest text-sm uppercase mb-4">Ecosystem</h2>
@@ -186,7 +380,7 @@ docker compose -f compose/spectra-hub.yml -f compose/spectra-hub.mcp.yml \
         </div>
     </section>
 
-    <section id="quickstart" class="py-20 bg-surface-light/40">
+    <section id="quickstart" class="py-20">
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center mb-10">
                 <h2 class="text-primary font-bold tracking-widest text-sm uppercase mb-4">Get started</h2>
@@ -204,6 +398,7 @@ docker compose -f compose/spectra-hub.yml -f compose/spectra-hub.mcp.yml \
                 <a href="https://github.com/devdownin/Kex-anHarness/blob/main/docs/A2A-ROADMAP.md" class="px-5 py-3 glass-effect rounded-lg text-white font-semibold hover:border-primary transition-all">A2A v1.0.1 (FR)</a>
                 <a href="https://github.com/devdownin/Kex-anHarness/blob/main/docs/MODEL-ROUTING-ROADMAP.md" class="px-5 py-3 glass-effect rounded-lg text-white font-semibold hover:border-primary transition-all">Model Routing (FR)</a>
                 <a href="https://github.com/devdownin/Kex-anHarness/blob/main/docs/AGENT-EVALUATIONS.md" class="px-5 py-3 glass-effect rounded-lg text-white font-semibold hover:border-primary transition-all">Evaluations (FR)</a>
+                <a href="https://github.com/devdownin/Kex-anHarness/blob/main/docs/CARTE-OUTILS.md" class="px-5 py-3 glass-effect rounded-lg text-white font-semibold hover:border-primary transition-all">Tool Map (FR)</a>
                 <a href="https://github.com/devdownin/Kex-anHarness/blob/main/docs/guide/README.md" class="px-5 py-3 glass-effect rounded-lg text-white font-semibold hover:border-primary transition-all">Pedagogical Guide (FR)</a>
             </div>
         </div>
@@ -219,5 +414,24 @@ docker compose -f compose/spectra-hub.yml -f compose/spectra-hub.mcp.yml \
             </div>
         </div>
     </footer>
+    <script>
+        (function () {
+            const buttons = document.querySelectorAll('.site-tf-btn');
+            const cards = document.querySelectorAll('#site-tool-cards > article');
+            buttons.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const family = btn.dataset.family;
+                    buttons.forEach(function (other) {
+                        const active = other === btn;
+                        other.className = 'site-tf-btn px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ' +
+                            (active ? 'border-primary bg-primary text-surface' : 'border-border text-slate-300 hover:border-primary');
+                    });
+                    cards.forEach(function (card) {
+                        card.classList.toggle('hidden', family !== 'all' && card.dataset.family !== family);
+                    });
+                });
+            });
+        })();
+    </script>
 </body>
 </html>

@@ -107,14 +107,15 @@ function table(header, rows, widths) {
   }), new Paragraph({ children: [], spacing: { after: 80 } })];
 }
 
-const sizes = { f1: [2000, 818], f2: [2000, 624], f3: [2000, 1280], f4: [2000, 358] };
 let figNo = 0;
 function figure(id, caption, widthPx = 620) {
-  const [w, h] = sizes[id];
+  const data = fs.readFileSync(path.join(DIR, `${id}.png`));
+  const w = data.readUInt32BE(16);
+  const h = data.readUInt32BE(20);
   figNo += 1;
   return [
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120, after: 60 }, keepNext: true,
-      children: [new ImageRun({ type: 'png', data: fs.readFileSync(path.join(DIR, `${id}.png`)),
+      children: [new ImageRun({ type: 'png', data,
         transformation: { width: widthPx, height: Math.round(widthPx * h / w) },
         altText: { title: caption, description: caption, name: id } })] }),
     new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 200 },
@@ -137,8 +138,8 @@ const cover = [
     ['1', 'Avant de commencer', 'à qui s’adresse ce guide, comment le lire'],
     ['2', 'L’agent en une page', 'quatre rôles, une analogie'],
     ['3', 'Vocabulaire essentiel', 'les vingt termes à connaître'],
-    ['4', 'Architecture d’ensemble', 'briques, modules, stockage'],
-    ['5', 'Comment l’agent répond à une question', 'routage par tâche, boucle du modèle, flux SSE et garde-fous'],
+    ['4', 'Architecture d’ensemble', 'briques, modules, stockage et carte des outils'],
+    ['5', 'Comment l’agent répond à une question', 'routage par tâche, parcours gouverné des outils et exemples'],
     ['6', 'Le cycle de supervision', 'garde-fous, relevé en 1 ou 2 temps, preuves, états'],
     ['7', 'Décisions et autonomie gouvernée', 'capacités, arbre de décision, vérification'],
     ['8', 'Les tâches durables', 'cycle de vie, troncature tête+queue, reprise prudente'],
@@ -255,6 +256,9 @@ const s4 = [
   P('Par défaut, l’agent conserve son état dans des **fichiers** (sous `/var/lib/kex` dans l’image Docker) ou en mémoire. Ce mode convient à une instance unique.'),
   P('Avec le profil `shared-memory`, tout l’état passe dans **PostgreSQL** : mémoire, décisions, audit, verrous, budgets, tâches. C’est la condition pour faire tourner plusieurs instances derrière un répartiteur de charge sans qu’elles se marchent dessus. Le schéma de la base est créé et mis à jour par des migrations Flyway versionnées.'),
   ...attention('Sans le profil `shared-memory`, chaque instance tient ses propres verrous et compteurs. Deux instances lanceraient chacune leur cycle, et leurs actions partiraient en double. Une seule réplique, donc, hors de ce profil.'),
+  H2('4.4 La carte des outils à disposition'),
+  P('L’agent regroupe ses outils en quatre familles distinctes : outils locaux internes (`remember_fact`, `recall_facts` et outils optionnels du harnais), serveurs MCP consommés (Kafka SQL Explorer, TimesFM, SpectraLLM, Autoroutes ou serveurs dynamiques), serveur MCP exposé par Kex lui-même (`harness_*`), et pairs multi-agents A2A v1.0.1. Chaque famille possède son propre disjoncteur et ses règles d’autorisation.'),
+  ...figure('f5', 'Les quatre familles d’outils à disposition dans l’agent'),
 ];
 
 const s5 = [
@@ -286,6 +290,7 @@ const s5 = [
     'Le modèle lit le résultat et décide : rédiger la réponse, ou appeler un autre outil. La boucle continue autant de tours que nécessaire.',
     'Un **plafond de durée** borne l’échange entier ({{request_timeout}} par défaut), pas seulement le silence entre deux morceaux de réponse (11.6).',
   ]),
+  ...figure('f6', 'Le parcours gouverné d’un appel d’outil, en six garde-fous'),
   H2('5.4 Restitution'),
   P('La réponse arrive mot à mot dans la console par un flux SSE. Dès qu’un outil démarre, un événement `tool-start` nomme cet outil en direct afin que l’opérateur sache ce qui est interrogé au lieu de fixer un curseur immobile, et l’événement de métadonnées affiche la pastille de routage retenue (`resolvedTask`, endpoint, éventuelle bascule). À la fin, l’agent enregistre la consommation réelle de jetons, libère la part de budget non utilisée et dépose en mémoire long terme un **résumé non vérifié** de l’échange. Ce résumé ne devient « vérifié » qu’après confirmation. Dans l’espace utilisateur `/app`, des **missions guidées** préparent aussi des enquêtes cadrées avec rubrique de preuves et badges d’équipe.'),
   P('Deux garde-fous optionnels du harnais (désactivés par défaut) renforcent la boucle sur les échanges complexes : un **rappel unique de budget d’outils** à 80 % de `maxToolCalls` (algorithme 11.20) pour inviter le modèle à synthétiser avant coupure, et un **verrou borné pré-clôture** (`CompletionGate`) qui empêche de conclure en silence juste après un échec d’outil ou sans mesure.'),
@@ -294,6 +299,9 @@ const s5 = [
   P('Un modèle peut écrire « 120 000 messages de retard » sans qu’aucun outil ait rien mesuré de tel, et la phrase se lit comme une mesure. Une fois la réponse terminée, l’agent compare donc les **chiffres qu’elle cite** à ceux que les outils ont réellement rendus (algorithme 11.14). Si certains ne s’y retrouvent pas, la console affiche une **note** sous la réponse : « Chiffres non retrouvés tels quels dans les résultats des outils ».'),
   ...attention('C’est une **alerte**, jamais un refus : la réponse reste affichée. Une somme ou un ratio calculé par le modèle à partir de mesures légitimes n’est pas retrouvé tel quel et sera signalé à tort. La note dit « tels quels » pour cette raison.'),
   ...retenir('Le modèle **choisit** les outils, l’agent les **exécute** et **contrôle** tout le reste : droits, budget, durée, robustesse, traitement des résultats comme données non fiables, et cohérence des chiffres annoncés.'),
+  H2('5.6 Quelle question déclenche quel outil ?'),
+  P('La figure suivante relie six questions courantes d’exploitation aux outils mobilisés par l’agent et aux garde-fous appliqués à chaque cas (voir aussi `docs/CARTE-OUTILS.md`).'),
+  ...figure('f7', 'De la question métier à l’outil appelé et au résultat vérifiable'),
 ];
 
 const s6 = [
@@ -766,6 +774,7 @@ const s13 = [
   ...bullets([
     '`docs/ARCHITECTURE-LOGICIELLE.md` : la référence technique, paquet par paquet.',
     '`docs/ARCHITECTURE.md` : le journal des décisions et leurs raisons.',
+    '`docs/CARTE-OUTILS.md` : carte visuelle des outils, parcours gouverné et exemples métier.',
     '`docs/CONFIGURATION.md` : toutes les propriétés.',
     '`docs/MODEL-ROUTING-ROADMAP.md` : routage multi-modèle (`kex.models`), Canary, Shadow Mode A et passerelle P4.',
     '`docs/AGENT-EVALUATIONS.md` : suites d’évaluation, seuils `p50`/`p95` et banc local.',

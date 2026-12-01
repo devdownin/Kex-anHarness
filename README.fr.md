@@ -382,6 +382,7 @@ bloquante répond `504`.
 | [`docs/OBSERVABILITE.md`](docs/OBSERVABILITE.md) | Métriques de coût et d'outils, scraping, seuils d'alerte |
 | [`docs/CONNAISSANCE.md`](docs/CONNAISSANCE.md) | La base de connaissance : pourquoi éteinte, comment l'allumer, l'alimenter et la diagnostiquer, et ce qui la distingue de SpectraLLM |
 | [`docs/TOOL-CONTROLS.md`](docs/TOOL-CONTROLS.md) | Règles par outil : refus, réessais en lecture seule, valeurs d'arguments et destinations autorisées |
+| [`docs/CARTE-OUTILS.md`](docs/CARTE-OUTILS.md) | Carte visuelle des outils : les 4 familles, le parcours gouverné en 6 étapes et la matrice question → outil |
 | [`docs/FORECAST-STACK.md`](docs/FORECAST-STACK.md) | La stack complète Kafka + Explorer + TimesFM, son diagnostic et son dépannage |
 | [`docs/MODEL-ROUTING-ROADMAP.md`](docs/MODEL-ROUTING-ROADMAP.md) | Routage multi-modèle par tâche (`kex.models`), Canary, Shadow Mode A, banc local et passerelle P4 `KafkaExplorer` |
 | [`docs/AGENT-EVALUATIONS.md`](docs/AGENT-EVALUATIONS.md) | Suites d'évaluation agentique et structurée, seuils `p50`/`p95` et garde-fous anti-régression |

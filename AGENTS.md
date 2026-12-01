@@ -82,6 +82,7 @@ Chacune a coûté un défaut ; la raison est dans [`docs/PIEGES.md`](docs/PIEGES
 | Pourquoi il est ainsi (journal de décisions) | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 | Toutes les propriétés | [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md) |
 | Compaction, résultats d'outils, découverte, délégation | [`docs/HARNESS-CONTEXT.md`](docs/HARNESS-CONTEXT.md) |
+| Carte visuelle des outils (4 familles, garde-fous) | [`docs/CARTE-OUTILS.md`](docs/CARTE-OUTILS.md) |
 | Mesurer le harnais avant d'en changer les défauts | [`docs/AGENT-EVALUATIONS.md`](docs/AGENT-EVALUATIONS.md) |
 | Tâches durables | [`docs/DURABLE-TASKS.md`](docs/DURABLE-TASKS.md) |
 | Serveurs MCP | [`docs/MCP.md`](docs/MCP.md) |
