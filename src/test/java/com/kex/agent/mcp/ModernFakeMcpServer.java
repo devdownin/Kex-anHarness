@@ -56,6 +56,24 @@ final class ModernFakeMcpServer implements AutoCloseable {
                 .supportedVersions(List.of("2026-07-28"))
                 .jsonMapper(json)
                 .feature(ToolsFeature.ofSync(InMemorySyncToolRepository.builder().tools(List.of(echo, reset)).build()))
+                // L'extension Skills déclarée, comme le fait l'Explorer : seule sa déclaration importe ici.
+                .feature(new io.modelcontextprotocol.modern.server.McpFeature() {
+                    @Override
+                    public java.util.Set<String> methods() {
+                        return java.util.Set.of("skills/list");
+                    }
+
+                    @Override
+                    public void capabilities(McpSchema.ServerCapabilities.Builder capabilities) {
+                        capabilities.extension("io.modelcontextprotocol/skills", Map.of());
+                    }
+
+                    @Override
+                    public reactor.core.publisher.Mono<? extends io.modelcontextprotocol.modern.server.McpAsyncResponse<? extends McpSchema.Result>> handle(
+                            io.modelcontextprotocol.modern.server.McpRequestContext context, Object params) {
+                        return reactor.core.publisher.Mono.error(new IllegalStateException("non utilisé"));
+                    }
+                })
                 .build();
         HttpServletMcpTransport transport = HttpServletMcpTransport.builder(server).jsonMapper(json).endpoint("/mcp").build();
 

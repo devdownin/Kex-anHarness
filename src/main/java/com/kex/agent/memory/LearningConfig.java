@@ -105,8 +105,9 @@ class LearningConfig {
     }
 
     @Bean
-    McpSkillImporter mcpSkillImporter(McpToolCatalog catalog, SkillsService skills, ObjectMapper mapper, Clock clock) {
-        return new McpSkillImporter(catalog, skills, mapper, clock);
+    McpSkillImporter mcpSkillImporter(McpToolCatalog catalog, SkillsService skills, ObjectMapper mapper, Clock clock,
+                                      org.springframework.beans.factory.ObjectProvider<com.kex.agent.mcp.McpSkillsExtensionClient> extension) {
+        return new McpSkillImporter(catalog, skills, mapper, clock, extension.getIfAvailable());
     }
 
     @Bean

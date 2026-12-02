@@ -6,6 +6,12 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Extension Skills (SEP-2640) côté client.** Sur une connexion 2026-07-28 dont `server/discover` déclare `io.modelcontextprotocol/skills`, l'import des compétences lit `skills/list` (`McpSkillsExtensionClient`, même jeton que la connexion) au lieu de la ressource `kex://skills` ; le titre d'une compétence importée porte son serveur d'origine.
+
+### Corrigé
+- **Le frontmatter d'un `SKILL.md` importé est comparé à son entrée**, champ par champ : l'empreinte prouvait les octets, pas que le nom et la description du catalogue étaient ceux du fichier.
+
+### Ajouté
 - **Connexions MCP 2026-07-28** (`protocol: MODERN` par connexion ; `KEX_MCP_KAFKA_EXPLORER_PROTOCOL` pour l'Explorer, `LEGACY` par défaut). Le catalogue les appelle derrière la même interface que les clients 2025 (`McpCatalogClient`), les outils exposés au modèle gardent leur nom 2025 et leur connexion pour le disjoncteur, le jeton Bearer part par la même règle d'origine, et les annotations déclarées restreignent comme avant. Vérifié contre un serveur qui ne parle que 2026-07-28, construit avec le SDK officiel.
 
 ### Corrigé

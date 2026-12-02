@@ -74,12 +74,19 @@ public final class McpSkillImporter {
     private final SkillsService skills;
     private final ObjectMapper json;
     private final Clock clock;
+    private final com.kex.agent.mcp.McpSkillsExtensionClient extension;
 
     public McpSkillImporter(McpToolCatalog catalog, SkillsService skills, ObjectMapper json, Clock clock) {
+        this(catalog, skills, json, clock, null);
+    }
+
+    public McpSkillImporter(McpToolCatalog catalog, SkillsService skills, ObjectMapper json, Clock clock,
+                            com.kex.agent.mcp.McpSkillsExtensionClient extension) {
         this.catalog = catalog;
         this.skills = skills;
         this.json = json;
         this.clock = clock;
+        this.extension = extension;
     }
 
     public Report importFrom(String owner, String connection) {
@@ -106,7 +113,15 @@ public final class McpSkillImporter {
         return new Report(connection, outcomes);
     }
 
+    /**
+     * Les entrées, par l'extension Skills quand le serveur la déclare, sinon par la ressource
+     * {@value #CATALOGUE}. Les deux rendent la même forme (URI, frontmatter, manifeste), et la suite
+     * ne dépend pas de la source : vérifications, revue et approbation sont les mêmes.
+     */
     private JsonNode catalogue(String connection) {
+        if (extension != null && catalog.declaresExtension(connection, com.kex.agent.mcp.McpSkillsExtensionClient.EXTENSION)) {
+            return extension.list(connection);
+        }
         String text;
         try {
             text = text(catalog.readResource(connection, CATALOGUE));
@@ -164,6 +179,10 @@ public final class McpSkillImporter {
             return new Outcome(name, uri, digest, Status.REFUSED,
                     "Empreinte différente du manifeste (reçu " + actual + ", " + bytes.length + " octets)", null);
         }
+        String mismatch = frontmatterMismatch(entry.path("frontmatter"), markdown);
+        if (mismatch != null) {
+            return new Outcome(name, uri, digest, Status.REFUSED, mismatch, null);
+        }
         if (markdown.strip().length() > MAX_MARKDOWN) {
             return new Outcome(name, uri, digest, Status.REFUSED, "Plus de " + MAX_MARKDOWN + " caractères", null);
         }
@@ -173,13 +192,54 @@ public final class McpSkillImporter {
             return new Outcome(name, uri, digest, Status.KNOWN, "Déjà en revue ou approuvée", null);
         }
         try {
-            LearningEntry proposed = skills.propose(owner, title(name, description), markdown,
+            LearningEntry proposed = skills.propose(owner, title(name, description, connection), markdown,
                     evidence(connection, uri, digest), null, null, SkillScope.DOMAIN, triggers(name));
             return new Outcome(name, uri, digest, Status.PROPOSED, "En revue", proposed.id());
         }
         catch (SkillAlreadyJudgedException ex) {
             return new Outcome(name, uri, digest, Status.JUDGED, "Déjà écartée par un humain", null);
         }
+    }
+
+    /**
+     * L'extension Skills exige de comparer, champ par champ, le frontmatter du {@code SKILL.md} reçu
+     * avec celui de l'entrée : l'empreinte prouve que les octets sont ceux du manifeste, pas que
+     * l'entrée décrit ce fichier. Un nom ou une description qui diffèrent feraient approuver un
+     * texte sous une étiquette qui n'est pas la sienne.
+     */
+    static String frontmatterMismatch(JsonNode declared, String markdown) {
+        java.util.Map<String, String> parsed = frontmatter(markdown);
+        if (parsed == null) return "SKILL.md sans frontmatter YAML";
+        java.util.Set<String> keys = new java.util.TreeSet<>(parsed.keySet());
+        declared.fieldNames().forEachRemaining(keys::add);
+        for (String key : keys) {
+            JsonNode value = declared.get(key);
+            String expected = value == null || value.isNull() ? null : value.isTextual() ? value.asText() : value.toString();
+            if (!java.util.Objects.equals(expected, parsed.get(key))) {
+                return "Frontmatter différent du manifeste (champ « " + key + " »)";
+            }
+        }
+        return null;
+    }
+
+    /** Le frontmatter plat d'un {@code SKILL.md} ({@code clé: valeur}), ou null s'il n'en a pas. */
+    static java.util.Map<String, String> frontmatter(String markdown) {
+        String[] lines = markdown.split("\\R", -1);
+        if (lines.length < 2 || !"---".equals(lines[0].strip())) return null;
+        java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
+        for (int i = 1; i < lines.length; i++) {
+            String line = lines[i];
+            if ("---".equals(line.strip())) return values;
+            int colon = line.indexOf(':');
+            if (colon > 0 && !line.startsWith(" ")) {
+                String value = line.substring(colon + 1).strip();
+                if (value.length() >= 2 && (value.startsWith("\"") && value.endsWith("\"") || value.startsWith("'") && value.endsWith("'"))) {
+                    value = value.substring(1, value.length() - 1);
+                }
+                values.put(line.substring(0, colon).strip(), value);
+            }
+        }
+        return null;
     }
 
     private static JsonNode manifest(JsonNode entry, String uri) {
@@ -189,8 +249,16 @@ public final class McpSkillImporter {
         return null;
     }
 
-    private static String title(String name, String description) {
-        String title = description.isBlank() ? name : name + " — " + description;
+    /**
+     * Le titre porte le serveur d'origine : il est ce que l'index des compétences et leur injection
+     * montrent au modèle, et l'extension Skills exige que le contenu chargé reste attaché à son serveur
+     * — deux serveurs peuvent publier deux compétences du même nom.
+     */
+    private static String title(String name, String description, String connection) {
+        String origin = " (serveur MCP " + connection + ")";
+        String title = (description.isBlank() ? name : name + " — " + description);
+        if (title.length() + origin.length() > 200) title = title.substring(0, Math.max(0, 199 - origin.length())) + "…";
+        title = title + origin;
         return title.length() <= 200 ? title : title.substring(0, 199) + "…";
     }
 
