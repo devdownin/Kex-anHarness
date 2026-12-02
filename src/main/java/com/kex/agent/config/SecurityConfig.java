@@ -66,6 +66,11 @@ class SecurityConfig {
                         // qu'une future route servie ici n'hérite pas de l'ouverture.
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/app", "/app/",
                                 "/app/index.html", "/assets/**").permitAll()
+                        // La carte A2A se lit avant de savoir s'authentifier : c'est elle qui dit
+                        // comment (securitySchemes). Elle n'existe que si kex.a2a.server.enabled, ne
+                        // porte que le nom, la description et les compétences publiés, et le
+                        // chemin est exact, GET seulement. JSON-RPC, lui, reste authentifié.
+                        .requestMatchers(HttpMethod.GET, "/.well-known/agent-card.json").permitAll()
                         // Le rappel de messagerie ne porte pas de bearer : Slack ou Teams n'en
                         // émettent pas. Ni l'une ni l'autre route n'est ouverte pour autant — l'une
                         // n'existe que si kex.agent.channels.inbound.enabled, l'autre que si
@@ -91,8 +96,7 @@ class SecurityConfig {
                                 .hasAnyRole("CHAT", "OPERATOR", "ADMIN")
                         // Lecture pure, sans effet, ouverte à qui peut déjà converser : savoir à
                         // quel locataire on écrit n'est pas un privilège de plus.
-                        .requestMatchers(HttpMethod.GET, "/api/agent/whoami", "/api/agent/skills/available",
-                                "/.well-known/agent-card.json")
+                        .requestMatchers(HttpMethod.GET, "/api/agent/whoami", "/api/agent/skills/available")
                                 .hasAnyRole("CHAT", "OPERATOR", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/agent/a2a/v1", "/api/agent/a2a/v1/stream")
                                 .hasAnyRole("CHAT", "OPERATOR", "ADMIN")

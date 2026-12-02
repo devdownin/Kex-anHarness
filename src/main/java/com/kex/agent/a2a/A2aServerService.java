@@ -30,7 +30,8 @@ import reactor.core.publisher.Sinks;
  */
 public final class A2aServerService {
 
-    private static final String PROTOCOL_VERSION = "1.0.1";
+    /** Major.Minor : la version de correctif ne se publie pas (spécification §3.6). */
+    static final String PROTOCOL_VERSION = "1.0";
 
     private final A2aServerProperties serverProperties;
     private final A2aClientProperties clientProperties;
@@ -39,6 +40,7 @@ public final class A2aServerService {
     private final A2aServerTaskStore taskStore;
     private final Clock clock;
     private final A2aMetrics metrics;
+    private final String agentVersion;
     private final Map<String, RunningTask> running = new ConcurrentHashMap<>();
     private Duration resubscribePoll = Duration.ofSeconds(1);
 
@@ -58,6 +60,18 @@ public final class A2aServerService {
                             A2aServerTaskStore taskStore,
                             Clock clock,
                             A2aMetrics metrics) {
+        this(serverProperties, clientProperties, agentService, supervision, taskStore, clock, metrics, "unknown");
+    }
+
+    public A2aServerService(A2aServerProperties serverProperties,
+                            A2aClientProperties clientProperties,
+                            AgentService agentService,
+                            SupervisionService supervision,
+                            A2aServerTaskStore taskStore,
+                            Clock clock,
+                            A2aMetrics metrics,
+                            String agentVersion) {
+        this.agentVersion = agentVersion == null || agentVersion.isBlank() ? "unknown" : agentVersion;
         this.serverProperties = serverProperties;
         this.clientProperties = clientProperties;
         this.agentService = agentService;
@@ -75,18 +89,24 @@ public final class A2aServerService {
         return new A2aAgentCard(
                 serverProperties.agentName(),
                 serverProperties.agentDescription(),
-                PROTOCOL_VERSION,
+                agentVersion,
                 List.of(new A2aAgentCard.InterfaceEndpoint(
                         serverProperties.publicBaseUrl() + "/api/agent/a2a/v1",
                         "JSONRPC",
                         PROTOCOL_VERSION)),
-                new A2aAgentCard.Capabilities(true, false),
+                new A2aAgentCard.Capabilities(true, false, false),
                 List.of(
                         new A2aAgentCard.Skill("kex-diagnose", "Diagnostic opérationnel (lecture seule)",
-                                "Analyse des symptômes et preuves observables sans action mutante."),
+                                "Analyse des symptômes et preuves observables sans action mutante.",
+                                List.of("kafka", "diagnostic", "read-only"), List.of()),
                         new A2aAgentCard.Skill("kex-supervision-overview", "Synthèse de supervision",
-                                "Restitution de l'état de supervision, alertes et limites connues.")),
-                false).validated();
+                                "Restitution de l'état de supervision, alertes et limites connues.",
+                                List.of("supervision", "read-only"), List.of())),
+                List.of("text/plain"),
+                List.of("text/markdown"),
+                // Clé d'API Kex ou jeton OIDC : l'un et l'autre voyagent en Authorization: Bearer.
+                Map.of("bearer", Map.of("httpAuthSecurityScheme", Map.of("scheme", "Bearer"))),
+                List.of(Map.of("schemes", Map.of("bearer", Map.of("list", List.of()))))).validated();
     }
 
     /**
@@ -170,7 +190,7 @@ public final class A2aServerService {
         RunningTask run = RunningTask.streaming();
 
         A2aStreamEvent startEvent = new A2aStreamEvent(taskId, A2aTaskState.TASK_STATE_WORKING,
-                "", false, startedAt, clientProperties.selfAgentId());
+                "", false, startedAt, clientProperties.selfAgentId(), finalContextId);
 
         Flux<A2aStreamEvent> chunks = stream.events()
                 .takeUntilOther(run.canceled())
@@ -181,7 +201,8 @@ public final class A2aServerService {
                     else if (event instanceof AgentEvent.Token token && token.text() != null && !token.text().isEmpty()) {
                         accumulated.append(token.text());
                         sink.next(new A2aStreamEvent(taskId, A2aTaskState.TASK_STATE_WORKING,
-                                token.text(), false, clock.instant().toString(), clientProperties.selfAgentId()));
+                                token.text(), false, clock.instant().toString(), clientProperties.selfAgentId(),
+                                finalContextId));
                     }
                 });
 
@@ -262,12 +283,12 @@ public final class A2aServerService {
     private A2aStreamEvent finalEvent(A2aTask task) {
         String message = task.state() == A2aTaskState.TASK_STATE_COMPLETED ? "" : task.statusMessage();
         return new A2aStreamEvent(task.id(), task.state(), message, true, task.observedAt(),
-                clientProperties.selfAgentId());
+                clientProperties.selfAgentId(), task.contextId());
     }
 
     private A2aStreamEvent snapshot(A2aTask task) {
         return new A2aStreamEvent(task.id(), task.state(), task.statusMessage(), task.state().isTerminal(),
-                task.observedAt(), task.remoteAgentId());
+                task.observedAt(), task.remoteAgentId(), task.contextId());
     }
 
     private A2aTask expireIfStale(String tenant, A2aTask task) {

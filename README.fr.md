@@ -530,7 +530,7 @@ Résultats d’outils paginés, compaction des conversations, spécialistes de d
 Kex-anHarness implémente le protocole **Agent2Agent (A2A) v1.0.1** (JSON-RPC 2.0 sur HTTP + SSE) en complément de MCP, sans céder aucun invariant de gouvernance :
 
 - **Client & registre d'agents gouverné** (`/api/agent/a2a/agents`) — stockage fichier chiffré ou PostgreSQL (`shared-memory`), approbation `ADMIN` explicite, découverte gouvernée (`/discover`, toujours `UNTRUSTED` avant validation), protection SSRF (`Redirect.NEVER`), disjoncteur dédié (`a2a-agent-<id>`) et en-têtes anti-boucles.
-- **Serveur A2A lecture seule** (`kex.a2a.server.enabled=false` par défaut) — publie `GET /.well-known/agent-card.json`, `POST /api/agent/a2a/v1` et `POST /api/agent/a2a/v1/stream` (`message/send`, `message/stream`, `tasks/get`, `tasks/resubscribe`, `tasks/cancel`).
+- **Serveur A2A v1.0 en lecture seule** (`kex.a2a.server.enabled=false` par défaut) — publie une carte publique `GET /.well-known/agent-card.json` et un seul point d'entrée JSON-RPC, `POST /api/agent/a2a/v1` (`SendMessage`, `SendStreamingMessage` en SSE sur la même URL, `GetTask`, `CancelTask`, `SubscribeToTask`). Les noms antérieurs à la 1.0 et `POST /api/agent/a2a/v1/stream` restent servis pour les pairs Kex ≤ 0.43.
 - **Délégations durables & missions multi-agents** (`/api/agent/a2a/delegations`, `/api/agent/a2a/missions`, `/api/agent/a2a/missions/stream`) — suivi isolé par locataire avec empreintes SHA-256, enveloppe `UntrustedText`, orchestration séquentielle/parallèle et métriques Micrometer (`/api/agent/a2a/metrics`).
 - **Intégration Control Center** — **Agents A2A** dans *Intégrations* et **Délégations A2A** dans *Tâches*.
 

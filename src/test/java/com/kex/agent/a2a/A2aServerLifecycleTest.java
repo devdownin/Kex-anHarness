@@ -350,7 +350,7 @@ class A2aServerLifecycleTest {
         var serverProps = new A2aServerProperties(true, "Kex", "", "https://kex.example.com", 65536, 50, Set.of());
         var controller = new A2aServerController(service(store), serverProps);
 
-        Map<String, Object> response = controller.jsonRpc("""
+        Map<String, Object> response = controller.call("""
                 {"jsonrpc":"2.0","id":"1","method":"message/send",
                  "params":{"message":{"role":"ROLE_USER","parts":[{"text":"ping"}]}}}""", null, null, null, () -> TENANT);
 

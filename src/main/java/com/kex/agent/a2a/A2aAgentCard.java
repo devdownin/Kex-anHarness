@@ -4,12 +4,18 @@ package com.kex.agent.a2a;
 
 import java.net.URI;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 /**
- * Représentation d'une Agent Card A2A v1.0.1 ({@code /.well-known/agent-card.json}).
+ * Agent Card A2A v1.0 ({@code /.well-known/agent-card.json}), champs de {@code AgentCard} du
+ * {@code a2a.proto} normatif en camelCase.
+ *
+ * <p>Lue avec indulgence (champs inconnus ignorés, champs v1.0 absents tolérés : les pairs Kex
+ * antérieurs n'en publiaient qu'une partie), publiée complète.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record A2aAgentCard(
@@ -19,12 +25,29 @@ public record A2aAgentCard(
         List<InterfaceEndpoint> supportedInterfaces,
         Capabilities capabilities,
         List<Skill> skills,
-        boolean supportsAuthenticatedExtendedCard) {
+        List<String> defaultInputModes,
+        List<String> defaultOutputModes,
+        Map<String, Object> securitySchemes,
+        List<Map<String, Object>> securityRequirements) {
 
+    @JsonCreator
     public A2aAgentCard {
         supportedInterfaces = supportedInterfaces == null ? List.of() : List.copyOf(supportedInterfaces);
         capabilities = capabilities == null ? new Capabilities(false, false) : capabilities;
         skills = skills == null ? List.of() : List.copyOf(skills);
+        defaultInputModes = defaultInputModes == null ? List.of() : List.copyOf(defaultInputModes);
+        defaultOutputModes = defaultOutputModes == null ? List.of() : List.copyOf(defaultOutputModes);
+        securitySchemes = securitySchemes == null ? Map.of() : Map.copyOf(securitySchemes);
+        securityRequirements = securityRequirements == null ? List.of() : List.copyOf(securityRequirements);
+    }
+
+    /** Forme antérieure, sans modes ni schémas de sécurité ; le booléen devient {@code capabilities.extendedAgentCard}. */
+    public A2aAgentCard(String name, String description, String version, List<InterfaceEndpoint> supportedInterfaces,
+                        Capabilities capabilities, List<Skill> skills, boolean extendedAgentCard) {
+        this(name, description, version, supportedInterfaces,
+                capabilities == null ? null : new Capabilities(capabilities.streaming(), capabilities.pushNotifications(),
+                        extendedAgentCard),
+                skills, List.of(), List.of(), Map.of(), List.of());
     }
 
     /** Valide la conformité minimale de la carte avant enregistrement ou appel. */
@@ -69,6 +92,18 @@ public record A2aAgentCard(
         }
     }
 
+    /** Le {@code tenant} de l'interface JSON-RPC retenue, ou {@code null}. */
+    public String jsonRpcTenant() {
+        return supportedInterfaces.stream()
+                .filter(iface -> iface != null && "JSONRPC".equalsIgnoreCase(iface.protocolBinding())
+                        && iface.protocolVersion() != null && iface.protocolVersion().startsWith("1.")
+                        && iface.url() != null && !iface.url().isBlank())
+                .findFirst()
+                .map(InterfaceEndpoint::tenant)
+                .filter(tenant -> !tenant.isBlank())
+                .orElse(null);
+    }
+
     public String protocolVersion() {
         return supportedInterfaces.stream()
                 .filter(iface -> iface != null && "JSONRPC".equalsIgnoreCase(iface.protocolBinding())
@@ -78,15 +113,42 @@ public record A2aAgentCard(
                 .orElse("unknown");
     }
 
+    /**
+     * Interface déclarée. {@code tenant}, s'il est présent, doit être recopié tel quel dans chaque
+     * requête adressée à cette interface (spécification §8.3.2).
+     */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record InterfaceEndpoint(String url, String protocolBinding, String protocolVersion) {
+    public record InterfaceEndpoint(String url, String protocolBinding, String protocolVersion, String tenant) {
+        @JsonCreator
+        public InterfaceEndpoint {
+        }
+
+        public InterfaceEndpoint(String url, String protocolBinding, String protocolVersion) {
+            this(url, protocolBinding, protocolVersion, null);
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Capabilities(boolean streaming, boolean pushNotifications) {
+    public record Capabilities(boolean streaming, boolean pushNotifications, boolean extendedAgentCard) {
+        @JsonCreator
+        public Capabilities {
+        }
+
+        public Capabilities(boolean streaming, boolean pushNotifications) {
+            this(streaming, pushNotifications, false);
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Skill(String id, String name, String description) {
+    public record Skill(String id, String name, String description, List<String> tags, List<String> examples) {
+        @JsonCreator
+        public Skill {
+            tags = tags == null ? List.of() : List.copyOf(tags);
+            examples = examples == null ? List.of() : List.copyOf(examples);
+        }
+
+        public Skill(String id, String name, String description) {
+            this(id, name, description, List.of(), List.of());
+        }
     }
 }
