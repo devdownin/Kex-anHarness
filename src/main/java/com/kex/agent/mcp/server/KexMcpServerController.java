@@ -32,17 +32,43 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Stateless MCP Streamable HTTP with JSON responses. No sessions, SSE, sampling or human-approval
- * tools are advertised. Every request authenticates independently using the existing API keys.
+ * MCP Streamable HTTP with JSON responses, in both eras of the protocol. No SSE, sampling or
+ * human-approval tools are advertised. Every request authenticates independently using the
+ * existing API keys.
+ *
+ * <p><b>Modern</b> (2026-07-28): stateless. A request carries its protocol version and client
+ * capabilities in {@code _meta}, mirrored in the {@code MCP-Protocol-Version}, {@code Mcp-Method}
+ * and {@code Mcp-Name} headers, which are checked against the body. No session is minted; results
+ * carry {@code resultType}, the server's identity in {@code _meta}, and list results a cache hint
+ * ({@code ttlMs}, {@code cacheScope}). {@code server/discover} answers what the server speaks.
+ *
+ * <p><b>Legacy</b> (2025-11-25 and earlier): an {@code initialize} handshake and a display-only
+ * session id, as before. A server that spoke only the modern revision would be unreachable by every
+ * client in use today; one that spoke only the legacy ones, by every client written from now on.
  */
 @RestController
 @RequestMapping("/api/agent/mcp-server")
 @ConditionalOnProperty(prefix = "kex.mcp.server", name = "enabled", havingValue = "true")
 public class KexMcpServerController {
 
-    private static final String PROTOCOL = "2025-06-18";
+    private static final String PROTOCOL = "2025-11-25";
+    static final String MODERN = "2026-07-28";
     private static final String SESSION_HEADER = "Mcp-Session-Id";
-    private static final Set<String> PROTOCOLS = Set.of(PROTOCOL, "2025-03-26");
+    private static final Set<String> PROTOCOLS = Set.of(PROTOCOL, "2025-06-18", "2025-03-26");
+    /** Newest first, as {@code server/discover} and {@code UnsupportedProtocolVersionError} list them. */
+    static final List<String> SUPPORTED = List.of(MODERN, PROTOCOL, "2025-06-18", "2025-03-26");
+    private static final String META_VERSION = "io.modelcontextprotocol/protocolVersion";
+    private static final String META_CAPABILITIES = "io.modelcontextprotocol/clientCapabilities";
+    private static final String META_SERVER_INFO = "io.modelcontextprotocol/serverInfo";
+    static final int HEADER_MISMATCH = -32020;
+    static final int UNSUPPORTED_PROTOCOL_VERSION = -32022;
+    /**
+     * How long a modern client may keep a list result. The catalogue changes only with the server's
+     * version; an hour spares the polling and stays short of a deployment cycle. {@code private}:
+     * the endpoint is authenticated, and a shared intermediary has no business serving it across
+     * callers. A resource read is live supervision data, never kept.
+     */
+    private static final long LIST_TTL_MS = 3_600_000L;
     private static final int MAX_REQUEST_LENGTH = 65_536;
     private static final Map<String, Object> EMPTY_SCHEMA = Map.of(
             "type", "object", "properties", Map.of(), "additionalProperties", false);
@@ -211,9 +237,8 @@ public class KexMcpServerController {
                     Map.of("code", -32600, "message", "Exactly one MCP protocol version is required")));
         }
         String version = versions == null ? null : versions.get(0);
-        if (version != null && !PROTOCOLS.contains(version)) {
-            return ResponseEntity.badRequest().body(envelope(id, "error",
-                    Map.of("code", -32600, "message", "Unsupported MCP protocol version")));
+        if (version != null && !PROTOCOLS.contains(version) && !MODERN.equals(version)) {
+            return unsupportedVersion(id, version);
         }
         // A server that does not issue client requests has no response to process. Acknowledge
         // valid client responses and notifications without issuing a JSON-RPC response of our own.
@@ -233,10 +258,17 @@ public class KexMcpServerController {
                     : ResponseEntity.badRequest().build();
         }
         JsonNode params = request.path("params");
-        sessions.touch(headers.getFirst(SESSION_HEADER));
+        boolean modern = MODERN.equals(version) || params.path("_meta").has(META_VERSION);
+        if (modern) {
+            ResponseEntity<Object> refused = validateModern(id, method, params, headers, version);
+            if (refused != null) return recordTransport("modern_validation", refused);
+        }
+        else {
+            sessions.touch(headers.getFirst(SESSION_HEADER));
+        }
         Timer.Sample sample = Timer.start(meters);
         long auditStarted = System.nanoTime();
-        ResponseEntity<Object> response = switch (method) {
+        ResponseEntity<Object> response = modern ? modern(id, method, params) : switch (method) {
             case "initialize" -> initialize(id, params);
             case "ping" -> result(id, Map.of());
             case "tools/list" -> params.has("cursor")
@@ -256,7 +288,7 @@ public class KexMcpServerController {
             case "prompts/get" -> getPrompt(id, params);
             default -> error(id, -32601, "Method not found");
         };
-        if ("initialize".equals(method) && response.getStatusCode().is2xxSuccessful()) {
+        if (!modern && "initialize".equals(method) && response.getStatusCode().is2xxSuccessful()) {
             String sessionId = sessions.open(params.path("clientInfo").path("name").asText("unknown"),
                     params.path("clientInfo").path("version").asText("unknown"),
                     responseProtocol(response));
@@ -271,6 +303,161 @@ public class KexMcpServerController {
         meters.counter("kex.mcp.server.requests", "method", metricMethod(method), "operation", operation, "outcome", outcome).increment();
         publishAudit(authentication, headers, method, params, outcome, System.nanoTime() - auditStarted);
         return response;
+    }
+
+    /**
+     * What a modern request must carry before it is dispatched, in the order the specification
+     * checks it: the headers present, the {@code _meta} fields present, both naming the same version,
+     * a version this server speaks, and the method and name the headers mirror. A header that
+     * disagrees with the body is refused rather than trusted: an intermediary may have routed on it.
+     */
+    private ResponseEntity<Object> validateModern(Object id, String method, JsonNode params, HttpHeaders headers,
+                                                  String headerVersion) {
+        if (headerVersion == null) {
+            return httpError(HttpStatus.BAD_REQUEST, id, HEADER_MISMATCH, "Missing MCP-Protocol-Version header");
+        }
+        JsonNode meta = params.path("_meta");
+        if (!meta.path(META_VERSION).isTextual() || !meta.path(META_CAPABILITIES).isObject()) {
+            return httpError(HttpStatus.BAD_REQUEST, id, -32602,
+                    "_meta must carry " + META_VERSION + " and " + META_CAPABILITIES);
+        }
+        String bodyVersion = meta.path(META_VERSION).asText();
+        if (!bodyVersion.equals(headerVersion)) {
+            return httpError(HttpStatus.BAD_REQUEST, id, HEADER_MISMATCH, "Header mismatch: MCP-Protocol-Version '"
+                    + headerVersion + "' does not match _meta value '" + bodyVersion + "'");
+        }
+        if (!MODERN.equals(bodyVersion)) return unsupportedVersion(id, bodyVersion);
+        String methodHeader = headers.getFirst("Mcp-Method");
+        if (methodHeader == null || !methodHeader.equals(method)) {
+            return httpError(HttpStatus.BAD_REQUEST, id, HEADER_MISMATCH,
+                    "Header mismatch: Mcp-Method must name the request method '" + method + "'");
+        }
+        String nameField = switch (method) {
+            case "tools/call", "prompts/get" -> "name";
+            case "resources/read" -> "uri";
+            default -> null;
+        };
+        if (nameField != null) {
+            String header = decodeHeader(headers.getFirst("Mcp-Name"));
+            if (header == null || !header.equals(params.path(nameField).asText(null))) {
+                return httpError(HttpStatus.BAD_REQUEST, id, HEADER_MISMATCH,
+                        "Header mismatch: Mcp-Name must carry params." + nameField);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A modern request, dispatched statelessly. {@code initialize} and {@code ping} do not exist in
+     * this revision: they answer "method not found", which on HTTP is a 404.
+     */
+    private ResponseEntity<Object> modern(Object id, String method, JsonNode params) {
+        ResponseEntity<Object> response = switch (method) {
+            case "server/discover" -> result(id, discover());
+            case "tools/list", "prompts/list", "resources/list", "resources/templates/list", "tools/call",
+                 "resources/read", "prompts/get" -> dispatchShared(id, method, params);
+            default -> httpError(HttpStatus.NOT_FOUND, id, -32601, "Method not found");
+        };
+        return modernResult(method, response);
+    }
+
+    private ResponseEntity<Object> dispatchShared(Object id, String method, JsonNode params) {
+        return switch (method) {
+            case "tools/list" -> params.has("cursor")
+                    ? error(id, -32602, "This server does not use pagination cursors")
+                    : result(id, Map.of("tools", TOOLS));
+            case "tools/call" -> call(id, params);
+            case "resources/templates/list" -> params.has("cursor")
+                    ? error(id, -32602, "This server does not use pagination cursors")
+                    : result(id, Map.of("resourceTemplates", resourceTemplates()));
+            case "resources/list" -> params.has("cursor")
+                    ? error(id, -32602, "This server does not use pagination cursors")
+                    : result(id, Map.of("resources", resources()));
+            case "resources/read" -> readResource(id, params);
+            case "prompts/list" -> params.has("cursor")
+                    ? error(id, -32602, "This server does not use pagination cursors")
+                    : result(id, Map.of("prompts", PROMPTS));
+            case "prompts/get" -> getPrompt(id, params);
+            default -> error(id, -32601, "Method not found");
+        };
+    }
+
+    private Map<String, Object> discover() {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("supportedVersions", SUPPORTED);
+        result.put("capabilities", Map.of("tools", Map.of(), "resources", Map.of(), "prompts", Map.of()));
+        result.put("instructions", "Read-only Kex-anHarness supervision endpoint. Human approvals and all state changes "
+                + "stay in Kex's authenticated operator API and console.");
+        return result;
+    }
+
+    /**
+     * What every modern result carries: {@code resultType}, the server's identity in {@code _meta},
+     * and, on the operations the specification makes cacheable, a cache hint. A "resource not found"
+     * keeps its legacy code {@code -32002} for legacy clients and becomes {@code -32602} here, as the
+     * 2026-07-28 revision requires.
+     */
+    @SuppressWarnings("unchecked")
+    private ResponseEntity<Object> modernResult(String method, ResponseEntity<Object> response) {
+        if (!(response.getBody() instanceof Map<?, ?> envelope)) return response;
+        Map<String, Object> body = new LinkedHashMap<>((Map<String, Object>) envelope);
+        if (body.get("result") instanceof Map<?, ?> raw) {
+            Map<String, Object> result = new LinkedHashMap<>((Map<String, Object>) raw);
+            result.put("resultType", "complete");
+            Map<String, Object> meta = result.get("_meta") instanceof Map<?, ?> existing
+                    ? new LinkedHashMap<>((Map<String, Object>) existing) : new LinkedHashMap<>();
+            meta.put(META_SERVER_INFO, Map.of("name", "Kex-anHarness", "version", serverVersion()));
+            result.put("_meta", meta);
+            switch (method) {
+                case "server/discover", "tools/list", "prompts/list", "resources/list", "resources/templates/list" -> {
+                    result.put("ttlMs", LIST_TTL_MS);
+                    result.put("cacheScope", "private");
+                }
+                case "resources/read" -> {
+                    result.put("ttlMs", 0L);
+                    result.put("cacheScope", "private");
+                }
+                default -> { }
+            }
+            body.put("result", result);
+        }
+        else if (body.get("error") instanceof Map<?, ?> error && Integer.valueOf(-32002).equals(error.get("code"))) {
+            Map<String, Object> renumbered = new LinkedHashMap<>((Map<String, Object>) error);
+            renumbered.put("code", -32602);
+            body.put("error", renumbered);
+        }
+        return ResponseEntity.status(response.getStatusCode()).headers(response.getHeaders()).body(body);
+    }
+
+    private ResponseEntity<Object> unsupportedVersion(Object id, String requested) {
+        Map<String, Object> error = new LinkedHashMap<>();
+        error.put("code", UNSUPPORTED_PROTOCOL_VERSION);
+        error.put("message", "Unsupported MCP protocol version");
+        error.put("data", Map.of("supported", SUPPORTED, "requested", requested));
+        return ResponseEntity.badRequest().contentType(MediaType.APPLICATION_JSON).body(envelope(id, "error", error));
+    }
+
+    /**
+     * The value of a mirrored header, decoded when the client used the Base64 sentinel
+     * ({@code =?base64?…?=}) that carries a value outside the header-safe characters.
+     */
+    static String decodeHeader(String value) {
+        if (value == null) return null;
+        if (value.startsWith("=?base64?") && value.endsWith("?=")) {
+            try {
+                return new String(java.util.Base64.getDecoder().decode(value.substring(9, value.length() - 2)),
+                        java.nio.charset.StandardCharsets.UTF_8);
+            }
+            catch (IllegalArgumentException ex) {
+                return null;
+            }
+        }
+        return value;
+    }
+
+    private static ResponseEntity<Object> httpError(HttpStatus status, Object id, int code, String message) {
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON)
+                .body(envelope(id, "error", Map.of("code", code, "message", message)));
     }
 
     private ResponseEntity<Object> initialize(Object id, JsonNode params) {

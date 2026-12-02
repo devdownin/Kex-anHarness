@@ -495,6 +495,19 @@ avec un en-tête `Origin` sont refusées sauf si l'origine est explicitement ajo
 `kex.mcp.server.allowed-origins`; les clients serveur-à-serveur sans `Origin` ne sont pas
 concernés.
 
+**Deux époques du protocole sur le même point d'accès.** Un client 2025 (`2025-03-26`, `2025-06-18`,
+`2025-11-25`, négociée par défaut) ouvre une session par `initialize` et la garde par
+`Mcp-Session-Id`. Un client 2026-07-28 ne fait pas de poignée de main : il appelle `server/discover`
+s'il veut, puis chaque requête porte `io.modelcontextprotocol/protocolVersion` et
+`io.modelcontextprotocol/clientCapabilities` dans `params._meta`, avec les en-têtes
+`MCP-Protocol-Version`, `Mcp-Method` et, pour `tools/call`, `resources/read` et `prompts/get`,
+`Mcp-Name`. Ce qui différerait entre en-tête et corps est refusé (`-32020`), une version inconnue rend
+`-32022` avec la liste des versions servies, `ping` n'existe plus (`-32601`) et une ressource absente
+répond `-32602`. Chaque résultat moderne porte `resultType: "complete"`, `serverInfo` dans `_meta`, et
+les listes et lectures leur durée de mise en cache (`ttlMs`, `cacheScope: "private"`, la réponse
+dépendant de l'appelant authentifié). Le client moderne du SDK Java officiel est testé contre ce point
+d'accès (`KexMcpServerSdkModernInteropTest`).
+
 Cette séparation est intentionnelle : le protocole MCP devient un adaptateur entrant vers les
 services Kex existants, pas un second moteur de gouvernance. Les opérations mutantes seront ajoutées
 séparément lorsqu'elles pourront conserver les mêmes garanties d'autorisation, d'approbation et
