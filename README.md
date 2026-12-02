@@ -49,6 +49,7 @@ controlled, and every result can be traced.
 ## 🚀 Highlights
 
 - **Runtime MCP management** — add and test HTTP, SSE or stdio servers directly from the UI.
+- **MCP 2025-11-25 and 2026-07-28** — per-connection protocol (`protocol: MODERN` for the stateless 2026-07-28), and the same two protocols on Kex's own MCP server; tools keep their names across both ([docs/MCP.md](docs/MCP.md#connexions-mcp-2026-07-28)).
 - **A2A v1.0.1 multi-agent protocol** — governed Agent Registry, SSRF & anti-loop guards, read-only A2A Server (`/.well-known/agent-card.json`, JSON-RPC + SSE), durable delegations and sequential/parallel MCP + A2A mission orchestration.
 - **MCP sessions & Playground** — inspect session activity and lifecycle, browse resources and resource templates, and exercise MCP capabilities from the console.
 - **Secure by default** — bearer authentication, encrypted MCP configuration and explicit stdio

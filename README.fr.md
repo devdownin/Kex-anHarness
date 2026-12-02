@@ -48,6 +48,7 @@ sensible est contrôlée, et chaque résultat se retrace.
 
 ## 🚀 Points forts
 
+- **MCP 2025-11-25 et 2026-07-28** — protocole par connexion (`protocol: MODERN` pour le 2026-07-28, sans session), et les deux protocoles sur le serveur MCP de Kex lui-même ; les outils gardent leur nom dans les deux cas ([docs/MCP.md](docs/MCP.md#connexions-mcp-2026-07-28)).
 - **Gestion MCP à l'exécution** — ajouter et tester des serveurs HTTP, SSE ou stdio directement depuis l'interface.
 - **Protocole multi-agents A2A v1.0.1** — registre d'agents gouverné, garde-fous SSRF et anti-boucles, serveur A2A lecture seule (`/.well-known/agent-card.json`, JSON-RPC + SSE), délégations durables et orchestration séquentielle/parallèle MCP + A2A.
 - **Sessions MCP et Playground** — suivre l'activité et le cycle de vie des sessions, parcourir ressources et modèles de ressources, et exercer les capacités MCP depuis la console.

@@ -2015,3 +2015,37 @@ Les décisions ci-dessus décrivaient une intention ; l'audit du client et du se
   pour les Kex ≤ 0.43. Le détail et ce qui reste ouvert sont dans
   [`A2A-ROADMAP.md`](A2A-ROADMAP.md#10-état-vérifié-au-2-décembre-2026).
 
+
+## MCP 2026-07-28 : deux époques côte à côte (ADR)
+
+**Contexte.** La révision 2026-07-28 du protocole supprime `initialize` et la session : chaque requête
+porte sa version et ses capacités, `server/discover` remplace la poignée de main. Spring AI 2.1.0 sait la
+parler, mais son serveur ne la sert qu'*à la place* de l'ancienne, et son générateur de noms d'outils
+préfixe la connexion là où celui de 2025 rend le nom simple.
+
+**Décisions.**
+
+- **Les deux époques coexistent, partout.** Le serveur MCP de Kex sert 2025-11-25 et 2026-07-28 sur le
+  même point d'accès, choisis par `MCP-Protocol-Version` (`KexMcpServerController`) ; côté client, le
+  protocole se choisit par connexion (`protocol: MODERN`), `LEGACY` par défaut. Basculer d'un coup aurait
+  coupé tout client ou tout serveur encore en 2025, c'est-à-dire presque tous.
+- **Le catalogue ne sait pas quelle époque parle un serveur.** `McpCatalogClient` reprend les noms et les
+  types du client 2025, `ModernCatalogClient` convertit à la frontière. Supervision, vues Kafka, tâches,
+  disjoncteurs et cache des lectures n'ont rien à apprendre.
+- **Un outil garde son nom.** Les règles d'outils, les listes des tâches et les compétences y sont
+  écrites : un renommage au changement de protocole les aurait rendues muettes sans erreur.
+  `ConnectionTrackingToolNames` sert les deux générateurs.
+- **Ce que le serveur dit de ses outils ne fait que restreindre.** Un `readOnlyHint: false` ou un
+  `destructiveHint: true` explicite retire le statut « lecture » que l'opérateur a accordé
+  (`DeclaredToolHints`) ; une absence d'annotation ne change rien, et une annotation ne rend jamais
+  lecture un outil que l'opérateur n'a pas classé.
+- **Les extensions se négocient dans `server/discover`.** L'extension Skills (SEP-2640) n'est lue que si
+  le serveur la déclare ; le client 2026 du SDK n'envoie pas de méthode d'extension, donc
+  `McpSkillsExtensionClient` envoie `skills/list` lui-même. Le frontmatter reçu est comparé champ par
+  champ à l'entrée : l'empreinte prouve les octets, pas l'étiquette.
+
+**Conséquences et limites.** Les serveurs ajoutés à chaud depuis la console restent en 2025, la
+propagation du contexte de trace n'est pas portée sur les connexions modernes, et `ttlMs` ne vaut que pour
+`server/discover`, les listes et `resources/read` — jamais pour `tools/call` : les durées du cache des
+lectures restent donc déclarées à la main (`tools.read-cache.ttl`). Détail et mode d'emploi :
+[`MCP.md`](MCP.md#connexions-mcp-2026-07-28).
