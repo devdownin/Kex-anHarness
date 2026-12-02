@@ -138,7 +138,7 @@ Implémentation **Spring MVC + Jackson + `json-schema-validator` native** derri�
 | `tasks/get` | Supporté | Supporté | **P0** | Isolation stricte par locataire (`ActorIdentity`) |
 | `tasks/cancel` | Supporté | Supporté | **P0** | Propagation d'annulation vers l'exécution locale/distante |
 | `message/stream` (SSE) | Supporté | Supporté | **P1** | Réutilise `events()` (`user-stream.js`) et le flux `AgentEvent` |
-| `tasks/resubscribe` | Supporté | Supporté | **P1** | Reprise après coupure réseau |
+| `tasks/resubscribe` | Supporté | Supporté | **P1** | Reprise après coupure réseau : l'état courant puis chaque transition jusqu'à l'état terminal (les fragments de texte ne sont pas rejoués) |
 | `tasks/pushNotification/set` & `get` | Non supporté (`capabilities.pushNotifications: false`) | Non supporté | **Différé (≥ P2)** | Exige signature HMAC et protection SSRF de retour avant toute ouverture |
 | Transports gRPC / HTTP+JSON REST purs | Non supportés | Non supportés | **Différé** | JSON-RPC HTTP + SSE suffit pour l'interopérabilité P0–P2 |
 

@@ -93,6 +93,13 @@ public class A2aServerController {
         catch (IllegalArgumentException ex) {
             return rpcError(id, -32602, ex.getMessage());
         }
+        catch (A2aServerBusyException ex) {
+            return rpcError(id, -32603, ex.getMessage());
+        }
+        catch (RuntimeException ex) {
+            // Une réponse JSON-RPC, jamais une page d'erreur HTTP 500, et rien de la cause interne.
+            return rpcError(id, -32603, "Erreur interne du serveur A2A");
+        }
     }
 
     @PostMapping(path = "/api/agent/a2a/v1/stream",
@@ -141,7 +148,7 @@ public class A2aServerController {
                         yield sseError(id, -32602, "Paramètre 'id' requis pour tasks/resubscribe");
                     }
                     yield server.resubscribeTask(tenant, taskId)
-                            .map(event -> Flux.just(toSseEvent(id, event)))
+                            .map(events -> events.map(event -> toSseEvent(id, event)))
                             .orElseGet(() -> sseError(id, -32001, "Tâche A2A introuvable : " + taskId));
                 }
                 default -> sseError(id, -32601, "Méthode SSE A2A non supportée : " + method);
@@ -152,6 +159,12 @@ public class A2aServerController {
         }
         catch (IllegalArgumentException ex) {
             return sseError(id, -32602, ex.getMessage());
+        }
+        catch (A2aServerBusyException ex) {
+            return sseError(id, -32603, ex.getMessage());
+        }
+        catch (RuntimeException ex) {
+            return sseError(id, -32603, "Erreur interne du serveur A2A");
         }
     }
 

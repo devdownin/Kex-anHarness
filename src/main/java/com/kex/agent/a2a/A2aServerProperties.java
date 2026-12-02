@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kex Agent AI Contributors
 package com.kex.agent.a2a;
 
+import java.time.Duration;
 import java.util.Set;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -22,7 +23,8 @@ public record A2aServerProperties(
         @DefaultValue("http://localhost:8081") String publicBaseUrl,
         @DefaultValue("65536") int maxRequestBytes,
         @DefaultValue("200") int maxTasksPerTenant,
-        @DefaultValue Set<String> readOnlyTools) {
+        @DefaultValue Set<String> readOnlyTools,
+        @DefaultValue("15m") Duration taskTimeout) {
 
     @ConstructorBinding
     public A2aServerProperties {
@@ -31,12 +33,25 @@ public record A2aServerProperties(
         publicBaseUrl = (publicBaseUrl == null || publicBaseUrl.isBlank())
                 ? "http://localhost:8081" : publicBaseUrl.trim().replaceAll("/+$", "");
         readOnlyTools = readOnlyTools == null ? Set.of() : Set.copyOf(readOnlyTools);
+        // Au-delà, une tâche encore active est réputée interrompue : son exécution a disparu avec
+        // une réplique arrêtée ou un client parti, et rien d'autre ne la terminerait.
+        taskTimeout = taskTimeout == null ? Duration.ofMinutes(15) : taskTimeout;
+        if (taskTimeout.isZero() || taskTimeout.isNegative()) {
+            throw new IllegalArgumentException("kex.a2a.server.task-timeout doit être positif");
+        }
         if (maxRequestBytes < 1024 || maxRequestBytes > 1_048_576) {
             throw new IllegalArgumentException("kex.a2a.server.max-request-bytes doit être compris entre 1024 et 1048576");
         }
         if (maxTasksPerTenant < 1 || maxTasksPerTenant > 10_000) {
             throw new IllegalArgumentException("kex.a2a.server.max-tasks-per-tenant doit être compris entre 1 et 10000");
         }
+    }
+
+    /** Mêmes réglages, délai de tâche par défaut (15 min). */
+    public A2aServerProperties(boolean enabled, String agentName, String agentDescription, String publicBaseUrl,
+                               int maxRequestBytes, int maxTasksPerTenant, Set<String> readOnlyTools) {
+        this(enabled, agentName, agentDescription, publicBaseUrl, maxRequestBytes, maxTasksPerTenant, readOnlyTools,
+                Duration.ofMinutes(15));
     }
 
     public static A2aServerProperties enabledAt(String publicBaseUrl) {

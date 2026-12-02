@@ -256,7 +256,7 @@ n'existe que sous cette propriété.
 | Groupe | Classes |
 |---|---|
 | Client et registre | `A2aClient`, `A2aHttpClient`, `A2aAgentCard`, `A2aTask`, `A2aTaskState`, `A2aStreamEvent`, `A2aEndpointValidator`, `A2aDelegationContext`, `A2aAgentRegistry`, `A2aAgentRecord`, `EncryptedA2aAgentStore`, `JdbcA2aAgentRepository`, `A2aRegistryController`, `A2aCapabilityPolicy` |
-| Serveur A2A | `A2aServerProperties`, `A2aServerTaskStore`, `A2aServerService`, `A2aServerController` (`/.well-known/agent-card.json`, `/api/agent/a2a/v1`, `/api/agent/a2a/v1/stream`) |
+| Serveur A2A | `A2aServerProperties`, `A2aServerTaskStore` (`InMemoryA2aServerTaskStore`, `JdbcA2aServerTaskStore` sous `shared-memory`), `A2aServerService`, `A2aServerController` (`/.well-known/agent-card.json`, `/api/agent/a2a/v1`, `/api/agent/a2a/v1/stream`) |
 | Délégations et orchestration | `A2aDelegationRecord`, `A2aDelegationRepository`, `FileA2aDelegationRepository`, `JdbcA2aDelegationRepository`, `A2aTaskLifecycleService`, `A2aDelegationController`, `A2aMissionPlan`, `A2aMissionResult`, `A2aMissionOrchestrator`, `A2aMissionController` |
 | Observabilité | `A2aMetrics`, `A2aMetricsController` (`/api/agent/a2a/metrics`) |
 

@@ -6,6 +6,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Corrigé
+- **Serveur A2A : cycle de vie des tâches.** Une annulation tient face à la fin de l'exécution, qui ne peut plus réécrire `COMPLETED` par-dessus, et interrompt l'exécution locale (appel bloquant ou flux du modèle). Une tâche active n'est plus évincée au plafond par locataire. Une réponse coupée au plafond de jetons devient `FAILED`, texte partiel joint. `tasks/resubscribe` suit la tâche jusqu'à son état terminal au lieu de rendre un seul instantané. Une tâche active au-delà de `kex.a2a.server.task-timeout` (15 min) est déclarée interrompue. Les tâches vivent en base sous `shared-memory` (`V15__a2a_server_tasks.sql`), lisibles et annulables d'une réplique à l'autre. Une exception imprévue rend une erreur JSON-RPC `-32603` au lieu d'une page 500 ; un `contextId` est borné (128 caractères, alphabet restreint).
 - **Client A2A durci.** Une approbation porte désormais sur la destination : une carte dont l'URL JSON-RPC change, une première carte arrivée après l'approbation ou un endpoint réenregistré ailleurs remettent l'agent en attente au lieu d'y envoyer le jeton. Lecture des réponses bornée dans le temps (`request-timeout`, nouveau `kex.a2a.client.stream-timeout`, 10 min) et en octets sur le flux SSE lui-même. La découverte ne remplace plus un agent existant (`ALREADY_KNOWN`, identifiant lié à l'endpoint). Le détail d'une branche de mission ne reprend plus le texte distant, qui reste enveloppé.
 
 ### Ajouté
