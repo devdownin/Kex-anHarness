@@ -13,7 +13,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 12
 - [Modèle et conversation](#modèle-et-conversation) — 25
-- [Serveurs MCP](#serveurs-mcp) — 9
+- [Serveurs MCP](#serveurs-mcp) — 10
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 10
 - [Persistance et migrations](#persistance-et-migrations) — 3
@@ -375,6 +375,12 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   donc un échec comme une réponse, et le cache des lectures d'outils l'aurait gardé et servi à
   d'autres appelants. Spring AI rend l'exception au modèle sous forme de message : il lit le même
   texte, mais plus rien ne le prend pour une donnée.
+
+- **Un utilisateur qui dit « je viens de » parle d'un état que le cache n'a pas vu.** La liste des
+  topics gardée 60 s répondait « refunds n'existe pas » à qui venait de le créer, avec l'âge du
+  résultat en attribut que le modèle ne lisait pas comme un démenti. Le tour qui demande l'état
+  présent relit la source (`ToolReadCache.asksForFreshData`, élision « vient d'… » comprise : le test
+  l'a attrapée) et rafraîchit l'entrée (`ToolReadCacheTest`, `AgentServiceTest`).
 
 ## Supervision, décisions et mesures
 
