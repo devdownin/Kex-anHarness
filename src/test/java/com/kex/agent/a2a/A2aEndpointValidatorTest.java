@@ -70,8 +70,10 @@ class A2aEndpointValidatorTest {
                 host -> { throw new AssertionError("DNS non requis pour un hôte explicitement autorisé"); });
         assertThat(allowlisted.validate("http://kex-forecast.internal:8081")).hasPort(8081);
 
+        // Réseau privé ouvert : la résolution a lieu, mais seulement pour écarter le lien local
+        // et les métadonnées du nuage (A2aHardeningFollowUpTest) ; le loopback passe.
         var privateAllowed = validator(true, List.of(),
-                host -> { throw new AssertionError("DNS non requis si réseau privé autorisé"); });
+                host -> new java.net.InetAddress[] { java.net.InetAddress.getLoopbackAddress() });
         assertThat(privateAllowed.validate("http://127.0.0.1:8082")).hasHost("127.0.0.1");
     }
 }

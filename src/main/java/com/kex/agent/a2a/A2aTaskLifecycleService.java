@@ -103,7 +103,17 @@ public final class A2aTaskLifecycleService {
                 command.workspaceRequestId(), command.durableTaskId(),
                 A2aTaskState.TASK_STATE_SUBMITTED, command.message(), "Délégation soumise",
                 List.of(), null, delegation, now.plus(ttl), 0, now, now);
-        repository.create(submitted);
+        try {
+            repository.create(submitted);
+        }
+        catch (RuntimeException ex) {
+            // Deux soumissions de la même clé au même instant : la lecture d'avant n'a rien vu,
+            // l'index unique a refusé la seconde. C'est le cas que la clé existe pour couvrir ;
+            // la réponse est l'enregistrement gagnant, pas une erreur 500.
+            Optional<A2aDelegationRecord> winner = repository.findByIdempotencyKey(owner, idemKey);
+            if (winner.isPresent()) return applyExpirationIfNeeded(winner.get());
+            throw ex;
+        }
         supervision.auditAction(actor, "Délégation A2A soumise vers " + command.agentId(), "ID " + id);
 
         if (command.async()) {

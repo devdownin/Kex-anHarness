@@ -74,6 +74,27 @@ public final class A2aEndpointValidator {
                 throw new A2aSecurityException("Le schéma HTTPS est obligatoire pour les agents A2A externes");
             }
         }
+        if (allowPrivateNetwork && !hostExplicitlyAllowed) {
+            // Le réseau privé ouvert reste un réseau d'agents, pas un accès au service de
+            // métadonnées du nuage : 169.254.169.254 délivre les identifiants de l'instance. Le
+            // lien local n'est ouvert qu'à un hôte nommé dans allowed-private-hosts.
+            InetAddress[] addresses;
+            try {
+                addresses = resolver.resolve(host);
+            }
+            catch (UnknownHostException ex) {
+                // Rien à vérifier : la connexion échouera de même. Le refus resterait plus strict
+                // que ce que ce mode promet (un nom de service non encore résolvable).
+                return uri;
+            }
+            for (InetAddress address : addresses == null ? new InetAddress[0] : addresses) {
+                if (isLinkLocalOrMetadata(address)) {
+                    throw new A2aSecurityException(
+                            "Adresse de lien local ou de métadonnées refusée (protection SSRF) pour l'hôte : " + host);
+                }
+            }
+            return uri;
+        }
         if (!allowPrivateNetwork && !hostExplicitlyAllowed) {
             InetAddress[] addresses;
             try {
@@ -93,6 +114,15 @@ public final class A2aEndpointValidator {
             }
         }
         return uri;
+    }
+
+    static boolean isLinkLocalOrMetadata(InetAddress address) {
+        if (address.isLinkLocalAddress()) return true;
+        byte[] bytes = address.getAddress();
+        // fd00:ec2::254, le service de métadonnées d'AWS en IPv6 (hors lien local).
+        return bytes.length == 16 && (bytes[0] & 0xFF) == 0xFD && bytes[1] == 0 && (bytes[2] & 0xFF) == 0x0E
+                && (bytes[3] & 0xFF) == 0xC2 && (bytes[14] & 0xFF) == 0x02 && (bytes[15] & 0xFF) == 0x54
+                && java.util.stream.IntStream.range(4, 14).allMatch(i -> bytes[i] == 0);
     }
 
     private static boolean isForbiddenPrivateAddress(InetAddress address) {

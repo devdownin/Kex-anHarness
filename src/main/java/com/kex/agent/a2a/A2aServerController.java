@@ -18,6 +18,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.config.ActorIdentity;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -85,14 +86,17 @@ public class A2aServerController {
 
     @PostMapping(path = "/api/agent/a2a/v1", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<ResponseBodyEmitter> jsonRpc(
-            @RequestBody(required = false) String rawBody,
+            HttpServletRequest request,
             @RequestHeader(value = A2aDelegationContext.HEADER_HOP_COUNT, required = false) String hopCount,
             @RequestHeader(value = A2aDelegationContext.HEADER_MAX_DEPTH, required = false) String maxDepth,
             @RequestHeader(value = A2aDelegationContext.HEADER_VISITED, required = false) String visited,
             @RequestHeader(value = VERSION_HEADER, required = false) String versionHeader,
             @RequestParam(value = VERSION_HEADER, required = false) String versionParam,
             Principal principal) throws IOException {
-        RpcReply reply = dispatch(rawBody, hopCount, maxDepth, visited,
+        String rawBody = readBounded(request);
+        RpcReply reply = rawBody == null
+                ? json(rpcError(null, -32600, "Requête JSON-RPC au-delà de la limite autorisée"))
+                : dispatch(rawBody, hopCount, maxDepth, visited,
                 versionHeader != null ? versionHeader : versionParam, principal);
         if (reply instanceof RpcReply.Json json) {
             ResponseBodyEmitter emitter = new ResponseBodyEmitter();
@@ -119,6 +123,19 @@ public class A2aServerController {
         emitter.onError(ignored -> subscription.dispose());
         emitter.onCompletion(subscription::dispose);
         return ResponseEntity.ok().body(emitter);
+    }
+
+    /**
+     * Le corps, lu au plus jusqu'à {@code max-request-bytes} ; {@code null} au-delà. Un
+     * {@code @RequestBody String} lisait tout le corps en mémoire avant que la limite soit
+     * contrôlée : elle ne bornait que le traitement, pas la lecture.
+     */
+    private String readBounded(HttpServletRequest request) throws IOException {
+        int limit = properties.maxRequestBytes();
+        if (request.getContentLengthLong() > limit) return null;
+        byte[] bytes = request.getInputStream().readNBytes(limit + 1);
+        if (bytes.length > limit) return null;
+        return new String(bytes, StandardCharsets.UTF_8);
     }
 
     /** Raccourci des tests et des appels en processus : la réponse JSON d'une méthode non diffusée. */
