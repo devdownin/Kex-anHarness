@@ -166,7 +166,7 @@ flowchart TB
 | Inventaire dynamique | `McpServerRegistration`, `EncryptedMcpServerStore` (fichier chiffré `mcp-servers.enc`), `McpSecretRotation`, `McpConfigurationBundle`, `McpRuntimeServerView`, `McpToolDiff` |
 | Santé | `McpHealthCheckScheduler`, `McpHealthSample`, `McpServerDiagnostics`, `McpConnectionTestResult` |
 | Catalogue d'installation | `McpCatalogController`, `McpRecommendedCatalog`, `McpCatalogDiscoveryService`, sources `OfficialMcpRegistrySource` et `DockerMcpCatalogSource`, `McpTrustScoreCalculator` (`McpTrustScore`, `McpTrustCriterion*`) |
-| Kex comme serveur MCP (`mcp/server`) | `KexMcpServerController` (JSON-RPC : `initialize`, `ping`, `tools/list`, `tools/call`, `resources/*`, `prompts/*`), `McpServerCatalog`, `McpClientSessionRegistry`, `McpServerRateLimiter`, `McpGovernedDecisionService` / `GovernedMutationRequest`, `McpServerAuditPublisher`, `KexMcpServerHealthIndicator` |
+| Kex comme serveur MCP (`mcp/server`) | `KexMcpServerController` (JSON-RPC, MCP 2025 et 2026-07-28 : `initialize`, `server/discover`, `ping`, `tools/list`, `tools/call`, `resources/*`, `prompts/*`), `McpServerCatalog`, `McpClientSessionRegistry`, `McpServerRateLimiter`, `McpGovernedDecisionService` / `GovernedMutationRequest`, `McpServerAuditPublisher`, `KexMcpServerHealthIndicator` |
 
 Outils exposés par Kex : `kex_status`, `kex_overview`, `kex_alerts`, `kex_incidents`,
 `kex_pending_decisions`, `kex_diagnose_process`, `kex_diagnose_topic`, `kex_supervision_triage`.

@@ -13,7 +13,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 12
 - [Modèle et conversation](#modèle-et-conversation) — 25
-- [Serveurs MCP](#serveurs-mcp) — 10
+- [Serveurs MCP](#serveurs-mcp) — 11
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 10
 - [Persistance et migrations](#persistance-et-migrations) — 3
@@ -381,6 +381,15 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   résultat en attribut que le modèle ne lisait pas comme un démenti. Le tour qui demande l'état
   présent relit la source (`ToolReadCache.asksForFreshData`, élision « vient d'… » comprise : le test
   l'a attrapée) et rafraîchit l'entrée (`ToolReadCacheTest`, `AgentServiceTest`).
+
+- **Le serveur MCP de Kex ne parlait qu'une version vieille d'un an.** Il négociait `2025-06-18` au
+  plus et répondait « version inconnue » à un client 2025-11-25 comme à un client 2026-07-28, qui
+  n'envoie même plus `initialize`. Il sert désormais les deux époques sur le même point d'accès
+  (`KexMcpServerModernTest`), et le client moderne du SDK officiel est la preuve qu'il est compris
+  (`KexMcpServerSdkModernInteropTest`) : un test écrit d'après sa propre lecture de la spécification
+  ne vérifie que cette lecture. En mode moderne, en-têtes et `_meta` sont comparés au corps ; les
+  laisser diverger laisserait un intermédiaire router ou filtrer sur un nom d'outil qui n'est pas
+  celui appelé.
 
 ## Supervision, décisions et mesures
 

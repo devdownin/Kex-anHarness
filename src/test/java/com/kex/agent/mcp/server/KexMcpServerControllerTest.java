@@ -67,7 +67,8 @@ class KexMcpServerControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.id").value("hello"))
-                .andExpect(jsonPath("$.result.protocolVersion").value("2025-06-18"))
+                // Une version inconnue reçoit la plus récente des versions anciennes servies.
+                .andExpect(jsonPath("$.result.protocolVersion").value("2025-11-25"))
                 .andExpect(jsonPath("$.result.serverInfo.version").value("0.6.1-test"))
                 .andExpect(jsonPath("$.result.capabilities.tools.listChanged").value(false))
                 .andExpect(jsonPath("$.result.capabilities.resources.listChanged").value(false))
