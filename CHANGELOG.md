@@ -5,6 +5,9 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+- **Client A2A durci.** Une approbation porte désormais sur la destination : une carte dont l'URL JSON-RPC change, une première carte arrivée après l'approbation ou un endpoint réenregistré ailleurs remettent l'agent en attente au lieu d'y envoyer le jeton. Lecture des réponses bornée dans le temps (`request-timeout`, nouveau `kex.a2a.client.stream-timeout`, 10 min) et en octets sur le flux SSE lui-même. La découverte ne remplace plus un agent existant (`ALREADY_KNOWN`, identifiant lié à l'endpoint). Le détail d'une branche de mission ne reprend plus le texte distant, qui reste enveloppé.
+
 ### Ajouté
 - **Corpus d'évaluation de conversations** (`ConversationEvalTest`, `KEX_EVAL_SUITE=conversation`) : six conversations à deux tours, catégories `stable` et `fresh`, pour mesurer le cache des lectures d'outils là où il agit. Réussite, tours périmés et appels à la source pour 1000 tours par catégorie ; la comparaison avec une référence échoue sur toute réponse `fresh` périmée de plus. Option de harnais `read-cache` (`KEX_EVAL_OPTIONS`).
 

@@ -20,7 +20,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 25
 - [Tests](#tests) — 12
 - [CI, image et publication](#ci-image-et-publication) — 8
-- [Protocole A2A](#protocole-a2a) — 4
+- [Protocole A2A](#protocole-a2a) — 7
 
 ## Démarrage et configuration
 
@@ -856,6 +856,23 @@ Client, serveur, délégations durables et découverte gouvernée A2A v1.0.1.
   contient la cible à la fin de la chaîne au moment de l'envoi : rejeter toute présence de `selfAgentId`
   bloquerait le premier saut légitime. `A2aServerService` ne rejette que les apparitions antérieures ou
   multiples, ainsi que tout dépassement de `maxDepth` (`A2aServerTest`).
+
+- **Une approbation porte sur une destination, pas sur un identifiant.** Les appels partent vers
+  l'URL JSON-RPC de la carte, jeton Bearer compris ; `refreshCard` remplaçait la carte en gardant
+  `approved=true`, si bien qu'un pair pouvait déplacer ses appels — et le jeton — vers un autre hôte
+  sans nouvelle approbation. Une URL JSON-RPC changée, une première carte arrivée après l'approbation
+  ou un endpoint réenregistré ailleurs remettent l'agent en attente (`A2aClientHardeningTest`).
+
+- **Le délai d'un `HttpRequest` ne couvre que les en-têtes.** Une fois ceux-ci reçus, un pair qui
+  envoie son corps au compte-gouttes bloquait le lecteur sans fin, disjoncteur compris. `ReadDeadline`
+  ferme le flux à l'échéance (`request-timeout` pour une réponse, `stream-timeout` pour un flux SSE) ;
+  et le plafond d'octets se compte sur le flux (`BoundedInputStream`), pas après `readLine()`, qui
+  accumule une ligne sans fin avant de la rendre.
+
+- **Un identifiant tiré de la carte n'écrase rien.** La découverte nommait l'agent d'après le nom de
+  sa carte, que le pair écrit, et `save` remplaçait l'enregistrement existant : un pair pouvait
+  prendre l'identifiant d'un agent connu. L'identifiant porte l'empreinte de l'endpoint et un
+  identifiant déjà pris répond `ALREADY_KNOWN`.
 
 - **Ne pas coupler `tasks.js` directement à un module nommé avec des chiffres.** Le test navigateur
   isolé `src/test/browser/tasks.mjs` filtre les actifs statiques sur `[a-z.-]+` : importer `a2a.js`
