@@ -369,7 +369,7 @@ curl -H "Authorization: Bearer $KEX_AGENT_API_KEY" \
 
 ```json
 [{"connection":"kafka-explorer","serverName":"kafka-explorer-mcp","version":"0.1.0",
-  "protocolVersion":"2025-06-18","initialized":true,
+  "protocolVersion":"2025-11-25","initialized":true,
   "tools":[{"name":"kex_list_topics","description":"…"}]}]
 ```
 
@@ -414,7 +414,7 @@ H=(-H 'Content-Type: application/json' -H 'Accept: application/json, text/event-
 
 # 1. Ouvrir la session et récupérer son identifiant dans les en-têtes de réponse
 SESSION=$(curl -s -D - -o /dev/null "${H[@]}" "$URL" -d '{"jsonrpc":"2.0","id":0,"method":"initialize",
-  "params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}' \
+  "params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"curl","version":"1"}}}' \
   | awk -F': ' 'tolower($1)=="mcp-session-id"{print $2}' | tr -d '\r')
 
 # 2. Confirmer l'initialisation (notification : pas d'id, réponse 202 sans corps)
