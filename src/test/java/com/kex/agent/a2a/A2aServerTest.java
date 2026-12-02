@@ -59,9 +59,9 @@ class A2aServerTest {
                 .thenReturn(new AgentAnswer("conv-1", "Lag mesuré : 420 messages.", List.of(), null, "stop"));
 
         var controller = newController("https://kex-b.example.com", "kex-b", 2, agentService, supervision, store);
-        A2aAgentCard card = controller.agentCard();
+        A2aAgentCard card = controller.agentCard().getBody();
         assertThat(card.name()).isEqualTo("Kex-Instance-B");
-        assertThat(card.protocolVersion()).isEqualTo("1.0.1");
+        assertThat(card.protocolVersion()).isEqualTo("1.0");
         assertThat(card.jsonRpcEndpoint().toString()).isEqualTo("https://kex-b.example.com/api/agent/a2a/v1");
         assertThat(card.capabilities().streaming()).isTrue();
         assertThat(card.capabilities().pushNotifications()).isFalse();
@@ -72,7 +72,7 @@ class A2aServerTest {
         String sendReq = """
                 {"jsonrpc":"2.0","id":"req-1","method":"message/send",
                  "params":{"message":{"role":"ROLE_USER","parts":[{"text":"Quel est le lag ?"}]}}}""";
-        Map<String, Object> sendResp = controller.jsonRpc(sendReq, "1", "2", "kex-a,kex-b", tenantA);
+        Map<String, Object> sendResp = controller.call(sendReq, "1", "2", "kex-a,kex-b", tenantA);
         @SuppressWarnings("unchecked")
         Map<String, Object> result = (Map<String, Object>) sendResp.get("result");
         @SuppressWarnings("unchecked")
@@ -82,11 +82,11 @@ class A2aServerTest {
 
         // Tenant A retrouve sa tâche.
         String getReq = "{\"jsonrpc\":\"2.0\",\"id\":\"req-2\",\"method\":\"tasks/get\",\"params\":{\"id\":\"" + taskId + "\"}}";
-        Map<String, Object> getA = controller.jsonRpc(getReq, null, null, null, tenantA);
+        Map<String, Object> getA = controller.call(getReq, null, null, null, tenantA);
         assertThat(getA).containsKey("result").doesNotContainKey("error");
 
         // Tenant B ne voit pas la tâche de Tenant A.
-        Map<String, Object> getB = controller.jsonRpc(getReq, null, null, null, tenantB);
+        Map<String, Object> getB = controller.call(getReq, null, null, null, tenantB);
         assertThat(getB).containsKey("error");
         @SuppressWarnings("unchecked")
         Map<String, Object> errB = (Map<String, Object>) getB.get("error");
@@ -108,25 +108,25 @@ class A2aServerTest {
                  "params":{"message":{"role":"ROLE_USER","parts":[{"text":"ping"}]}}}""";
 
         // Boucle : kex-b apparaît déjà avant le dernier maillon.
-        Map<String, Object> loop = controller.jsonRpc(validSend, "1", "2", "kex-b,kex-a,kex-b", actor);
-        assertThat(((Map<?, ?>) loop.get("error")).get("code")).isEqualTo(-32002);
+        Map<String, Object> loop = controller.call(validSend, "1", "2", "kex-b,kex-a,kex-b", actor);
+        assertThat(((Map<?, ?>) loop.get("error")).get("code")).isEqualTo(A2aServerController.DELEGATION_REFUSED);
 
         // Profondeur dépassée : hopCount=2 > maxDepth=1.
-        Map<String, Object> deep = controller.jsonRpc(validSend, "2", "2", "kex-a,kex-c,kex-b", actor);
-        assertThat(((Map<?, ?>) deep.get("error")).get("code")).isEqualTo(-32002);
+        Map<String, Object> deep = controller.call(validSend, "2", "2", "kex-a,kex-c,kex-b", actor);
+        assertThat(((Map<?, ?>) deep.get("error")).get("code")).isEqualTo(A2aServerController.DELEGATION_REFUSED);
         verify(agentService, never()).askReadOnly(anyString(), anyString(), anyString(), any());
 
         // Erreurs JSON-RPC normatives.
-        assertThat(((Map<?, ?>) controller.jsonRpc("{bad", null, null, null, actor).get("error")).get("code")).isEqualTo(-32700);
-        assertThat(((Map<?, ?>) controller.jsonRpc("", null, null, null, actor).get("error")).get("code")).isEqualTo(-32600);
-        assertThat(((Map<?, ?>) controller.jsonRpc("x".repeat(5000), null, null, null, actor).get("error")).get("code")).isEqualTo(-32600);
-        assertThat(((Map<?, ?>) controller.jsonRpc("{\"jsonrpc\":\"2.0\",\"id\":\"2\",\"method\":\"unknown\"}",
+        assertThat(((Map<?, ?>) controller.call("{bad", null, null, null, actor).get("error")).get("code")).isEqualTo(-32700);
+        assertThat(((Map<?, ?>) controller.call("", null, null, null, actor).get("error")).get("code")).isEqualTo(-32600);
+        assertThat(((Map<?, ?>) controller.call("x".repeat(5000), null, null, null, actor).get("error")).get("code")).isEqualTo(-32600);
+        assertThat(((Map<?, ?>) controller.call("{\"jsonrpc\":\"2.0\",\"id\":\"2\",\"method\":\"unknown\"}",
                 null, null, null, actor).get("error")).get("code")).isEqualTo(-32601);
 
         // Panne interne : renvoie TASK_STATE_FAILED sans fuiter le détail d'exception.
         when(agentService.askReadOnly(anyString(), anyString(), anyString(), any()))
                 .thenThrow(new IllegalStateException("secret-upstream-stack"));
-        Map<String, Object> failedResp = controller.jsonRpc(validSend, "1", "1", "kex-a,kex-b", actor);
+        Map<String, Object> failedResp = controller.call(validSend, "1", "1", "kex-a,kex-b", actor);
         assertThat(failedResp.toString()).contains("TASK_STATE_FAILED").doesNotContain("secret-upstream-stack");
     }
 
@@ -143,11 +143,11 @@ class A2aServerTest {
         String baseUrlB = "http://127.0.0.1:" + httpB.getAddress().getPort();
         var controllerB = newController(baseUrlB, "kex-b", 2, agentServiceB, supervisionB, storeB);
 
-        httpB.createContext("/.well-known/agent-card.json", ex -> replyJson(ex, controllerB.agentCard()));
+        httpB.createContext("/.well-known/agent-card.json", ex -> replyJson(ex, controllerB.agentCard().getBody()));
         httpB.createContext("/api/agent/a2a/v1", ex -> {
             String raw = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             var headers = ex.getRequestHeaders();
-            Map<String, Object> out = controllerB.jsonRpc(raw,
+            Map<String, Object> out = controllerB.call(raw,
                     headers.getFirst(A2aDelegationContext.HEADER_HOP_COUNT),
                     headers.getFirst(A2aDelegationContext.HEADER_MAX_DEPTH),
                     headers.getFirst(A2aDelegationContext.HEADER_VISITED),
@@ -170,7 +170,7 @@ class A2aServerTest {
             registryA.register("kex-b", null, null, baseUrlB, A2aAgentRecord.Origin.CONFIGURED, "token-a-to-b");
             var refreshed = registryA.refreshCard("kex-b");
             assertThat(refreshed.name()).isEqualTo("Kex-Instance-B");
-            assertThat(refreshed.protocolVersion()).isEqualTo("1.0.1");
+            assertThat(refreshed.protocolVersion()).isEqualTo("1.0");
 
             registryA.approve("kex-b", A2aAgentRecord.TrustLevel.INTERNAL, Set.of("kex-diagnose"));
 

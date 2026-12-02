@@ -13,6 +13,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -127,8 +128,11 @@ class A2aConfig {
                                       AgentService agentService,
                                       SupervisionService supervisionService,
                                       A2aServerTaskStore taskStore,
-                                      A2aMetrics metrics) {
+                                      A2aMetrics metrics,
+                                      ObjectProvider<BuildProperties> build) {
+        // La carte publie la version de l'agent, pas celle du protocole, que porte son interface.
+        String version = build.getIfAvailable() == null ? null : build.getIfAvailable().getVersion();
         return new A2aServerService(serverProperties, clientProperties, agentService,
-                supervisionService, taskStore, Clock.systemUTC(), metrics);
+                supervisionService, taskStore, Clock.systemUTC(), metrics, version);
     }
 }

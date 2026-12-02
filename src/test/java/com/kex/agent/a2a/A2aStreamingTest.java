@@ -71,7 +71,7 @@ class A2aStreamingTest {
         String baseUrlB = "http://127.0.0.1:" + httpB.getAddress().getPort();
         var controllerB = newServerController(baseUrlB, "kex-b", 2, agentServiceB, supervisionB, storeB);
 
-        httpB.createContext("/.well-known/agent-card.json", ex -> replyJson(ex, controllerB.agentCard()));
+        httpB.createContext("/.well-known/agent-card.json", ex -> replyJson(ex, controllerB.agentCard().getBody()));
         httpB.createContext("/api/agent/a2a/v1/stream", ex -> {
             String raw = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             var headers = ex.getRequestHeaders();
@@ -154,9 +154,15 @@ class A2aStreamingTest {
 
         httpB.createContext("/api/agent/a2a/v1", ex -> {
             String raw = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-            replyJson(ex, controllerB.jsonRpc(raw, null, null, null, () -> "team-a"));
+            if (raw.contains("SendStreamingMessage")) {
+                // Un pair sans flux : il ne connaît pas la méthode.
+                replyJson(ex, Map.of("jsonrpc", "2.0", "id", "x",
+                        "error", Map.of("code", -32601, "message", "Method not found")));
+                return;
+            }
+            replyJson(ex, controllerB.call(raw, null, null, null, () -> "team-a"));
         });
-        // /stream renvoie 404 : le client doit retomber proprement sur message/send.
+        // /stream renvoie 404 : le client doit retomber proprement sur SendMessage.
         httpB.createContext("/api/agent/a2a/v1/stream", ex -> {
             ex.sendResponseHeaders(404, -1);
             ex.close();
@@ -203,7 +209,7 @@ class A2aStreamingTest {
         var loopEvents = controller.jsonRpcStream(req, "1", "2", "kex-b,kex-a,kex-b", actor).collectList().block();
         assertThat(loopEvents).hasSize(1);
         assertThat(loopEvents.getFirst().event()).isEqualTo("error");
-        assertThat(loopEvents.getFirst().data()).contains("-32002");
+        assertThat(loopEvents.getFirst().data()).contains(String.valueOf(A2aServerController.DELEGATION_REFUSED));
 
         // JSON invalide, vide, méthode inconnue.
         assertThat(controller.jsonRpcStream("{bad", null, null, null, actor).blockFirst().data()).contains("-32700");

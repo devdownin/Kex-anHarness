@@ -130,17 +130,29 @@ Implémentation **Spring MVC + Jackson + `json-schema-validator` native** derri�
 
 ### 4.2 Capacités protocolaires et méthodes JSON-RPC
 
-| Élément A2A v1.0.1 | Rôle Client | Rôle Server | Phase | Notes Kex |
+Vérifié contre la spécification et le `specification/a2a.proto` de la version 1.0.1 du dépôt
+`a2aproject/A2A` (§3.6 versions, §5.3 méthodes, §5.4 codes d'erreur, §9 binding JSON-RPC). Les noms
+`message/send`, `tasks/get`… de la colonne « ancien nom » sont ceux de la 0.3 ; Kex les a parlés
+jusqu'à la 0.43 et les garde en compatibilité.
+
+| Élément A2A v1.0 | Ancien nom (Kex ≤ 0.43) | Client | Serveur | Notes Kex |
 |---|---|---|---|---|
-| `GET /.well-known/agent-card.json` | Consommé (paresseux, validé) | Publié (expurgé, sous `kex.a2a.server.enabled`) | **P0** | Aucune donnée interne sensible dans la carte ; `supportsAuthenticatedExtendedCard` réservé aux clients authentifiés |
-| `supportedInterfaces` (`protocolBinding: "JSONRPC"`, `protocolVersion: "1.0"`) | Validé | Publié sur `/api/agent/a2a/v1` | **P0** | Refus explicite d'une version majeure non supportée |
-| `message/send` | Supporté | Supporté | **P0** | En-têtes de chaîne d'appel (`correlationId`, `hopCount`, `visitedAgents`) |
-| `tasks/get` | Supporté | Supporté | **P0** | Isolation stricte par locataire (`ActorIdentity`) |
-| `tasks/cancel` | Supporté | Supporté | **P0** | Propagation d'annulation vers l'exécution locale/distante |
-| `message/stream` (SSE) | Supporté | Supporté | **P1** | Réutilise `events()` (`user-stream.js`) et le flux `AgentEvent` |
-| `tasks/resubscribe` | Supporté | Supporté | **P1** | Reprise après coupure réseau : l'état courant puis chaque transition jusqu'à l'état terminal (les fragments de texte ne sont pas rejoués) |
-| `tasks/pushNotification/set` & `get` | Non supporté (`capabilities.pushNotifications: false`) | Non supporté | **Différé (≥ P2)** | Exige signature HMAC et protection SSRF de retour avant toute ouverture |
-| Transports gRPC / HTTP+JSON REST purs | Non supportés | Non supportés | **Différé** | JSON-RPC HTTP + SSE suffit pour l'interopérabilité P0–P2 |
+| `GET /.well-known/agent-card.json` | — | Consommé (paresseux, validé) | Publié, **public** (`Cache-Control: max-age=300`) | Porte `securitySchemes` (Bearer), `defaultInputModes`/`defaultOutputModes`, `skills[].tags`, la version de l'agent ; aucune donnée interne |
+| `supportedInterfaces` (`JSONRPC`, `protocolVersion: "1.0"`) | — | Première interface JSONRPC 1.x ; `tenant` recopié dans chaque requête | Publié sur `/api/agent/a2a/v1` | Major.Minor seulement (§3.6) |
+| En-tête `A2A-Version` | — | Envoyé (`1.0`) à chaque requête | Une version nommée autre que 1.0 → `-32009` | En-tête absent toléré (clients Kex antérieurs) au lieu d'être lu comme 0.3 |
+| `SendMessage` | `message/send` | Supporté, repli sur l'ancien nom si `-32601` | Supporté (bloquant) | `returnImmediately` → `-32004` ; partie non texte → `-32005` |
+| `GetTask` | `tasks/get` | Supporté (même repli) | Supporté | Isolation stricte par locataire (`ActorIdentity`) |
+| `CancelTask` | `tasks/cancel` | Supporté (même repli) | Supporté, interrompt l'exécution locale | Tâche terminée → `-32002` |
+| `SendStreamingMessage` (SSE, même URL) | `message/stream` sur `…/v1/stream` | Supporté ; repli sur l'ancien point d'entrée puis sur `SendMessage` | Supporté | `StreamResponse` v1 : `task`, puis `artifactUpdate`, puis `statusUpdate` terminal |
+| `SubscribeToTask` | `tasks/resubscribe` sur `…/v1/stream` | — | Supporté | L'état courant puis chaque transition jusqu'au terminal (fragments non rejoués) ; tâche terminée → `-32004` |
+| `ListTasks` | — | — | `-32004` | Non pris en charge |
+| `GetExtendedAgentCard` | — | — | `-32007` | Aucune carte étendue |
+| `*TaskPushNotificationConfig` | — | — | `-32003` | `capabilities.pushNotifications: false` ; exige signature HMAC et protection SSRF de retour avant toute ouverture |
+| Transports gRPC / HTTP+JSON | — | Non supportés | Non supportés | JSON-RPC + SSE |
+
+Boucle ou profondeur de délégation (en-têtes `X-Kex-A2A-*`) : code `-31001`, propre à Kex, hors de
+la plage `-32001..-32099` réservée aux erreurs A2A (la 0.43 utilisait `-32002`, qui y signifie « tâche
+non annulable »).
 
 ### 4.3 Mapping des états de tâche A2A v1.0.1 ↔ Kex
 

@@ -2,30 +2,48 @@
 // Copyright (C) 2026 Kex Agent AI Contributors
 package com.kex.agent.a2a;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.config.ActorIdentity;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 
 /**
- * Endpoints du serveur A2A v1.0.1 : Agent Card ({@code /.well-known/agent-card.json}) et transport
- * JSON-RPC 2.0 ({@code POST /api/agent/a2a/v1}).
+ * Serveur A2A v1.0, binding JSON-RPC 2.0 : Agent Card ({@code /.well-known/agent-card.json}) et un
+ * seul point d'entrée ({@code POST /api/agent/a2a/v1}) qui répond en JSON, ou en
+ * {@code text/event-stream} pour {@code SendStreamingMessage} et {@code SubscribeToTask}, comme
+ * l'exige la spécification (§9.4.2).
+ *
+ * <p>Les noms de méthode sont ceux de la v1.0 ({@code SendMessage}, {@code GetTask}…). Les noms
+ * antérieurs ({@code message/send}, {@code tasks/get}, {@code tasks/cancel}) restent acceptés au
+ * même point d'entrée, et {@code POST /api/agent/a2a/v1/stream} garde l'ancien format d'événements :
+ * c'est ce que parlent les clients Kex jusqu'à la 0.43, qui ne savent rien d'autre.
  *
  * <p>Désactivé par défaut ({@code kex.a2a.server.enabled=false}).
  */
@@ -33,7 +51,11 @@ import reactor.core.publisher.Flux;
 @ConditionalOnProperty(prefix = "kex.a2a.server", name = "enabled", havingValue = "true")
 public class A2aServerController {
 
+    static final String VERSION_HEADER = "A2A-Version";
     private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
+    private static final Set<String> TEXT_OUTPUT_MODES = Set.of("text/markdown", "text/plain", "text/*", "*/*");
+    /** Code propre à Kex, hors de la plage réservée à A2A (-32001 à -32099) : boucle ou profondeur de délégation. */
+    static final int DELEGATION_REFUSED = -31001;
 
     private final A2aServerService server;
     private final A2aServerProperties properties;
@@ -43,36 +65,92 @@ public class A2aServerController {
         this.properties = properties;
     }
 
-    @GetMapping(path = "/.well-known/agent-card.json", produces = MediaType.APPLICATION_JSON_VALUE)
-    public A2aAgentCard agentCard() {
-        return server.agentCard();
+    /** Une réponse : un objet JSON-RPC, ou un flux d'objets JSON-RPC. */
+    sealed interface RpcReply {
+        record Json(Map<String, Object> body) implements RpcReply {
+        }
+
+        record Stream(Flux<Map<String, Object>> events) implements RpcReply {
+        }
     }
 
-    @PostMapping(path = "/api/agent/a2a/v1",
-            consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE)
-    public Map<String, Object> jsonRpc(
+    /**
+     * La carte est publique : un pair doit pouvoir la lire avant de savoir comment s'authentifier,
+     * ce qu'elle lui dit justement ({@code securitySchemes}). Elle ne contient rien d'interne.
+     */
+    @GetMapping(path = "/.well-known/agent-card.json", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<A2aAgentCard> agentCard() {
+        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofMinutes(5))).body(server.agentCard());
+    }
+
+    @PostMapping(path = "/api/agent/a2a/v1", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<ResponseBodyEmitter> jsonRpc(
             @RequestBody(required = false) String rawBody,
             @RequestHeader(value = A2aDelegationContext.HEADER_HOP_COUNT, required = false) String hopCount,
             @RequestHeader(value = A2aDelegationContext.HEADER_MAX_DEPTH, required = false) String maxDepth,
             @RequestHeader(value = A2aDelegationContext.HEADER_VISITED, required = false) String visited,
-            Principal principal) {
+            @RequestHeader(value = VERSION_HEADER, required = false) String versionHeader,
+            @RequestParam(value = VERSION_HEADER, required = false) String versionParam,
+            Principal principal) throws IOException {
+        RpcReply reply = dispatch(rawBody, hopCount, maxDepth, visited,
+                versionHeader != null ? versionHeader : versionParam, principal);
+        if (reply instanceof RpcReply.Json json) {
+            ResponseBodyEmitter emitter = new ResponseBodyEmitter();
+            emitter.send(json.body(), MediaType.APPLICATION_JSON);
+            emitter.complete();
+            return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(emitter);
+        }
+        Flux<Map<String, Object>> events = ((RpcReply.Stream) reply).events();
+        // Pas d'expiration côté conteneur : la durée est bornée par le service (task-timeout).
+        SseEmitter emitter = new SseEmitter(0L);
+        Disposable subscription = events.subscribe(
+                event -> {
+                    try {
+                        emitter.send(SseEmitter.event().data(serialize(event), MediaType.APPLICATION_JSON));
+                    }
+                    catch (IOException ex) {
+                        throw new IllegalStateException("Client A2A déconnecté", ex);
+                    }
+                },
+                emitter::completeWithError,
+                emitter::complete);
+        // Un client parti annule l'abonnement, donc la tâche (voir A2aServerService).
+        emitter.onTimeout(subscription::dispose);
+        emitter.onError(ignored -> subscription.dispose());
+        emitter.onCompletion(subscription::dispose);
+        return ResponseEntity.ok().body(emitter);
+    }
+
+    /** Raccourci des tests et des appels en processus : la réponse JSON d'une méthode non diffusée. */
+    Map<String, Object> call(String rawBody, String hopCount, String maxDepth, String visited, Principal principal) {
+        RpcReply reply = dispatch(rawBody, hopCount, maxDepth, visited, null, principal);
+        if (reply instanceof RpcReply.Json json) return json.body();
+        throw new IllegalStateException("Méthode diffusée : utiliser dispatch()");
+    }
+
+    RpcReply dispatch(String rawBody, String hopCount, String maxDepth, String visited, String version,
+                      Principal principal) {
         if (rawBody == null || rawBody.isBlank()) {
-            return rpcError(null, -32600, "Requête JSON-RPC vide");
+            return json(rpcError(null, -32600, "Requête JSON-RPC vide"));
         }
         if (rawBody.getBytes(StandardCharsets.UTF_8).length > properties.maxRequestBytes()) {
-            return rpcError(null, -32600, "Requête JSON-RPC au-delà de la limite autorisée");
+            return json(rpcError(null, -32600, "Requête JSON-RPC au-delà de la limite autorisée"));
         }
         JsonNode root;
         try {
             root = JSON.readTree(rawBody);
         }
         catch (JsonProcessingException ex) {
-            return rpcError(null, -32700, "JSON-RPC mal formé");
+            return json(rpcError(null, -32700, "JSON-RPC mal formé"));
         }
         Object id = extractId(root.get("id"));
         if (!"2.0".equals(root.path("jsonrpc").asText()) || !root.path("method").isTextual()) {
-            return rpcError(id, -32600, "Enveloppe JSON-RPC 2.0 invalide");
+            return json(rpcError(id, -32600, "Enveloppe JSON-RPC 2.0 invalide"));
+        }
+        // Un en-tête absent est toléré (clients Kex antérieurs) ; une version nommée doit être la nôtre.
+        if (version != null && !version.isBlank() && !majorMinor(version).equals(A2aServerService.PROTOCOL_VERSION)) {
+            return json(rpcError(id, -32009, "Version A2A non prise en charge : " + version.trim()
+                    + " (seule " + A2aServerService.PROTOCOL_VERSION + " l'est)"));
         }
         String method = root.path("method").asText();
         JsonNode params = root.path("params");
@@ -81,27 +159,61 @@ public class A2aServerController {
 
         try {
             return switch (method) {
-                case "message/send" -> handleMessageSend(id, tenant, actor, params, hopCount, maxDepth, visited);
-                case "tasks/get" -> handleTasksGet(id, tenant, params);
-                case "tasks/cancel" -> handleTasksCancel(id, tenant, actor, params);
-                default -> rpcError(id, -32601, "Méthode A2A non supportée : " + method);
+                case "SendMessage" -> {
+                    Map<String, Object> invalid = validateSend(id, params);
+                    yield invalid != null ? json(invalid) : json(handleMessageSend(id, tenant, actor, params,
+                            hopCount, maxDepth, visited));
+                }
+                case "message/send" -> json(handleMessageSend(id, tenant, actor, params, hopCount, maxDepth, visited));
+                case "GetTask", "tasks/get" -> json(handleTasksGet(id, tenant, params));
+                case "CancelTask", "tasks/cancel" -> json(handleTasksCancel(id, tenant, actor, params));
+                case "SendStreamingMessage" -> {
+                    Map<String, Object> invalid = validateSend(id, params);
+                    if (invalid != null) yield json(invalid);
+                    JsonNode message = params.path("message");
+                    Flux<A2aStreamEvent> events = server.handleMessageStream(tenant, actor,
+                            extractText(message.path("parts")), message.path("contextId").asText(null),
+                            hopCount, maxDepth, visited);
+                    yield new RpcReply.Stream(toStreamResponses(id, events));
+                }
+                case "SubscribeToTask" -> {
+                    String taskId = params.path("id").asText("");
+                    if (taskId.isBlank()) yield json(rpcError(id, -32602, "Paramètre 'id' requis"));
+                    var task = server.getTask(tenant, taskId);
+                    if (task.isEmpty()) yield json(rpcError(id, -32001, "Tâche A2A introuvable : " + taskId));
+                    if (task.get().state().isTerminal()) {
+                        yield json(rpcError(id, -32004, "Tâche déjà terminée (" + task.get().state() + ")"));
+                    }
+                    yield new RpcReply.Stream(toStreamResponses(id, server.resubscribeTask(tenant, taskId).orElseThrow()));
+                }
+                case "ListTasks" -> json(rpcError(id, -32004, "ListTasks n'est pas pris en charge par ce serveur"));
+                case "GetExtendedAgentCard" -> json(rpcError(id, -32007, "Aucune carte étendue n'est configurée"));
+                case "CreateTaskPushNotificationConfig", "GetTaskPushNotificationConfig",
+                        "ListTaskPushNotificationConfigs", "DeleteTaskPushNotificationConfig" ->
+                        json(rpcError(id, -32003, "Notifications push non prises en charge"));
+                default -> json(rpcError(id, -32601, "Méthode A2A non supportée : " + method));
             };
         }
         catch (A2aDelegationLoopException ex) {
-            return rpcError(id, -32002, ex.getMessage());
+            return json(rpcError(id, DELEGATION_REFUSED, ex.getMessage()));
         }
         catch (IllegalArgumentException ex) {
-            return rpcError(id, -32602, ex.getMessage());
+            return json(rpcError(id, -32602, ex.getMessage()));
         }
         catch (A2aServerBusyException ex) {
-            return rpcError(id, -32603, ex.getMessage());
+            return json(rpcError(id, -32603, ex.getMessage()));
         }
         catch (RuntimeException ex) {
             // Une réponse JSON-RPC, jamais une page d'erreur HTTP 500, et rien de la cause interne.
-            return rpcError(id, -32603, "Erreur interne du serveur A2A");
+            return json(rpcError(id, -32603, "Erreur interne du serveur A2A"));
         }
     }
 
+    /**
+     * Ancien point d'entrée SSE ({@code message/stream}, {@code tasks/resubscribe}) et ancien format
+     * d'événements, pour les clients Kex jusqu'à la 0.43. Un client v1.0 utilise
+     * {@code SendStreamingMessage} sur {@code /api/agent/a2a/v1}.
+     */
     @PostMapping(path = "/api/agent/a2a/v1/stream",
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -140,7 +252,7 @@ public class A2aServerController {
                     String text = extractText(msgNode.path("parts"));
                     String contextId = msgNode.path("contextId").asText(null);
                     yield server.handleMessageStream(tenant, actor, text, contextId, hopCount, maxDepth, visited)
-                            .map(event -> toSseEvent(id, event));
+                            .map(event -> toLegacySseEvent(id, event));
                 }
                 case "tasks/resubscribe" -> {
                     String taskId = params.path("id").asText("");
@@ -148,14 +260,14 @@ public class A2aServerController {
                         yield sseError(id, -32602, "Paramètre 'id' requis pour tasks/resubscribe");
                     }
                     yield server.resubscribeTask(tenant, taskId)
-                            .map(events -> events.map(event -> toSseEvent(id, event)))
+                            .map(events -> events.map(event -> toLegacySseEvent(id, event)))
                             .orElseGet(() -> sseError(id, -32001, "Tâche A2A introuvable : " + taskId));
                 }
                 default -> sseError(id, -32601, "Méthode SSE A2A non supportée : " + method);
             };
         }
         catch (A2aDelegationLoopException ex) {
-            return sseError(id, -32002, ex.getMessage());
+            return sseError(id, DELEGATION_REFUSED, ex.getMessage());
         }
         catch (IllegalArgumentException ex) {
             return sseError(id, -32602, ex.getMessage());
@@ -168,7 +280,62 @@ public class A2aServerController {
         }
     }
 
-    private static ServerSentEvent<String> toSseEvent(Object id, A2aStreamEvent event) {
+    /**
+     * {@code StreamResponse} v1.0 : la tâche d'abord, puis un {@code artifactUpdate} par fragment de
+     * texte et un {@code statusUpdate} par changement d'état ; l'état terminal clôt le flux.
+     */
+    private static Flux<Map<String, Object>> toStreamResponses(Object id, Flux<A2aStreamEvent> events) {
+        return events.index().map(indexed -> {
+            A2aStreamEvent event = indexed.getT2();
+            Map<String, Object> result = new LinkedHashMap<>();
+            if (indexed.getT1() == 0) {
+                Map<String, Object> task = new LinkedHashMap<>();
+                task.put("id", event.taskId());
+                if (!event.contextId().isBlank()) task.put("contextId", event.contextId());
+                task.put("status", status(event.state(), event.observedAt(), event.terminal() ? event.chunk() : ""));
+                result.put("task", task);
+            }
+            else if (!event.terminal() && !event.chunk().isEmpty()) {
+                Map<String, Object> update = new LinkedHashMap<>();
+                update.put("taskId", event.taskId());
+                update.put("contextId", event.contextId());
+                update.put("artifact", Map.of(
+                        "artifactId", "art-" + event.taskId(),
+                        "name", "response",
+                        "parts", List.of(textPart(event.chunk()))));
+                update.put("append", indexed.getT1() > 1);
+                update.put("lastChunk", false);
+                result.put("artifactUpdate", update);
+            }
+            else {
+                Map<String, Object> update = new LinkedHashMap<>();
+                update.put("taskId", event.taskId());
+                update.put("contextId", event.contextId());
+                update.put("status", status(event.state(), event.observedAt(), event.chunk()));
+                result.put("statusUpdate", update);
+            }
+            return rpcResult(id, result);
+        });
+    }
+
+    private static Map<String, Object> status(A2aTaskState state, String timestamp, String text) {
+        Map<String, Object> status = new LinkedHashMap<>();
+        status.put("state", state.name());
+        if (timestamp != null && !timestamp.isBlank()) status.put("timestamp", timestamp);
+        if (text != null && !text.isBlank()) status.put("message", agentMessage(text));
+        return status;
+    }
+
+    private static Map<String, Object> agentMessage(String text) {
+        return Map.of("messageId", UUID.randomUUID().toString(), "role", "ROLE_AGENT", "parts", List.of(textPart(text)));
+    }
+
+    private static Map<String, Object> textPart(String text) {
+        return Map.of("text", text, "mediaType", "text/markdown");
+    }
+
+    /** Ancien format (clients Kex jusqu'à la 0.43) : un objet plat, {@code final} et un nom d'événement. */
+    private static ServerSentEvent<String> toLegacySseEvent(Object id, A2aStreamEvent event) {
         boolean isArtifactChunk = !event.terminal() && !event.chunk().isEmpty();
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("taskId", event.taskId());
@@ -209,6 +376,39 @@ public class A2aServerController {
         }
     }
 
+    /**
+     * Ce que la v1.0 exige d'un {@code SendMessageRequest} et ce que ce serveur sait honorer. Les
+     * anciens noms de méthode n'y passent pas : les clients Kex antérieurs n'envoyaient pas tout.
+     */
+    private static Map<String, Object> validateSend(Object id, JsonNode params) {
+        JsonNode message = params.path("message");
+        if (!message.isObject()) return rpcError(id, -32602, "Paramètre 'message' requis");
+        if (message.path("messageId").asText("").isBlank()) return rpcError(id, -32602, "'message.messageId' requis");
+        if (!"ROLE_USER".equals(message.path("role").asText())) {
+            return rpcError(id, -32602, "'message.role' doit valoir ROLE_USER");
+        }
+        if (!message.path("parts").isArray() || message.path("parts").isEmpty()) {
+            return rpcError(id, -32602, "'message.parts' doit contenir au moins une partie");
+        }
+        if (extractText(message.path("parts")).isBlank()) {
+            return rpcError(id, -32005, "Seules les parties texte sont prises en charge");
+        }
+        JsonNode configuration = params.path("configuration");
+        if (configuration.path("returnImmediately").asBoolean(false)) {
+            // L'exécution reste liée à la requête : rendre la main avant la fin, ce serait l'abandonner.
+            return rpcError(id, -32004, "returnImmediately n'est pas pris en charge : utiliser SendStreamingMessage");
+        }
+        JsonNode accepted = configuration.path("acceptedOutputModes");
+        if (accepted.isArray() && !accepted.isEmpty()) {
+            boolean text = false;
+            for (JsonNode mode : accepted) {
+                text |= TEXT_OUTPUT_MODES.contains(mode.asText("").toLowerCase(Locale.ROOT));
+            }
+            if (!text) return rpcError(id, -32005, "Ce serveur ne produit que du texte (text/markdown)");
+        }
+        return null;
+    }
+
     private Map<String, Object> handleMessageSend(Object id, String tenant, String actor, JsonNode params,
                                                   String hopCount, String maxDepth, String visited) {
         JsonNode msgNode = params.path("message");
@@ -221,7 +421,7 @@ public class A2aServerController {
     private Map<String, Object> handleTasksGet(Object id, String tenant, JsonNode params) {
         String taskId = params.path("id").asText("");
         if (taskId.isBlank()) {
-            return rpcError(id, -32602, "Paramètre 'id' requis pour tasks/get");
+            return rpcError(id, -32602, "Paramètre 'id' requis");
         }
         return server.getTask(tenant, taskId)
                 .map(task -> rpcResult(id, toProtocolTask(task)))
@@ -231,7 +431,12 @@ public class A2aServerController {
     private Map<String, Object> handleTasksCancel(Object id, String tenant, String actor, JsonNode params) {
         String taskId = params.path("id").asText("");
         if (taskId.isBlank()) {
-            return rpcError(id, -32602, "Paramètre 'id' requis pour tasks/cancel");
+            return rpcError(id, -32602, "Paramètre 'id' requis");
+        }
+        var current = server.getTask(tenant, taskId);
+        if (current.isEmpty()) return rpcError(id, -32001, "Tâche A2A introuvable : " + taskId);
+        if (current.get().state().isTerminal()) {
+            return rpcError(id, -32002, "Tâche déjà terminée (" + current.get().state() + ") : elle ne peut plus être annulée");
         }
         return server.cancelTask(tenant, actor, taskId)
                 .map(task -> rpcResult(id, toProtocolTask(task)))
@@ -239,24 +444,18 @@ public class A2aServerController {
     }
 
     private static Map<String, Object> toProtocolTask(A2aTask task) {
-        Map<String, Object> status = new LinkedHashMap<>();
-        status.put("state", task.state().name());
-        status.put("timestamp", task.observedAt());
-        if (task.statusMessage() != null && !task.statusMessage().isBlank()) {
-            status.put("message", Map.of("role", "ROLE_AGENT", "parts", List.of(Map.of("text", task.statusMessage()))));
-        }
         List<Map<String, Object>> artifacts = new ArrayList<>();
         for (A2aTask.Artifact art : task.artifacts()) {
             artifacts.add(Map.of(
                     "artifactId", art.artifactId(),
                     "name", art.name(),
-                    "mediaType", art.mediaType(),
-                    "parts", List.of(Map.of("text", art.text()))));
+                    "parts", List.of(Map.of("text", art.text(), "mediaType",
+                            art.mediaType() == null ? "text/plain" : art.mediaType()))));
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", task.id());
         if (task.contextId() != null) result.put("contextId", task.contextId());
-        result.put("status", status);
+        result.put("status", status(task.state(), task.observedAt(), task.statusMessage()));
         result.put("artifacts", artifacts);
         return result;
     }
@@ -272,10 +471,19 @@ public class A2aServerController {
         return String.join("\n", lines).trim();
     }
 
+    private static String majorMinor(String version) {
+        String[] parts = version.trim().split("\\.");
+        return parts.length >= 2 ? parts[0] + "." + parts[1] : version.trim();
+    }
+
     private static Object extractId(JsonNode node) {
         if (node == null || node.isNull() || node.isMissingNode()) return null;
         if (node.isNumber()) return node.numberValue();
         return node.asText();
+    }
+
+    private static RpcReply json(Map<String, Object> body) {
+        return new RpcReply.Json(body);
     }
 
     private static Map<String, Object> rpcResult(Object id, Object result) {

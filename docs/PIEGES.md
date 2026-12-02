@@ -20,7 +20,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 25
 - [Tests](#tests) — 12
 - [CI, image et publication](#ci-image-et-publication) — 8
-- [Protocole A2A](#protocole-a2a) — 10
+- [Protocole A2A](#protocole-a2a) — 13
 
 ## Démarrage et configuration
 
@@ -887,6 +887,20 @@ Client, serveur, délégations durables et découverte gouvernée A2A v1.0.1.
   sa carte, que le pair écrit, et `save` remplaçait l'enregistrement existant : un pair pouvait
   prendre l'identifiant d'un agent connu. L'identifiant porte l'empreinte de l'endpoint et un
   identifiant déjà pris répond `ALREADY_KNOWN`.
+
+- **« A2A v1.0 » se vérifie contre le `a2a.proto`, pas de mémoire.** Kex se disait v1.0.1 en parlant
+  les noms de la 0.3 (`message/send`) et en servant le flux à une URL que la spécification ne connaît
+  pas : aucun client conforme ne l'atteignait, et deux Kex ne se parlaient que parce qu'ils partageaient
+  la même erreur. Méthodes en PascalCase, flux sur le même point d'entrée, `StreamResponse`, codes du
+  §5.4, `A2A-Version` ; les anciens noms restent servis pour les Kex ≤ 0.43 (`A2aSpecV1Test`).
+
+- **Un code d'erreur de la plage A2A a déjà un sens.** La boucle de délégation répondait `-32002`,
+  qui y veut dire « tâche non annulable » : un client conforme aurait compris autre chose. Les refus
+  propres à Kex prennent un code hors de `-32001..-32099` (`-31001`).
+
+- **La carte d'agent est publique, le JSON-RPC non.** Elle exigeait le rôle CHAT, si bien qu'un pair ne
+  pouvait pas lire comment s'authentifier — et que la découverte d'un Kex par un autre, qui ne présente
+  pas de jeton, échouait toujours. `GET` sur ce chemin exact, rien d'autre (`A2aServerSecurityTest`).
 
 - **Ne pas coupler `tasks.js` directement à un module nommé avec des chiffres.** Le test navigateur
   isolé `src/test/browser/tasks.mjs` filtre les actifs statiques sur `[a-z.-]+` : importer `a2a.js`

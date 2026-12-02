@@ -21,6 +21,15 @@ class A2aProtocolException extends RuntimeException {
     A2aProtocolException(String message, Throwable cause) { super(message, cause); }
 }
 
+/** Erreur JSON-RPC rendue par le pair, avec son code : -32601 dit « méthode inconnue », pas « panne ». */
+class A2aRpcErrorException extends A2aProtocolException {
+    private final int code;
+    A2aRpcErrorException(int code, String message) {
+        super("Erreur A2A (" + code + ") : " + message);
+        this.code = code;
+    }
+    int code() { return code; }
+}
 class A2aUnavailableException extends RuntimeException {
     A2aUnavailableException(String message) { super(message); }
     A2aUnavailableException(String message, Throwable cause) { super(message, cause); }

@@ -532,7 +532,7 @@ Optional paginated tool results, conversation compaction, read-only diagnostic s
 Kex-anHarness implements the **Agent2Agent (A2A) v1.0.1** protocol (JSON-RPC 2.0 over HTTP + SSE) alongside MCP without relaxing any governance invariant:
 
 - **Client & governed Agent Registry** (`/api/agent/a2a/agents`) — encrypted file store or PostgreSQL (`shared-memory`), explicit `ADMIN` approval, governed discovery (`/discover`, always `UNTRUSTED` until approved), SSRF protection (`Redirect.NEVER`), dedicated circuit breaker (`a2a-agent-<id>`) and anti-loop headers.
-- **Read-only A2A Server** (`kex.a2a.server.enabled=false` by default) — exposes `GET /.well-known/agent-card.json`, `POST /api/agent/a2a/v1` and `POST /api/agent/a2a/v1/stream` (`message/send`, `message/stream`, `tasks/get`, `tasks/resubscribe`, `tasks/cancel`).
+- **Read-only A2A v1.0 Server** (`kex.a2a.server.enabled=false` by default) — publishes a public `GET /.well-known/agent-card.json` and one JSON-RPC endpoint, `POST /api/agent/a2a/v1` (`SendMessage`, `SendStreamingMessage` over SSE on the same URL, `GetTask`, `CancelTask`, `SubscribeToTask`). The pre-1.0 names and `POST /api/agent/a2a/v1/stream` stay served for Kex ≤ 0.43 peers.
 - **Durable delegations & multi-agent missions** (`/api/agent/a2a/delegations`, `/api/agent/a2a/missions`, `/api/agent/a2a/missions/stream`) — tenant-isolated tracking with SHA-256 evidence hashes, `UntrustedText` wrapping, sequential/parallel orchestration and Micrometer metrics (`/api/agent/a2a/metrics`).
 - **Control Center integration** — **Agents A2A** in *Intégrations* and **Délégations A2A** in *Tâches*.
 

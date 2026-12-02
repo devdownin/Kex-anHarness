@@ -11,7 +11,8 @@ public record A2aStreamEvent(
         String chunk,
         boolean terminal,
         String observedAt,
-        String remoteAgentId) {
+        String remoteAgentId,
+        String contextId) {
 
     public A2aStreamEvent {
         taskId = taskId == null ? "" : taskId;
@@ -19,5 +20,11 @@ public record A2aStreamEvent(
         chunk = chunk == null ? "" : chunk;
         observedAt = observedAt == null ? "" : observedAt;
         remoteAgentId = remoteAgentId == null ? "" : remoteAgentId;
+        contextId = contextId == null ? "" : contextId;
+    }
+
+    public A2aStreamEvent(String taskId, A2aTaskState state, String chunk, boolean terminal, String observedAt,
+                          String remoteAgentId) {
+        this(taskId, state, chunk, terminal, observedAt, remoteAgentId, "");
     }
 }
