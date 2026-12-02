@@ -51,6 +51,18 @@ class AgentConfig {
         return new McpBearerTokenCustomizer(properties.bearerTokens());
     }
 
+    /** {@code skills/list} sur les connexions 2026-07-28, avec le même jeton que la connexion. */
+    @Bean
+    com.kex.agent.mcp.McpSkillsExtensionClient mcpSkillsExtensionClient(
+            ObjectProvider<org.springframework.ai.mcp.client.common.autoconfigure.properties.McpStreamableHttpClientProperties> connections,
+            McpBearerTokenCustomizer bearer, ObjectMapper objectMapper) {
+        return new com.kex.agent.mcp.McpSkillsExtensionClient(
+                connections.getIfAvailable(org.springframework.ai.mcp.client.common.autoconfigure.properties.McpStreamableHttpClientProperties::new),
+                bearer::headerFor, objectMapper,
+                java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(10)).build(),
+                java.time.Duration.ofSeconds(30));
+    }
+
     /**
      * Le jeton des connexions 2026-07-28 : leur transport ne lit que ce type de customizer, et sans
      * lui un serveur qui exige un Bearer répondrait 401 à la première requête.

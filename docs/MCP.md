@@ -256,9 +256,12 @@ L'import se fait côté serveur — `POST /api/agent/skills/import/{connection}`
    version : sans objet pour un cluster) ;
 3. lit le `SKILL.md`, **recalcule SHA-256 et la taille sur les octets reçus** et refuse tout écart
    avec le manifeste ;
-4. propose le texte en `PENDING`, portée `DOMAIN`, avec pour **déclencheurs** les mots du nom sans
+4. **compare le frontmatter du fichier, champ par champ, avec celui de l'entrée** et refuse toute
+   différence : l'empreinte prouve que les octets sont ceux du manifeste, pas que l'entrée décrit ce
+   fichier ;
+5. propose le texte en `PENDING`, portée `DOMAIN`, avec pour **déclencheurs** les mots du nom sans
    « kafka » (et leur équivalent français quand la forme change : `forecast` → `prévision`) ;
-5. ne repropose pas un texte déjà en revue ou approuvé (`KNOWN`), ni un texte qu'un humain a écarté
+6. ne repropose pas un texte déjà en revue ou approuvé (`KNOWN`), ni un texte qu'un humain a écarté
    (`JUDGED`).
 
 La réponse donne un constat par compétence (`PROPOSED`, `KNOWN`, `JUDGED`, `SKIPPED`, `REFUSED`),
@@ -267,9 +270,15 @@ administrateur dans la file de revue habituelle, et n'accorde aucun droit d'outi
 soumis aux règles de Kex et à celles du serveur source. Un serveur sans `kex://skills` répond `409`
 (« pas de catalogue ici » n'est pas « aucune compétence »), un serveur sans ressources `501`.
 
-Cette intégration utilise uniquement les primitives MCP Resources publiées par l'Explorer ; elle ne
-prétend pas prendre en charge `skills/list` / `skills/get` natifs (SEP-2640), que l'Explorer ne
-négocie pas non plus.
+**L'extension Skills (SEP-2640) sur une connexion 2026-07-28.** Quand `server/discover` déclare
+`io.modelcontextprotocol/skills`, les entrées viennent de `skills/list` plutôt que de `kex://skills` ;
+le reste — fichier lu par `resources/read`, empreinte, frontmatter, revue — est identique. Le client
+2026 du SDK n'envoie pas de méthode d'extension : `McpSkillsExtensionClient` envoie `skills/list` en
+JSON-RPC, avec les en-têtes et le `_meta` du protocole, la pagination, et l'en-tête d'authentification
+calculé par la règle de `kex.mcp.bearer-tokens`. Le titre d'une compétence importée porte son serveur
+d'origine (« … (serveur MCP kafka-explorer) ») : deux serveurs peuvent publier le même nom, et c'est
+ce titre que l'index des compétences montre au modèle. Un `allowed-tools` déclaré n'accorde rien :
+Kex n'a pas de droit d'outil attaché à une compétence, seules ses règles d'outils en accordent.
 
 ### Prompts de KafkaExplorer
 

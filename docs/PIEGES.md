@@ -15,7 +15,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Modèle et conversation](#modèle-et-conversation) — 25
 - [Serveurs MCP](#serveurs-mcp) — 13
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
-- [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 10
+- [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 25
 - [Tests](#tests) — 12
@@ -497,6 +497,12 @@ Cycle d'analyse, états, preuves, autonomie, verrous, vérification après actio
 ## Compétences et mémoire long terme
 
 Revue, classement, rejeu, règles tirées des refus, charte.
+
+- **L'empreinte d'un `SKILL.md` ne prouve pas que l'entrée le décrit.** L'import vérifiait que les
+  octets reçus étaient ceux du manifeste, jamais que le nom et la description du catalogue étaient
+  ceux du fichier : un texte pouvait entrer en revue sous l'étiquette d'un autre. L'extension Skills
+  exige la comparaison champ par champ ; elle a trouvé les fixtures de `McpSkillImporterTest`, dont
+  la description du catalogue n'était pas celle du fichier servi (`frontmatterMismatch`).
 
 - **Une troncature sans critère de tri choisit au hasard.** `limit(5)` sur les compétences
   approuvées suivait l'ordre du dépôt : la sixième n'agissait jamais et rien ne le disait. Un

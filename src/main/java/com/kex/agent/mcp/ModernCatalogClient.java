@@ -32,6 +32,7 @@ public final class ModernCatalogClient implements McpCatalogClient {
 
     private final SyncModernMcpConnection connection;
     private volatile McpSchema.InitializeResult discovered;
+    private volatile java.util.Set<String> extensions = java.util.Set.of();
 
     public ModernCatalogClient(SyncModernMcpConnection connection) {
         this.connection = connection;
@@ -53,6 +54,9 @@ public final class ModernCatalogClient implements McpCatalogClient {
     @Override
     public McpSchema.InitializeResult initialize() {
         var result = translated(() -> client().discover());
+        // Les extensions n'ont pas d'équivalent dans les capacités 2025 : gardées à part.
+        extensions = result.capabilities() == null || result.capabilities().extensions() == null ? java.util.Set.of()
+                : java.util.Set.copyOf(result.capabilities().extensions().keySet());
         McpSchema.ServerCapabilities capabilities = result.capabilities() == null ? null
                 : McpSchemaConverter.convert(result.capabilities(), McpSchema.ServerCapabilities.class);
         discovered = new McpSchema.InitializeResult(VERSION, capabilities, serverInfo(result.meta()),
@@ -67,6 +71,12 @@ public final class ModernCatalogClient implements McpCatalogClient {
             return new McpSchema.Implementation(name, version == null ? "" : version.toString());
         }
         return null;
+    }
+
+    /** Vrai si {@code server/discover} a déclaré cette extension (par exemple {@code io.modelcontextprotocol/skills}). */
+    public boolean declaresExtension(String extension) {
+        if (discovered == null) initialize();
+        return extensions.contains(extension);
     }
 
     @Override

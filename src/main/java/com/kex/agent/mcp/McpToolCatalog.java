@@ -643,6 +643,14 @@ public class McpToolCatalog implements AutoCloseable {
         }
     }
 
+    /**
+     * Vrai si la connexion parle MCP 2026-07-28 et que son {@code server/discover} déclare cette
+     * extension. Une connexion 2025 n'a pas d'extensions : faux, sans erreur.
+     */
+    public boolean declaresExtension(String connection, String extension) {
+        return client(connection) instanceof ModernCatalogClient modern && modern.declaresExtension(extension);
+    }
+
     public List<McpResourceInfo> resources(String connection) {
         McpCatalogClient client = client(connection);
         if (!supportsResources(client)) return List.of();

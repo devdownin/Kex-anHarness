@@ -101,4 +101,10 @@ class ModernMcpConnectionIntegrationTest {
         assertThat(catalog.isReadOnly("kafka-explorer", "kex_list_topics")).isTrue();
         assertThat(catalog.isReadOnly("kafka-explorer", "kex_reset_offsets")).isFalse();
     }
+
+    @Test
+    void une_extension_declaree_par_server_discover_est_vue_et_une_connexion_2025_n_en_a_pas() {
+        assertThat(catalog.declaresExtension("kafka-explorer", McpSkillsExtensionClient.EXTENSION)).isTrue();
+        assertThat(catalog.declaresExtension("kafka-explorer", "io.example/absente")).isFalse();
+    }
 }
