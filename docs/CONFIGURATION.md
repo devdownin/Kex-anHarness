@@ -28,6 +28,7 @@ arrive.
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | Toute autre passerelle compatible OpenAI se règle ici |
 | `KEX_AGENT_MODEL_TIMEOUT` | `120s` (`600s` sous les profils `ollama` et `vllm`) | Plafond d'**un** appel au modèle, flux compris — voir [Plafonds d'un appel](#plafonds-dun-appel-au-modèle) |
 | `KAFKA_EXPLORER_URL` | `http://localhost:8080` | URL de l'Explorer, côté agent |
+| `KEX_MCP_KAFKA_EXPLORER_PROTOCOL` | `LEGACY` | Époque du protocole MCP vers l'Explorer : `LEGACY` (2025-11-25, avec session) ou `MODERN` (2026-07-28, sans session). `MODERN` exige un Explorer qui sert les deux protocoles ([MCP](MCP.md#connexions-mcp-2026-07-28)) |
 | `SPECTRALLM_URL` | *(vide)* | URL de l'API SpectraLLM, côté agent. Vide, aucune clé n'est posée — voir [MCP.md](MCP.md#spectrallm) |
 | `SPECTRA_API_KEY` | *(vide)* | Clé de SpectraLLM, envoyée en `X-API-Key` aux seules requêtes vers `SPECTRALLM_URL` |
 | `KEX_SPECTRA_ASK_DENIED` | `true` | Retire `spectra_ask` à l'agent : la réponse rédigée par le LLM de SpectraLLM. `spectra_search` rend les passages sans appel de modèle — voir [MCP.md](MCP.md#spectrallm) |

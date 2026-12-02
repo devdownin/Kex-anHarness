@@ -21,7 +21,8 @@ import org.springframework.ai.mcp.McpToolNamePrefixGenerator;
  * chaque outil. Il suffit de la noter au passage ; les noms, eux, ne changent pas d'une lettre, car
  * les règles d'outils, les listes autorisées des tâches et les compétences s'y réfèrent.
  */
-public class ConnectionTrackingToolNames implements McpToolNamePrefixGenerator {
+public class ConnectionTrackingToolNames implements McpToolNamePrefixGenerator,
+        org.springframework.ai.mcp.modern.client.McpModernToolNamePrefixGenerator {
 
     /** Séparateur posé par l'autoconfiguration entre le nom du client et la clé de connexion. */
     private static final String SEPARATOR = " - ";
@@ -55,6 +56,26 @@ public class ConnectionTrackingToolNames implements McpToolNamePrefixGenerator {
             hints.record(name, tool.annotations().readOnlyHint(), tool.annotations().destructiveHint());
         }
         return name;
+    }
+
+    /**
+     * Les outils d'une connexion 2026-07-28 reçoivent <em>le même nom</em> que sous 2025. Le
+     * générateur moderne de Spring AI préfixe le nom de la connexion ({@code kafka_explorer_kex_list_topics}),
+     * ce qui aurait rendu muettes les règles d'outils, les listes autorisées des tâches et les
+     * compétences, toutes écrites avec le nom simple, au moment même où le protocole change. Le nom
+     * est donc demandé au générateur 2025, avec un client qui s'annonce comme le ferait celui de
+     * Spring AI pour cette connexion ; la connexion et les annotations sont retenues de même.
+     */
+    @Override
+    public String prefixedToolName(org.springframework.ai.mcp.modern.client.McpModernConnectionInfo connectionInfo,
+                                   io.modelcontextprotocol.modern.McpSchema.Tool tool) {
+        McpSchema.Tool legacy = tool == null ? null : McpSchema.Tool.builder().name(tool.name())
+                .annotations(tool.annotations() == null ? null : new McpSchema.ToolAnnotations(null,
+                        tool.annotations().readOnlyHint(), tool.annotations().destructiveHint(), null, null, null))
+                .build();
+        String client = connectionInfo == null ? null : "spring-ai-mcp-client" + SEPARATOR + connectionInfo.name();
+        return prefixedToolName(new McpConnectionInfo(null, new McpSchema.Implementation(client, "2026-07-28"), null),
+                legacy);
     }
 
     /** La connexion d'un outil nommé ici, vide pour tout autre : le serveur reste alors inconnu. */

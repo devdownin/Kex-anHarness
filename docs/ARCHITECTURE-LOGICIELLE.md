@@ -163,6 +163,7 @@ flowchart TB
 | Sous-ensemble | Classes |
 |---|---|
 | Invocation | `McpToolCatalog` (`call`, `callGoverned`, ressources, `prompt` → `McpPromptRendering`, diagnostics), `DynamicMcpToolCallbackProvider`, `BudgetedMcpCallback`, `ConnectionTrackingToolNames` (nom d'outil → connexion, pour le disjoncteur par serveur), `McpServerRateLimiter` |
+| Époques du protocole | `McpCatalogClient` (interface du catalogue, client 2025 délégué tel quel), `ModernCatalogClient` (connexion 2026-07-28 vue comme un client 2025), `ConnectionTrackingToolNames` (même nom d'outil pour les deux époques) |
 | Inventaire dynamique | `McpServerRegistration`, `EncryptedMcpServerStore` (fichier chiffré `mcp-servers.enc`), `McpSecretRotation`, `McpConfigurationBundle`, `McpRuntimeServerView`, `McpToolDiff` |
 | Santé | `McpHealthCheckScheduler`, `McpHealthSample`, `McpServerDiagnostics`, `McpConnectionTestResult` |
 | Catalogue d'installation | `McpCatalogController`, `McpRecommendedCatalog`, `McpCatalogDiscoveryService`, sources `OfficialMcpRegistrySource` et `DockerMcpCatalogSource`, `McpTrustScoreCalculator` (`McpTrustScore`, `McpTrustCriterion*`) |
