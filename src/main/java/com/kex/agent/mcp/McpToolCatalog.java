@@ -86,6 +86,12 @@ public class McpToolCatalog implements AutoCloseable {
     private final ObjectMapper objectMapper;
     private final McpRuntimeProperties properties;
     private final ToolInvocationPolicy toolPolicy;
+    private com.kex.agent.tools.DeclaredToolHints hints;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void hints(com.kex.agent.tools.DeclaredToolHints hints) {
+        this.hints = hints;
+    }
     private final EncryptedMcpServerStore store;
     private final Map<McpSyncClient, IsolatedStdioCommand> isolatedProcesses = new ConcurrentHashMap<>();
 
@@ -1072,6 +1078,8 @@ public class McpToolCatalog implements AutoCloseable {
                     for (String hint : List.of("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")) {
                         if (declared.path(hint).isBoolean()) annotations.put(hint, declared.path(hint).booleanValue());
                     }
+                    // Avant isReadOnly : une déclaration mutante retire le statut que la règle accorde.
+                    if (hints != null) hints.record(callbackPrefix(connectionName(client)) + "__" + tool.name(), annotations);
                     return new McpToolInfo(tool.name(), tool.description(), tool.inputSchema(), Map.copyOf(annotations),
                             isReadOnly(connectionName(client), tool.name()), declaredOutputSchema(tool));
                 })

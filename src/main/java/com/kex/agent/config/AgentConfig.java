@@ -67,8 +67,8 @@ class AgentConfig {
      * outil : voir {@link ConnectionTrackingToolNames}.
      */
     @Bean
-    ConnectionTrackingToolNames mcpToolNamePrefixGenerator() {
-        return new ConnectionTrackingToolNames();
+    ConnectionTrackingToolNames mcpToolNamePrefixGenerator(com.kex.agent.tools.DeclaredToolHints hints) {
+        return new ConnectionTrackingToolNames().withHints(hints);
     }
 
     /** ObjectProvider : le contexte doit démarrer même sans serveur MCP configuré. */
