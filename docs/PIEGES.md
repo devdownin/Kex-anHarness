@@ -13,7 +13,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 12
 - [Modèle et conversation](#modèle-et-conversation) — 25
-- [Serveurs MCP](#serveurs-mcp) — 11
+- [Serveurs MCP](#serveurs-mcp) — 12
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 10
 - [Persistance et migrations](#persistance-et-migrations) — 3
@@ -390,6 +390,16 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   ne vérifie que cette lecture. En mode moderne, en-têtes et `_meta` sont comparés au corps ; les
   laisser diverger laisserait un intermédiaire router ou filtrer sur un nom d'outil qui n'est pas
   celui appelé.
+
+- **Une règle `read-only` peut être plus vieille que l'outil qu'elle décrit.** Le statut « lecture »
+  vient de l'opérateur seul, et ouvre le cache des lectures, les réessais et l'emploi comme
+  vérificateur. Les annotations des serveurs (`readOnlyHint`, `destructiveHint`) étaient lues pour la
+  console et n'agissaient sur rien : un outil devenu mutant côté serveur, une durée de cache encore
+  configurée, et le second appel rendait le résultat du premier sans rien exécuter. Une déclaration
+  **explicite** de mutation retire désormais ce statut (`DeclaredToolHints`) ; une absence
+  d'annotation ne change rien, le défaut de la spécification (`readOnlyHint=false`) retirerait sinon
+  la lecture à tous les serveurs qui n'en envoient pas ; et une déclaration de lecture n'accorde rien
+  sans règle (`DeclaredToolHintsTest`).
 
 ## Supervision, décisions et mesures
 

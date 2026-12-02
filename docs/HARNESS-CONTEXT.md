@@ -224,7 +224,9 @@ kex:
 - **Seuls les outils nommés sont servis.** Kex ne sait pas qu'un outil MCP est sans effet ; le
   servir depuis le cache sauterait l'effet. `0s` déclare une lecture qu'on ne garde pas. Un outil
   absent de la table vide, à chaque appel, ce que le cache tient de sa connexion : rien ne dit qu'il
-  n'a rien écrit.
+  n'a rien écrit. Un outil que **son serveur déclare mutant** (`readOnlyHint: false`, ou
+  `destructiveHint: true` sans `readOnlyHint: true`) n'est jamais servi, même nommé ici, et vide sa
+  connexion comme un outil absent : la durée a pu être écrite avant que l'outil change de nature.
 - **Un résultat servi dit son âge** : `<tool_result … cached="true" age-seconds="42">`, et le prompt
   système demande au modèle de le dire quand il cite une mesure qui a pu changer.
 - **La supervision et les automatisations lisent la source** (`bypass-tasks`, `DIAGNOSTIC` et

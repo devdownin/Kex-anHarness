@@ -82,7 +82,10 @@ Les appels MCP directs ne sont réessayés que lorsque `read-only: true` est exp
 par l'administrateur. Un outil non classé, même décrit par son serveur comme lecture seule, ne sera
 pas automatiquement rejoué après une erreur ambiguë. Après migration, ajouter ces règles pour
 les véritables lectures dont on souhaite conserver les réessais transitoires. Les annotations
-MCP externes ne suffisent pas à autoriser un réessai.
+MCP externes ne suffisent pas à autoriser un réessai. Elles ne servent qu'à restreindre : un
+outil que son serveur déclare explicitement mutant (`readOnlyHint: false`, ou `destructiveHint: true`
+sans `readOnlyHint: true`) perd le statut que sa règle `read-only` lui donnait — plus de réessai, plus
+de cache des lectures, plus d'emploi comme vérificateur — tant que le serveur le déclare ainsi.
 
 ## Sélection et résultats volumineux
 

@@ -28,6 +28,13 @@ public class ConnectionTrackingToolNames implements McpToolNamePrefixGenerator {
 
     private final McpToolNamePrefixGenerator delegate;
     private final Map<String, String> connections = new ConcurrentHashMap<>();
+    private com.kex.agent.tools.DeclaredToolHints hints;
+
+    /** Où noter ce que chaque serveur déclare de ses outils : ce générateur voit tous les descripteurs. */
+    public ConnectionTrackingToolNames withHints(com.kex.agent.tools.DeclaredToolHints hints) {
+        this.hints = hints;
+        return this;
+    }
 
     public ConnectionTrackingToolNames() {
         this(new DefaultMcpToolNamePrefixGenerator());
@@ -44,6 +51,9 @@ public class ConnectionTrackingToolNames implements McpToolNamePrefixGenerator {
         McpSchema.Tool key = tool == null ? null : McpSchema.Tool.builder().name(tool.name()).build();
         String name = delegate.prefixedToolName(connectionInfo, key);
         connection(connectionInfo).ifPresent(connection -> connections.put(name, connection));
+        if (hints != null && tool != null && tool.annotations() != null) {
+            hints.record(name, tool.annotations().readOnlyHint(), tool.annotations().destructiveHint());
+        }
         return name;
     }
 

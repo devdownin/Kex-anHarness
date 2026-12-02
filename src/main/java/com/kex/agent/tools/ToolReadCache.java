@@ -107,6 +107,13 @@ public class ToolReadCache {
         this.connectionOf = connectionOf;
     }
 
+    private DeclaredToolHints hints;
+
+    @Autowired(required = false)
+    void hints(DeclaredToolHints hints) {
+        this.hints = hints;
+    }
+
     public static ToolReadCache disabled() {
         return new ToolReadCache(ToolReadCacheProperties.disabled(), Clock.systemUTC(), null, tool -> Optional.empty());
     }
@@ -154,8 +161,9 @@ public class ToolReadCache {
         Duration ttl = ttl(tool);
         if (ttl == null) {
             // Déclaré à 0s : une lecture qu'on ne garde pas, elle ne change rien. Absent : rien ne dit
-            // qu'il est sans effet, et ce qu'il a pu écrire rendrait faux ce que le cache tient.
-            if (!declared(tool)) invalidateConnectionOf(tool);
+            // qu'il est sans effet, et ce qu'il a pu écrire rendrait faux ce que le cache tient. Un
+            // outil que son serveur déclare mutant a pu écrire quoi que dise la configuration.
+            if (!declared(tool) || declaredMutating(tool)) invalidateConnectionOf(tool);
             return;
         }
         if (result == null || result.length() > properties.maxResultCharacters() || bypassed(context)) return;
@@ -201,7 +209,14 @@ public class ToolReadCache {
         return separator >= 0 && properties.ttl().containsKey(tool.substring(separator + 2));
     }
 
+    private boolean declaredMutating(String tool) {
+        return hints != null && hints.declaredMutating(tool);
+    }
+
     Duration ttl(String tool) {
+        // Une durée configurée pour un outil que son serveur déclare mutant servirait une écriture
+        // depuis le cache au lieu de l'exécuter.
+        if (declaredMutating(tool)) return null;
         Duration duration = properties.ttl().get(tool);
         if (duration == null) {
             int separator = tool.indexOf("__");

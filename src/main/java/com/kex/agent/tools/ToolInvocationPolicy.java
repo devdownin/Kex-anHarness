@@ -28,6 +28,13 @@ public class ToolInvocationPolicy {
         results = provider;
     }
 
+    private DeclaredToolHints hints;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void hints(DeclaredToolHints hints) {
+        this.hints = hints;
+    }
+
     public int resultLimit() { return properties.maxResultCharacters(); }
 
     public String boundResult(String tool, String content, String arguments, org.springframework.ai.chat.model.ToolContext context) {
@@ -67,7 +74,9 @@ public class ToolInvocationPolicy {
 
     public boolean isReadOnly(String tool) {
         ToolControlProperties.Rule rule = rule(tool);
-        return rule != null && !rule.denied() && !rule.governedOnly() && rule.readOnly();
+        // Une règle d'opérateur accorde la lecture ; la déclaration du serveur ne peut que la retirer.
+        return rule != null && !rule.denied() && !rule.governedOnly() && rule.readOnly()
+                && (hints == null || !hints.declaredMutating(tool));
     }
 
     public void check(String tool, String input) {
