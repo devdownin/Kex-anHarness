@@ -95,18 +95,33 @@ public final class A2aServerService {
                         "JSONRPC",
                         PROTOCOL_VERSION)),
                 new A2aAgentCard.Capabilities(true, false, false),
-                List.of(
-                        new A2aAgentCard.Skill("kex-diagnose", "Diagnostic opérationnel (lecture seule)",
-                                "Analyse des symptômes et preuves observables sans action mutante.",
-                                List.of("kafka", "diagnostic", "read-only"), List.of()),
-                        new A2aAgentCard.Skill("kex-supervision-overview", "Synthèse de supervision",
-                                "Restitution de l'état de supervision, alertes et limites connues.",
-                                List.of("supervision", "read-only"), List.of())),
+                skills(),
                 List.of("text/plain"),
                 List.of("text/markdown"),
                 // Clé d'API Kex ou jeton OIDC : l'un et l'autre voyagent en Authorization: Bearer.
                 Map.of("bearer", Map.of("httpAuthSecurityScheme", Map.of("scheme", "Bearer"))),
                 List.of(Map.of("schemes", Map.of("bearer", Map.of("list", List.of()))))).validated();
+    }
+
+    /**
+     * Les compétences publiées suivent ce que l'agent peut lire. Sans outil autorisé
+     * ({@code read-only-tools} vide, le défaut), il ne fait que converser : annoncer un diagnostic
+     * appuyé sur des preuves observables promettait ce qu'aucune requête entrante ne pouvait obtenir.
+     */
+    private List<A2aAgentCard.Skill> skills() {
+        if (serverProperties.readOnlyTools().isEmpty()) {
+            return List.of(new A2aAgentCard.Skill("kex-conversation", "Conversation (sans accès aux outils)",
+                    "Réponses fondées sur les connaissances de l'agent seules : aucun outil n'est ouvert aux "
+                            + "requêtes A2A sur cette instance, aucune mesure n'est donc lue.",
+                    List.of("conversation", "read-only"), List.of()));
+        }
+        return List.of(
+                new A2aAgentCard.Skill("kex-diagnose", "Diagnostic opérationnel (lecture seule)",
+                        "Analyse des symptômes et preuves observables sans action mutante.",
+                        List.of("kafka", "diagnostic", "read-only"), List.of()),
+                new A2aAgentCard.Skill("kex-supervision-overview", "Synthèse de supervision",
+                        "Restitution de l'état de supervision, alertes et limites connues.",
+                        List.of("supervision", "read-only"), List.of()));
     }
 
     /**

@@ -1995,3 +1995,23 @@ Décisions actées avant le Lot B :
 - **Ancrage UX sans inflation de navigation** : intégration dans les vues existantes (*Intégrations*,
   *Tâches*, *Activité*, *Cockpit incident*, *Agent*, *Décisions*, *Audit*) et langage métier sans
   jargon protocolaire dans `/app`.
+
+### Ce que l'audit du 2 décembre 2026 a changé à ces décisions
+
+Les décisions ci-dessus décrivaient une intention ; l'audit du client et du serveur (PRs #289 à
+#293) les a confrontées au code, et trois d'entre elles ne tenaient pas.
+
+- **« Zéro moteur parallèle » n'est pas l'état réel.** Les délégations ont leur propre cycle
+  (`A2aDelegationRecord`, `A2aTaskLifecycleService`) et ne gardent d'une `WorkspaceRequest` ou d'une
+  `DurableTask` que l'identifiant. Le choix est maintenu — un cycle de vie A2A n'a pas la forme d'une
+  tâche durable locale — et la feuille de route le dit désormais.
+- **La gouvernance ne passe pas par une décision `PENDING_APPROVAL`.** Le serveur n'a aucun chemin
+  d'écriture ; côté client, A2A ne déclare pas les effets de bord d'une compétence distante. La
+  délégation est donc traitée en lecture, admise par `A2aCapabilityPolicy`, et ne pas approuver un
+  agent capable d'agir reste une règle d'exploitation.
+- **« A2A v1.0.1 » se vérifie contre le `a2a.proto`.** Les noms de méthode étaient ceux de la 0.3 et
+  le flux vivait à une URL que la spécification ne connaît pas. Le binding JSON-RPC suit désormais la
+  v1.0 (méthodes, `StreamResponse`, `A2A-Version`, codes du §5.4), les anciens noms restant servis
+  pour les Kex ≤ 0.43. Le détail et ce qui reste ouvert sont dans
+  [`A2A-ROADMAP.md`](A2A-ROADMAP.md#10-état-vérifié-au-2-décembre-2026).
+

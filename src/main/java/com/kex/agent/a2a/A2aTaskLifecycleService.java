@@ -161,7 +161,7 @@ public final class A2aTaskLifecycleService {
                             + current.state() + ")");
         }
         A2aTask remote = registry.sendMessage(current.agentId(), reply, current.contextId(),
-                current.delegationContext());
+                current.delegationContext(), callTimeout(current));
         A2aDelegationRecord updated = updateFromRemote(current, remote);
         supervision.auditAction(actor, "Précision transmise à l'agent A2A " + current.agentId(),
                 "Délégation " + id + " -> " + updated.state());
@@ -200,7 +200,7 @@ public final class A2aTaskLifecycleService {
     private A2aDelegationRecord dispatch(A2aDelegationRecord submitted, String actor) {
         try {
             A2aTask remote = registry.sendMessage(submitted.agentId(), submitted.inputMessage(),
-                    submitted.contextId(), submitted.delegationContext());
+                    submitted.contextId(), submitted.delegationContext(), callTimeout(submitted));
             A2aDelegationRecord updated = updateFromRemote(submitted, remote);
             supervision.auditAction(actor, "Réponse A2A reçue de " + submitted.agentId(),
                     "Délégation " + submitted.id() + " -> " + updated.state());
@@ -215,6 +215,19 @@ public final class A2aTaskLifecycleService {
                     "Délégation " + submitted.id());
             return failed;
         }
+    }
+
+    /**
+     * Le délai d'un envoi bloquant : ce qui reste avant l'échéance de la délégation, jamais moins que
+     * {@code request-timeout} ni plus que {@code stream-timeout}. Un pas de mission de 5 min échouait
+     * à 30 s, l'appel ne connaissant que le délai général.
+     */
+    private Duration callTimeout(A2aDelegationRecord record) {
+        Duration floor = properties.requestTimeout();
+        if (record.expiresAt() == null) return floor;
+        Duration remaining = Duration.between(clock.instant(), record.expiresAt());
+        if (remaining.compareTo(floor) < 0) return floor;
+        return remaining.compareTo(properties.streamTimeout()) > 0 ? properties.streamTimeout() : remaining;
     }
 
     private A2aDelegationRecord applyExpirationIfNeeded(A2aDelegationRecord current) {

@@ -78,8 +78,12 @@ class A2aConfig {
 
     @Bean
     @ConditionalOnMissingBean(A2aDelegationRepository.class)
-    A2aDelegationRepository fileA2aDelegationRepository() {
-        return new FileA2aDelegationRepository(a2aObjectMapper(), null);
+    A2aDelegationRepository fileA2aDelegationRepository(A2aClientProperties properties) {
+        // Le chemin n'était jamais transmis : hors shared-memory, une délégation, ses réponses et sa
+        // clé d'idempotence disparaissaient au redémarrage, alors que la feuille de route les disait
+        // persistées sur disque.
+        return new FileA2aDelegationRepository(a2aObjectMapper(),
+                properties.delegationsPath().isBlank() ? null : java.nio.file.Path.of(properties.delegationsPath()));
     }
 
     @Bean

@@ -20,7 +20,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 25
 - [Tests](#tests) — 12
 - [CI, image et publication](#ci-image-et-publication) — 8
-- [Protocole A2A](#protocole-a2a) — 16
+- [Protocole A2A](#protocole-a2a) — 19
 
 ## Démarrage et configuration
 
@@ -914,6 +914,21 @@ Client, serveur, délégations durables et découverte gouvernée A2A v1.0.1.
 - **Un disjoncteur compte les pannes, pas les refus.** Celui d'un agent A2A comptait un 401/403 ou
   une erreur JSON-RPC rendue par un pair vivant : un jeton expiré coupait l'agent pour tout le monde.
   `A2aSecurityException` et `A2aRpcErrorException` sont ignorées (`A2aHardeningFollowUpTest`).
+
+- **Un chemin de stockage déclaré doit être transmis.** `FileA2aDelegationRepository` savait écrire
+  sur disque, mais le bean le construisait avec `null` : hors `shared-memory`, toute délégation
+  disparaissait au redémarrage, clé d'idempotence comprise, et l'image Docker ne prévoyait aucun
+  chemin A2A sous `/var/lib/kex` (le registre d'agents tombait dans `/app/.kex`, perdu à chaque
+  recréation). `delegations-path` et les deux variables de l'image comblent l'écart.
+
+- **Un délai général ne convient pas à un appel bloquant vers un agent.** `SendMessage` attend la
+  fin de la tâche distante ; avec les seules 30 s de `request-timeout`, une étape de mission déclarée
+  à 5 min échouait à 30 s. Le délai d'un envoi vient de l'échéance de la délégation, borné entre
+  `request-timeout` et `stream-timeout` (`A2aRemainingGapsTest`).
+
+- **Une carte décrit ce que l'agent peut faire ici, pas ce qu'il sait faire ailleurs.** Sans outil
+  ouvert aux requêtes A2A (le défaut), la carte annonçait un diagnostic « appuyé sur des preuves
+  observables » qu'aucune requête ne pouvait obtenir. Elle n'annonce plus qu'une conversation.
 
 - **Ne pas coupler `tasks.js` directement à un module nommé avec des chiffres.** Le test navigateur
   isolé `src/test/browser/tasks.mjs` filtre les actifs statiques sur `[a-z.-]+` : importer `a2a.js`

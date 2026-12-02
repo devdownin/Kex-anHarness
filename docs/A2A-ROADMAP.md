@@ -1,9 +1,12 @@
 # Kex-anHarness — Évolution vers A2A
 
 > Document de cadrage architectural, matrice de conformité et feuille de route  
-> Version : 1.2 (**Phases P0, P1 & P2 livrées** — PRs #260 à #266)
-> Date : 28 novembre 2026  
-> Spécification cible : **A2A v1.0.1 (26 mai 2026)**
+> Version : 1.3 (**Phases P0, P1 & P2 livrées** — PRs #260 à #266 ; **audit et mise en conformité** — PRs #289 à #293)
+> Date : 2 décembre 2026  
+> Spécification cible : **A2A v1.0.1 (26 mai 2026)**, protocole annoncé `1.0` (Major.Minor, §3.6)
+>
+> L'état vérifié contre le code est en [§10](#10-état-vérifié-au-2-décembre-2026) : plusieurs lignes
+> des sections 3 à 5, écrites comme un plan, décrivaient ce qui n'avait pas été fait.
 
 ---
 
@@ -108,11 +111,11 @@ flowchart TB
 1. **Un état illisible vaut `UNKNOWN`, une mesure absente n'est jamais `0`, un relevé partiel ne prouve pas une absence.** Une réponse A2A sans preuve horodatée ou une exécution parallèle dont une branche échoue ne peut jamais conclure `OK`.
 2. **Tout contenu reçu d'un agent distant est non fiable.** Messages et artefacts A2A passent par `UntrustedText` avant de rejoindre un contexte LLM ; une anomalie sans preuve/source citée reste une affirmation.
 3. **Ce que le modèle (local ou distant) a écrit n'atteint jamais une écriture sans humain.**
-   - Côté **A2A Server** : toute tâche mutante externe crée une décision gouvernée (`PENDING_APPROVAL`), jamais une exécution directe.
+   - Côté **A2A Server** : le serveur n'a **aucun chemin d'écriture** — chaque requête s'exécute en lecture seule (`AgentService.askReadOnly`/`streamReadOnly`) avec les seuls outils de `kex.a2a.server.read-only-tools` (aucun par défaut). Il ne crée donc pas de décision `PENDING_APPROVAL` : il n'y a rien à approuver.
    - Côté **A2A Client** : A2A ne dit pas si une compétence distante a des effets de bord, et rien ne le déduit. Toute délégation est donc traitée en lecture, admise par `A2aCapabilityPolicy` (approuvé, activé, pas `UNTRUSTED`, compétence dans la liste autorisée) ; **un agent capable d'agir ne doit pas être approuvé**. La branche `REQUIRE_APPROVAL` de la politique n'a aujourd'hui aucun appelant qui sache dire « mutante ».
    - Les observations d'une mission (mesures MCP comprises) ne sont transmises qu'aux agents `INTERNAL` ou `APPROVED_EXTERNAL`, jamais à un `LIMITED_EXTERNAL`.
 4. **Démarrage paresseux et profils propres.** Aucun appel réseau A2A au démarrage de l'application ; aucun bean JDBC hors du profil `shared-memory` ; toutes les migrations Flyway compatibles `baseline-version: "0"`.
-5. **Double persistance obligatoire.** Tout nouvel état durable fonctionne sur `/var/lib/kex` (fichiers chiffrés pour les secrets) en mono-instance et sur PostgreSQL sous `shared-memory`.
+5. **Double persistance obligatoire.** Tout nouvel état durable fonctionne sur `/var/lib/kex` (fichiers chiffrés pour les secrets) en mono-instance et sur PostgreSQL sous `shared-memory`. Registre d'agents et délégations le respectent (l'image Docker pose `KEX_A2A_CLIENT_STORAGE_PATH` et `KEX_A2A_CLIENT_DELEGATIONS_PATH` sous `/var/lib/kex`) ; les tâches **reçues** par le serveur ne vivent qu'en mémoire hors `shared-memory` (une tâche active ne survit pas à l'arrêt de son exécution, qui est liée à la requête).
 6. **Sécurité HTTP bornée.** CSRF reste actif hors `/api/**` ; aucun `permitAll` générique ; les endpoints opérationnels A2A vivent sous `/api/agent/a2a/**`.
 
 ---
@@ -179,22 +182,22 @@ La trajectoire est progressive en quatre phases (**P0 → P3**), avec les garde-
 
 - **Lot A (Audit, conformité & ADR)** — ✅ PR #260 : matrice A2A v1.0.1 ci-dessus + ADR dans `docs/ARCHITECTURE.md`.
 - **Lot B (A2A Client & Agent Registry)** — ✅ PR #261 :
-  - découverte paresseuse et validation de schéma de l'Agent Card ;
+  - découverte paresseuse et validation de l'Agent Card (contrôles explicites dans `A2aAgentCard.validated()`, pas de schéma JSON) ;
   - protection SSRF (validation URL/DNS, blocage des plages privées par défaut sauf allowlist explicite, interdiction des redirections non validées) ;
-  - disjoncteur Resilience4j par agent (`a2a-agent-<id>`), timeouts bornés, messages d'erreur normalisés (`ModelErrorMessages`) ;
-  - **anti-boucles dès P0** : propagation `correlationId`, `traceparent`, `hopCount`, `visitedAgents`, `maxDepth=1` par défaut ;
+  - disjoncteur Resilience4j par agent (`a2a-agent-<id>`, qui ignore 401/403 et erreurs JSON-RPC), timeouts bornés en-têtes **et** corps (`ReadDeadline`) ;
+  - **anti-boucles dès P0** : propagation `X-Correlation-Id`, `X-Kex-A2A-Hop-Count`, `X-Kex-A2A-Visited`, `maxDepth=1` par défaut (pas de `traceparent` : le client HTTP du JDK n'est pas instrumenté) ;
   - Agent Registry double persistance (`EncryptedA2aAgentStore` sur `/var/lib/kex` + `JdbcA2aAgentRepository` sous `shared-memory`), distinguant `LOCAL`, `CONFIGURED`, `DISCOVERED` (**découverte ≠ approbation**).
 - **Lot C (A2A Server & Agent Card)** — ✅ PR #262 :
   - publication de `/.well-known/agent-card.json` (expurgée) et endpoints `/api/agent/a2a/v1` derrière `kex.a2a.server.enabled=false` ;
   - authentification `ApiKeyAuthFilter` / JWT OIDC, `RateLimitFilter`, isolation par locataire ;
-  - exécution lecture seule ou création de décision gouvernée `PENDING_APPROVAL` pour toute demande mutante ;
+  - exécution strictement en lecture seule (aucune décision `PENDING_APPROVAL` : le serveur n'a pas de chemin d'écriture) ;
   - démonstration reproductible entre deux instances Kex indépendantes.
 
 ### Phase P1 — Orchestration multi-agents (haute) — ✅ Livrée
 
-- **Lot D (Cycle de vie unifié)** — ✅ PR #263 : mapping `DurableTask` / `WorkspaceRequest`, idempotence, annulation, timeouts et `input-required`.
-- **Lot E (Orchestration séquentielle & parallèle + consolidation)** — ✅ PR #264 : sélection MCP / Skill / A2A selon allowlist et disponibilité ; enveloppe `UntrustedText` ; consolidation vérifiable (`AnswerEvidence`, `UNKNOWN`/`PARTIAL` si branche en échec ou mesure absente).
-- **Lot F (Streaming SSE & intégration UI)** — ✅ PR #265 : `message/stream`, `tasks/resubscribe`, `POST /api/agent/a2a/missions/stream` et panneaux **Agents A2A** (*Intégrations*) & **Délégations A2A** (*Tâches*) dans la Control Center.
+- **Lot D (Cycle de vie unifié)** — ✅ PR #263 : `A2aDelegationRecord` (moteur propre, qui garde en référence l'identifiant d'une `WorkspaceRequest` ou d'une `DurableTask` sans s'y appuyer), correspondance d'états `toKexStatus()`, idempotence, annulation, expiration et `input-required`.
+- **Lot E (Orchestration séquentielle & parallèle + consolidation)** — ✅ PR #264 : étapes MCP et A2A (pas de Skill) ; enveloppe `UntrustedText` ; consolidation (`UNKNOWN`/`PARTIAL` si branche en échec ou mesure absente) avec empreinte SHA-256 par branche.
+- **Lot F (Streaming SSE & intégration UI)** — ✅ PR #265 : `message/stream`, `tasks/resubscribe` (devenus `SendStreamingMessage` et `SubscribeToTask` en v1.0, PR #291), `POST /api/agent/a2a/missions/stream` et panneaux **Agents A2A** (*Intégrations*) & **Délégations A2A** (*Tâches*) dans la Control Center.
 
 ### Phase P2 — Gouvernance et Harness avancé (stratégique) — ✅ Socle livré (PR #266)
 
@@ -236,7 +239,8 @@ Sans créer de nouvelles entrées top-level dans la sidebar (conservée en 3 sec
 
 ## 8. Stratégie de tests et CI hors-ligne
 
-- **Serveur A2A de fixtures local (`127.0.0.1`)** sur le modèle de `AgentEvalMcpServer` : Agent Card valide/invalide, `message/send`, `message/stream`, `tasks/get`, `tasks/cancel`, `input-required`, timeouts et erreurs HTTP.
+- **Serveur A2A de fixtures local (`127.0.0.1`)** sur le modèle de `AgentEvalMcpServer` : Agent Card valide/invalide, méthodes v1.0 et anciennes, `input-required`, timeouts (corps au compte-gouttes, flux sans fin), erreurs HTTP et JSON-RPC.
+- **Conformité** (`A2aSpecV1Test`) : forme JSON et SSE réelles via MockMvc contre le `a2a.proto` de la 1.0.1, codes du §5.4, `A2A-Version`, carte ; côté client, lecture d'un flux v1 et repli sur un pair antérieur.
 - **Tests de sécurité dès P0** : SSRF, redirections, boucles `A → B → A`, dépassement `maxDepth`, rejet d'agent découvert non approuvé, injection de prompt dans un artefact A2A distant.
 - **Double persistance & qualité** : tests `File…` + `Jdbc…` (H2 + `FlywayTestSchema`), compatibilité Windows/Linux, JaCoCo ≥ 85 % instructions / ≥ 70 % branches, Spotless, tests Node (`src/test/frontend/*.mjs`) et Playwright (`src/test/browser/*.mjs`, y compris sous `KEX_CPU_THROTTLE=8`).
 
@@ -244,7 +248,43 @@ Sans créer de nouvelles entrées top-level dans la sidebar (conservée en 3 sec
 
 ## 9. Références
 
-- Spécification A2A v1.0.1 (26 mai 2026) : https://a2a-protocol.org/ et https://a2a-protocol.org/latest/
+- Spécification A2A v1.0.1 (26 mai 2026) : https://a2a-protocol.org/ et https://a2a-protocol.org/latest/ ; source normative lue pour la mise en conformité : `docs/specification.md` et `specification/a2a.proto` du tag `v1.0.1` de https://github.com/a2aproject/A2A
 - Dépôt A2A : https://github.com/a2aproject/A2A
 - Documentation MCP : https://modelcontextprotocol.io/
 - Documentation Kex-anHarness : [`ARCHITECTURE-LOGICIELLE.md`](ARCHITECTURE-LOGICIELLE.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`PIEGES.md`](PIEGES.md), [`DURABLE-TASKS.md`](DURABLE-TASKS.md), [`HARNESS-CONTEXT.md`](HARNESS-CONTEXT.md), [`MCP.md`](MCP.md)
+
+---
+
+## 10. État vérifié au 2 décembre 2026
+
+Audit du client et du serveur, puis mise en conformité (PRs #289, #290, #291, #292 et #293). Ce qui
+était écrit plus haut sans être vrai a été corrigé sur place ; le tableau dit ce qui a changé.
+
+| Sujet | Avant l'audit | Maintenant |
+|---|---|---|
+| Noms de méthode, flux | Noms de la 0.3 (`message/send`), flux sur `…/v1/stream` : aucun client conforme ne l'atteignait | v1.0 (`SendMessage`…), flux au même point d'entrée ; anciens noms servis pour les Kex ≤ 0.43 |
+| Carte d'agent | Authentifiée, sans `securitySchemes`, compétences figées | Publique, schéma Bearer, modes, étiquettes ; compétences selon les outils ouverts |
+| Destination approuvée | Une carte rafraîchie pouvait déplacer les appels (et le jeton) sans nouvelle approbation | URL JSON-RPC changée, première carte après approbation ou endpoint déplacé : retour en attente |
+| Lectures distantes | Délai sur les en-têtes seulement ; plafond d'octets après `readLine()` | `ReadDeadline` sur le corps, `stream-timeout`, plafond compté sur le flux ; délai d'un envoi bloquant tiré de l'échéance de la délégation |
+| SSRF | `allow-private-network` ouvrait aussi `169.254.169.254` | Lien local et métadonnées fermés dans ce mode, sauf hôte nommé |
+| Politique d'admission | `A2aCapabilityPolicy` jamais appelée | Appliquée à chaque délégation d'une mission |
+| Données entre étapes | Toutes les observations transmises à tout agent suivant | Jamais à un agent `LIMITED_EXTERNAL` |
+| Équité | Sémaphore global de 6 branches | Au plus 4 branches parallèles par locataire, sous le plafond global |
+| Annulation serveur | Posée puis écrasée par la fin de l'exécution, qui continuait | Interrompt l'exécution ; une tâche terminale ne change plus d'état |
+| Tâches du serveur | Mémoire seule, éviction d'une tâche active possible | En base sous `shared-memory` ; une active n'est jamais évincée ; `task-timeout` |
+| Délégations (mono-instance) | En mémoire : le chemin n'était jamais transmis | Fichier `delegations-path`, sous `/var/lib/kex` dans l'image |
+
+**Reste ouvert, et pourquoi :**
+
+- **Rebinding DNS** — le validateur résout l'hôte, le client HTTP le résout à nouveau. Le client du
+  JDK n'a pas de résolveur par instance, et épingler l'adresse casserait la vérification TLS. HTTPS,
+  obligatoire hors réseau privé, contient le risque : un service interne ne présente pas de certificat
+  valide pour le nom d'un attaquant.
+- **Effets de bord d'une compétence distante** — A2A ne les déclare pas. La délégation est traitée en
+  lecture ; ne pas approuver un agent capable d'agir est une règle d'exploitation, pas un contrôle.
+- **Propagation du contexte de délégation** — le serveur ne transmet pas les en-têtes reçus à ses
+  propres appels sortants. Sans conséquence aujourd'hui (aucun outil du modèle n'appelle A2A), à
+  corriger avant d'en ouvrir un.
+- **Non pris en charge** : `ListTasks`, carte étendue, notifications push, signature de carte, `ETag`,
+  `returnImmediately` ; aucun test d'interopérabilité contre un SDK A2A tiers.
+

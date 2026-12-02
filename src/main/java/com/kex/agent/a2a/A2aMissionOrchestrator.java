@@ -37,6 +37,11 @@ import com.kex.agent.supervision.SupervisionService;
 public final class A2aMissionOrchestrator {
 
     private static final int DEFAULT_MAX_PARALLEL = 6;
+    /**
+     * Branches parallèles d'un même locataire à la fois. Sous le plafond global, il en reste toujours
+     * deux pour les autres : une mission de seize branches ne monopolise plus l'orchestrateur.
+     */
+    private static final int MAX_PARALLEL_PER_OWNER = 4;
 
     private final McpToolCatalog mcpTools;
     private final A2aAgentRegistry registry;
@@ -46,6 +51,7 @@ public final class A2aMissionOrchestrator {
     private final Clock clock;
     private final A2aMetrics metrics;
     private final Semaphore concurrency;
+    private final java.util.Map<String, Semaphore> concurrencyByOwner = new java.util.concurrent.ConcurrentHashMap<>();
     private final A2aCapabilityPolicy policy = new A2aCapabilityPolicy();
 
     public A2aMissionOrchestrator(McpToolCatalog mcpTools,
@@ -138,13 +144,23 @@ public final class A2aMissionOrchestrator {
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             List<CompletableFuture<A2aMissionResult.BranchOutcome>> futures = steps.stream()
                     .map(step -> CompletableFuture.supplyAsync(() -> {
+                        Semaphore mine = concurrencyByOwner.computeIfAbsent(owner,
+                                ignored -> new Semaphore(MAX_PARALLEL_PER_OWNER));
                         try {
-                            concurrency.acquire();
+                            // Le quota du locataire d'abord : en attente de lui, on ne tient pas de
+                            // place globale qu'un autre locataire pourrait prendre.
+                            mine.acquire();
                             try {
-                                return executeStep(owner, actor, missionId, rootContext, step, "", listener);
+                                concurrency.acquire();
+                                try {
+                                    return executeStep(owner, actor, missionId, rootContext, step, "", listener);
+                                }
+                                finally {
+                                    concurrency.release();
+                                }
                             }
                             finally {
-                                concurrency.release();
+                                mine.release();
                             }
                         }
                         catch (InterruptedException ex) {

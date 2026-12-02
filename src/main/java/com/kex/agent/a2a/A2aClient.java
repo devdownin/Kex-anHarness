@@ -3,6 +3,7 @@
 package com.kex.agent.a2a;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.function.Consumer;
 
 /**
@@ -16,6 +17,16 @@ public interface A2aClient {
 
     /** Soumet un message ({@code message/send}) à un agent approuvé, sous contrôle anti-boucle. */
     A2aTask sendMessage(A2aAgentRecord agent, String message, String contextId, A2aDelegationContext delegation);
+
+    /**
+     * Même envoi, avec un délai propre à l'appel : un {@code SendMessage} bloquant attend la fin de
+     * la tâche distante, et un agent qui consulte un modèle dépasse volontiers les 30 s de
+     * {@code request-timeout}. La délégation fixe ce délai d'après sa propre échéance.
+     */
+    default A2aTask sendMessage(A2aAgentRecord agent, String message, String contextId,
+                                A2aDelegationContext delegation, Duration timeout) {
+        return sendMessage(agent, message, contextId, delegation);
+    }
 
     /**
      * Soumet un message en flux SSE ({@code message/stream}) et notifie {@code listener} au fil des

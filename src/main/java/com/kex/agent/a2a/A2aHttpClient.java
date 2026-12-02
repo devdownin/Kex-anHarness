@@ -12,6 +12,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -101,6 +102,14 @@ public final class A2aHttpClient implements A2aClient {
 
     @Override
     public A2aTask sendMessage(A2aAgentRecord agent, String message, String contextId, A2aDelegationContext delegation) {
+        return sendMessage(agent, message, contextId, delegation, properties.requestTimeout());
+    }
+
+    @Override
+    public A2aTask sendMessage(A2aAgentRecord agent, String message, String contextId, A2aDelegationContext delegation,
+                               Duration timeout) {
+        Duration callTimeout = timeout == null || timeout.isNegative() || timeout.isZero()
+                ? properties.requestTimeout() : timeout;
         requireCallable(agent);
         if (message == null || message.isBlank()) {
             throw new IllegalArgumentException("Le message A2A ne peut pas être vide");
@@ -118,7 +127,7 @@ public final class A2aHttpClient implements A2aClient {
             msg.put("contextId", contextId);
         }
         JsonNode result = callWithFallback(agent, "SendMessage", "message/send", params(agent, "message", msg),
-                outbound.toHeaders());
+                outbound.toHeaders(), callTimeout);
         return parseTask(result, agent.id());
     }
 
@@ -141,12 +150,17 @@ public final class A2aHttpClient implements A2aClient {
      */
     private JsonNode callWithFallback(A2aAgentRecord agent, String method, String legacyMethod,
                                       Map<String, Object> params, Map<String, String> extraHeaders) {
+        return callWithFallback(agent, method, legacyMethod, params, extraHeaders, properties.requestTimeout());
+    }
+
+    private JsonNode callWithFallback(A2aAgentRecord agent, String method, String legacyMethod,
+                                      Map<String, Object> params, Map<String, String> extraHeaders, Duration timeout) {
         try {
-            return callJsonRpc(agent, method, params, extraHeaders);
+            return callJsonRpc(agent, method, params, extraHeaders, timeout);
         }
         catch (A2aRpcErrorException ex) {
             if (ex.code() != METHOD_NOT_FOUND) throw ex;
-            return callJsonRpc(agent, legacyMethod, params, extraHeaders);
+            return callJsonRpc(agent, legacyMethod, params, extraHeaders, timeout);
         }
     }
 
@@ -486,7 +500,7 @@ public final class A2aHttpClient implements A2aClient {
     }
 
     private JsonNode callJsonRpc(A2aAgentRecord agent, String method, Map<String, Object> params,
-                                 Map<String, String> extraHeaders) {
+                                 Map<String, String> extraHeaders, Duration timeout) {
         URI rpcUri = agent.agentCard() != null
                 ? validator.validate(agent.agentCard().jsonRpcEndpoint())
                 : validator.validate(agent.endpoint());
@@ -506,7 +520,7 @@ public final class A2aHttpClient implements A2aClient {
         }
 
         HttpRequest.Builder req = HttpRequest.newBuilder(rpcUri)
-                .timeout(properties.requestTimeout())
+                .timeout(timeout)
                 .header("Content-Type", "application/json")
                 .header("Accept", "application/json")
                 .header(VERSION_HEADER, PROTOCOL_VERSION)
@@ -520,7 +534,7 @@ public final class A2aHttpClient implements A2aClient {
         long startNanos = System.nanoTime();
         String responseBody;
         try {
-            responseBody = CircuitBreaker.decorateSupplier(breaker, () -> executeRaw(req.build(), agent.id())).get();
+            responseBody = CircuitBreaker.decorateSupplier(breaker, () -> executeRaw(req.build(), agent.id(), timeout)).get();
             metrics.recordClientCall(method, "ok", (System.nanoTime() - startNanos) / 1_000_000);
         }
         catch (CallNotPermittedException ex) {
@@ -547,19 +561,23 @@ public final class A2aHttpClient implements A2aClient {
     }
 
     private String executeRaw(HttpRequest request, String targetLabel) {
+        return executeRaw(request, targetLabel, properties.requestTimeout());
+    }
+
+    private String executeRaw(HttpRequest request, String targetLabel, Duration timeout) {
         try {
             HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
             int status = response.statusCode();
             byte[] bytes;
             InputStream body = response.body();
-            try (ReadDeadline deadline = ReadDeadline.arm(body, properties.requestTimeout())) {
+            try (ReadDeadline deadline = ReadDeadline.arm(body, timeout)) {
                 try {
                     bytes = readBounded(body, properties.maxResponseBytes());
                 }
                 catch (IOException ex) {
                     if (deadline.expired()) {
                         throw new A2aUnavailableException("Réponse A2A non reçue dans le délai ("
-                                + properties.requestTimeout() + ") : " + targetLabel, ex);
+                                + timeout + ") : " + targetLabel, ex);
                     }
                     throw ex;
                 }

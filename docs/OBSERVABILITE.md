@@ -132,8 +132,8 @@ fournies par Spring Boot.
 
 | Métrique | Couvre | Étiquettes |
 |---|---|---|
-| `kex_a2a_client_calls_total` / `kex_a2a_client_duration_seconds` | Appels sortants JSON-RPC/SSE vers un agent A2A approuvé | `operation`, `outcome` |
-| `kex_a2a_server_requests_total` / `kex_a2a_server_duration_seconds` | Requêtes entrantes du serveur A2A (`kex.a2a.server.enabled=true`) | `method`, `outcome` |
+| `kex_a2a_client_calls_total` / `kex_a2a_client_duration_seconds` | Appels sortants JSON-RPC bloquants vers un agent A2A approuvé (les flux SSE ne sont pas comptés) | `operation` (`SendMessage`, `GetTask`, `CancelTask` ; l'ancien nom en plus quand le pair a demandé le repli), `outcome` (`ok`, `error`, `circuit_open`) |
+| `kex_a2a_server_requests_total` / `kex_a2a_server_duration_seconds` | Requêtes `SendMessage` entrantes du serveur A2A (`kex.a2a.server.enabled=true` ; les flux ne sont pas comptés) | `method` (`message/send`, nom historique conservé pour ne pas casser les tableaux de bord), `outcome` |
 | `kex_a2a_missions_executed_total` / `kex_a2a_missions_duration_seconds` | Missions multi-agents (MCP + A2A) séquentielles ou parallèles | `mode`, `verdict` |
 
 `GET /api/agent/a2a/metrics` expose une synthèse instantanée (`clientCalls`, `clientErrors`, `serverRequests`, `serverErrors`, `missionsExecuted`, `missionsComplete`) sans nécessiter de scraper Prometheus.

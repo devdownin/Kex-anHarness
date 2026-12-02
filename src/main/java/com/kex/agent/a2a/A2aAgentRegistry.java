@@ -159,6 +159,11 @@ public final class A2aAgentRegistry {
         return client.sendMessage(requireRecord(id), message, contextId, delegation);
     }
 
+    public A2aTask sendMessage(String id, String message, String contextId, A2aDelegationContext delegation,
+                               java.time.Duration timeout) {
+        return client.sendMessage(requireRecord(id), message, contextId, delegation, timeout);
+    }
+
     public A2aTask getTask(String id, String taskId) {
         return client.getTask(requireRecord(id), taskId);
     }
