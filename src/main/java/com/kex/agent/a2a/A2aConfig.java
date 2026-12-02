@@ -37,11 +37,6 @@ class A2aConfig {
     }
 
     @Bean
-    A2aCapabilityPolicy a2aCapabilityPolicy() {
-        return new A2aCapabilityPolicy();
-    }
-
-    @Bean
     A2aEndpointValidator a2aEndpointValidator(A2aClientProperties properties) {
         return new A2aEndpointValidator(properties);
     }

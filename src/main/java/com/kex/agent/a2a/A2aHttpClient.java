@@ -24,6 +24,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 
 /**
@@ -214,7 +215,7 @@ public final class A2aHttpClient implements A2aClient {
             req.header("Authorization", "Bearer " + agent.bearerToken().trim());
         }
         outbound.toHeaders().forEach(req::header);
-        CircuitBreaker breaker = circuitBreakers.circuitBreaker("a2a-agent-" + agent.id());
+        CircuitBreaker breaker = breakerFor(agent);
         try {
             return CircuitBreaker.decorateSupplier(breaker,
                     () -> executeStream(req.build(), agent.id(), contextId, listener)).get();
@@ -462,6 +463,18 @@ public final class A2aHttpClient implements A2aClient {
         return parseTask(result, agent.id());
     }
 
+    /**
+     * Le disjoncteur d'un agent compte ses pannes, pas ses refus : un 401/403, une redirection
+     * refusée ou une erreur JSON-RPC rendue par un pair qui répond n'en sont pas, et les compter
+     * ouvrait le disjoncteur — donc coupait l'agent — sur une simple erreur de jeton ou de paramètre.
+     */
+    private CircuitBreaker breakerFor(A2aAgentRecord agent) {
+        CircuitBreakerConfig config = CircuitBreakerConfig.from(circuitBreakers.getDefaultConfig())
+                .ignoreExceptions(A2aSecurityException.class, A2aRpcErrorException.class)
+                .build();
+        return circuitBreakers.circuitBreaker("a2a-agent-" + agent.id(), config);
+    }
+
     private void requireCallable(A2aAgentRecord agent) {
         if (agent == null) throw new IllegalArgumentException("Agent A2A requis");
         if (!agent.approved()) {
@@ -503,7 +516,7 @@ public final class A2aHttpClient implements A2aClient {
         }
         extraHeaders.forEach(req::header);
 
-        CircuitBreaker breaker = circuitBreakers.circuitBreaker("a2a-agent-" + agent.id());
+        CircuitBreaker breaker = breakerFor(agent);
         long startNanos = System.nanoTime();
         String responseBody;
         try {

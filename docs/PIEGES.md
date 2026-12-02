@@ -20,7 +20,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 25
 - [Tests](#tests) — 12
 - [CI, image et publication](#ci-image-et-publication) — 8
-- [Protocole A2A](#protocole-a2a) — 13
+- [Protocole A2A](#protocole-a2a) — 16
 
 ## Démarrage et configuration
 
@@ -901,6 +901,19 @@ Client, serveur, délégations durables et découverte gouvernée A2A v1.0.1.
 - **La carte d'agent est publique, le JSON-RPC non.** Elle exigeait le rôle CHAT, si bien qu'un pair ne
   pouvait pas lire comment s'authentifier — et que la découverte d'un Kex par un autre, qui ne présente
   pas de jeton, échouait toujours. `GET` sur ce chemin exact, rien d'autre (`A2aServerSecurityTest`).
+
+- **Une politique que personne n'appelle n'est pas une garantie.** `A2aCapabilityPolicy` était créée
+  comme bean, testée, citée par la feuille de route comme livrée — et aucun code ne l'invoquait.
+  L'orchestrateur l'applique désormais à chaque délégation ; et la feuille de route dit ce qu'elle ne
+  peut pas faire : A2A ne déclare pas les effets de bord d'une compétence distante.
+
+- **Ouvrir le réseau privé n'ouvre pas les métadonnées du nuage.** `allow-private-network=true`
+  sautait toute résolution DNS, donc laissait joindre `169.254.169.254`, qui délivre les identifiants
+  de l'instance. Le lien local reste fermé dans ce mode, sauf hôte nommé explicitement.
+
+- **Un disjoncteur compte les pannes, pas les refus.** Celui d'un agent A2A comptait un 401/403 ou
+  une erreur JSON-RPC rendue par un pair vivant : un jeton expiré coupait l'agent pour tout le monde.
+  `A2aSecurityException` et `A2aRpcErrorException` sont ignorées (`A2aHardeningFollowUpTest`).
 
 - **Ne pas coupler `tasks.js` directement à un module nommé avec des chiffres.** Le test navigateur
   isolé `src/test/browser/tasks.mjs` filtre les actifs statiques sur `[a-z.-]+` : importer `a2a.js`

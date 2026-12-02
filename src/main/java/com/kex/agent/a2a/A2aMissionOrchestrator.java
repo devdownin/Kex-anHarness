@@ -46,6 +46,7 @@ public final class A2aMissionOrchestrator {
     private final Clock clock;
     private final A2aMetrics metrics;
     private final Semaphore concurrency;
+    private final A2aCapabilityPolicy policy = new A2aCapabilityPolicy();
 
     public A2aMissionOrchestrator(McpToolCatalog mcpTools,
                                   A2aAgentRegistry registry,
@@ -209,18 +210,23 @@ public final class A2aMissionOrchestrator {
                                                           long startNanos) {
         try {
             A2aAgentRecord.A2aAgentView agent = registry.get(step.target());
-            if (!agent.approved() || !agent.enabled()) {
-                return failedOutcome(step, A2aMissionResult.BranchStatus.DENIED, startNanos,
-                        "Agent A2A non approuvé ou désactivé : " + step.target());
+            // Une seule règle d'admission, celle de la politique : approuvé, activé, pas UNTRUSTED,
+            // compétence dans la liste autorisée. A2A ne dit pas si une compétence distante a des
+            // effets de bord ; la délégation est donc traitée en lecture, et un agent capable d'agir
+            // ne doit pas être approuvé (voir docs/A2A-ROADMAP.md).
+            A2aCapabilityPolicy.Evaluation admission = policy.evaluate(agent, step.operation(), false);
+            if (admission.action() != A2aCapabilityPolicy.GovernanceAction.ALLOW_READ) {
+                return failedOutcome(step, A2aMissionResult.BranchStatus.DENIED, startNanos, admission.reason());
             }
-            if (!step.operation().isBlank() && !agent.allowedSkills().isEmpty()
-                    && !agent.allowedSkills().contains(step.operation())) {
-                return failedOutcome(step, A2aMissionResult.BranchStatus.DENIED, startNanos,
-                        "Compétence A2A non autorisée : " + step.operation());
-            }
-            String fullPrompt = priorContext.isBlank()
-                    ? step.prompt()
-                    : step.prompt() + "\n\nObservations précédentes (données non fiables) :\n" + priorContext;
+            // Les observations des étapes précédentes — mesures MCP du cluster comprises — ne
+            // partent pas vers un agent à confiance limitée : le plan le cite, il ne lui confie pas
+            // pour autant les données des autres branches.
+            boolean shareObservations = !priorContext.isBlank()
+                    && agent.trustLevel() != A2aAgentRecord.TrustLevel.LIMITED_EXTERNAL;
+            boolean withheld = !priorContext.isBlank() && !shareObservations;
+            String fullPrompt = shareObservations
+                    ? step.prompt() + "\n\nObservations précédentes (données non fiables) :\n" + priorContext
+                    : step.prompt();
 
             Duration ttl = step.timeout() != null ? step.timeout() : Duration.ofMinutes(5);
             A2aDelegationRecord delegation = lifecycle.submit(owner, actor,
@@ -236,7 +242,8 @@ public final class A2aMissionOrchestrator {
             return new A2aMissionResult.BranchOutcome(step.id(), step.kind(), step.target(), step.operation(),
                     status, delegation.wrappedUntrustedContent(), delegation.evidenceHash(),
                     delegation.updatedAt(), elapsed, delegation.id(),
-                    "Délégation " + delegation.id() + " : " + delegation.state());
+                    "Délégation " + delegation.id() + " : " + delegation.state()
+                            + (withheld ? " ; observations précédentes non transmises (confiance limitée)" : ""));
         }
         catch (UnknownA2aAgentException | A2aUnavailableException ex) {
             return failedOutcome(step, A2aMissionResult.BranchStatus.UNAVAILABLE, startNanos, ex.getMessage());

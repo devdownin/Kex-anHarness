@@ -109,7 +109,8 @@ flowchart TB
 2. **Tout contenu reçu d'un agent distant est non fiable.** Messages et artefacts A2A passent par `UntrustedText` avant de rejoindre un contexte LLM ; une anomalie sans preuve/source citée reste une affirmation.
 3. **Ce que le modèle (local ou distant) a écrit n'atteint jamais une écriture sans humain.**
    - Côté **A2A Server** : toute tâche mutante externe crée une décision gouvernée (`PENDING_APPROVAL`), jamais une exécution directe.
-   - Côté **A2A Client** : appeler un agent externe capable d'effets de bord est traité comme une action mutante soumise à politique et validation humaine.
+   - Côté **A2A Client** : A2A ne dit pas si une compétence distante a des effets de bord, et rien ne le déduit. Toute délégation est donc traitée en lecture, admise par `A2aCapabilityPolicy` (approuvé, activé, pas `UNTRUSTED`, compétence dans la liste autorisée) ; **un agent capable d'agir ne doit pas être approuvé**. La branche `REQUIRE_APPROVAL` de la politique n'a aujourd'hui aucun appelant qui sache dire « mutante ».
+   - Les observations d'une mission (mesures MCP comprises) ne sont transmises qu'aux agents `INTERNAL` ou `APPROVED_EXTERNAL`, jamais à un `LIMITED_EXTERNAL`.
 4. **Démarrage paresseux et profils propres.** Aucun appel réseau A2A au démarrage de l'application ; aucun bean JDBC hors du profil `shared-memory` ; toutes les migrations Flyway compatibles `baseline-version: "0"`.
 5. **Double persistance obligatoire.** Tout nouvel état durable fonctionne sur `/var/lib/kex` (fichiers chiffrés pour les secrets) en mono-instance et sur PostgreSQL sous `shared-memory`.
 6. **Sécurité HTTP bornée.** CSRF reste actif hors `/api/**` ; aucun `permitAll` générique ; les endpoints opérationnels A2A vivent sous `/api/agent/a2a/**`.
@@ -197,7 +198,7 @@ La trajectoire est progressive en quatre phases (**P0 → P3**), avec les garde-
 
 ### Phase P2 — Gouvernance et Harness avancé (stratégique) — ✅ Socle livré (PR #266)
 
-- **Observabilité, politique par capacité & découverte gouvernée** — ✅ PR #266 : `A2aMetrics` (compteurs et durées Micrometer `kex.a2a.*` + `GET /api/agent/a2a/metrics`), `A2aCapabilityPolicy` (lecture seule vs `REQUIRE_APPROVAL` sur mutation), découverte gouvernée `POST /api/agent/a2a/agents/discover` (`ADMIN`, enregistrement strict en `DISCOVERED`/`UNTRUSTED`), documentation opérationnelle (`CONFIGURATION.md`, `ARCHITECTURE-LOGICIELLE.md`, `OBSERVABILITE.md`, `PIEGES.md`).
+- **Observabilité, politique par capacité & découverte gouvernée** — ✅ PR #266 : `A2aMetrics` (compteurs et durées Micrometer `kex.a2a.*` + `GET /api/agent/a2a/metrics`), `A2aCapabilityPolicy` (admission des délégations ; appliquée par l'orchestrateur depuis l'audit du 2026-12-02, elle ne l'était par aucun appelant auparavant), découverte gouvernée `POST /api/agent/a2a/agents/discover` (`ADMIN`, enregistrement strict en `DISCOVERED`/`UNTRUSTED`), documentation opérationnelle (`CONFIGURATION.md`, `ARCHITECTURE-LOGICIELLE.md`, `OBSERVABILITE.md`, `PIEGES.md`).
 - **Extensions optionnelles** : quotas atomiques inter-répliques de mission et propagation distribuée W3C `traceparent` enrichie.
 
 ### Phase P3 — Écosystème ouvert d'agents (évolution produit)
