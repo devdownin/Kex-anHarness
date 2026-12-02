@@ -5,6 +5,9 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+- **Serveur A2A : cycle de vie des tâches.** Une annulation tient face à la fin de l'exécution, qui ne peut plus réécrire `COMPLETED` par-dessus, et interrompt l'exécution locale (appel bloquant ou flux du modèle). Une tâche active n'est plus évincée au plafond par locataire. Une réponse coupée au plafond de jetons devient `FAILED`, texte partiel joint. `tasks/resubscribe` suit la tâche jusqu'à son état terminal au lieu de rendre un seul instantané. Une tâche active au-delà de `kex.a2a.server.task-timeout` (15 min) est déclarée interrompue. Les tâches vivent en base sous `shared-memory` (`V15__a2a_server_tasks.sql`), lisibles et annulables d'une réplique à l'autre. Une exception imprévue rend une erreur JSON-RPC `-32603` au lieu d'une page 500 ; un `contextId` est borné (128 caractères, alphabet restreint).
+
 ### Ajouté
 - **Corpus d'évaluation de conversations** (`ConversationEvalTest`, `KEX_EVAL_SUITE=conversation`) : six conversations à deux tours, catégories `stable` et `fresh`, pour mesurer le cache des lectures d'outils là où il agit. Réussite, tours périmés et appels à la source pour 1000 tours par catégorie ; la comparaison avec une référence échoue sur toute réponse `fresh` périmée de plus. Option de harnais `read-cache` (`KEX_EVAL_OPTIONS`).
 

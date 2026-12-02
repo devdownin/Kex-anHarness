@@ -54,7 +54,7 @@ class A2aServerTest {
     void publie_agent_card_v1_0_1_execute_en_lecture_seule_et_isole_les_locataires() throws Exception {
         var agentService = mock(AgentService.class);
         var supervision = mock(SupervisionService.class);
-        var store = new A2aServerTaskStore(10);
+        var store = A2aServerTaskStore.inMemory(10);
         when(agentService.askReadOnly(eq("team-a"), anyString(), eq("Quel est le lag ?"), eq(Set.of("kex_consumer_lag"))))
                 .thenReturn(new AgentAnswer("conv-1", "Lag mesuré : 420 messages.", List.of(), null, "stop"));
 
@@ -99,7 +99,7 @@ class A2aServerTest {
     void bloque_boucle_profondeur_json_invalide_methode_inconnue_et_masque_erreur_interne() {
         var agentService = mock(AgentService.class);
         var supervision = mock(SupervisionService.class);
-        var store = new A2aServerTaskStore(10);
+        var store = A2aServerTaskStore.inMemory(10);
         var controller = newController("http://localhost:8081", "kex-b", 1, agentService, supervision, store);
         Principal actor = () -> "ops";
 
@@ -135,7 +135,7 @@ class A2aServerTest {
         // Instance B (serveur A2A)
         var agentServiceB = mock(AgentService.class);
         var supervisionB = mock(SupervisionService.class);
-        var storeB = new A2aServerTaskStore(20);
+        var storeB = A2aServerTaskStore.inMemory(20);
         when(agentServiceB.askReadOnly(anyString(), anyString(), eq("Vérifie la tendance de lag sur orders"), any()))
                 .thenReturn(new AgentAnswer("conv-b", "Lag stable à 120 messages sur orders.", List.of(), null, "stop"));
 

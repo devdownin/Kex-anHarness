@@ -20,7 +20,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 25
 - [Tests](#tests) — 12
 - [CI, image et publication](#ci-image-et-publication) — 8
-- [Protocole A2A](#protocole-a2a) — 4
+- [Protocole A2A](#protocole-a2a) — 7
 
 ## Démarrage et configuration
 
@@ -856,6 +856,21 @@ Client, serveur, délégations durables et découverte gouvernée A2A v1.0.1.
   contient la cible à la fin de la chaîne au moment de l'envoi : rejeter toute présence de `selfAgentId`
   bloquerait le premier saut légitime. `A2aServerService` ne rejette que les apparitions antérieures ou
   multiples, ainsi que tout dépassement de `maxDepth` (`A2aServerTest`).
+
+- **Une tâche terminale ne change plus d'état.** `tasks/cancel` posait `CANCELED`, puis la fin de
+  l'exécution, qui tournait toujours, écrivait `COMPLETED` par-dessus : le client qui venait d'annuler
+  recevait une tâche réussie. `complete` et `cancel` ne remplacent qu'une tâche active (un `UPDATE`
+  gardé par l'état sous `shared-memory`), et l'annulation interrompt l'exécution locale — thread de
+  requête ou flux du modèle — dont le drapeau d'interruption est effacé avant de rendre le thread
+  (`A2aServerLifecycleTest`).
+
+- **Une tâche active ne s'évince pas.** Le plafond par locataire retirait la plus ancienne tâche quel
+  que soit son état : une tâche encore en cours disparaissait et `tasks/get` répondait « introuvable ».
+  Les terminées partent d'abord ; au plafond d'actives, la nouvelle requête est refusée.
+
+- **Une réponse coupée au plafond de jetons n'est pas `COMPLETED`.** Le serveur ignorait le motif
+  d'arrêt et publiait un texte tronqué comme une tâche réussie ; elle est `FAILED`, le texte partiel
+  joint en artefact.
 
 - **Ne pas coupler `tasks.js` directement à un module nommé avec des chiffres.** Le test navigateur
   isolé `src/test/browser/tasks.mjs` filtre les actifs statiques sur `[a-z.-]+` : importer `a2a.js`

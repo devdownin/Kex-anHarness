@@ -106,9 +106,18 @@ class A2aConfig {
     }
 
     @Bean
+    @Profile("shared-memory")
     @ConditionalOnProperty(prefix = "kex.a2a.server", name = "enabled", havingValue = "true")
+    A2aServerTaskStore jdbcA2aServerTaskStore(JdbcTemplate jdbcTemplate, A2aServerProperties properties) {
+        return new JdbcA2aServerTaskStore(jdbcTemplate, a2aObjectMapper(), Clock.systemUTC(),
+                properties.maxTasksPerTenant());
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "kex.a2a.server", name = "enabled", havingValue = "true")
+    @ConditionalOnMissingBean(A2aServerTaskStore.class)
     A2aServerTaskStore a2aServerTaskStore(A2aServerProperties properties) {
-        return new A2aServerTaskStore(properties.maxTasksPerTenant());
+        return A2aServerTaskStore.inMemory(properties.maxTasksPerTenant());
     }
 
     @Bean

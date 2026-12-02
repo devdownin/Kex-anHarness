@@ -61,7 +61,7 @@ class A2aStreamingTest {
     void flux_sse_message_stream_bout_en_bout_et_resubscribe_isole_par_locataire() throws Exception {
         var agentServiceB = mock(AgentService.class);
         var supervisionB = mock(SupervisionService.class);
-        var storeB = new A2aServerTaskStore(20);
+        var storeB = A2aServerTaskStore.inMemory(20);
         when(agentServiceB.streamReadOnly(eq("team-a"), anyString(), eq("Analyse le lag sur orders"), eq(Set.of("kex_consumer_lag"))))
                 .thenReturn(new AgentStream("conv-stream-1", Flux.just(
                         new AgentEvent.Token("Lag "),
@@ -144,7 +144,7 @@ class A2aStreamingTest {
     void repli_vers_message_send_si_le_pair_ne_supporte_pas_le_streaming() throws Exception {
         var agentServiceB = mock(AgentService.class);
         var supervisionB = mock(SupervisionService.class);
-        var storeB = new A2aServerTaskStore(10);
+        var storeB = A2aServerTaskStore.inMemory(10);
         when(agentServiceB.askReadOnly(anyString(), anyString(), eq("Ping"), any()))
                 .thenReturn(new AgentAnswer("conv-1", "Pong", List.of(), null, "stop"));
 
@@ -191,7 +191,7 @@ class A2aStreamingTest {
     void controles_p0_sse_boucle_erreur_masquee_et_json_invalide() {
         var agentService = mock(AgentService.class);
         var supervision = mock(SupervisionService.class);
-        var store = new A2aServerTaskStore(10);
+        var store = A2aServerTaskStore.inMemory(10);
         var controller = newServerController("http://localhost:8081", "kex-b", 1, agentService, supervision, store);
         Principal actor = () -> "ops";
 

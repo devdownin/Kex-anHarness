@@ -2,57 +2,38 @@
 // Copyright (C) 2026 Kex Agent AI Contributors
 package com.kex.agent.a2a;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Stockage borné et strictement isolé par locataire des tâches reçues par le serveur A2A.
+ * Tâches reçues par le serveur A2A, strictement isolées par locataire.
  *
- * <p>Un locataire ne peut jamais lire ni annuler une tâche appartenant à un autre locataire.
+ * <p>Une tâche terminale ne change plus d'état : {@link #complete} et {@link #cancel} ne
+ * remplacent qu'une tâche active. C'est ce qui empêche la fin d'une exécution d'écraser une
+ * annulation arrivée pendant qu'elle tournait — l'annulation était perdue, et la tâche revenait
+ * {@code COMPLETED} au client qui venait de l'annuler.
+ *
+ * <p>En mémoire hors profil {@code shared-memory} ; en base sous ce profil, où une annulation reçue
+ * par une réplique doit atteindre la tâche lancée par une autre.
  */
-public final class A2aServerTaskStore {
+public interface A2aServerTaskStore {
 
-    private final int maxTasksPerTenant;
-    private final Map<String, Map<String, A2aTask>> tasksByTenant = new ConcurrentHashMap<>();
+    /** Enregistre une tâche nouvelle. Refuse ({@link A2aServerBusyException}) si le locataire n'a plus de place. */
+    void create(String tenant, A2aTask task);
 
-    public A2aServerTaskStore(int maxTasksPerTenant) {
-        this.maxTasksPerTenant = Math.max(1, maxTasksPerTenant);
+    /** Remplace la tâche si elle est encore active ; rend l'état retenu, celui d'une annulation le cas échéant. */
+    A2aTask complete(String tenant, A2aTask task);
+
+    Optional<A2aTask> find(String tenant, String taskId);
+
+    /** Annule une tâche active ; une tâche déjà terminale est rendue telle quelle. */
+    Optional<A2aTask> cancel(String tenant, String taskId, String canceledAt, String reason);
+
+    static A2aServerTaskStore inMemory(int maxTasksPerTenant) {
+        return new InMemoryA2aServerTaskStore(maxTasksPerTenant);
     }
 
-    public void put(String tenant, A2aTask task) {
-        Map<String, A2aTask> bucket = tasksByTenant.computeIfAbsent(tenant, ignored -> new LinkedHashMap<>());
-        synchronized (bucket) {
-            bucket.put(task.id(), task);
-            while (bucket.size() > maxTasksPerTenant) {
-                String oldestKey = bucket.keySet().iterator().next();
-                bucket.remove(oldestKey);
-            }
-        }
-    }
-
-    public Optional<A2aTask> find(String tenant, String taskId) {
-        if (tenant == null || taskId == null || taskId.isBlank()) return Optional.empty();
-        Map<String, A2aTask> bucket = tasksByTenant.get(tenant);
-        if (bucket == null) return Optional.empty();
-        synchronized (bucket) {
-            return Optional.ofNullable(bucket.get(taskId));
-        }
-    }
-
-    public Optional<A2aTask> cancel(String tenant, String taskId, String canceledAt) {
-        if (tenant == null || taskId == null || taskId.isBlank()) return Optional.empty();
-        Map<String, A2aTask> bucket = tasksByTenant.get(tenant);
-        if (bucket == null) return Optional.empty();
-        synchronized (bucket) {
-            A2aTask current = bucket.get(taskId);
-            if (current == null) return Optional.empty();
-            if (current.state().isTerminal()) return Optional.of(current);
-            A2aTask canceled = new A2aTask(current.id(), current.contextId(), A2aTaskState.TASK_STATE_CANCELED,
-                    "Tâche annulée à la demande du client", current.artifacts(), canceledAt, current.remoteAgentId());
-            bucket.put(taskId, canceled);
-            return Optional.of(canceled);
-        }
+    static A2aTask canceled(A2aTask current, String canceledAt, String reason) {
+        return new A2aTask(current.id(), current.contextId(), A2aTaskState.TASK_STATE_CANCELED, reason,
+                current.artifacts(), canceledAt, current.remoteAgentId());
     }
 }
