@@ -64,7 +64,10 @@ public final class A2aAgentRegistry {
                                                 A2aAgentRecord.Origin origin, String bearerToken) {
         URI safe = validator.validate(endpoint);
         Instant now = clock.instant();
-        A2aAgentRecord existing = repository.findById(id).orElse(null);
+        A2aAgentRecord found = repository.findById(id).orElse(null);
+        // Une approbation porte sur une destination : changer l'endpoint la retire, et la carte lue
+        // à l'ancienne adresse (dont l'URL JSON-RPC servirait encore aux appels) part avec elle.
+        A2aAgentRecord existing = found != null && found.endpoint().equals(safe.toString()) ? found : null;
         A2aAgentRecord record = new A2aAgentRecord(
                 id,
                 name,
@@ -75,7 +78,7 @@ public final class A2aAgentRegistry {
                 existing != null && existing.approved(),
                 existing != null && existing.enabled(),
                 existing != null ? existing.allowedSkills() : Set.of(),
-                (bearerToken == null || bearerToken.isBlank()) && existing != null ? existing.bearerToken() : bearerToken,
+                (bearerToken == null || bearerToken.isBlank()) && found != null ? found.bearerToken() : bearerToken,
                 existing != null ? existing.protocolVersion() : "",
                 existing != null ? existing.agentCard() : null,
                 existing != null ? existing.cardFetchedAt() : null,
@@ -90,15 +93,21 @@ public final class A2aAgentRegistry {
         A2aAgentRecord current = requireRecord(id);
         A2aAgentCard card = client.fetchAgentCard(URI.create(current.endpoint()), current.bearerToken());
         Instant now = clock.instant();
+        // Les appels partent vers l'URL JSON-RPC de la carte, jeton compris : une carte dont cette
+        // URL a changé depuis l'approbation, ou une première carte arrivée après elle, désigne une
+        // destination que personne n'a approuvée. L'agent repasse en attente d'approbation.
+        boolean destinationChanged = current.agentCard() == null
+                || !rpcUrl(current.agentCard()).equals(rpcUrl(card));
+        boolean keepApproval = current.approved() && !destinationChanged;
         A2aAgentRecord updated = new A2aAgentRecord(
                 current.id(),
                 current.name().equals(current.id()) && card.name() != null ? card.name() : current.name(),
                 current.description().isBlank() && card.description() != null ? card.description() : current.description(),
                 current.endpoint(),
                 current.origin(),
-                current.trustLevel(),
-                current.approved(),
-                current.enabled(),
+                keepApproval || !current.approved() ? current.trustLevel() : A2aAgentRecord.TrustLevel.UNTRUSTED,
+                keepApproval,
+                keepApproval && current.enabled(),
                 current.allowedSkills(),
                 current.bearerToken(),
                 card.protocolVersion(),
@@ -181,6 +190,14 @@ public final class A2aAgentRegistry {
                 URI uri = validator.validate(trimmed);
                 A2aAgentCard card = client.fetchAgentCard(uri, null);
                 String candidateId = slugForDiscovered(card.name(), uri);
+                // Le nom vient de la carte, que le pair écrit : sans l'empreinte de l'endpoint dans
+                // l'identifiant, et sans ce refus d'écraser, une carte nommée comme un agent déjà
+                // enregistré remplaçait son endpoint sous un identifiant que l'ADMIN reconnaît.
+                if (repository.findById(candidateId).isPresent()) {
+                    results.add(new DiscoveryCandidate(trimmed, candidateId, DiscoveryStatus.ALREADY_KNOWN,
+                            "Déjà au registre : utiliser « Actualiser la carte »", card.protocolVersion()));
+                    continue;
+                }
                 Instant now = clock.instant();
                 A2aAgentRecord discovered = new A2aAgentRecord(
                         candidateId,
@@ -210,17 +227,35 @@ public final class A2aAgentRegistry {
         return List.copyOf(results);
     }
 
-    private static String slugForDiscovered(String name, URI uri) {
+    static String slugForDiscovered(String name, URI uri) {
         String source = (name != null && !name.isBlank()) ? name : uri.getHost();
         String slug = source.toLowerCase(java.util.Locale.ROOT)
                 .replaceAll("[^a-z0-9._-]+", "-")
                 .replaceAll("^-+|-+$", "");
         if (slug.isEmpty()) slug = "agent";
-        String id = "discovered-" + slug;
-        return id.length() > 64 ? id.substring(0, 64) : id;
+        // 11 ("discovered-") + 44 + 1 + 8 = 64, la longueur maximale d'un identifiant.
+        if (slug.length() > 44) slug = slug.substring(0, 44).replaceAll("-+$", "");
+        String endpointHash;
+        try {
+            endpointHash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(uri.toString().getBytes(StandardCharsets.UTF_8))).substring(0, 8);
+        }
+        catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 indisponible", ex);
+        }
+        return "discovered-" + slug + "-" + endpointHash;
     }
 
-    public enum DiscoveryStatus { REGISTERED, REJECTED }
+    private static String rpcUrl(A2aAgentCard card) {
+        try {
+            return card.jsonRpcEndpoint().toString();
+        }
+        catch (RuntimeException ex) {
+            return "";
+        }
+    }
+
+    public enum DiscoveryStatus { REGISTERED, ALREADY_KNOWN, REJECTED }
 
     public record DiscoveryCandidate(
             String endpoint,

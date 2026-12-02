@@ -979,7 +979,8 @@ L'exécution se fait sous l'UID `10001`, pas root.
 ## Protocole A2A v1.0.1 (`kex.a2a.*`)
 
 - `kex.a2a.client.self-agent-id` (`kex-anharness` par défaut) : identifiant propagé dans `X-Kex-A2A-Visited` pour détecter les boucles de délégation.
-- `kex.a2a.client.request-timeout` (`30s` par défaut) : délai maximal d'un appel HTTP/SSE vers un agent distant.
+- `kex.a2a.client.request-timeout` (`30s` par défaut) : délai d'attente des en-têtes d'un appel vers un agent distant, puis délai de lecture de son corps (l'un et l'autre bornés).
+- `kex.a2a.client.stream-timeout` (`10m` par défaut) : durée totale d'un flux SSE `message/stream`, corps compris ; au-delà, le flux est fermé et l'appel échoue en indisponibilité.
 - `kex.a2a.client.max-response-bytes` (`262144` par défaut, borné `1024..10485760`) : plafond de taille des réponses JSON-RPC et flux SSE distants.
 - `kex.a2a.client.max-depth` (`1` par défaut, borné `1..8`) : profondeur maximale d'une chaîne de délégation A2A.
 - `kex.a2a.client.allow-private-network` (`false` par défaut) et `kex.a2a.client.allowed-private-hosts` (vide par défaut) : garde-fou SSRF — toute adresse loopback/privée/link-local est bloquée par défaut.

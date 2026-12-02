@@ -355,8 +355,9 @@ function renderDiscoveryCandidates(candidates) {
   candidates.forEach((candidate) => {
     const row = el('div', 'confirm-row');
     const ok = candidate.status === 'REGISTERED';
+    const known = candidate.status === 'ALREADY_KNOWN';
     row.append(
-      stateTag(ok ? 'WARNING' : 'ERROR', ok ? 'Enregistré (UNTRUSTED)' : 'Rejeté'),
+      stateTag(ok || known ? 'WARNING' : 'ERROR', ok ? 'Enregistré (UNTRUSTED)' : known ? 'Déjà au registre' : 'Rejeté'),
       el('span', 'label mono', candidate.agentId || candidate.endpoint),
       el('span', 'value muted', [candidate.endpoint, candidate.protocolVersion, candidate.reason].filter(Boolean).join(' · ')),
     );

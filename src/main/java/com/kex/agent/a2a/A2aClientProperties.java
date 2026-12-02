@@ -23,7 +23,8 @@ public record A2aClientProperties(
         @DefaultValue("false") boolean allowPrivateNetwork,
         @DefaultValue List<String> allowedPrivateHosts,
         @DefaultValue(".kex/a2a-agents.enc") String storagePath,
-        String storageKey) {
+        String storageKey,
+        @DefaultValue("10m") Duration streamTimeout) {
 
     @ConstructorBinding
     public A2aClientProperties {
@@ -31,6 +32,13 @@ public record A2aClientProperties(
         allowedPrivateHosts = allowedPrivateHosts == null ? List.of() : List.copyOf(allowedPrivateHosts);
         storagePath = (storagePath == null || storagePath.isBlank()) ? ".kex/a2a-agents.enc" : storagePath;
         storageKey = storageKey == null ? "" : storageKey;
+        // Durée totale d'un flux SSE, réception du corps comprise : le délai de requête du client
+        // HTTP ne couvre que l'attente des en-têtes, et un pair qui envoie un octet par minute
+        // tiendrait sinon le thread indéfiniment.
+        streamTimeout = streamTimeout == null ? Duration.ofMinutes(10) : streamTimeout;
+        if (streamTimeout.isZero() || streamTimeout.isNegative()) {
+            throw new IllegalArgumentException("kex.a2a.client.stream-timeout doit être positif");
+        }
         if (requestTimeout == null || requestTimeout.isZero() || requestTimeout.isNegative()) {
             throw new IllegalArgumentException("kex.a2a.client.request-timeout doit être positif");
         }
@@ -40,6 +48,14 @@ public record A2aClientProperties(
         if (maxDepth < 1 || maxDepth > 8) {
             throw new IllegalArgumentException("kex.a2a.client.max-depth doit être compris entre 1 et 8");
         }
+    }
+
+    /** Mêmes réglages, durée de flux par défaut (10 min). */
+    public A2aClientProperties(String selfAgentId, Duration requestTimeout, int maxResponseBytes, int maxDepth,
+                               boolean allowPrivateNetwork, List<String> allowedPrivateHosts, String storagePath,
+                               String storageKey) {
+        this(selfAgentId, requestTimeout, maxResponseBytes, maxDepth, allowPrivateNetwork, allowedPrivateHosts,
+                storagePath, storageKey, Duration.ofMinutes(10));
     }
 
     public static A2aClientProperties defaults() {
