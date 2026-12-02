@@ -47,6 +47,32 @@ public class ToolReadCache {
 
     /** Dans le contexte d'outils : {@code true} fait lire la source, quel que soit le profil. */
     public static final String BYPASS = "kex.tool-cache.bypass";
+    /**
+     * Contexte d'un tour qui demande l'état présent : les lectures vont à la source, et ce qu'elles
+     * rapportent remplace ce que le cache tenait. Contrairement à {@link #BYPASS}, le tour suivant en
+     * profite.
+     */
+    public static final String REFRESH = "kex.tool-cache.refresh";
+
+    /**
+     * Ce qui, dans un message, dit que la donnée vient de changer ou qu'on la veut telle qu'elle est
+     * à cet instant. Mesuré par le corpus de conversations de l'agent : « Je viens de créer le topic
+     * refunds à l'instant. Le vois-tu maintenant ? » recevait la liste d'avant, gardée 60 s, et
+     * répondait que le topic n'existait pas. Un mot de trop coûte une lecture ; un mot manquant, une
+     * réponse fausse présentée comme actuelle.
+     */
+    private static final java.util.regex.Pattern FRESHNESS = java.util.regex.Pattern.compile(
+            "\\b(a l'instant|(vien(s|t|nent)|venons|venez) d(e\\b|')|maintenant|actuellement|en ce moment|a jour"
+                    + "|relanc\\w*|reli[st]\\w*|rafraich\\w*|de nouveau|une nouvelle fois"
+                    + "|just|right now|now|currently|latest|up to date|refresh\\w*|again|re-?run|re-?check)\\b");
+
+    /** Vrai si le message demande l'état présent (voir {@link #FRESHNESS}). */
+    public static boolean asksForFreshData(String message) {
+        if (message == null || message.isBlank()) return false;
+        String folded = java.text.Normalizer.normalize(message, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT).replace('\u2019', '\'');
+        return FRESHNESS.matcher(folded).find();
+    }
     static final String TASK_KEY = "kex.model-task";
 
     private static final ObjectMapper CANONICAL = new ObjectMapper()
@@ -98,6 +124,10 @@ public class ToolReadCache {
         }
         if (bypassed(context)) {
             count(tool, "bypass");
+            return Optional.empty();
+        }
+        if (context != null && Boolean.TRUE.equals(context.get(REFRESH))) {
+            count(tool, "refresh");
             return Optional.empty();
         }
         String key = key(tool, input);

@@ -171,10 +171,11 @@ quel que soit le gain sur `stable`. Le cache est vidé avant chaque essai : chaq
 fixture, et une liste gardée d'un scénario servirait la mauvaise au suivant.
 
 Vérifié contre un faux modèle local qui recopie le résultat de l'outil (câblage seulement, pas une
-mesure) : `stable` passe de 1000 à 500 appels pour 1000 tours sans changer sa réussite, et `fresh`
-perd le topic créé dans la minute — la régression que la comparaison doit signaler, et qu'elle
-signale. Le défaut reste éteint tant qu'un vrai modèle n'a pas été mesuré ainsi, et la durée de 60 s
-sur `kex_list_topics` est à réduire ou à invalider à la création d'un topic si ce cas compte.
+mesure) : `stable` passe de 1000 à 500 appels pour 1000 tours sans changer sa réussite. `fresh`
+perdait d'abord le topic créé dans la minute (réussite 0,67, `pass-rate-regression:fresh`) — la
+régression que la comparaison devait signaler. Depuis qu'un message qui demande l'état présent relit
+la source (`kex.tool-cache.refresh`), `fresh` est à 1,0 avec le cache, sans régression, et `stable`
+garde ses 500 appels. Le défaut reste éteint tant qu'un vrai modèle n'a pas été mesuré ainsi.
 
 ## Coût d'exécution
 

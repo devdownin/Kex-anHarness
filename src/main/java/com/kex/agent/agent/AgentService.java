@@ -408,6 +408,11 @@ public class AgentService {
         context.put(TokenBudgetService.CONTEXT_KEY, tokenBudget);
         context.put(TokenBudgetService.TASK_KEY, UUID.randomUUID().toString());
         context.put("kex.model-task", conversation.task());
+        if (com.kex.agent.tools.ToolReadCache.asksForFreshData(message)) {
+            // « Je viens de créer… », « et maintenant ? » : ce tour relit la source plutôt que de
+            // recevoir ce que le cache tenait d'avant le changement.
+            context.put(com.kex.agent.tools.ToolReadCache.REFRESH, true);
+        }
         context.put(com.kex.agent.config.RoutingChatModel.DECISION_CONTEXT_KEY, execution.routingDecision());
         if (conversation.allowedTools() != null) {
             context.put(TaskToolPolicy.ALLOWED_TOOLS, conversation.allowedTools());

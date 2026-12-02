@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -126,5 +127,36 @@ class ToolReadCacheTest {
         cache.store(TOPICS, "{}", Map.of(), "orders");
         assertThat(cache.lookup(TOPICS, "{}", Map.of())).isEmpty();
         assertThat(cache.size()).isZero();
+    }
+
+    @Test
+    void un_message_qui_demande_l_etat_present_est_reconnu_en_francais_comme_en_anglais() {
+        for (String fresh : List.of("Je viens de créer le topic refunds à l'instant. Le vois-tu ?",
+                "Et maintenant, où en est le retard ?", "Relance le comptage, s'il te plaît",
+                "Relis la configuration", "Le topic est-il à jour ?", "Je viens d’ajouter une partition",
+                "I just created it, do you see it now?", "Check the lag again", "Refresh the topic list")) {
+            assertThat(ToolReadCache.asksForFreshData(fresh)).as(fresh).isTrue();
+        }
+        for (String stable : List.of("Quels topics y a-t-il sur le cluster ?", "Combien de partitions a orders ?",
+                "Donne-moi la liste complète des topics.", "Adjust the retention", "Do you know the lag?",
+                "La relation entre orders et payments", "", "   ")) {
+            assertThat(ToolReadCache.asksForFreshData(stable)).as(stable).isFalse();
+        }
+        assertThat(ToolReadCache.asksForFreshData(null)).isFalse();
+    }
+
+    @Test
+    void un_tour_qui_demande_l_etat_present_relit_la_source_et_rafraichit_le_cache() {
+        ToolReadCache cache = cache(Map.of("kex_list_topics", Duration.ofSeconds(60)));
+        cache.store(TOPICS, "{}", Map.of(), "orders, payments");
+        clock.advance(Duration.ofSeconds(10));
+
+        // Le tour « je viens de créer refunds » ne reçoit pas la liste d'avant…
+        assertThat(cache.lookup(TOPICS, "{}", Map.of(ToolReadCache.REFRESH, true))).isEmpty();
+        assertThat(count(TOPICS, "refresh")).isEqualTo(1.0);
+        // …et ce qu'il relit remplace l'entrée, que le tour suivant reçoit.
+        cache.store(TOPICS, "{}", Map.of(ToolReadCache.REFRESH, true), "orders, payments, refunds");
+        assertThat(cache.lookup(TOPICS, "{}", Map.of())).hasValueSatisfying(hit ->
+                assertThat(hit.result()).isEqualTo("orders, payments, refunds"));
     }
 }

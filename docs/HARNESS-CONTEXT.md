@@ -230,6 +230,12 @@ kex:
 - **La supervision et les automatisations lisent la source** (`bypass-tasks`, `DIAGNOSTIC` et
   `TRIAGE`) ; ce qu'elles lisent n'est pas gardé pour les autres. Le contexte d'outils peut aussi
   porter `kex.tool-cache.bypass: true`.
+- **Un message qui demande l'état présent relit la source.** « Je viens de créer », « à l'instant »,
+  « maintenant », « relance », « just », « now », « again »… : le tour porte
+  `kex.tool-cache.refresh: true`, ses lectures vont à la source et remplacent ce que le cache tenait,
+  que le tour suivant reçoit. Sans cela, « je viens de créer le topic refunds, le vois-tu ? » recevait
+  la liste d'avant et répondait non (corpus de conversations, catégorie `fresh`). Un mot de trop coûte
+  une lecture, un mot manquant une réponse fausse : la liste penche vers le premier.
 - **La politique passe d'abord** : un résultat gardé n'atteint pas un appelant à qui l'outil est
   refusé, ni une tâche qui ne l'a pas dans sa liste.
 - **Une erreur n'est jamais gardée** : un outil en échec lève une exception, y compris pour un serveur

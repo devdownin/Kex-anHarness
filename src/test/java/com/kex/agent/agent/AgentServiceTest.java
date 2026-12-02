@@ -160,6 +160,24 @@ class AgentServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void un_message_qui_demande_l_etat_present_marque_son_tour_pour_relire_la_source() {
+        agentService().ask("conv-1", "Je viens de créer le topic refunds à l'instant, le vois-tu ?");
+        ArgumentCaptor<Map<String, Object>> fresh = ArgumentCaptor.forClass(Map.class);
+        verify(requestSpec).toolContext(fresh.capture());
+        assertThat(fresh.getValue()).containsEntry(com.kex.agent.tools.ToolReadCache.REFRESH, true);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void un_message_ordinaire_laisse_le_cache_servir() {
+        agentService().ask("conv-1", "Quels topics y a-t-il sur le cluster ?");
+        ArgumentCaptor<Map<String, Object>> ordinary = ArgumentCaptor.forClass(Map.class);
+        verify(requestSpec).toolContext(ordinary.capture());
+        assertThat(ordinary.getValue()).doesNotContainKey(com.kex.agent.tools.ToolReadCache.REFRESH);
+    }
+
+    @Test
     void reutilise_l_identifiant_de_conversation_fourni() {
         AgentAnswer answer = agentService().ask("conv-1", "ping");
 
