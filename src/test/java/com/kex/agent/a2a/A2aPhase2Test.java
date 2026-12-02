@@ -113,7 +113,7 @@ class A2aPhase2Test {
             assertThat(report.candidates().get(0).status()).isEqualTo(A2aAgentRegistry.DiscoveryStatus.REJECTED);
             assertThat(report.candidates().get(1).status()).isEqualTo(A2aAgentRegistry.DiscoveryStatus.REGISTERED);
             String discoveredId = report.candidates().get(1).agentId();
-            assertThat(discoveredId).isEqualTo("discovered-peer-analytics");
+            assertThat(discoveredId).matches("discovered-peer-analytics-[0-9a-f]{8}");
 
             A2aAgentRecord.A2aAgentView stored = registry.get(discoveredId);
             assertThat(stored.origin()).isEqualTo(A2aAgentRecord.Origin.DISCOVERED);
