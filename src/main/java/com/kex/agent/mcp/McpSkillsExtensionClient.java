@@ -33,8 +33,13 @@ public final class McpSkillsExtensionClient {
     public static final String EXTENSION = "io.modelcontextprotocol/skills";
     private static final int MAX_PAGES = 20;
 
+    /** Où joindre une connexion ajoutée à chaud, et avec quels en-têtes : elle n'est dans aucune propriété. */
+    public record Target(URI endpoint, Map<String, String> headers) {
+    }
+
     private final McpStreamableHttpClientProperties connections;
     private final Function<URI, Optional<Map.Entry<String, String>>> authorization;
+    private final Function<String, Optional<Target>> dynamic;
     private final ObjectMapper json;
     private final HttpClient http;
     private final Duration timeout;
@@ -42,6 +47,14 @@ public final class McpSkillsExtensionClient {
     public McpSkillsExtensionClient(McpStreamableHttpClientProperties connections,
                                     Function<URI, Optional<Map.Entry<String, String>>> authorization,
                                     ObjectMapper json, HttpClient http, Duration timeout) {
+        this(connections, authorization, name -> Optional.empty(), json, http, timeout);
+    }
+
+    public McpSkillsExtensionClient(McpStreamableHttpClientProperties connections,
+                                    Function<URI, Optional<Map.Entry<String, String>>> authorization,
+                                    Function<String, Optional<Target>> dynamic,
+                                    ObjectMapper json, HttpClient http, Duration timeout) {
+        this.dynamic = dynamic;
         this.connections = connections;
         this.authorization = authorization;
         this.json = json;
@@ -51,11 +64,13 @@ public final class McpSkillsExtensionClient {
 
     /** Toutes les entrées publiées, pages comprises ; chaque entrée garde la forme de l'extension. */
     public ArrayNode list(String connection) {
-        URI endpoint = endpoint(connection);
+        Optional<Target> added = dynamic.apply(connection);
+        URI endpoint = added.map(Target::endpoint).orElseGet(() -> endpoint(connection));
+        Map<String, String> extra = added.map(Target::headers).orElse(Map.of());
         ArrayNode skills = json.createArrayNode();
         String cursor = null;
         for (int page = 0; page < MAX_PAGES; page++) {
-            JsonNode result = call(endpoint, cursor);
+            JsonNode result = call(endpoint, extra, cursor);
             result.path("skills").forEach(skills::add);
             cursor = result.path("nextCursor").asText(null);
             if (!StringUtils.hasText(cursor)) return skills;
@@ -72,7 +87,7 @@ public final class McpSkillsExtensionClient {
         return URI.create(parameters.url().replaceAll("/+$", "") + path);
     }
 
-    private JsonNode call(URI endpoint, String cursor) {
+    private JsonNode call(URI endpoint, Map<String, String> extra, String cursor) {
         ObjectNode params = json.createObjectNode();
         if (cursor != null) params.put("cursor", cursor);
         params.putObject("_meta").put("io.modelcontextprotocol/protocolVersion", ModernCatalogClient.VERSION)
@@ -84,7 +99,12 @@ public final class McpSkillsExtensionClient {
                 .header("Accept", "application/json, text/event-stream")
                 .header("MCP-Protocol-Version", ModernCatalogClient.VERSION)
                 .header("Mcp-Method", "skills/list");
-        authorization.apply(endpoint).ifPresent(header -> request.header(header.getKey(), header.getValue()));
+        if (extra.isEmpty()) {
+            authorization.apply(endpoint).ifPresent(header -> request.header(header.getKey(), header.getValue()));
+        }
+        else {
+            extra.forEach(request::header);
+        }
         try {
             HttpResponse<String> response = http.send(request.POST(HttpRequest.BodyPublishers.ofString(
                     json.writeValueAsString(body))).build(), HttpResponse.BodyHandlers.ofString());

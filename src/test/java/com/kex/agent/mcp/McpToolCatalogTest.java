@@ -505,4 +505,16 @@ class McpToolCatalogTest {
         assertThatThrownBy(() -> catalog(true).prompt("kafka-explorer", "kex_incident_triage", Map.of()))
                 .isInstanceOf(UnsupportedMcpCapabilityException.class);
     }
+
+    @Test
+    void le_protocole_2026_ne_s_applique_qu_a_http_et_un_protocole_inconnu_est_refuse() {
+        McpToolCatalog catalog = catalog(true);
+
+        assertThatThrownBy(() -> catalog.register(new McpServerRegistration("proc", "STDIO", null, null, null, Map.of(),
+                "npx", List.of(), Map.of(), true, java.util.Set.of(), Map.of(), "MODERN")))
+                .hasMessageContaining("HTTP");
+        assertThatThrownBy(() -> catalog.register(new McpServerRegistration("web", "HTTP", "https://mcp.example.net", "/mcp",
+                null, Map.of(), null, List.of(), Map.of(), true, java.util.Set.of(), Map.of(), "V3")))
+                .hasMessageContaining("Protocole MCP inconnu");
+    }
 }

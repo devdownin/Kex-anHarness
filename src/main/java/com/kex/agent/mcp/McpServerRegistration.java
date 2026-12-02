@@ -23,7 +23,17 @@ public record McpServerRegistration(
         Map<@Size(max = 128) String, @Size(max = 4096) String> environment,
         Boolean enabled,
         Set<@Size(max = 256) String> allowedTools,
-        Map<@Size(max = 256) String, @Size(max = 128) String> capabilityMappings) {
+        Map<@Size(max = 256) String, @Size(max = 128) String> capabilityMappings,
+        @Pattern(regexp = "LEGACY|MODERN") String protocol) {
+
+    /** Sans protocole : MCP 2025-11-25, comme tout serveur enregistré avant que le champ existe. */
+    public McpServerRegistration(String connection, String transport, String url, String endpoint, String bearerToken,
+                                 Map<String, String> headers, String command, List<String> args,
+                                 Map<String, String> environment, Boolean enabled, Set<String> allowedTools,
+                                 Map<String, String> capabilityMappings) {
+        this(connection, transport, url, endpoint, bearerToken, headers, command, args, environment, enabled,
+                allowedTools, capabilityMappings, null);
+    }
 
     public McpServerRegistration {
         transport = transport == null ? "HTTP" : transport.toUpperCase();
@@ -33,6 +43,7 @@ public record McpServerRegistration(
         enabled = enabled == null || enabled;
         allowedTools = allowedTools == null ? Set.of() : Set.copyOf(allowedTools);
         capabilityMappings = capabilityMappings == null ? Map.of() : Map.copyOf(capabilityMappings);
+        protocol = protocol == null || protocol.isBlank() ? "LEGACY" : protocol.trim().toUpperCase();
     }
 
     /** Compatibilité avec le premier contrat HTTP publié avant l'ajout des transports multiples. */

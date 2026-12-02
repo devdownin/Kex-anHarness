@@ -7,6 +7,7 @@ import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.mcp.ConnectionTrackingToolNames;
+import com.kex.agent.mcp.McpModernTraceContext;
 import com.kex.agent.mcp.McpRuntimeProperties;
 import com.kex.agent.mcp.McpToolCatalog;
 import com.kex.agent.tools.ToolInvocationPolicy;
@@ -55,22 +56,41 @@ class AgentConfig {
     @Bean
     com.kex.agent.mcp.McpSkillsExtensionClient mcpSkillsExtensionClient(
             ObjectProvider<org.springframework.ai.mcp.client.common.autoconfigure.properties.McpStreamableHttpClientProperties> connections,
-            McpBearerTokenCustomizer bearer, ObjectMapper objectMapper) {
+            McpBearerTokenCustomizer bearer, ObjectMapper objectMapper,
+            ObjectProvider<McpToolCatalog> catalog) {
         return new com.kex.agent.mcp.McpSkillsExtensionClient(
                 connections.getIfAvailable(org.springframework.ai.mcp.client.common.autoconfigure.properties.McpStreamableHttpClientProperties::new),
-                bearer::headerFor, objectMapper,
+                bearer::headerFor, name -> java.util.Optional.ofNullable(catalog.getIfAvailable()).flatMap(found -> found.skillsTarget(name)), objectMapper,
                 java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(10)).build(),
                 java.time.Duration.ofSeconds(30));
     }
 
     /**
-     * Le jeton des connexions 2026-07-28 : leur transport ne lit que ce type de customizer, et sans
-     * lui un serveur qui exige un Bearer répondrait 401 à la première requête.
+     * Ce que les connexions 2026-07-28 posent sur chaque requête : le jeton et le contexte de trace.
+     * Leur transport ne lit que ce type de customizer, et l'autoconfiguration n'en prend qu'<em>un</em>
+     * (les clients 2025 les composent tous) : sans le jeton, un serveur qui exige un Bearer répondrait
+     * 401 dès la première requête ; sans la trace, il ouvrirait une trace détachée de celle de l'appel.
      */
     @Bean
-    io.modelcontextprotocol.modern.client.transport.McpHttpRequestCustomizer mcpModernBearerTokenCustomizer(
+    io.modelcontextprotocol.modern.client.transport.McpHttpRequestCustomizer mcpModernRequestCustomizer(
             McpBearerTokenCustomizer bearer) {
-        return bearer.modern();
+        var token = bearer.modern();
+        var trace = McpTraceContextCustomizer.modern();
+        return (request, headers, context) -> token.customize(request, headers, context)
+                .then(trace.customize(request, headers, context));
+    }
+
+    /** Capture la trace de l'appelant pour les connexions 2026-07-28 (voir {@link McpModernTraceContext}). */
+    @Bean
+    McpModernTraceContext mcpModernTraceContext(Tracer tracer, Propagator propagator) {
+        return new McpModernTraceContext(tracer, propagator);
+    }
+
+    /** Branche cette capture sur chaque client 2026-07-28 déclaré dans les propriétés Spring AI. */
+    @Bean
+    org.springframework.ai.mcp.customizer.McpClientCustomizer<io.modelcontextprotocol.modern.client.McpClient.SyncBuilder>
+            mcpModernTraceCustomizer(McpModernTraceContext trace) {
+        return (name, builder) -> builder.transportContextProvider(trace::capture);
     }
 
     /**

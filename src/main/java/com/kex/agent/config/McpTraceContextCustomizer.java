@@ -27,6 +27,17 @@ class McpTraceContextCustomizer implements McpSyncHttpClientRequestCustomizer {
         this.propagator = propagator;
     }
 
+    /**
+     * Le même contexte de trace, posé sur les en-têtes d'une requête MCP 2026-07-28. Il vient du
+     * {@code McpTransportContext}, pas du span courant : ce customizer s'exécute sur un fil du pool
+     * réactif, où il n'y en a pas ({@link com.kex.agent.mcp.McpModernTraceContext}).
+     */
+    static io.modelcontextprotocol.modern.client.transport.McpHttpRequestCustomizer modern() {
+        return io.modelcontextprotocol.modern.client.transport.McpHttpRequestCustomizer.fromSync(
+                (request, headers, context) -> com.kex.agent.mcp.McpModernTraceContext.headersOf(context)
+                        .forEach(headers::set));
+    }
+
     @Override
     public void customize(HttpRequest.Builder builder, String method, URI uri, String body,
                           McpTransportContext context) {

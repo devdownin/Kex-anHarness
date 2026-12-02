@@ -183,7 +183,7 @@ class AgentControllerTest {
     void active_une_connexion_runtime() {
         McpRuntimeServerView view = new McpRuntimeServerView("runbook", "HTTP",
                 "https://mcp.example.net", "/mcp", null, List.of(), Set.of(), Set.of(), true,
-                Set.of(), Map.of(), true, null);
+                Set.of(), Map.of(), true, null, "LEGACY");
         given(toolCatalog.setEnabled("runbook", true)).willReturn(view);
 
         var response = mvc.post().uri("/api/agent/mcp/servers/runbook/enabled?enabled=true").exchange();

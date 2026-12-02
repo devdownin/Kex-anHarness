@@ -30,20 +30,32 @@ public final class ModernCatalogClient implements McpCatalogClient {
     public static final String VERSION = "2026-07-28";
     static final String SERVER_INFO = "io.modelcontextprotocol/serverInfo";
 
-    private final SyncModernMcpConnection connection;
+    private final String name;
+    private final java.util.function.Supplier<io.modelcontextprotocol.modern.client.McpSyncClient> client;
     private volatile McpSchema.InitializeResult discovered;
     private volatile java.util.Set<String> extensions = java.util.Set.of();
 
+    /** Une connexion déclarée dans les propriétés Spring AI : le client est le sien, par requête ou partagé. */
     public ModernCatalogClient(SyncModernMcpConnection connection) {
-        this.connection = connection;
+        this(connection.info().name(), connection::applicationClient);
+    }
+
+    private ModernCatalogClient(String name, java.util.function.Supplier<io.modelcontextprotocol.modern.client.McpSyncClient> client) {
+        this.name = name;
+        this.client = client;
+    }
+
+    /** Un serveur ajouté à chaud : Kex construit lui-même le client, sans connexion Spring AI à emprunter. */
+    public static ModernCatalogClient direct(String connection, io.modelcontextprotocol.modern.client.McpSyncClient client) {
+        return new ModernCatalogClient(connection, () -> client);
     }
 
     public String connection() {
-        return connection.info().name();
+        return name;
     }
 
     private io.modelcontextprotocol.modern.client.McpSyncClient client() {
-        return connection.applicationClient();
+        return client.get();
     }
 
     @Override
