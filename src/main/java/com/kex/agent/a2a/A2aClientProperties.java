@@ -24,7 +24,8 @@ public record A2aClientProperties(
         @DefaultValue List<String> allowedPrivateHosts,
         @DefaultValue(".kex/a2a-agents.enc") String storagePath,
         String storageKey,
-        @DefaultValue("10m") Duration streamTimeout) {
+        @DefaultValue("10m") Duration streamTimeout,
+        @DefaultValue(".kex/a2a-delegations.json") String delegationsPath) {
 
     @ConstructorBinding
     public A2aClientProperties {
@@ -36,6 +37,9 @@ public record A2aClientProperties(
         // HTTP ne couvre que l'attente des en-têtes, et un pair qui envoie un octet par minute
         // tiendrait sinon le thread indéfiniment.
         streamTimeout = streamTimeout == null ? Duration.ofMinutes(10) : streamTimeout;
+        // Vide : les délégations restent en mémoire (tests, instance jetable). Hors shared-memory,
+        // c'est sinon le seul endroit où elles survivent à un redémarrage.
+        delegationsPath = delegationsPath == null ? "" : delegationsPath.trim();
         if (streamTimeout.isZero() || streamTimeout.isNegative()) {
             throw new IllegalArgumentException("kex.a2a.client.stream-timeout doit être positif");
         }
@@ -55,7 +59,14 @@ public record A2aClientProperties(
                                boolean allowPrivateNetwork, List<String> allowedPrivateHosts, String storagePath,
                                String storageKey) {
         this(selfAgentId, requestTimeout, maxResponseBytes, maxDepth, allowPrivateNetwork, allowedPrivateHosts,
-                storagePath, storageKey, Duration.ofMinutes(10));
+                storagePath, storageKey, Duration.ofMinutes(10), "");
+    }
+
+    public A2aClientProperties(String selfAgentId, Duration requestTimeout, int maxResponseBytes, int maxDepth,
+                               boolean allowPrivateNetwork, List<String> allowedPrivateHosts, String storagePath,
+                               String storageKey, Duration streamTimeout) {
+        this(selfAgentId, requestTimeout, maxResponseBytes, maxDepth, allowPrivateNetwork, allowedPrivateHosts,
+                storagePath, storageKey, streamTimeout, "");
     }
 
     public static A2aClientProperties defaults() {

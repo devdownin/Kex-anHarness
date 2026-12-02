@@ -251,12 +251,12 @@ n'existe que sous cette propriété.
 `SlackInteractivityController` (`SlackRequestSignature`) ; commandes par e-mail :
 `GmailCommandReceiver`.
 
-### 4.15 `a2a` — protocole Agent-to-Agent v1.0.1
+### 4.15 `a2a` — protocole Agent-to-Agent (binding JSON-RPC v1.0)
 
 | Groupe | Classes |
 |---|---|
-| Client et registre | `A2aClient`, `A2aHttpClient`, `A2aAgentCard`, `A2aTask`, `A2aTaskState`, `A2aStreamEvent`, `A2aEndpointValidator`, `A2aDelegationContext`, `A2aAgentRegistry`, `A2aAgentRecord`, `EncryptedA2aAgentStore`, `JdbcA2aAgentRepository`, `A2aRegistryController`, `A2aCapabilityPolicy` |
-| Serveur A2A | `A2aServerProperties`, `A2aServerTaskStore` (`InMemoryA2aServerTaskStore`, `JdbcA2aServerTaskStore` sous `shared-memory`), `A2aServerService`, `A2aServerController` (`/.well-known/agent-card.json`, `/api/agent/a2a/v1`, `/api/agent/a2a/v1/stream`) |
+| Client et registre | `A2aClient`, `A2aHttpClient` (méthodes v1.0, repli sur les anciens noms, `ReadDeadline` et `BoundedInputStream` pour borner la lecture), `A2aAgentCard`, `A2aTask`, `A2aTaskState`, `A2aStreamEvent`, `A2aEndpointValidator`, `A2aDelegationContext`, `A2aAgentRegistry` (approbation liée à la destination), `A2aAgentRecord`, `EncryptedA2aAgentStore`, `JdbcA2aAgentRepository`, `A2aRegistryController`, `A2aCapabilityPolicy` (admission des délégations de mission) |
+| Serveur A2A | `A2aServerProperties`, `A2aServerTaskStore` (`InMemoryA2aServerTaskStore`, `JdbcA2aServerTaskStore` sous `shared-memory`), `A2aServerService`, `A2aServerController` (`/.well-known/agent-card.json` public ; `/api/agent/a2a/v1` en JSON ou SSE selon la méthode ; `/api/agent/a2a/v1/stream`, ancien flux) |
 | Délégations et orchestration | `A2aDelegationRecord`, `A2aDelegationRepository`, `FileA2aDelegationRepository`, `JdbcA2aDelegationRepository`, `A2aTaskLifecycleService`, `A2aDelegationController`, `A2aMissionPlan`, `A2aMissionResult`, `A2aMissionOrchestrator`, `A2aMissionController` |
 | Observabilité | `A2aMetrics`, `A2aMetricsController` (`/api/agent/a2a/metrics`) |
 

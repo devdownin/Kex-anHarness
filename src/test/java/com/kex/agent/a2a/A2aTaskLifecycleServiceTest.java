@@ -55,13 +55,13 @@ class A2aTaskLifecycleServiceTest {
     @Test
     void idempotence_cycle_working_input_required_completed_et_mapping_durable_task(@TempDir Path dir) {
         var client = mock(A2aClient.class);
-        when(client.sendMessage(any(), eq("Analyse orders"), anyString(), any()))
+        when(client.sendMessage(any(), eq("Analyse orders"), anyString(), any(), any()))
                 .thenReturn(new A2aTask("remote-1", "ctx-1", A2aTaskState.TASK_STATE_WORKING,
                         "Calcul en cours", List.of(), T0.toString(), "forecast"));
         when(client.getTask(any(), eq("remote-1")))
                 .thenReturn(new A2aTask("remote-1", "ctx-1", A2aTaskState.TASK_STATE_INPUT_REQUIRED,
                         "Quel horizon ?", List.of(), T0.plusSeconds(5).toString(), "forecast"));
-        when(client.sendMessage(any(), eq("6 heures"), eq("ctx-1"), any()))
+        when(client.sendMessage(any(), eq("6 heures"), eq("ctx-1"), any(), any()))
                 .thenReturn(new A2aTask("remote-1", "ctx-1", A2aTaskState.TASK_STATE_COMPLETED,
                         "Saturation peu probable",
                         List.of(new A2aTask.Artifact("a1", "prevision", "text/plain", "Max 800 msg")),
@@ -82,7 +82,7 @@ class A2aTaskLifecycleServiceTest {
         // Idempotence : un seul appel réseau malgré la double soumission.
         assertThat(duplicate.id()).isEqualTo(first.id());
         assertThat(first.state()).isEqualTo(A2aTaskState.TASK_STATE_WORKING);
-        verify(client, times(1)).sendMessage(any(), eq("Analyse orders"), anyString(), any());
+        verify(client, times(1)).sendMessage(any(), eq("Analyse orders"), anyString(), any(), any());
 
         // Polling -> INPUT_REQUIRED
         A2aDelegationRecord needsInput = lifecycle.poll("team-a", first.id());
@@ -110,7 +110,7 @@ class A2aTaskLifecycleServiceTest {
     @Test
     void expiration_annulation_propagee_et_asynchrone() throws Exception {
         var client = mock(A2aClient.class);
-        when(client.sendMessage(any(), anyString(), anyString(), any()))
+        when(client.sendMessage(any(), anyString(), anyString(), any(), any()))
                 .thenReturn(new A2aTask("remote-2", "ctx-2", A2aTaskState.TASK_STATE_WORKING,
                         "En cours", List.of(), T0.toString(), "forecast"));
         when(client.cancelTask(any(), eq("remote-2")))
@@ -163,7 +163,7 @@ class A2aTaskLifecycleServiceTest {
             FlywayTestSchema.migrate(ds);
             var repo = new JdbcA2aDelegationRepository(new JdbcTemplate(ds), JSON);
             var client = mock(A2aClient.class);
-            when(client.sendMessage(any(), anyString(), anyString(), any()))
+            when(client.sendMessage(any(), anyString(), anyString(), any(), any()))
                     .thenReturn(new A2aTask("remote-9", "ctx-9", A2aTaskState.TASK_STATE_COMPLETED,
                             "OK", List.of(), T0.toString(), "forecast"));
 

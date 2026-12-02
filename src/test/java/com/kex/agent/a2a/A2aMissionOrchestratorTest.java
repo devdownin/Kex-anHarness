@@ -68,7 +68,7 @@ class A2aMissionOrchestratorTest {
         when(mcp.call(eq("kafka-explorer"), eq("kex_consumer_lag"), any()))
                 .thenReturn(new McpToolResult("kafka-explorer", "kex_consumer_lag", false,
                         List.of("{\"topic\":\"orders\",\"recordLag\":4200,\"verdict\":\"LAGGING\"}"), null));
-        when(a2a.sendMessage(any(), anyString(), anyString(), any())).thenAnswer(inv -> {
+        when(a2a.sendMessage(any(), anyString(), anyString(), any(), any())).thenAnswer(inv -> {
             A2aAgentRecord agent = inv.getArgument(0);
             if ("forecast-agent".equals(agent.id())) {
                 return new A2aTask("t-f", "ctx", A2aTaskState.TASK_STATE_COMPLETED,
@@ -111,7 +111,7 @@ class A2aMissionOrchestratorTest {
         when(mcp.call(eq("kafka-explorer"), eq("kex_consumer_lag"), any()))
                 .thenReturn(new McpToolResult("kafka-explorer", "kex_consumer_lag", false,
                         List.of("{\"recordLag\":4200}"), null));
-        when(a2a.sendMessage(any(), anyString(), anyString(), any())).thenAnswer(inv -> {
+        when(a2a.sendMessage(any(), anyString(), anyString(), any(), any())).thenAnswer(inv -> {
             A2aAgentRecord agent = inv.getArgument(0);
             if ("forecast-agent".equals(agent.id())) {
                 throw new A2aUnavailableException("TimesFM indisponible");
@@ -149,7 +149,7 @@ class A2aMissionOrchestratorTest {
         when(mcp.call(eq("kafka-explorer"), eq("kex_consumer_lag"), any()))
                 .thenReturn(new McpToolResult("kafka-explorer", "kex_consumer_lag", false,
                         List.of("{\"recordLag\":9100}"), null));
-        when(a2a.sendMessage(any(), anyString(), anyString(), any()))
+        when(a2a.sendMessage(any(), anyString(), anyString(), any(), any()))
                 .thenReturn(new A2aTask("t-f", "ctx", A2aTaskState.TASK_STATE_COMPLETED,
                         "Tendance haussière confirmée", List.of(), T0.toString(), "forecast-agent"));
 
@@ -164,7 +164,7 @@ class A2aMissionOrchestratorTest {
         assertThat(seqResult.verdict()).isEqualTo(A2aMissionResult.Verdict.COMPLETE);
 
         ArgumentCaptor<String> promptCaptor = ArgumentCaptor.forClass(String.class);
-        verify(a2a).sendMessage(any(), promptCaptor.capture(), anyString(), any());
+        verify(a2a).sendMessage(any(), promptCaptor.capture(), anyString(), any(), any());
         assertThat(promptCaptor.getValue()).contains("recordLag").contains("trust=\"untrusted\"");
 
         // Gouvernance : compétence hors allowlist + outil MCP interdit -> DENIED, aucun appel distant
@@ -180,6 +180,6 @@ class A2aMissionOrchestratorTest {
         assertThat(deniedResult.verdict()).isEqualTo(A2aMissionResult.Verdict.FAILED);
         assertThat(deniedResult.outcomes()).extracting(A2aMissionResult.BranchOutcome::status)
                 .containsExactly(A2aMissionResult.BranchStatus.DENIED, A2aMissionResult.BranchStatus.DENIED);
-        verify(a2a, never()).sendMessage(any(), eq("Action interdite"), anyString(), any());
+        verify(a2a, never()).sendMessage(any(), eq("Action interdite"), anyString(), any(), any());
     }
 }

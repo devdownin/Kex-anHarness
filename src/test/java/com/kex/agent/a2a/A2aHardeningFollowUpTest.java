@@ -181,7 +181,7 @@ class A2aHardeningFollowUpTest {
                 "kafka-explorer", "kex_consumer_lag", false, List.of("{\"topic\":\"orders\",\"lag\":4200}"), null));
         var a2a = mock(A2aClient.class);
         List<String> prompts = new CopyOnWriteArrayList<>();
-        when(a2a.sendMessage(any(), anyString(), anyString(), any())).thenAnswer(inv -> {
+        when(a2a.sendMessage(any(), anyString(), anyString(), any(), any())).thenAnswer(inv -> {
             A2aAgentRecord agent = inv.getArgument(0);
             prompts.add(agent.id() + ":" + inv.getArgument(1));
             return new A2aTask("t", "ctx", A2aTaskState.TASK_STATE_COMPLETED, "ok", List.of(), NOW.toString(), agent.id());
