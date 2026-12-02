@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Kex Agent AI Contributors
+package com.kex.agent.mcp;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
+import io.modelcontextprotocol.modern.McpSchema;
+import io.modelcontextprotocol.modern.server.McpServer;
+import io.modelcontextprotocol.modern.server.McpSyncResponse;
+import io.modelcontextprotocol.modern.server.feature.McpSyncTool;
+import io.modelcontextprotocol.modern.server.feature.ToolsFeature;
+import io.modelcontextprotocol.modern.server.transport.HttpServletMcpTransport;
+import jakarta.servlet.Filter;
+import org.apache.catalina.Context;
+import org.apache.catalina.startup.Tomcat;
+import org.springframework.ai.mcp.modern.InMemorySyncToolRepository;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Un serveur MCP 2026-07-28 seul — pas de {@code initialize}, pas de session — construit avec le SDK
+ * officiel et servi par un Tomcat embarqué, derrière un jeton Bearer. Il ne sait pas parler 2025 :
+ * un client Kex qui n'aurait pas réellement basculé échouerait contre lui, ce qui est le but.
+ */
+final class ModernFakeMcpServer implements AutoCloseable {
+
+    static final String TOKEN = "modern-token";
+
+    final AtomicInteger calls = new AtomicInteger();
+    private final Tomcat tomcat = new Tomcat();
+    private final int port;
+
+    ModernFakeMcpServer() throws Exception {
+        var json = new JacksonMcpJsonMapper(JsonMapper.builder().build());
+        var echo = McpSyncTool.of(McpSchema.Tool.builder("kex_list_topics", Map.of("type", "object"))
+                        .description("Liste les topics")
+                        .annotations(McpSchema.ToolAnnotations.builder().readOnlyHint(true).destructiveHint(false).build())
+                        .build(),
+                (context, request) -> {
+                    calls.incrementAndGet();
+                    return McpSyncResponse.result(McpSchema.CallToolResult.builder()
+                            .addContent(new McpSchema.TextContent(null, "orders, payments", null))
+                            .structuredContent(Map.of("topics", List.of("orders", "payments")))
+                            .build());
+                });
+        var reset = McpSyncTool.of(McpSchema.Tool.builder("kex_reset_offsets", Map.of("type", "object"))
+                        .annotations(McpSchema.ToolAnnotations.builder().readOnlyHint(false).destructiveHint(true).build())
+                        .build(),
+                (context, request) -> McpSyncResponse.result(McpSchema.CallToolResult.builder().addContent(new McpSchema.TextContent(null, "ok", null)).build()));
+        McpServer server = McpServer.builder()
+                .serverInfo(McpSchema.Implementation.builder("modern-fake", "1.0").build())
+                .supportedVersions(List.of("2026-07-28"))
+                .jsonMapper(json)
+                .feature(ToolsFeature.ofSync(InMemorySyncToolRepository.builder().tools(List.of(echo, reset)).build()))
+                .build();
+        HttpServletMcpTransport transport = HttpServletMcpTransport.builder(server).jsonMapper(json).endpoint("/mcp").build();
+
+        File base = Files.createTempDirectory("modern-mcp").toFile();
+        tomcat.setBaseDir(base.getAbsolutePath());
+        tomcat.setPort(0);
+        tomcat.getConnector();
+        Context context = tomcat.addContext("", base.getAbsolutePath());
+        Tomcat.addServlet(context, "mcp", transport).setAsyncSupported(true);
+        context.addServletMappingDecoded("/mcp", "mcp");
+        var filter = new org.apache.tomcat.util.descriptor.web.FilterDef();
+        filter.setFilterName("bearer");
+        filter.setFilter((Filter) (request, response, chain) -> {
+            var http = (jakarta.servlet.http.HttpServletRequest) request;
+            if (!("Bearer " + TOKEN).equals(http.getHeader("Authorization"))) {
+                ((jakarta.servlet.http.HttpServletResponse) response).sendError(401);
+                return;
+            }
+            chain.doFilter(request, response);
+        });
+        filter.setAsyncSupported("true");
+        context.addFilterDef(filter);
+        var map = new org.apache.tomcat.util.descriptor.web.FilterMap();
+        map.setFilterName("bearer");
+        map.addURLPattern("/*");
+        context.addFilterMap(map);
+        tomcat.start();
+        port = tomcat.getConnector().getLocalPort();
+    }
+
+    int port() {
+        return port;
+    }
+
+    @Override
+    public void close() {
+        try {
+            tomcat.stop();
+            tomcat.destroy();
+        }
+        catch (Exception ignored) {
+            // Fin de test.
+        }
+    }
+}

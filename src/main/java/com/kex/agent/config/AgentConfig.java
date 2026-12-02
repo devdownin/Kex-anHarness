@@ -47,8 +47,18 @@ class AgentConfig {
     }
 
     @Bean
-    McpSyncHttpClientRequestCustomizer mcpBearerTokenCustomizer(McpAuthProperties properties) {
+    McpBearerTokenCustomizer mcpBearerTokenCustomizer(McpAuthProperties properties) {
         return new McpBearerTokenCustomizer(properties.bearerTokens());
+    }
+
+    /**
+     * Le jeton des connexions 2026-07-28 : leur transport ne lit que ce type de customizer, et sans
+     * lui un serveur qui exige un Bearer répondrait 401 à la première requête.
+     */
+    @Bean
+    io.modelcontextprotocol.modern.client.transport.McpHttpRequestCustomizer mcpModernBearerTokenCustomizer(
+            McpBearerTokenCustomizer bearer) {
+        return bearer.modern();
     }
 
     /**
@@ -74,6 +84,7 @@ class AgentConfig {
     /** ObjectProvider : le contexte doit démarrer même sans serveur MCP configuré. */
     @Bean
     McpToolCatalog mcpToolCatalog(ObjectProvider<List<McpSyncClient>> mcpSyncClients,
+                                  ObjectProvider<List<org.springframework.ai.mcp.modern.client.SyncModernMcpConnection>> modernConnections,
                                   ObservationRegistry observationRegistry,
                                   CircuitBreakerRegistry circuitBreakerRegistry,
                                   RetryRegistry retryRegistry,
@@ -81,7 +92,8 @@ class AgentConfig {
                                   ObjectMapper objectMapper,
                                   McpRuntimeProperties runtimeProperties,
                                   ToolInvocationPolicy policy) {
-        return new McpToolCatalog(mcpSyncClients.getIfAvailable(List::of), observationRegistry,
+        return new McpToolCatalog(mcpSyncClients.getIfAvailable(List::of), modernConnections.getIfAvailable(List::of),
+                observationRegistry,
                 circuitBreakerRegistry, retryRegistry, meterRegistry, objectMapper, runtimeProperties, policy);
     }
 

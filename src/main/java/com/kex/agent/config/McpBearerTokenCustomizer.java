@@ -89,11 +89,26 @@ class McpBearerTokenCustomizer implements McpSyncHttpClientRequestCustomizer {
     @Override
     public void customize(HttpRequest.Builder builder, String method, URI uri, String body,
                           McpTransportContext context) {
-        credentials.stream()
+        headerFor(uri).ifPresent(header -> builder.header(header.getKey(), header.getValue()));
+    }
+
+    /**
+     * L'en-tête à poser sur une requête vers cette URI, s'il en est un : une seule règle d'origine et
+     * de chemin pour les deux époques du protocole, celle-ci et {@link #modern()}.
+     */
+    java.util.Optional<java.util.Map.Entry<String, String>> headerFor(URI uri) {
+        return credentials.stream()
                 .filter(credential -> matches(credential.base(), uri))
                 .findFirst()
-                .ifPresent(credential -> builder.header(credential.header(),
+                .map(credential -> java.util.Map.entry(credential.header(),
                         credential.format().apply(credential.value().get())));
+    }
+
+    /** Le même jeton pour les connexions 2026-07-28, dont le transport prend un autre type de customizer. */
+    io.modelcontextprotocol.modern.client.transport.McpHttpRequestCustomizer modern() {
+        return io.modelcontextprotocol.modern.client.transport.McpHttpRequestCustomizer.fromSync(
+                (request, headers, context) -> headerFor(request.uri())
+                        .ifPresent(header -> headers.set(header.getKey(), header.getValue())));
     }
 
     private static boolean matches(URI base, URI request) {

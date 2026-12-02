@@ -66,9 +66,9 @@ public class McpToolCatalog implements AutoCloseable {
     }
     private static final Set<String> FORBIDDEN_HEADERS = Set.of("host", "content-length", "connection");
 
-    private final List<McpSyncClient> clients;
+    private final List<McpCatalogClient> clients;
     private final Set<String> staticConnections;
-    private final Map<String, McpSyncClient> dynamicClients = new ConcurrentHashMap<>();
+    private final Map<String, McpCatalogClient> dynamicClients = new ConcurrentHashMap<>();
     private final Map<String, McpServerRegistration> definitions = new ConcurrentHashMap<>();
     private final Map<String, Instant> secretRotations = new ConcurrentHashMap<>();
     private final Map<String, ArrayDeque<McpHealthSample>> healthHistory = new ConcurrentHashMap<>();
@@ -76,7 +76,7 @@ public class McpToolCatalog implements AutoCloseable {
     private final Map<String, McpToolDiff> toolDiffs = new ConcurrentHashMap<>();
     private final Map<String, McpServerInfo> catalogSnapshots = new ConcurrentHashMap<>();
     private static final Duration DYNAMIC_TOOLS_TTL = Duration.ofSeconds(30);
-    private record CachedTools(McpSyncClient client, Instant at, List<McpToolInfo> tools) { }
+    private record CachedTools(McpCatalogClient client, Instant at, List<McpToolInfo> tools) { }
     private final Map<String, CachedTools> dynamicTools = new ConcurrentHashMap<>();
     private final CircuitBreakerRegistry circuitBreakerRegistry;
     private final ObservationRegistry observationRegistry;
@@ -93,7 +93,7 @@ public class McpToolCatalog implements AutoCloseable {
         this.hints = hints;
     }
     private final EncryptedMcpServerStore store;
-    private final Map<McpSyncClient, IsolatedStdioCommand> isolatedProcesses = new ConcurrentHashMap<>();
+    private final Map<McpCatalogClient, IsolatedStdioCommand> isolatedProcesses = new ConcurrentHashMap<>();
 
     public McpToolCatalog(List<McpSyncClient> clients, ObservationRegistry observationRegistry,
                           CircuitBreakerRegistry circuitBreakerRegistry, RetryRegistry retryRegistry,
@@ -115,6 +115,24 @@ public class McpToolCatalog implements AutoCloseable {
                           CircuitBreakerRegistry circuitBreakerRegistry, RetryRegistry retryRegistry,
                           MeterRegistry meterRegistry, ObjectMapper objectMapper,
                           McpRuntimeProperties properties, ToolInvocationPolicy toolPolicy) {
+        this(clients, List.of(), observationRegistry, circuitBreakerRegistry, retryRegistry, meterRegistry,
+                objectMapper, properties, toolPolicy);
+    }
+
+    /**
+     * Les connexions déclarées en 2026-07-28 ({@code protocol: MODERN}) rejoignent les clients 2025
+     * derrière la même interface : le catalogue, ses disjoncteurs, sa santé et ses appels directs
+     * ne savent pas quelle époque parle chaque serveur, et n'ont pas à le savoir.
+     */
+    public McpToolCatalog(List<McpSyncClient> legacyClients,
+                          List<org.springframework.ai.mcp.modern.client.SyncModernMcpConnection> modernConnections,
+                          ObservationRegistry observationRegistry,
+                          CircuitBreakerRegistry circuitBreakerRegistry, RetryRegistry retryRegistry,
+                          MeterRegistry meterRegistry, ObjectMapper objectMapper,
+                          McpRuntimeProperties properties, ToolInvocationPolicy toolPolicy) {
+        List<McpCatalogClient> clients = new java.util.ArrayList<>();
+        legacyClients.forEach(client -> clients.add(McpCatalogClient.legacy(client)));
+        modernConnections.forEach(connection -> clients.add(new ModernCatalogClient(connection)));
         this.toolPolicy = toolPolicy;
         this.clients = new CopyOnWriteArrayList<>(clients);
         this.staticConnections = clients.stream().map(McpToolCatalog::connectionName).collect(Collectors.toSet());
@@ -143,7 +161,7 @@ public class McpToolCatalog implements AutoCloseable {
 
     /** Découverte fraîche pour les diagnostics, sans accepter un catalogue périmé. */
     public List<McpToolInfo> discoverTools(String connection) {
-        McpSyncClient selected = client(connection);
+        McpCatalogClient selected = client(connection);
         if (!selected.isInitialized()) throw new McpServerUnavailableException(connection, new IllegalStateException("Handshake incomplet"));
         return listToolsStrict(selected);
     }
@@ -153,7 +171,7 @@ public class McpToolCatalog implements AutoCloseable {
         McpServerRegistration normalized = normalize(registration);
         assertConnectionAvailable(normalized.connection());
         long started = System.nanoTime();
-        McpSyncClient candidate = createClient(normalized);
+        McpCatalogClient candidate = createClient(normalized);
         try {
             candidate.initialize();
             McpServerInfo info = describeCandidate(normalized.connection(), candidate);
@@ -183,7 +201,7 @@ public class McpToolCatalog implements AutoCloseable {
     public McpConnectionTestResult test(McpServerRegistration registration) {
         McpServerRegistration normalized = withStoredSecrets(normalize(registration));
         long started = System.nanoTime();
-        McpSyncClient candidate = createClient(normalized);
+        McpCatalogClient candidate = createClient(normalized);
         try {
             McpSchema.InitializeResult result = candidate.initialize();
             McpSchema.Implementation info = candidate.getServerInfo();
@@ -211,7 +229,7 @@ public class McpToolCatalog implements AutoCloseable {
             throw new IllegalArgumentException("Le nom de connexion ne peut pas être modifié");
         }
         McpServerRegistration normalized = withStoredSecrets(normalize(registration));
-        McpSyncClient candidate = createClient(normalized);
+        McpCatalogClient candidate = createClient(normalized);
         long started = System.nanoTime();
         try {
             candidate.initialize();
@@ -243,7 +261,7 @@ public class McpToolCatalog implements AutoCloseable {
         if (current.enabled() == enabled) return runtimeView(connection);
         McpServerRegistration changed = copyWith(current, enabled, current.bearerToken(), current.headers(),
                 current.environment());
-        McpSyncClient candidate = null;
+        McpCatalogClient candidate = null;
         if (enabled) {
             candidate = createClient(changed);
             try {
@@ -275,7 +293,7 @@ public class McpToolCatalog implements AutoCloseable {
                 ? current.environment() : rotation.environment();
         String bearer = rotation.bearerToken() == null ? current.bearerToken() : rotation.bearerToken();
         McpServerRegistration changed = copyWith(current, current.enabled(), bearer, headers, environment);
-        McpSyncClient candidate = createClient(changed);
+        McpCatalogClient candidate = createClient(changed);
         long started = System.nanoTime();
         Instant previousRotation = secretRotations.get(connection);
         try {
@@ -341,7 +359,7 @@ public class McpToolCatalog implements AutoCloseable {
         McpServerRegistration definition = requireDynamic(connection);
         McpServerInfo previous = catalogSnapshots.get(connection);
         if (!refresh && previous != null) return visibleSnapshot(connection, previous, true, previous.stale(), previous.refreshError());
-        McpSyncClient candidate = null;
+        McpCatalogClient candidate = null;
         try {
             candidate = createClient(definition);
             candidate.initialize();
@@ -401,21 +419,21 @@ public class McpToolCatalog implements AutoCloseable {
                 snapshot.supportedCapabilities(), snapshot.retrievedAt(), cached, stale, error);
     }
 
-    private static List<McpResourceInfo> inspectResources(McpSyncClient client) {
+    private static List<McpResourceInfo> inspectResources(McpCatalogClient client) {
         return catalogPages(client::listResources, McpSchema.ListResourcesResult::resources,
                 McpSchema.ListResourcesResult::nextCursor).stream()
                 .map(resource -> new McpResourceInfo(resource.uri(), resource.name(), resource.description(),
                         resource.mimeType(), resource.size())).toList();
     }
 
-    private static List<McpResourceTemplateInfo> inspectResourceTemplates(McpSyncClient client) {
+    private static List<McpResourceTemplateInfo> inspectResourceTemplates(McpCatalogClient client) {
         return catalogPages(client::listResourceTemplates, McpSchema.ListResourceTemplatesResult::resourceTemplates,
                 McpSchema.ListResourceTemplatesResult::nextCursor).stream()
                 .map(template -> new McpResourceTemplateInfo(template.uriTemplate(), template.name(),
                         template.description(), template.mimeType())).toList();
     }
 
-    private static List<McpPromptInfo> inspectPrompts(McpSyncClient client) {
+    private static List<McpPromptInfo> inspectPrompts(McpCatalogClient client) {
         return catalogPages(client::listPrompts, McpSchema.ListPromptsResult::prompts,
                 McpSchema.ListPromptsResult::nextCursor).stream()
                 .map(prompt -> new McpPromptInfo(prompt.name(), prompt.description(),
@@ -460,7 +478,7 @@ public class McpToolCatalog implements AutoCloseable {
                 .toList();
     }
 
-    private List<McpToolInfo> cachedTools(String connection, McpSyncClient client) {
+    private List<McpToolInfo> cachedTools(String connection, McpCatalogClient client) {
         Instant now = Instant.now();
         CachedTools cached = dynamicTools.get(connection);
         if (cached != null && cached.client() == client && cached.at().plus(DYNAMIC_TOOLS_TTL).isAfter(now)) {
@@ -482,7 +500,7 @@ public class McpToolCatalog implements AutoCloseable {
             }
             return diagnostics(connection);
         }
-        McpSyncClient client = dynamicClients.get(connection);
+        McpCatalogClient client = dynamicClients.get(connection);
         try {
             List<McpToolInfo> tools = listToolsStrict(client);
             Instant comparedAt = Instant.now();
@@ -503,7 +521,7 @@ public class McpToolCatalog implements AutoCloseable {
 
     public McpServerDiagnostics diagnostics(String connection) {
         McpServerRegistration definition = requireDynamic(connection);
-        McpSyncClient client = dynamicClients.get(connection);
+        McpCatalogClient client = dynamicClients.get(connection);
         int toolCount = client == null ? 0 : listTools(client).size();
         return new McpServerDiagnostics(connection, definition.transport(), definition.enabled(),
                 client != null && client.isInitialized(), toolCount,
@@ -626,7 +644,7 @@ public class McpToolCatalog implements AutoCloseable {
     }
 
     public List<McpResourceInfo> resources(String connection) {
-        McpSyncClient client = client(connection);
+        McpCatalogClient client = client(connection);
         if (!supportsResources(client)) return List.of();
         return client.listResources().resources().stream()
                 .map(resource -> new McpResourceInfo(resource.uri(), resource.name(), resource.description(),
@@ -635,7 +653,7 @@ public class McpToolCatalog implements AutoCloseable {
     }
 
     public List<McpResourceContent> readResource(String connection, String uri) {
-        McpSyncClient client = client(connection);
+        McpCatalogClient client = client(connection);
         if (!supportsResources(client)) throw new UnsupportedMcpCapabilityException(connection, "resources");
         return client.readResource(new McpSchema.ReadResourceRequest(uri)).contents().stream()
                 .map(McpToolCatalog::toContent)
@@ -648,7 +666,7 @@ public class McpToolCatalog implements AutoCloseable {
      * partirait tel quel dans la conversation, et le modèle comblerait le trou lui-même.
      */
     public McpPromptRendering prompt(String connection, String name, Map<String, String> arguments) {
-        McpSyncClient client = client(connection);
+        McpCatalogClient client = client(connection);
         if (client.getServerCapabilities() == null || client.getServerCapabilities().prompts() == null) {
             throw new UnsupportedMcpCapabilityException(connection, "prompts");
         }
@@ -733,7 +751,7 @@ public class McpToolCatalog implements AutoCloseable {
 
     private void activate(McpServerRegistration registration) {
         long started = System.nanoTime();
-        McpSyncClient client = createClient(registration);
+        McpCatalogClient client = createClient(registration);
         try {
             client.initialize();
             install(registration.connection(), client);
@@ -746,7 +764,7 @@ public class McpToolCatalog implements AutoCloseable {
         }
     }
 
-    private void install(String connection, McpSyncClient client) {
+    private void install(String connection, McpCatalogClient client) {
         clients.add(client);
         dynamicClients.put(connection, client);
         toolSnapshots.putIfAbsent(connection, indexTools(listTools(client)));
@@ -756,7 +774,7 @@ public class McpToolCatalog implements AutoCloseable {
 
     private void deactivate(String connection) {
         dynamicTools.remove(connection);
-        McpSyncClient active = dynamicClients.remove(connection);
+        McpCatalogClient active = dynamicClients.remove(connection);
         if (active != null) {
             clients.remove(active);
             closeClient(active);
@@ -770,7 +788,7 @@ public class McpToolCatalog implements AutoCloseable {
         if (!isolated(registration)) return client(connection).callTool(request);
         if (!registration.enabled()) throw new UnknownMcpServerException(connection);
         // Discovery is persistent; tool execution always receives a new filesystem and process.
-        McpSyncClient taskClient = createClient(registration);
+        McpCatalogClient taskClient = createClient(registration);
         try {
             taskClient.initialize();
             return taskClient.callTool(request);
@@ -784,7 +802,7 @@ public class McpToolCatalog implements AutoCloseable {
         return registration != null && "STDIO".equals(registration.transport()) && properties.isolation().enabled();
     }
 
-    private void closeClient(McpSyncClient client) {
+    private void closeClient(McpCatalogClient client) {
         IsolatedStdioCommand process = isolatedProcesses.remove(client);
         try {
             client.close();
@@ -794,17 +812,17 @@ public class McpToolCatalog implements AutoCloseable {
         }
     }
 
-    private McpSyncClient createClient(McpServerRegistration registration) {
+    private McpCatalogClient createClient(McpServerRegistration registration) {
         IsolatedStdioCommand process = isolated(registration)
                 ? new IsolatedStdioCommand(properties.isolation(), registration.command(), registration.args(),
                         registration.environment()) : null;
         try {
             McpClientTransport transport = "STDIO".equals(registration.transport())
                     ? stdioTransport(registration, process) : httpTransport(registration);
-            McpSyncClient client = McpClient.sync(transport)
+            McpCatalogClient client = McpCatalogClient.legacy(McpClient.sync(transport)
                     .clientInfo(new McpSchema.Implementation("kex-agent - " + registration.connection(), "runtime"))
                     .toolsChangeConsumer(changed -> dynamicTools.remove(registration.connection()))
-                    .requestTimeout(properties.requestTimeout()).build();
+                    .requestTimeout(properties.requestTimeout()).build());
             if (process != null) isolatedProcesses.put(client, process);
             return client;
         }
@@ -945,7 +963,7 @@ public class McpToolCatalog implements AutoCloseable {
 
     private List<String> conflictsFor(String connection) {
         List<String> conflicts = new ArrayList<>();
-        McpSyncClient target = dynamicClients.get(connection);
+        McpCatalogClient target = dynamicClients.get(connection);
         Set<String> targetTools = target == null ? Set.of() : listTools(target).stream()
                 .map(McpToolInfo::name).collect(Collectors.toSet());
         dynamicClients.forEach((otherConnection, otherClient) -> {
@@ -985,7 +1003,7 @@ public class McpToolCatalog implements AutoCloseable {
         }
     }
 
-    private void registerInfrastructure(String connection, McpSyncClient client, boolean gauge) {
+    private void registerInfrastructure(String connection, McpCatalogClient client, boolean gauge) {
         circuitBreakers.put(connection,
                 circuitBreakerRegistry.circuitBreaker(circuitBreakerName(connection)));
         if (gauge) {
@@ -1002,8 +1020,8 @@ public class McpToolCatalog implements AutoCloseable {
         return breaker;
     }
 
-    private McpSyncClient client(String connection) {
-        McpSyncClient client = find(connection).orElseThrow(() -> new UnknownMcpServerException(connection));
+    private McpCatalogClient client(String connection) {
+        McpCatalogClient client = find(connection).orElseThrow(() -> new UnknownMcpServerException(connection));
         if (!client.isInitialized()) {
             try {
                 client.initialize();
@@ -1015,7 +1033,7 @@ public class McpToolCatalog implements AutoCloseable {
         return client;
     }
 
-    private Optional<McpSyncClient> find(String connection) {
+    private Optional<McpCatalogClient> find(String connection) {
         return clients.stream().filter(candidate -> connection.equals(connectionName(candidate))).findFirst();
     }
 
@@ -1030,15 +1048,15 @@ public class McpToolCatalog implements AutoCloseable {
         });
     }
 
-    private McpServerInfo describe(McpSyncClient client) {
+    private McpServerInfo describe(McpCatalogClient client) {
         return describeCandidate(connectionName(client), client);
     }
 
-    private McpServerInfo describeCandidate(String connection, McpSyncClient client) {
+    private McpServerInfo describeCandidate(String connection, McpCatalogClient client) {
         return describeCandidate(connection, client, listTools(client));
     }
 
-    private McpServerInfo describeCandidate(String connection, McpSyncClient client, List<McpToolInfo> tools) {
+    private McpServerInfo describeCandidate(String connection, McpCatalogClient client, List<McpToolInfo> tools) {
         McpSchema.Implementation info = client.getServerInfo();
         McpSchema.InitializeResult initialization = client.getCurrentInitializationResult();
         CircuitBreaker breaker = circuitBreakers.get(connection);
@@ -1049,14 +1067,14 @@ public class McpToolCatalog implements AutoCloseable {
                 tools.stream().filter(tool -> isToolAllowed(connection, tool.name())).toList(), tools.size());
     }
 
-    private static String connectionName(McpSyncClient client) {
+    private static String connectionName(McpCatalogClient client) {
         McpSchema.Implementation clientInfo = client.getClientInfo();
         if (clientInfo == null || clientInfo.name() == null) return "unknown";
         int separator = clientInfo.name().lastIndexOf(CLIENT_NAME_SEPARATOR);
         return separator < 0 ? clientInfo.name() : clientInfo.name().substring(separator + CLIENT_NAME_SEPARATOR.length());
     }
 
-    private List<McpToolInfo> listTools(McpSyncClient client) {
+    private List<McpToolInfo> listTools(McpCatalogClient client) {
         if (client == null || !client.isInitialized()) return List.of();
         try {
             return listToolsStrict(client);
@@ -1067,7 +1085,7 @@ public class McpToolCatalog implements AutoCloseable {
         }
     }
 
-    private List<McpToolInfo> listToolsStrict(McpSyncClient client) {
+    private List<McpToolInfo> listToolsStrict(McpCatalogClient client) {
         if (client == null || !client.isInitialized()) return List.of();
         return catalogPages(cursor -> cursor == null ? client.listTools() : client.listTools(cursor),
                 McpSchema.ListToolsResult::tools, McpSchema.ListToolsResult::nextCursor).stream()
@@ -1178,7 +1196,7 @@ public class McpToolCatalog implements AutoCloseable {
         return value == null ? "unknown" : value;
     }
 
-    private static double upValue(McpSyncClient client) {
+    private static double upValue(McpCatalogClient client) {
         return client.isInitialized() ? 1.0 : 0.0;
     }
 
@@ -1192,7 +1210,7 @@ public class McpToolCatalog implements AutoCloseable {
         };
     }
 
-    private static boolean supportsResources(McpSyncClient client) {
+    private static boolean supportsResources(McpCatalogClient client) {
         return client.getServerCapabilities() != null && client.getServerCapabilities().resources() != null;
     }
 

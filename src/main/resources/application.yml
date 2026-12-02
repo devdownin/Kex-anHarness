@@ -132,6 +132,10 @@ spring:
             kafka-explorer:
               url: ${KAFKA_EXPLORER_URL:http://localhost:8080}
               endpoint: /mcp
+              # LEGACY : MCP 2025-11-25 (initialize, session). MODERN : MCP 2026-07-28, sans
+              # session, que l'Explorer sert à partir de sa version qui porte les deux protocoles.
+              # LEGACY par défaut : un Explorer plus ancien ne répondrait pas à un client MODERN.
+              protocol: ${KEX_MCP_KAFKA_EXPLORER_PROTOCOL:LEGACY}
 
 kex:
   resilience:

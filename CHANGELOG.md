@@ -5,6 +5,9 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- **Connexions MCP 2026-07-28** (`protocol: MODERN` par connexion ; `KEX_MCP_KAFKA_EXPLORER_PROTOCOL` pour l'Explorer, `LEGACY` par défaut). Le catalogue les appelle derrière la même interface que les clients 2025 (`McpCatalogClient`), les outils exposés au modèle gardent leur nom 2025 et leur connexion pour le disjoncteur, le jeton Bearer part par la même règle d'origine, et les annotations déclarées restreignent comme avant. Vérifié contre un serveur qui ne parle que 2026-07-28, construit avec le SDK officiel.
+
 ### Corrigé
 - **Un outil que son serveur MCP déclare mutant n'est plus traité en lecture.** Le statut « lecture » d'une règle d'opérateur (`read-only: true`) ouvre le cache des lectures, les réessais et l'emploi comme vérificateur ; une déclaration explicite du serveur (`readOnlyHint: false`, ou `destructiveHint: true` sans `readOnlyHint: true`) le retire désormais, avec un avertissement dans le journal. Un tel outil n'est jamais servi depuis le cache, même si une durée lui est configurée, et chaque appel vide ce que le cache tient de sa connexion. Une absence d'annotation ne change rien, et une déclaration de lecture n'accorde rien sans règle.
 - **Cache des lectures : un message qui demande l'état présent relit la source.** « Je viens de créer », « à l'instant », « maintenant », « relance », « just », « now »… marquent le tour (`kex.tool-cache.refresh`) : ses lectures vont à la source et remplacent l'entrée gardée. Le corpus de conversations rejoué contre un faux modèle passe de 0,67 à 1,0 en catégorie `fresh` avec le cache, sans régression, et garde la moitié des appels en `stable`.

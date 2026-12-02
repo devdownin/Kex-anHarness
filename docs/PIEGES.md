@@ -13,7 +13,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 12
 - [Modèle et conversation](#modèle-et-conversation) — 25
-- [Serveurs MCP](#serveurs-mcp) — 12
+- [Serveurs MCP](#serveurs-mcp) — 13
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 10
 - [Persistance et migrations](#persistance-et-migrations) — 3
@@ -400,6 +400,13 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   d'annotation ne change rien, le défaut de la spécification (`readOnlyHint=false`) retirerait sinon
   la lecture à tous les serveurs qui n'en envoient pas ; et une déclaration de lecture n'accorde rien
   sans règle (`DeclaredToolHintsTest`).
+
+- **Passer une connexion en MCP 2026-07-28 ne doit pas renommer ses outils.** Le générateur de noms
+  moderne de Spring AI préfixe la connexion (`kafka_explorer_kex_list_topics`) quand celui de 2025
+  rend le nom simple : basculer le protocole aurait rendu muettes, d'un coup et sans erreur, les
+  règles d'outils, les listes des tâches et les compétences. `ConnectionTrackingToolNames` sert les
+  deux époques et rend le nom 2025 (`ModernMcpConnectionIntegrationTest`, qui échoue en `LEGACY`
+  contre un serveur 2026 seul : la bascule est réelle).
 
 ## Supervision, décisions et mesures
 

@@ -473,6 +473,28 @@ que le **modèle** rend : son schéma impose `complete`, et la règle « drapeau
 y reste — voir « Un relevé partiel prouve une présence, jamais une absence » dans
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Connexions MCP 2026-07-28
+
+Une connexion streamable-HTTP déclarée `protocol: MODERN`
+(`spring.ai.mcp.client.streamable-http.connections.<clé>.protocol`) parle MCP 2026-07-28 : pas
+d'`initialize` ni de session, `server/discover` à la place, l'en-tête `MCP-Protocol-Version` et les
+métadonnées `_meta` sur chaque requête. Pour `kafka-explorer`, c'est `KEX_MCP_KAFKA_EXPLORER_PROTOCOL`.
+
+Rien d'autre ne change pour l'exploitant, et c'est voulu :
+
+- **les outils gardent leur nom.** Le générateur de noms moderne de Spring AI préfixe la
+  connexion ; `ConnectionTrackingToolNames` rend à la place le nom qu'aurait donné la connexion
+  2025, pour que les règles d'outils, les listes des tâches et les compétences continuent de
+  s'appliquer, et rattache chaque outil à sa connexion pour le disjoncteur ;
+- **le catalogue appelle la connexion comme avant** (`McpCatalogClient`) : supervision, vues
+  Kafka et tâches ignorent quelle époque parle le serveur ;
+- **le jeton part par la même règle** (`kex.mcp.bearer-tokens`, origine et préfixe de chemin), que
+  le transport moderne lit par son propre type de customizer ;
+- **les annotations déclarées restreignent toujours** : un outil que le serveur déclare mutant
+  n'est pas une lecture, quelle que soit l'époque.
+
+Limite : les serveurs ajoutés à chaud depuis la console restent en 2025.
+
 ## Exposer Kex comme serveur MCP
 
 Kex peut aussi être consommé par un autre client MCP. Cette surface est **opt-in et en lecture seule**
