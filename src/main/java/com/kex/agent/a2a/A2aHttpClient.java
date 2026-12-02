@@ -220,7 +220,19 @@ public final class A2aHttpClient implements A2aClient {
                 response.body().close();
                 throw new A2aProtocolException("Réponse HTTP SSE inattendue (" + status + ") de l'agent A2A : " + remoteAgentId);
             }
-            return readSseEvents(response.body(), remoteAgentId, contextId, listener);
+            InputStream body = response.body();
+            try (ReadDeadline deadline = ReadDeadline.arm(body, properties.streamTimeout())) {
+                try {
+                    return readSseEvents(body, remoteAgentId, contextId, listener);
+                }
+                catch (IOException ex) {
+                    if (deadline.expired()) {
+                        throw new A2aUnavailableException("Flux SSE A2A au-delà de la durée autorisée ("
+                                + properties.streamTimeout() + ") : " + remoteAgentId, ex);
+                    }
+                    throw ex;
+                }
+            }
         }
         catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
@@ -234,20 +246,20 @@ public final class A2aHttpClient implements A2aClient {
     private A2aTask readSseEvents(InputStream body, String remoteAgentId, String contextId,
                                   Consumer<A2aStreamEvent> listener) throws IOException {
         int maxBytes = properties.maxResponseBytes();
-        int totalBytes = 0;
         String lastTaskId = "";
         A2aTaskState lastState = A2aTaskState.TASK_STATE_WORKING;
         String lastObservedAt = Instant.now().toString();
         StringBuilder accumulated = new StringBuilder();
         StringBuilder eventData = new StringBuilder();
 
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8))) {
+        // Le plafond est compté sur les octets reçus, pas sur les lignes lues : readLine() accumule
+        // une ligne entière avant de la rendre, et une ligne sans fin aurait épuisé la mémoire avant
+        // tout contrôle.
+        InputStream bounded = new BoundedInputStream(body, maxBytes,
+                () -> new A2aProtocolException("Flux SSE A2A au-delà de la limite autorisée (" + maxBytes + " octets)"));
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(bounded, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
-                totalBytes += line.getBytes(StandardCharsets.UTF_8).length + 1;
-                if (totalBytes > maxBytes) {
-                    throw new A2aProtocolException("Flux SSE A2A au-delà de la limite autorisée (" + maxBytes + " octets)");
-                }
                 if (line.isEmpty()) {
                     if (!eventData.isEmpty()) {
                         A2aStreamEvent parsed = parseSsePayload(eventData.toString(), remoteAgentId);
@@ -426,7 +438,20 @@ public final class A2aHttpClient implements A2aClient {
         try {
             HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
             int status = response.statusCode();
-            byte[] bytes = readBounded(response.body(), properties.maxResponseBytes());
+            byte[] bytes;
+            InputStream body = response.body();
+            try (ReadDeadline deadline = ReadDeadline.arm(body, properties.requestTimeout())) {
+                try {
+                    bytes = readBounded(body, properties.maxResponseBytes());
+                }
+                catch (IOException ex) {
+                    if (deadline.expired()) {
+                        throw new A2aUnavailableException("Réponse A2A non reçue dans le délai ("
+                                + properties.requestTimeout() + ") : " + targetLabel, ex);
+                    }
+                    throw ex;
+                }
+            }
             if (status >= 300 && status < 400) {
                 throw new A2aSecurityException("Redirection HTTP refusée (" + status + ") pour l'agent A2A : " + targetLabel);
             }

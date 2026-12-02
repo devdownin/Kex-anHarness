@@ -230,9 +230,13 @@ public final class A2aMissionOrchestrator {
                             null, null, rootContext));
             long elapsed = (System.nanoTime() - startNanos) / 1_000_000;
             A2aMissionResult.BranchStatus status = mapDelegationStatus(delegation.state());
+            // Le message de statut vient de l'agent distant (ou d'une erreur qui le cite) : il ne
+            // voyage que dans le contenu enveloppé, jamais dans le détail, que le résumé et les
+            // avertissements reprennent en clair.
             return new A2aMissionResult.BranchOutcome(step.id(), step.kind(), step.target(), step.operation(),
                     status, delegation.wrappedUntrustedContent(), delegation.evidenceHash(),
-                    delegation.updatedAt(), elapsed, delegation.id(), delegation.statusMessage());
+                    delegation.updatedAt(), elapsed, delegation.id(),
+                    "Délégation " + delegation.id() + " : " + delegation.state());
         }
         catch (UnknownA2aAgentException | A2aUnavailableException ex) {
             return failedOutcome(step, A2aMissionResult.BranchStatus.UNAVAILABLE, startNanos, ex.getMessage());
