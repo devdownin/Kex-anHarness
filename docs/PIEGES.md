@@ -798,6 +798,13 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
 
 Mockito, Playwright, scripts navigateur et leur indépendance.
 
+- **Un état d'agent qui arrive par deux chemins se simule sur les deux.** La console rend la pastille
+  et `#freshness` depuis `/supervision/status` *et* depuis `agent` de `/supervision/overview`. Le test
+  « motif d'état long » de `first-run.mjs` ne simulait que `/status` : quand la vue d'ensemble
+  répondait après, son état réel (`IDLE`) effaçait l'`ERROR` simulé, et le lien vers le déroulé
+  n'apparaissait jamais — rouge en CI selon l'ordre d'arrivée. Simuler un état, c'est simuler
+  chaque réponse qui le porte.
+
 - **Une classe `@Configuration` imbriquée dans un test entre dans le contexte de l'application.**
   `@SpringBootApplication` scanne son paquet et tout ce qui est en dessous, classes de test
   comprises dès qu'elles sont sur le classpath. Une configuration de test qui déclarait un
