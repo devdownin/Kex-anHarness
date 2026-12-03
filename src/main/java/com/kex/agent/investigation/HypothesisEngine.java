@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * Note les hypothèses de façon déterministe (§5.3, ADR-02). Le modèle propose et cite ; ici on ne lit
  * que les identifiants de preuve qu'il cite, rapprochés des {@link ToolObservation} que le harnais a
@@ -108,20 +110,64 @@ public final class HypothesisEngine {
         return new Assessment(with(hypothesis, status, score), blockers);
     }
 
+    /**
+     * Le sort d'une preuve citée : comptée, ou écartée pour un motif. C'est la même règle que celle
+     * du score — {@link #counted} ne fait que garder celles sans motif —, si bien que ce que la console
+     * affiche ne peut pas diverger de ce que le harnais a compté.
+     *
+     * @param role {@code supporting} ou {@code refuting}
+     * @param ignoredReason {@code null} quand la preuve a compté
+     */
+    public record EvidenceVerdict(@JsonProperty("evidence_id") String evidenceId, String tool, String role,
+                                  boolean counted, @JsonProperty("ignored_reason") String ignoredReason) {}
+
+    /** Le sort de chaque preuve citée par une hypothèse, à l'appui puis contre, dans l'ordre de citation. */
+    public static List<EvidenceVerdict> verdicts(Hypothesis hypothesis, List<ToolObservation> observations) {
+        Map<String, ToolObservation> ledger = new HashMap<>();
+        for (ToolObservation observation : observations) ledger.put(observation.evidenceId(), observation);
+        Instant[] window = window(hypothesis.timeWindow());
+        List<EvidenceVerdict> result = new ArrayList<>();
+        for (var entry : List.of(Map.entry("supporting", hypothesis.supportingEvidence()),
+                Map.entry("refuting", hypothesis.refutingEvidence()))) {
+            Set<String> seen = new LinkedHashSet<>();
+            for (Evidence evidence : entry.getValue()) {
+                String reason = ignoredReason(evidence, window, ledger, seen);
+                result.add(new EvidenceVerdict(evidence.evidenceId(), evidence.tool(), entry.getKey(), reason == null, reason));
+            }
+        }
+        return result;
+    }
+
     /** Les preuves citées qui renvoient à une observation comptable, dans la fenêtre, sans doublon. */
     private static List<ToolObservation> counted(List<Evidence> cited, String timeWindow, Map<String, ToolObservation> ledger) {
         Instant[] window = window(timeWindow);
         List<ToolObservation> result = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
         for (Evidence evidence : cited) {
-            ToolObservation observation = evidence.evidenceId() == null ? null : ledger.get(evidence.evidenceId());
-            if (observation == null || !observation.countable() || !seen.add(observation.evidenceId())) continue;
-            if (!Objects.equals(normalise(observation.tool()), normalise(evidence.tool()))) continue;
-            if (window != null && (window.length == 0 || observation.executedAt().isBefore(window[0])
-                    || observation.executedAt().isAfter(window[1]))) continue;
-            result.add(observation);
+            if (ignoredReason(evidence, window, ledger, seen) == null) result.add(ledger.get(evidence.evidenceId()));
         }
         return result;
+    }
+
+    /** {@code null} quand la preuve compte ; sinon, pourquoi elle ne pèse rien. */
+    private static String ignoredReason(Evidence evidence, Instant[] window, Map<String, ToolObservation> ledger,
+                                        Set<String> seen) {
+        ToolObservation observation = evidence.evidenceId() == null ? null : ledger.get(evidence.evidenceId());
+        if (observation == null) return "aucun appel enregistré sous cet identifiant";
+        if (observation.status() != ToolEnvelope.Status.SUCCESS) return "appel en échec (" + observation.status() + ")";
+        if (!observation.measured()) return "mesure non faite";
+        if (observation.documentary()) return "document : oriente, ne prouve pas";
+        // Même ordre que le score d'origine : l'identifiant est retenu avant le contrôle d'outil et de
+        // fenêtre, si bien qu'une seconde citation du même appel ne compte jamais, même corrigée.
+        if (!seen.add(observation.evidenceId())) return "appel déjà cité par cette hypothèse";
+        if (!Objects.equals(normalise(observation.tool()), normalise(evidence.tool()))) {
+            return "outil cité (" + evidence.tool() + ") différent de l'outil appelé (" + observation.tool() + ")";
+        }
+        if (window != null && window.length == 0) return "fenêtre temporelle illisible";
+        if (window != null && (observation.executedAt().isBefore(window[0]) || observation.executedAt().isAfter(window[1]))) {
+            return "appel hors de la fenêtre de l'hypothèse";
+        }
+        return null;
     }
 
     /** {@code null} sans fenêtre ; tableau vide quand elle est illisible, ce qui n'admet aucune preuve. */

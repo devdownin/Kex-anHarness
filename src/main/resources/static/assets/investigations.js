@@ -110,10 +110,18 @@ async function detail(id) {
   selected = id;
   const host = $('#investigation-detail');
   host.hidden = false;
-  await render(host, () => api(`${BASE}/${encodeURIComponent(id)}`), (investigation) => sheet(investigation));
+  await render(host, async () => {
+    const path = `${BASE}/${encodeURIComponent(id)}`;
+    // Le registre est une lecture à part : son échec se dit dans la fiche sans la remplacer.
+    const [investigation, ledger] = await Promise.all([api(path),
+      api(`${path}/ledger`).then((value) => (typeof value?.confidence_threshold === 'number' && Array.isArray(value.hypotheses)
+        ? { value } : { error: new Error('réponse inattendue') }), (error) => ({ error }))]);
+    return { investigation, ledger };
+  }, ({ investigation, ledger }) => sheet(investigation, ledger));
 }
 
-function sheet(investigation) {
+function sheet(investigation, ledgerResult = { value: null }) {
+  const ledger = ledgerResult.value;
   const root = el('div');
   const head = el('div', 'panel-head');
   const title = el('div');
@@ -125,15 +133,24 @@ function sheet(investigation) {
   facts.append(tag(STATES, investigation.state),
     el('span', null, ` · ${investigation.tool_calls} appel(s) d’outil · ${investigation.tokens} jeton(s) · ouverte ${ago(investigation.created_at) ?? ''}`));
   if (investigation.diagnosis) facts.append(el('span', 'strong', ` · diagnostic : ${investigation.diagnosis}`));
+  if (ledger) facts.append(el('span', null, ` · seuil de confiance ${ledger.confidence_threshold.toFixed(2)}`));
   root.append(facts);
+  if (ledgerResult.error) {
+    root.append(el('p', 'banner', `Registre des preuves illisible (${ledgerResult.error.message || 'erreur'}) : `
+      + 'le sort de chaque preuve citée n’est pas affiché, les scores restent ceux du harnais.'));
+  }
 
+  const entries = new Map((ledger?.hypotheses || []).map((entry) => [entry.hypothesis_id, entry]));
   root.append(el('h3', null, 'Hypothèses'));
   if (!investigation.hypotheses.length) root.append(empty('Aucune hypothèse posée.'));
-  investigation.hypotheses.forEach((hypothesis) => root.append(hypothesisCard(hypothesis)));
+  investigation.hypotheses.forEach((hypothesis) =>
+    root.append(hypothesisCard(hypothesis, entries.get(hypothesis.hypothesis_id), ledger?.confidence_threshold)));
 
-  root.append(el('h3', null, 'Preuves enregistrées par le harnais'));
-  root.append(investigation.observations.length ? observations(investigation.observations)
+  root.append(el('h3', null, 'Appels d’outils enregistrés par le harnais'));
+  root.append(investigation.observations.length ? observations(investigation.observations, ledger)
     : empty('Aucun appel d’outil enregistré.'));
+
+  if (ledger) root.append(linkedMemory(ledger.memory || []));
 
   // Alertes voisines rattachées plutôt qu'ouvertes à part (ADR-08) : chacune dit pourquoi.
   const signals = investigation.signals ?? [];
@@ -160,7 +177,7 @@ function sheet(investigation) {
   return root;
 }
 
-function hypothesisCard(hypothesis) {
+function hypothesisCard(hypothesis, entry, threshold) {
   const card = el('article', 'card');
   card.dataset.state = (HYPOTHESIS_STATES[hypothesis.status] || ['UNKNOWN'])[0];
   const head = el('p');
@@ -168,21 +185,57 @@ function hypothesisCard(hypothesis) {
   const score = hypothesis.confidence_score;
   // Le score est celui du harnais ; absent, il n'a pas encore été calculé, ce qui n'est pas zéro.
   head.append(el('span', 'muted', score == null ? ' · score non calculé' : ` · score calculé ${score.toFixed(2)}`));
+  if (threshold != null) head.append(el('span', 'muted', ` · seuil ${threshold.toFixed(2)}`));
   card.append(head, el('p', null, hypothesis.statement));
-  const cite = (label, list) => {
-    if (!list?.length) return;
-    card.append(el('p', 'hint', `${label} : ${list.map((e) => `${e.evidence_id ?? '?'} (${e.tool})`).join(', ')}`));
-  };
-  cite('À l’appui', hypothesis.supporting_evidence);
-  cite('Contre', hypothesis.refuting_evidence);
+  if (entry?.blockers?.length) {
+    const blockers = el('div', 'hypothesis-blockers');
+    blockers.append(el('p', 'hint', 'Ce qui la retient sous le seuil :'));
+    const list = el('ul', 'compact-list');
+    entry.blockers.forEach((blocker) => list.append(el('li', null, blocker)));
+    blockers.append(list);
+    card.append(blockers);
+  }
+  if (entry) card.append(evidenceVerdicts(entry.evidence || []));
+  else {
+    const cite = (label, list) => {
+      if (!list?.length) return;
+      card.append(el('p', 'hint', `${label} : ${list.map((e) => `${e.evidence_id ?? '?'} (${e.tool})`).join(', ')}`));
+    };
+    cite('À l’appui', hypothesis.supporting_evidence);
+    cite('Contre', hypothesis.refuting_evidence);
+  }
   if (hypothesis.missing_checks?.length) card.append(el('p', 'hint', `Contrôles manquants : ${hypothesis.missing_checks.join(' ; ')}`));
   return card;
 }
 
-function observations(rows) {
+/** Chaque preuve citée, comptée ou écartée avec son motif : c'est le harnais qui en décide. */
+function evidenceVerdicts(verdicts) {
+  if (!verdicts.length) return el('p', 'hint', 'Aucune preuve citée.');
+  const list = el('ul', 'evidence-verdicts');
+  verdicts.forEach((verdict) => {
+    const item = el('li');
+    item.dataset.counted = String(verdict.counted);
+    item.append(el('span', 'evidence-role', verdict.role === 'refuting' ? 'contre' : 'à l’appui'),
+      el('span', 'mono', `${verdict.evidence_id ?? '?'} (${verdict.tool})`),
+      el('span', 'evidence-verdict', verdict.counted ? 'comptée' : `écartée : ${verdict.ignored_reason}`));
+    list.append(item);
+  });
+  return list;
+}
+
+function observations(rows, ledger) {
+  // Qui cite chaque appel, et s'il y a compté : lu sur le registre, jamais déduit ici.
+  const citations = new Map();
+  (ledger?.hypotheses || []).forEach((entry) => (entry.evidence || []).forEach((verdict) => {
+    const list = citations.get(verdict.evidence_id) || [];
+    list.push(`${entry.hypothesis_id}${verdict.counted ? '' : ' (écartée)'}`);
+    citations.set(verdict.evidence_id, list);
+  }));
   const table = el('table', 'grid');
   const head = el('tr');
-  ['Preuve', 'Outil', 'Source', 'Statut', 'Mesurée', 'Couverture', 'Exécutée'].forEach((label) => head.append(el('th', null, label)));
+  const columns = ['Preuve', 'Outil', 'Source', 'Statut', 'Mesurée', 'Couverture', 'Exécutée'];
+  if (ledger) columns.push('Citée par');
+  columns.forEach((label) => head.append(el('th', null, label)));
   const thead = el('thead');
   thead.append(head);
   const body = el('tbody');
@@ -192,12 +245,39 @@ function observations(rows) {
     tr.append(el('td', 'mono', row.evidence_id), el('td', 'mono', row.tool), el('td', null, row.source),
       el('td', null, kind), el('td', null, row.measured ? 'oui' : 'non'),
       el('td', null, row.stop_reason ?? 'non rendue'), el('td', null, stamp(row.executed_at)));
+    if (ledger) {
+      const cited = citations.get(row.evidence_id);
+      tr.append(el('td', cited ? 'mono' : 'muted', cited ? cited.join(', ') : 'aucune hypothèse'));
+    }
     body.append(tr);
   });
   table.append(thead, body);
   const scroll = el('div', 'scroll-x');
   scroll.append(table);
   return scroll;
+}
+
+/** Incidents passés proches : ils orientent, ils ne prouvent rien et ne pèsent pas dans le score. */
+function linkedMemory(incidents) {
+  const section = el('section', 'linked-memory');
+  section.append(el('h3', null, `Mémoire liée (${incidents.length})`));
+  section.append(el('p', 'hint', 'Incidents clos qui ressemblent à celui-ci, rapprochés par une heuristique lisible : '
+    + 'ils orientent les hypothèses, ils ne prouvent rien et ne comptent pas dans le score.'));
+  if (!incidents.length) {
+    section.append(empty('Aucun incident passé proche.', 'La mémoire épisodique ne retient que les investigations closes et confirmées.'));
+    return section;
+  }
+  const list = el('ul', 'linked-incidents');
+  incidents.forEach((incident) => {
+    const item = el('li');
+    item.append(el('span', 'mono strong', incident.incident_id),
+      el('span', 'muted', ` ${incident.alert_name ?? '—'} · clos ${stamp(incident.closed_at)} · proximité ${incident.similarity.toFixed(2)}`));
+    if (incident.root_cause) item.append(el('p', null, `Cause retenue : ${incident.root_cause}`));
+    if (incident.reasons?.length) item.append(el('p', 'hint', incident.reasons.join(' · ')));
+    list.append(item);
+  });
+  section.append(list);
+  return section;
 }
 
 const RUNNABLE = new Set(['INGESTED', 'TRIAGED']);

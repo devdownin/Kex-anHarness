@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 30
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 31
 - [Tests](#tests) — 13
 - [CI, image et publication](#ci-image-et-publication) — 8
 - [Protocole A2A](#protocole-a2a) — 19
@@ -781,6 +781,11 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   de `#view-integrations` en « MCP & intégrations » : la navigation, la barre et l'onglet disaient
   « Flux & intégrations », la vue disait autre chose, et seul un test lisant le `h1` rendu l'a vu
   (`flux.mjs`). Un module d'amélioration ajoute des blocs ; il ne renomme pas la vue qui les accueille.
+
+- **Une concomitance n'est pas un incident.** Le bandeau du Centre d'opérations annonçait « Incident
+  probable » pour plusieurs processus en anomalie au même cycle, alors que `CorrelatedIncident` ne
+  repose que sur la simultanéité. Le libellé est « Regroupement corrélé » partout où ce regroupement
+  s'affiche (`console.mjs`, `incidents.mjs`) ; le nom du type Java, lui, est resté.
 
 ## Tests
 

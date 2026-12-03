@@ -394,7 +394,7 @@ function incidentWorkspace(data, decisionHistory) {
     const button = el('button', candidate.id === selected.id ? 'incident-choice selected' : 'incident-choice');
     button.type = 'button';
     button.setAttribute('aria-pressed', String(candidate.id === selected.id));
-    button.append(stateTag(candidate.severity), el('strong', null, candidate.title),
+    button.append(stateTag(candidate.severity), el('span', 'incident-kind', candidate.kind), el('strong', null, candidate.title),
       el('span', 'muted', `${candidate.alerts.length} symptôme(s) · ${ago(candidate.detectedAt) || 'à l’instant'}`));
     const evidenceCount = candidate.alerts.reduce((count, alert) => count + (alert.observations?.length || 0), 0);
     button.append(el('span', 'incident-choice-evidence',
@@ -420,6 +420,9 @@ function incidentCandidates(data) {
     return {
       id: `cycle:${incident.cycleId}`,
       cycleId: incident.cycleId,
+      // « Regroupement corrélé » et non « incident » : la seule concomitance dans un cycle, sans
+      // cause établie (CorrelatedIncident). L'appeler incident lui prêterait une unité qu'il n'a pas.
+      kind: 'Regroupement corrélé',
       title: `${incident.processCount} processus touchés simultanément`,
       severity: incident.severity,
       detectedAt: incident.detectedAt,
@@ -431,6 +434,7 @@ function incidentCandidates(data) {
   const standalone = alerts.filter((alert) => !claimed.has(alert.id)).map((alert) => ({
     id: `alert:${alert.id}`,
     cycleId: null,
+    kind: 'Alerte active',
     title: alert.title,
     severity: alert.severity,
     detectedAt: alert.lastSeenAt,
@@ -448,7 +452,7 @@ function incidentDetail(incident, data, decisionHistory) {
   detail.dataset.state = incident.severity;
   const head = el('header', 'incident-detail-head');
   const copy = el('div');
-  copy.append(el('span', 'panel-kicker', incident.cycleId ? `Cycle ${incident.cycleId}` : 'Alerte active'));
+  copy.append(el('span', 'panel-kicker', incident.cycleId ? `${incident.kind} · cycle ${incident.cycleId}` : incident.kind));
   copy.append(el('h2', null, incident.title));
   copy.append(el('p', 'muted', `${incident.processNames.join(', ')} · détecté ${ago(incident.detectedAt) || 'à l’instant'}`));
   head.append(copy, contextChatButton('Interroger l’agent', `Incident · ${incident.title}`,
@@ -793,7 +797,7 @@ function kpiIcon(kind) {
 function incidentBanners(incidents) {
   return (incidents || []).map((incident) => {
     const banner = el('div', incident.severity === 'ERROR' ? 'banner danger' : 'banner');
-    banner.append(`Incident probable : ${incident.processCount} processus en anomalie au même cycle `
+    banner.append(`Regroupement corrélé : ${incident.processCount} processus en anomalie au même cycle `
       + `(${incident.processNames.join(', ')}) — signale une cause commune possible, pas un diagnostic.`);
     const open = el('a', 'ghost', 'Ouvrir le cockpit');
     open.href = `#/incidents?incident=${encodeURIComponent(`cycle:${incident.cycleId}`)}`;
@@ -1654,6 +1658,14 @@ export async function alerts() {
         text.append(el('strong', null, alert.title));
         text.append(el('span', 'muted', alert.recommendation || alert.analysis || ''));
         text.append(recurrence(alert));
+        // Une alerte prise dans un regroupement du même cycle y renvoie : c'est là qu'elle se lit
+        // avec les autres processus touchés en même temps.
+        const group = groupOf(alert);
+        if (group) {
+          const link = el('a', 'correlated-link', `Regroupement corrélé · ${group.processCount} processus`);
+          link.href = `#/incidents?incident=${encodeURIComponent(`cycle:${group.cycleId}`)}`;
+          text.append(link);
+        }
         line.append(text);
         const examine = el('button', 'ghost', 'Examiner');
         examine.type = 'button';
@@ -1674,6 +1686,10 @@ export async function alerts() {
     }
     return list;
   });
+}
+
+function groupOf(alert) {
+  return (current()?.incidents || []).find((incident) => (incident.alertIds || []).includes(alert.id)) || null;
 }
 
 /* ── Audit ─────────────────────────────────────────────────────────────── */

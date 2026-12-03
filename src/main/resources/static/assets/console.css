@@ -2933,3 +2933,24 @@ table.grid th button.sort { min-height: 32px; display: inline-flex; align-items:
 .origin-tag[data-origin="observed"] { color: var(--evidence-counted, var(--ink-2)); }
 .origin-tag[data-origin="declared+observed"] { color: var(--status-healthy, var(--ink-2)); }
 .inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }
+
+/* ── Fiche Investigation (lot 3) : sort de chaque preuve, verrous, mémoire liée ── */
+.evidence-verdicts { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 4px; }
+.evidence-verdicts li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding-left: 10px;
+  border-left: 3px solid var(--evidence-counted); }
+.evidence-verdicts li[data-counted="false"] { border-left-color: var(--evidence-ignored); color: var(--ink-3); }
+.evidence-role { font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-3); min-width: 64px; }
+.evidence-verdicts li[data-counted="false"] .evidence-verdict { font-style: italic; }
+.hypothesis-blockers .compact-list { margin: 2px 0 6px; }
+.linked-incidents { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.linked-incidents li { padding-left: 10px; border-left: 3px dashed var(--evidence-documentary); }
+.linked-incidents p { margin: 2px 0; }
+
+/* ── Onglets de vue (lot 3) : Incidents · Alertes ── */
+.view-tabs { position: static; margin-bottom: 12px; }
+.view-tabs a { padding: 6px 13px; border-radius: 999px; color: var(--ink-2); font-size: 12px; text-decoration: none; }
+.view-tabs a:hover { color: var(--ink); }
+.view-tabs a[aria-current="page"] { background: var(--nav-active-bg); color: var(--ink);
+  box-shadow: var(--highlight), 0 0 0 1px var(--hairline), 0 2px 8px rgb(20 30 50 / 6%); }
+.incident-kind { font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-3); }
+.correlated-link { font-size: 12px; }

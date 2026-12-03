@@ -1204,7 +1204,7 @@ await check('un premier lancement guide vers la création et une sélection vide
   }
 });
 
-await check('plusieurs processus en anomalie au même cycle affichent un incident corrélé', async () => {
+await check('plusieurs processus en anomalie au même cycle affichent un regroupement corrélé', async () => {
   await page.route('**/api/agent/supervision/overview', (route) => route.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify(overviewStub({
@@ -1217,7 +1217,8 @@ await check('plusieurs processus en anomalie au même cycle affichent un inciden
   await page.goto(`${BASE}/#/overview`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#incident-banner .banner');
   const text = await page.$eval('#incident-banner .banner', (node) => node.textContent);
-  assert.match(text, /Incident probable/);
+  assert.match(text, /Regroupement corrélé/);
+  assert.doesNotMatch(text, /Incident probable/, 'une concomitance n’est pas un incident établi');
   assert.match(text, /3 processus/);
   await page.unroute('**/api/agent/supervision/overview');
 });

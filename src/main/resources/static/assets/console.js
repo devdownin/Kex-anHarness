@@ -53,7 +53,8 @@ const VIEWS = {
     title: 'Paramètres',
     load: () => Promise.all([supervision.settings(), llm.view(), mcpServer.view()]),
   },
-  alerts: { title: 'Alertes', load: supervision.alerts, scoped: true },
+  // Un onglet d'Incidents & anomalies : la vue reste servie à son adresse, la navigation désigne Incidents.
+  alerts: { title: 'Alertes', nav: 'incidents', load: supervision.alerts, scoped: true },
   audit: { title: 'Audit', load: supervision.audit, scoped: true },
   integrations: { title: 'Flux & intégrations', load: tools.integrationsView },
   knowledge: { title: 'Connaissance', load: tools.knowledgeView },
@@ -616,7 +617,8 @@ function placeOperatorContext(view) {
   const context = $('#operator-context');
   context.hidden = !VIEWS[view].scoped;
   if (context.hidden) return;
-  const heading = $(`#view-${view} > .workspace-heading`);
+  // Sous les onglets quand la vue en a : ils choisissent la liste, le contexte la filtre.
+  const heading = $(`#view-${view} > .view-tabs`) || $(`#view-${view} > .workspace-heading`);
   if (heading) heading.after(context);
   // La Vue d'ensemble n'a pas d'en-tête de page : les filtres partagent la ligne de « Personnaliser ».
   else $(`#view-${view} .overview-customizer`)?.prepend(context);

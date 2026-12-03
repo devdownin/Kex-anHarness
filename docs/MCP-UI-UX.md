@@ -164,6 +164,18 @@ Termes de la console de supervision :
 - Topologie éteinte (`kex.agent.investigation.enabled=false`) : producteurs, services aval et panneau
   Services le disent, sans requête ; les groupes et leur retard restent lisibles.
 
+## Incidents et investigations
+
+- **Incidents & anomalies** porte deux onglets, *Incidents* et *Alertes* ; `#/alerts` reste une adresse
+  servie. Des processus touchés au même cycle forment un **Regroupement corrélé** : une concomitance,
+  pas un incident établi ni une cause.
+- La fiche d’une investigation montre le **seuil de confiance**, ce qui retient chaque hypothèse sous
+  ce seuil et, pour chaque preuve citée, si le harnais l’a **comptée** ou **écartée** et pourquoi
+  (aucun appel sous cet identifiant, appel en échec, mesure non faite, document, autre outil, hors
+  fenêtre, déjà cité). Ces motifs viennent du serveur (`/ledger`), lus par la même règle que le score.
+- **Mémoire liée** : les incidents clos proches, avec ce qui les rapproche. Ils orientent, ne prouvent
+  rien et ne comptent pas dans le score.
+
 ## Critères UX de validation
 
 Une évolution MCP UI/UX est considérée acceptable si :

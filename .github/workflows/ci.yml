@@ -241,6 +241,7 @@ jobs:
           node src/test/browser/investigations.mjs
           node src/test/browser/shell.mjs
           node src/test/browser/flux.mjs
+          node src/test/browser/incidents.mjs
           node src/test/frontend/user-stream.mjs
           node src/test/frontend/markdown-table.mjs
           node src/test/frontend/markdown.mjs

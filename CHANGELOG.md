@@ -6,6 +6,19 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Modifié
+- **Console, refonte, lot 3 : Incidents & anomalies, Investigations.**
+  - Les alertes deviennent un onglet d'Incidents & anomalies (`#/alerts` reste servie et désigne Incidents dans la navigation) ; le décompte des anomalies passe sur l'entrée Incidents. Les filtres de contexte se placent sous les onglets.
+  - Plusieurs processus touchés au même cycle se nomment **Regroupement corrélé** (bandeau, file et fiche du cockpit) ; une alerte d'un regroupement y renvoie depuis l'onglet Alertes.
+  - Fiche Investigation : seuil de confiance, ce qui retient chaque hypothèse sous le seuil, sort de chaque preuve citée (comptée, ou écartée avec son motif), colonne « Citée par » des appels d'outils, section **Mémoire liée** (incidents clos proches, qui orientent sans prouver). Un registre illisible se dit sans emporter la fiche.
+  - Tests : `src/test/browser/incidents.mjs` ; `investigations.mjs` étendu.
+
+### Ajouté
+- `GET /api/agent/investigations/{id}/ledger` : seuil, verrous, sort de chaque preuve citée et incidents passés proches. Le sort d'une preuve est lu par la même règle que le score (`HypothesisEngine.verdicts`), dont l'ordre d'évaluation est inchangé.
+
+### Corrigé
+- Le bandeau du Centre d'opérations disait « Incident probable » pour une simple concomitance de processus en anomalie au même cycle : il dit désormais « Regroupement corrélé ».
+
+### Modifié
 - **Console, refonte « supervision d'abord », lot 1 : shell et Centre d'opérations.** Routes, identifiants DOM et appels API inchangés.
   - Navigation en trois groupes (Supervision · Analyse & action · Système) ; la conversation n'est plus une entrée de pilotage. Libellés : Centre d'opérations, Applications & services, Flux & intégrations, Incidents & anomalies, Agent & MCP, Décisions & approbations, Paramètres. « À traiter » reste servie (`#/attention`) et désigne le Centre d'opérations dans la navigation.
   - Centre d'opérations ordonné synthèse → triage → anticipation, avec un bloc **Investigations** : décompte par état de la machine, ouvertes quelle que soit la période, terminées dans la période, moteur éteint dit éteint.
