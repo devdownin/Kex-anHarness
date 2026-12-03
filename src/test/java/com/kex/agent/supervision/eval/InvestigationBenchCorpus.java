@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.kex.agent.investigation.RiskLevel;
+import com.kex.agent.supervision.RiskLevel;
 
 /**
  * Le banc {@code BENCH-SCN-001} de la feuille de route Évolution 3 (annexe A) : une alerte, un catalogue

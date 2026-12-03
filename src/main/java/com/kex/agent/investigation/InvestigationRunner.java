@@ -20,6 +20,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.agent.AgentEvent;
+import com.kex.agent.supervision.RiskLevel;
 import com.kex.agent.supervision.StopReason;
 
 /**

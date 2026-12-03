@@ -5,7 +5,6 @@ package com.kex.agent.supervision;
 import java.util.List;
 import java.util.Map;
 
-import com.kex.agent.investigation.RiskLevel;
 import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 

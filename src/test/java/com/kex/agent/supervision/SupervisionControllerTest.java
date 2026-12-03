@@ -333,9 +333,9 @@ class SupervisionControllerTest {
 
     @Test
     void un_niveau_de_risque_non_declare_se_serialise_nul_et_non_devine() {
-        java.util.Map<Capability, com.kex.agent.investigation.RiskLevel> risks = new java.util.EnumMap<>(Capability.class);
+        java.util.Map<Capability, RiskLevel> risks = new java.util.EnumMap<>(Capability.class);
         risks.put(Capability.NOTIFY, null);
-        risks.put(Capability.RESTART_CONSUMER, com.kex.agent.investigation.RiskLevel.N2);
+        risks.put(Capability.RESTART_CONSUMER, RiskLevel.N2);
         given(supervision.risks()).willReturn(risks);
 
         var body = mvc.get().uri("/api/agent/supervision/risks").assertThat().hasStatusOk().bodyJson();

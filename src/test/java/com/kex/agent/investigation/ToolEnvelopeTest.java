@@ -7,6 +7,7 @@ import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.kex.agent.supervision.RiskLevel;
 import com.kex.agent.supervision.StopReason;
 import org.junit.jupiter.api.Test;
 

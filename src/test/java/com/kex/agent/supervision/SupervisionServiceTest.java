@@ -1243,7 +1243,7 @@ class SupervisionServiceTest {
         SupervisionService service = service(properties(List.of(ORDERS),
                 Map.of(Capability.RESTART_CONSUMER, Autonomy.SUPERVISED),
                 Map.of(Capability.RESTART_CONSUMER, new ActionBinding("ops", "restart", Map.of(), null, List.of(),
-                        com.kex.agent.investigation.RiskLevel.N3))));
+                        RiskLevel.N3))));
         service.runCycle("test");
         String id = service.pending().getFirst().id();
 
@@ -1251,7 +1251,7 @@ class SupervisionServiceTest {
 
         assertThat(approved.status()).isEqualTo(DecisionStatus.BLOCKED);
         assertThat(approved.result()).contains("N3");
-        assertThat(service.risks()).containsEntry(Capability.RESTART_CONSUMER, com.kex.agent.investigation.RiskLevel.N3)
+        assertThat(service.risks()).containsEntry(Capability.RESTART_CONSUMER, RiskLevel.N3)
                 .containsEntry(Capability.NOTIFY, null);
         verify(toolCatalog, never()).callGoverned(anyString(), anyString(), any());
     }
@@ -1262,7 +1262,7 @@ class SupervisionServiceTest {
         SupervisionService service = service(properties(ExecutionMode.AUTOMATIC, List.of(ORDERS),
                 Map.of(Capability.RESTART_CONSUMER, Autonomy.AUTOMATIC),
                 Map.of(Capability.RESTART_CONSUMER, new ActionBinding("ops", "restart", Map.of(), null, List.of(),
-                        com.kex.agent.investigation.RiskLevel.N2))));
+                        RiskLevel.N2))));
 
         service.runCycle("test");
 
