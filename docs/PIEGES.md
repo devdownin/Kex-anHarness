@@ -13,7 +13,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 12
 - [Modèle et conversation](#modèle-et-conversation) — 25
-- [Serveurs MCP](#serveurs-mcp) — 15
+- [Serveurs MCP](#serveurs-mcp) — 16
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
@@ -418,6 +418,11 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   règles d'outils, les listes des tâches et les compétences. `ConnectionTrackingToolNames` sert les
   deux époques et rend le nom 2025 (`ModernMcpConnectionIntegrationTest`, qui échoue en `LEGACY`
   contre un serveur 2026 seul : la bascule est réelle).
+
+- **Un composant ajouté à `Overview` s'ajoute au schéma de `harness_overview`.** Le schéma de sortie
+  est fermé (`additionalProperties: false`) : le champ `business` du lot 6, absent du schéma, faisait
+  rejeter toute la vue d'ensemble par le SDK MCP officiel. `KexMcpServerControllerTest` compare
+  désormais le schéma aux composants du record.
 
 ## Supervision, décisions et mesures
 
