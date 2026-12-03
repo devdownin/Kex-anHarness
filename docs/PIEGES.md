@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 38
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 40
 - [Tests](#tests) — 15
 - [CI, image et publication](#ci-image-et-publication) — 9
 - [Protocole A2A](#protocole-a2a) — 19
@@ -825,6 +825,16 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   heure et étiquette d'état gardaient la ligne : le titre d'une décision tombait à 36 px, cassé mot
   par mot et recouvert par l'étiquette. Une base (`flex: 1 1 12rem`) fait passer l'étiquette à la
   ligne, pas le titre. Rien ne débordait de la page : seul un test à largeur de téléphone le voit.
+
+- **Un `id` est unique dans tout le document, pas seulement parmi les contrôles.** Le titre
+  « Protocole » de la page Serveur MCP portait `id="mcp-protocol"`, comme le sélecteur du
+  formulaire d'ajout, plus bas dans `index.html`. `$('#mcp-protocol').value` lisait le titre :
+  `undefined`, et « 2026-07-28 (sans session) » n'était jamais transmis. Le contrôle des doublons
+  de `ui-controls.mjs` ne regardait que les contrôles interactifs ; il regarde tout.
+
+- **Un titre visuellement inutile peut manquer au plan.** Décisions passait de `h1` aux `h3` des
+  cartes : un lecteur d'écran qui navigue par titres perd le niveau de la liste. Un `h2.sr-only`
+  le rend sans rien changer à l'écran.
 
 ## Tests
 

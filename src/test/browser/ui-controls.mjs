@@ -19,6 +19,16 @@ try {
     .replace(/<link\b[^>]*>/gi, ''));
   await page.addStyleTag({ content: css });
 
+  // Tous les identifiants, pas seulement ceux des contrôles : le titre « Protocole » de la page
+  // Serveur MCP portait l'id du sélecteur de protocole du formulaire ; `$('#mcp-protocol')` lisait
+  // le titre, et le choix « sans session » n'était jamais transmis.
+  const duplicates = await page.evaluate(() => {
+    const seen = new Map();
+    document.querySelectorAll('[id]').forEach((node) => seen.set(node.id, (seen.get(node.id) || 0) + 1));
+    return [...seen].filter(([, count]) => count > 1).map(([id]) => id);
+  });
+  assert.deepEqual(duplicates, [], `identifiants dupliqués : ${duplicates.join(', ')}`);
+
   const controls = await page.locator('button, a[href], input, select, textarea, summary').all();
   assert.ok(controls.length > 0, 'aucun contrôle interactif trouvé');
 

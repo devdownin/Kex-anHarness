@@ -17,6 +17,8 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ### Corrigé
 - Sur téléphone (390 px), le titre d'une carte de décision tombait à quelques dizaines de pixels, recouvert par l'étiquette d'état. Contrôle des vues à 390 et 768 px : pas d'autre débordement.
+- Le formulaire d'ajout de serveur MCP n'envoyait jamais le protocole choisi : le titre de la page Serveur MCP portait le même `id` que le sélecteur, lu à sa place. Le choix « 2026-07-28 (sans session) » était ignoré.
+- Accessibilité d'Incidents et Décisions (arbre d'accessibilité) : la liste des décisions a son titre de niveau 2 pour les lecteurs d'écran, le décompte de la sélection groupée est annoncé.
 - La file d'incidents cassait nature et décomptes presque mot par mot depuis l'étiquette « Regroupement corrélé » (lot 3).
 - La situation opérationnelle doublait le point final d'une analyse déjà ponctuée.
 

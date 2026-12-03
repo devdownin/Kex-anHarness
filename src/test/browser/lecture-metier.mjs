@@ -147,6 +147,20 @@ await check('une fonction éteinte se dit en mots d’exploitant, la propriété
   await context.close();
 });
 
+for (const view of ['incidents', 'decisions']) {
+  await check(`${view} : les titres ne sautent pas de niveau, un lecteur d’écran suit le plan de la page`, async () => {
+    const { context, page } = await open(view);
+    await page.locator(`#view-${view} h3`).first().waitFor();
+    // Les titres visuellement masqués comptent : c'est le plan que lit un lecteur d'écran.
+    const levels = await page.evaluate((id) => [...document.querySelectorAll(`#view-${id} h1, #view-${id} h2, #view-${id} h3, #view-${id} h4`)]
+      .filter((h) => h.getClientRects().length && !h.closest('[hidden]')).map((h) => Number(h.tagName[1])), view);
+    levels.forEach((level, index) => {
+      if (index) assert.ok(level <= levels[index - 1] + 1, `saut de niveau : h${levels[index - 1]} puis h${level} (${levels.join(' ')})`);
+    });
+    await context.close();
+  });
+}
+
 await browser.close();
 console.log(checks.join('\n'));
 if (problems.length) {

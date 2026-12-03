@@ -297,7 +297,7 @@ export async function view() {
     $('#mcp-resources-count').textContent = catalog.resources.length;
     $('#mcp-templates-count').textContent = catalog.templates.length;
     $('#mcp-prompts-count').textContent = catalog.prompts.length;
-    $('#mcp-protocol').textContent = init.protocolVersion || PROTOCOL;
+    $('#mcp-server-protocol').textContent = init.protocolVersion || PROTOCOL;
     $('#mcp-server-version').textContent = `Kex MCP ${init.serverInfo?.version || '—'}`;
     try {
       const headers = { 'X-Kex-Mcp-View': 'summary' };

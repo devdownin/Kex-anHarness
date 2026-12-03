@@ -541,7 +541,8 @@
           <button type="button" class="ghost" id="refresh-decisions">Actualiser</button>
         </div>
       </header>
-      <section class="panel">
+      <section class="panel" aria-labelledby="decisions-list-title">
+        <h2 class="sr-only" id="decisions-list-title">Liste des décisions</h2>
         <div class="filters decision-filters" role="group" aria-label="Filtrer les décisions">
           <button type="button" class="chip-toggle" data-decision-filter="ALL" aria-pressed="true">Toutes</button>
           <button type="button" class="chip-toggle" data-decision-filter="PENDING" aria-pressed="false">À valider</button>
@@ -550,7 +551,7 @@
         </div>
         <!-- N'apparaît qu'avec au moins une décision cochée — voir wire() dans supervision.js. -->
         <div class="row-end bulk-bar" id="decisions-bulk-bar" hidden>
-          <span class="muted" id="decisions-bulk-count"></span>
+          <span class="muted" id="decisions-bulk-count" aria-live="polite"></span>
           <button type="button" class="ghost danger" id="decisions-bulk-reject">Refuser la sélection</button>
           <button type="button" class="primary" id="decisions-bulk-approve">Approuver la sélection</button>
         </div>
@@ -688,7 +689,7 @@
           </div>
           <div class="mcp-summary-grid">
             <div class="subpanel"><span class="panel-kicker">Contrat</span><h2>Lecture seule</h2><p class="hint">Les mutations gouvernées ne sont pas exposées par le catalogue MCP.</p></div>
-            <div class="subpanel"><span class="panel-kicker">Protocole</span><h2 id="mcp-protocol">—</h2><p class="hint" id="mcp-server-version">Version serveur inconnue</p></div>
+            <div class="subpanel"><span class="panel-kicker">Protocole</span><h2 id="mcp-server-protocol">—</h2><p class="hint" id="mcp-server-version">Version serveur inconnue</p></div>
           </div>
           <div class="subpanel"><span class="panel-kicker">Clients</span><h2>Sessions MCP</h2><div id="mcp-session-list" class="mcp-session-list"><p class="hint">Aucun client MCP connecté.</p></div></div>
         </div>
