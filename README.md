@@ -141,12 +141,11 @@ chat reachable but never the home screen. In navigation order:
 | **Centre d'opérations** (Operations center) | Summary, triage and anticipation: overall state, investigations by state, what needs me, predicted breaches, what is still missing to get started |
 | **Applications & services** | Per-process state, delay, coverage and trend, with saved views; declared services and their direct dependencies, each marked declared or observed |
 | **Flux & intégrations** (Flows & integrations) | Kafka cluster first: a topic opens as the chain producers → topic → consumer groups → downstream services, a dead-letter topic is diagnosed against a source you pick; then MCP connections (add, test, restrict per tool, diagnose, import/export, invoke), governed A2A v1.0.1 peer agents, the recommended catalogue and governed Flink SQL Assistant |
-| **Incidents & anomalies** | Symptoms, evidence, decisions and timeline of one incident, on one screen |
-| **Alertes** (Alerts) | Grouped, deduplicated, each tied to a process and a recommendation |
-| **Investigations** | Hypotheses with the harness-computed score, recorded evidence, state transitions — opt-in |
+| **Incidents & anomalies** | Two tabs. *Incidents*: symptoms, evidence, decisions and timeline on one screen; processes hit in the same cycle appear as a *correlated grouping* (*Regroupement corrélé*), never as an established incident. *Alertes*: grouped, deduplicated, each tied to a process, a recommendation and its grouping |
+| **Investigations** | Hypotheses with the harness-computed score against the confidence threshold, what keeps each one below it, every cited piece of evidence counted or set aside with the reason, the tool calls and the closed incidents they resemble — opt-in |
 | **Prévisions** (Forecasts) | TimesFM forecasts read from Kafka SQL Explorer, with their measured quality |
-| **Agent & MCP** | Mode, per-capability autonomy and floors, performance, notifications, governance, automations |
-| **Décisions & approbations** | Every decision, its observations, its confidence, and what it actually did |
+| **Agent & MCP** | Mode, per-capability autonomy and floors with each capability's declared N0–N3 risk level and the autonomy it actually leaves, performance, notifications, governance, automations |
+| **Décisions & approbations** | Every decision, its observations, its confidence, its N0–N3 risk level, and what it actually did |
 | **Tâches** (Tasks) | Durable plans: proposal, approval, execution, measured success — opt-in |
 | **Conversation** | The chat, streamed, with the tools it ran and the resolved model route |
 | **Activité** (Activity) | Alerts, decisions, actions and state changes in a single timeline |
@@ -334,10 +333,12 @@ not running would make the agent report it as down. Details in
 | `GET` | `/api/agent/supervision/decisions` | Every decision, with its observations and outcome |
 | `POST` | `/api/agent/supervision/decisions/{id}/approve` `…/reject` | Human-in-the-loop on a pending action |
 | `GET` `PUT` | `/api/agent/supervision/policy` | Mode, per-capability autonomy and confidence floors, thresholds — versioned |
+| `GET` | `/api/agent/supervision/risks` | The N0–N3 level declared for each capability; `null` when undeclared, never guessed |
 | `POST` | `/api/agent/supervision/pause` `…/resume` | Stop and restart analysis |
 | `GET` | `/api/agent/kafka/topics` | Topics, with unmeasured values shown as unmeasured, never as zero |
 | `GET` | `/api/agent/kafka/topics/{topic}/lag` | The groups reading a topic, with the tool's own lag verdict |
 | `GET` | `/api/agent/kafka/topics/{topic}/activity` `…/dlq?source=` | `kex_topic_activity` and `kex_dlq_diagnosis` relayed as-is with their coverage, never recomputed |
+| `GET` | `/api/agent/investigations/{id}/ledger` | Confidence threshold, blockers per hypothesis, the fate of each cited piece of evidence and linked past incidents — recomputed by the harness |
 | `GET` | `/api/agent/topology` `…/topics/{topic}` `…/services/{name}` | Declared topology and its observed side, each element with its origin (when investigations are enabled) |
 | `POST` | `/api/agent/kafka/sql/assist` | Governed Flink SQL generation with bounded read-only MCP validation (never auto-executed) |
 | `GET` | `/api/agent/llm` | Resolved model, multi-model routes, Canary & Shadow Mode A status, endpoint circuit breakers |

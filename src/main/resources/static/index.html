@@ -49,10 +49,8 @@
       <span class="nav-section">Analyse &amp; action</span>
       <a class="nav-item nav-primary" href="#/incidents" data-view="incidents" aria-label="Incidents &amp; anomalies">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 5h14v14H5z"/><path d="M8 9h8M8 12h5M8 15h7"/></svg>
-        <span class="nav-label-long">Incidents &amp; anomalies</span><span class="nav-label-short" aria-hidden="true">Incidents</span></a>
-      <a class="nav-item nav-secondary" href="#/alerts" data-view="alerts" aria-label="Alertes">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 4 21 19H3Z"/><path d="M12 10.3v3.4"/></svg>
-        Alertes <span class="badge" id="nav-alerts" hidden>0</span></a>
+        <span class="nav-label-long">Incidents &amp; anomalies</span><span class="nav-label-short" aria-hidden="true">Incidents</span>
+        <span class="badge" id="nav-alerts" hidden>0</span></a>
       <a class="nav-item" href="#/investigations" data-view="investigations" aria-label="Investigations">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5M8.5 10.5h4M10.5 8.5v4"/></svg>
         Investigations</a>
@@ -197,7 +195,7 @@
     <!-- ══ Prévisions ══ -->
     <section class="view" id="view-forecasts" hidden>
       <header class="workspace-heading">
-        <div><h1>Prévisions des métriques</h1><p>Anticiper les évolutions à partir des résultats calculés par KafkaExplorer.</p></div>
+        <div><h1>Prévisions</h1><p>Anticiper les dépassements à partir des prévisions calculées par Kafka SQL Explorer, avec leur qualité mesurée.</p></div>
         <div class="panel-actions">
           <button type="button" class="ghost" id="check-forecast-readiness">Vérifier la préparation MCP</button>
           <button type="button" class="ghost" id="refresh-forecasts">Actualiser les résultats</button>
@@ -340,16 +338,20 @@
     <!-- ══ Cockpit incident ══ -->
     <section class="view" id="view-incidents" hidden>
       <header class="workspace-heading">
-        <div><h1>Cockpit incident</h1><p>Symptômes, preuves, décisions et chronologie réunis sans changer d’écran.</p></div>
+        <div><h1>Incidents &amp; anomalies</h1><p>Symptômes, preuves, décisions et chronologie réunis sans changer d’écran.</p></div>
         <div class="panel-actions"><button type="button" class="ghost" id="refresh-incidents">Actualiser</button></div>
       </header>
+      <nav class="local-nav view-tabs" aria-label="Incidents et alertes">
+        <a href="#/incidents" aria-current="page">Incidents</a>
+        <a href="#/alerts">Alertes</a>
+      </nav>
       <div id="incident-workspace" data-skeleton="list"></div>
     </section>
 
     <!-- ══ Agent ══ -->
     <section class="view" id="view-agent" hidden>
       <header class="workspace-heading">
-        <div><h1>Agent</h1><p>Comportement, autonomie et performances de l’agent, et ce qui l’encadre.</p></div>
+        <div><h1>Agent &amp; MCP</h1><p>Comportement, autonomie et échelle de risque N0–N3 de l’agent, ses performances et ce qui l’encadre.</p></div>
       </header>
       <nav class="local-nav" aria-label="Sections de l’agent">
         <button type="button" data-agent-tab="general" aria-pressed="true">Général</button>
@@ -529,7 +531,7 @@
     <!-- ══ Décisions ══ -->
     <section class="view" id="view-decisions" hidden>
       <header class="workspace-heading">
-        <div><h1>Décisions</h1><p>Ce que l’agent a proposé, exécuté ou soumis à validation, avec ses motifs.</p></div>
+        <div><h1>Décisions &amp; approbations</h1><p>Ce que l’agent a proposé, exécuté ou soumis à validation, avec ses motifs et son niveau de risque.</p></div>
         <div class="panel-actions">
           <button type="button" class="ghost" id="export-decisions">Exporter (CSV)</button>
           <button type="button" class="ghost" id="refresh-decisions">Actualiser</button>
@@ -555,7 +557,7 @@
     <!-- ══ Configuration ══ -->
     <section class="view" id="view-settings" hidden>
       <header class="workspace-heading">
-        <div><h1>Configuration</h1><p>Préférences de la console, modèle, seuils de détection et serveur MCP exposé.</p></div>
+        <div><h1>Paramètres</h1><p>Préférences de la console, modèle, seuils de détection et serveur MCP exposé.</p></div>
       </header>
       <nav class="local-nav" aria-label="Sections de la configuration">
         <button type="button" data-settings-target="settings-preferences">Apparence et usage</button>
@@ -714,8 +716,12 @@
     <!-- ══ Alertes ══ -->
     <section class="view" id="view-alerts" hidden>
       <header class="workspace-heading">
-        <div><h1>Alertes</h1><p>Les alertes ouvertes par l’agent, de la première détection à la résolution.</p></div>
+        <div><h1>Incidents &amp; anomalies</h1><p>Les alertes ouvertes par l’agent, de la première détection à la résolution.</p></div>
       </header>
+      <nav class="local-nav view-tabs" aria-label="Incidents et alertes">
+        <a href="#/incidents">Incidents</a>
+        <a href="#/alerts" aria-current="page">Alertes</a>
+      </nav>
       <section class="panel">
         <div id="alerts-list" data-skeleton="list"></div>
       </section>

@@ -46,16 +46,23 @@ L’utilisateur doit pouvoir vérifier rapidement :
 
 Les détails JSON-RPC et contrats complets restent disponibles dans le catalogue ou le playground, sans encombrer le premier niveau d’information.
 
-## Niveaux d’impact des outils
+## Échelle de risque N0–N3
 
-Le Control Center classe les outils afin d’éviter qu’un appel ayant des effets de bord ressemble à une simple lecture.
+Un seul référentiel, celui du harnais (`RiskLevel`), pour les outils MCP comme pour les actions à
+approuver. Il remplace les anciens niveaux Lecture / Écriture / Administration / Effet à vérifier.
 
 | Niveau | Signification | Comportement UI |
 |---|---|---|
-| **Lecture** | Lecture seule déclarée ou reconnue | Exécution directe possible |
-| **Écriture** | Modification possible | Confirmation avant appel direct |
-| **Administration** | Effet destructif, suppression ou changement sensible | Confirmation explicite avant appel direct |
-| **Effet à vérifier** | Le serveur ne fournit pas assez d’annotations | Avertissement et traitement prudent |
+| **N0 · Lecture seule** | Lecture seule déclarée ou reconnue | Exécution directe possible |
+| **N1 · Faible, réversible** | Déclaré par l’exploitant ; jamais déduit d’une annotation | Confirmation avant appel direct |
+| **N2 · Modéré** | Modification possible | Confirmation avant appel direct ; une action N2 n’est jamais exécutée par l’agent seul |
+| **N3 · Critique** | Effet destructif, suppression ou changement sensible | Confirmation explicite ; une action N3 n’est jamais exécutée par l’agent, même approuvée |
+| **Non classé** | Le serveur ne fournit pas assez d’annotations | Avertissement, aucun niveau prêté |
+
+Pour les actions de supervision, le niveau se déclare par capacité
+(`kex.agent.supervision.actions.<CAPACITÉ>.risk`). Il s’affiche dans la file d’approbation, la
+fiche d’une décision et la matrice d’autonomie (Agent & MCP), qui en tire l’autonomie effective.
+Non déclaré, il se dit « Niveau non déclaré » ; illisible, « Niveau non lu ».
 
 La classification utilise d’abord les annotations MCP du serveur (`readOnlyHint`, `destructiveHint`, `idempotentHint`, etc.). Lorsque ces annotations sont absentes, l’interface utilise des indices prudents fondés sur le nom et la description, sans présenter cette estimation comme une garantie.
 
@@ -63,7 +70,7 @@ Les permissions Kex restent l’autorité réelle : une annotation MCP ne contou
 
 ## Confirmation des mutations
 
-Les appels directs depuis la console ou le playground doivent demander une confirmation lorsque l’outil est classé **Écriture** ou **Administration**.
+Les appels directs depuis la console ou le playground doivent demander une confirmation lorsque l’outil est classé **N1**, **N2** ou **N3**.
 
 La confirmation indique au minimum :
 
@@ -72,7 +79,7 @@ La confirmation indique au minimum :
 - le niveau d’impact ;
 - le fait que l’opération peut modifier un système externe.
 
-Une opération classée Administration doit être présentée comme potentiellement destructive lorsqu’elle peut supprimer ou altérer durablement des données.
+Une opération classée N3 doit être présentée comme potentiellement destructive lorsqu’elle peut supprimer ou altérer durablement des données.
 
 Le chemin conversationnel reste soumis aux garde-fous ordinaires de Kex : autonomie, capacités, permissions et approbations.
 
@@ -164,6 +171,18 @@ Termes de la console de supervision :
 - Topologie éteinte (`kex.agent.investigation.enabled=false`) : producteurs, services aval et panneau
   Services le disent, sans requête ; les groupes et leur retard restent lisibles.
 
+## Incidents et investigations
+
+- **Incidents & anomalies** porte deux onglets, *Incidents* et *Alertes* ; `#/alerts` reste une adresse
+  servie. Des processus touchés au même cycle forment un **Regroupement corrélé** : une concomitance,
+  pas un incident établi ni une cause.
+- La fiche d’une investigation montre le **seuil de confiance**, ce qui retient chaque hypothèse sous
+  ce seuil et, pour chaque preuve citée, si le harnais l’a **comptée** ou **écartée** et pourquoi
+  (aucun appel sous cet identifiant, appel en échec, mesure non faite, document, autre outil, hors
+  fenêtre, déjà cité). Ces motifs viennent du serveur (`/ledger`), lus par la même règle que le score.
+- **Mémoire liée** : les incidents clos proches, avec ce qui les rapproche. Ils orientent, ne prouvent
+  rien et ne comptent pas dans le score.
+
 ## Critères UX de validation
 
 Une évolution MCP UI/UX est considérée acceptable si :
@@ -178,6 +197,23 @@ Une évolution MCP UI/UX est considérée acceptable si :
 8. aucune information sensible n’est affichée durablement ;
 9. les états ne reposent pas uniquement sur la couleur ;
 10. les parcours restent utilisables au clavier et avec les technologies d’assistance.
+
+## Contrôle qualité de la refonte
+
+Douze vues (Centre d'opérations, Incidents, Alertes, Investigations, Prévisions, Applications &
+services, Flux & intégrations, Décisions & approbations, Agent & MCP, Audit, Activité, Paramètres)
+contrôlées à 1440, 1280 et 1024 px, en thème clair et sombre :
+
+- aucun débordement horizontal, aucune erreur console, titres de vue identiques à la navigation ;
+- contraste texte/fond calculé (WCAG AA) sur la vue, la barre, la navigation et le contexte ;
+- contexte opérateur conservé d'une vue à l'autre, au rechargement et par lien partagé ; absent des
+  vues qu'il ne filtre pas ;
+- échec serveur rendu comme une erreur, liste vide comme un état vide, jamais l'un pour l'autre ;
+- focus visible à chaque arrêt de tabulation, Échap referme le tiroir et rend le focus au
+  déclencheur, palette de commandes au clavier.
+
+Les états non mesurés, la confirmation N1–N3 et le lien de chaque preuve à son appel d'outil sont
+couverts par `flux.mjs`, `risk.mjs` et `investigations.mjs`.
 
 ## Relation avec la documentation technique
 

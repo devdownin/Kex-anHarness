@@ -4,24 +4,21 @@
 // Couche UX MCP transversale : point d'entrée unique, configuration guidée,
 // fraîcheur visible et garde-fous avant les outils à effet de bord.
 
+import { RISK_LEVELS, needsConfirmation, riskLabel, toolRisk } from './risk-scale.js';
+
 const externalCatalog = new Map();
 const exposedCatalog = new Map();
 const originalFetch = window.fetch.bind(window);
 let enhancing = false;
 
+// Un seul référentiel, N0–N3 : la classification vient de risk-scale.js, l'affichage d'ici.
+const RISK_STATES = { N0: 'safe', N1: 'safe', N2: 'warning', N3: 'danger' };
+
 function riskOf(tool = {}) {
-  const annotations = tool.annotations || {};
-  const name = String(tool.name || '').toLowerCase();
-  if (annotations.destructiveHint === true || /(^|[_-])(delete|remove|drop|purge|destroy|truncate|reset)([_-]|$)/.test(name)) {
-    return { level: 'ADMIN', label: 'Administration', state: 'danger', detail: 'Peut modifier ou supprimer durablement des données.' };
-  }
-  if (tool.readOnlyByPolicy === true || annotations.readOnlyHint === true) {
-    return { level: 'READ', label: 'Lecture', state: 'safe', detail: 'Aucune écriture n’est déclarée par le serveur.' };
-  }
-  if (annotations.readOnlyHint === false || /(^|[_-])(create|update|write|set|publish|send|restart|enable|disable|approve|reject)([_-]|$)/.test(name)) {
-    return { level: 'WRITE', label: 'Écriture', state: 'warning', detail: 'Peut modifier un système ou déclencher une action externe.' };
-  }
-  return { level: 'UNKNOWN', label: 'Effet à vérifier', state: 'unknown', detail: 'Le serveur ne précise pas suffisamment les effets de cet outil.' };
+  const risk = toolRisk(tool);
+  return { level: risk.level, classified: risk.classified, label: riskLabel(risk.level, risk.classified),
+    state: risk.classified ? RISK_STATES[risk.level] : 'unknown',
+    detail: risk.classified ? `${risk.basis} ${RISK_LEVELS[risk.level].regime}` : risk.basis };
 }
 
 function style() {
@@ -203,6 +200,7 @@ function riskNode(tool) {
   const node = document.createElement('div');
   node.className = 'mcp-risk';
   node.dataset.risk = risk.state;
+  node.dataset.riskLevel = risk.level || 'none';
   const badge = document.createElement('span'); badge.className = 'mcp-risk-badge'; badge.textContent = risk.label;
   const detail = document.createElement('span'); detail.textContent = risk.detail;
   node.append(badge, detail);
@@ -260,14 +258,14 @@ function renderFailure(detail) {
 
 async function confirmMutation(tool) {
   const risk = riskOf(tool);
-  if (!['WRITE', 'ADMIN'].includes(risk.level)) return true;
+  if (!needsConfirmation(risk.level)) return true;
   const dialog = document.querySelector('#confirm');
   if (!dialog?.showModal) return window.confirm(`${risk.label} — ${tool.name}\n${risk.detail}\n\nContinuer ?`);
   if (dialog.open) return false;
   const title = dialog.querySelector('#confirm-title');
   const body = dialog.querySelector('#confirm-body');
   const accept = dialog.querySelector('#confirm-accept');
-  title.textContent = risk.level === 'ADMIN' ? 'Confirmer une opération d’administration' : 'Confirmer une opération d’écriture';
+  title.textContent = `Confirmer un appel ${risk.level}`;
   body.replaceChildren();
   const dl = document.createElement('dl'); dl.className = 'definition-list';
   [['Outil', tool.name || 'Sans nom'], ['Niveau', risk.label], ['Effet', risk.detail]].forEach(([label, value]) => {
@@ -276,7 +274,7 @@ async function confirmMutation(tool) {
     dl.append(dt, dd);
   });
   body.append(dl);
-  accept.textContent = risk.level === 'ADMIN' ? 'Continuer malgré le risque' : 'Exécuter l’écriture';
+  accept.textContent = risk.level === 'N3' ? 'Continuer malgré le risque' : 'Exécuter l’appel';
   return new Promise((resolve) => {
     const done = () => { dialog.removeEventListener('close', done); resolve(dialog.returnValue === 'confirm'); };
     dialog.addEventListener('close', done);

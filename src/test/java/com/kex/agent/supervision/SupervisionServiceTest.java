@@ -1237,6 +1237,40 @@ class SupervisionServiceTest {
         verify(toolCatalog, never()).callGoverned(anyString(), anyString(), any());
     }
 
+    @Test
+    void une_action_n3_ne_part_jamais_meme_approuvee() {
+        analysisReturns(anomalyPayload("RESTART_CONSUMER", 0.99));
+        SupervisionService service = service(properties(List.of(ORDERS),
+                Map.of(Capability.RESTART_CONSUMER, Autonomy.SUPERVISED),
+                Map.of(Capability.RESTART_CONSUMER, new ActionBinding("ops", "restart", Map.of(), null, List.of(),
+                        com.kex.agent.investigation.RiskLevel.N3))));
+        service.runCycle("test");
+        String id = service.pending().getFirst().id();
+
+        Decision approved = service.approve(id, "opérateur");
+
+        assertThat(approved.status()).isEqualTo(DecisionStatus.BLOCKED);
+        assertThat(approved.result()).contains("N3");
+        assertThat(service.risks()).containsEntry(Capability.RESTART_CONSUMER, com.kex.agent.investigation.RiskLevel.N3)
+                .containsEntry(Capability.NOTIFY, null);
+        verify(toolCatalog, never()).callGoverned(anyString(), anyString(), any());
+    }
+
+    @Test
+    void une_action_n2_attend_un_humain_meme_en_autonomie_automatique() {
+        analysisReturns(anomalyPayload("RESTART_CONSUMER", 0.99));
+        SupervisionService service = service(properties(ExecutionMode.AUTOMATIC, List.of(ORDERS),
+                Map.of(Capability.RESTART_CONSUMER, Autonomy.AUTOMATIC),
+                Map.of(Capability.RESTART_CONSUMER, new ActionBinding("ops", "restart", Map.of(), null, List.of(),
+                        com.kex.agent.investigation.RiskLevel.N2))));
+
+        service.runCycle("test");
+
+        assertThat(service.pending()).singleElement()
+                .extracting(Decision::result).asString().contains("N2");
+        verify(toolCatalog, never()).callGoverned(anyString(), anyString(), any());
+    }
+
     private SupervisionService verificationService() {
         analysisReturns(anomalyPayload("RESTART_CONSUMER", 0.96));
         when(toolCatalog.callGoverned(eq("ops"), eq("restart"), any())).thenReturn(

@@ -27,6 +27,7 @@ import com.kex.agent.agent.AgentService;
 import com.kex.agent.agent.AgentStructuredAnswer;
 import com.kex.agent.agent.TokenBudgetService;
 import com.kex.agent.config.RoutingDecision;
+import com.kex.agent.investigation.RiskLevel;
 import com.kex.agent.mcp.McpToolCatalog;
 import com.kex.agent.mcp.McpToolResult;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
@@ -146,6 +147,19 @@ public class SupervisionService {
 
     public SupervisionPolicy policy() {
         return policy.get();
+    }
+
+    /**
+     * Niveau N0–N3 déclaré pour chaque capacité, {@code null} quand il ne l'est pas ou que la capacité
+     * n'est liée à aucun outil. Rien n'est déduit : un niveau absent reste absent.
+     */
+    public Map<Capability, RiskLevel> risks() {
+        Map<Capability, RiskLevel> risks = new java.util.EnumMap<>(Capability.class);
+        for (Capability capability : Capability.values()) {
+            ActionBinding binding = properties.actions().get(capability);
+            risks.put(capability, binding == null ? null : binding.risk());
+        }
+        return risks;
     }
 
     public List<MonitoredProcess> processes() {
@@ -1224,6 +1238,16 @@ public class SupervisionService {
         }
         if (AGENT.equals(actor) && !decision.actionArguments().isEmpty()) {
             return decision.withResult("Arguments proposés par le modèle : validation humaine requise");
+        }
+        // Le niveau déclaré ne fait que restreindre : N3 n'est jamais exécutée par l'agent, même
+        // approuvée ; N2 jamais sans un humain, quelle que soit l'autonomie de la capacité.
+        RiskLevel risk = binding == null ? null : binding.risk();
+        if (risk == RiskLevel.N3) {
+            return decision.resolvedAs(DecisionStatus.BLOCKED,
+                    "Niveau N3 : interdit à l'agent, même approuvé — l'action se mène hors agent", actor, at);
+        }
+        if (AGENT.equals(actor) && risk == RiskLevel.N2) {
+            return decision.withResult("Niveau N2 : validation humaine requise");
         }
         if (binding == null || !StringUtils.hasText(binding.connection()) || !StringUtils.hasText(binding.tool())) {
             // NOTIFY est la seule capacité dont WebhookNotifier sait tenir lieu d'outil : son

@@ -32,6 +32,14 @@ const investigation = {
   ],
   events: [{ from: null, to: 'INGESTED', at: now, reason: 'alerte Lag' }, { from: 'HYPOTHESIZING', to: 'INVESTIGATING', at: now, reason: 'collecte bornée ouverte' }],
 };
+let ledgerStatus = 200;
+const ledger = { confidence_threshold: 0.85, hypotheses: [
+  { hypothesis_id: 'HYP-DB', blockers: ['moins de deux sources distinctes à l’appui (1)'], evidence: [
+    { evidence_id: 'EV-001', tool: 'db.get_active_locks', role: 'supporting', counted: true, ignored_reason: null },
+    { evidence_id: 'EV-404', tool: 'db.get_active_locks', role: 'supporting', counted: false, ignored_reason: 'aucun appel enregistré sous cet identifiant' }] },
+  { hypothesis_id: 'HYP-DEPLOY', blockers: [], evidence: [] }],
+  memory: [{ incident_id: 'INC-1', investigation_id: 'INV-old', alert_name: 'Lag', closed_at: now, root_cause: 'verrou <b>audit</b>',
+    similarity: 0.7, reasons: ['même alerte', '1 label(s) de périmètre en commun'] }] };
 const summary = { id: investigation.id, state: investigation.state, alert_name: investigation.alert.alert_name, source: 'alertmanager',
   created_at: now, updated_at: now, tool_calls: 3, tokens: 600, budget: investigation.budget, hypotheses: 2, diagnosis: null };
 const html = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -49,6 +57,10 @@ const server = createServer(async (req, res) => {
       posts.push({ url: req.url, body: body ? JSON.parse(body) : null });
       investigation.state = 'ESCALATED'; summary.state = 'ESCALATED';
       res.end(JSON.stringify(investigation)); return;
+    }
+    if (req.url.endsWith('/ledger')) {
+      if (ledgerStatus !== 200) { res.writeHead(ledgerStatus); res.end('{"detail":"panne"}'); return; }
+      res.end(JSON.stringify(ledger)); return;
     }
     res.end(JSON.stringify(req.url === '/api/agent/investigations' ? [summary] : investigation)); return;
   }
@@ -79,6 +91,16 @@ try {
   assert.match(text, /Signaux rattachés \(1\)/);
   assert.match(text, /PgPoolExhausted/);
   assert.match(text, /voisins directs : pg-orders-prod — order-processor-service/);
+  // Registre : seuil, verrou, sort de chaque preuve citée, appels cités, mémoire liée.
+  assert.match(text, /seuil de confiance 0\.85/);
+  assert.match(text, /Ce qui la retient sous le seuil :\s*moins de deux sources distinctes/);
+  assert.equal(await sheet.locator('.evidence-verdicts li[data-counted="true"]').count(), 1);
+  assert.match(await sheet.locator('.evidence-verdicts li[data-counted="false"]').innerText(),
+    /EV-404[\s\S]*écartée : aucun appel enregistré/);
+  assert.match(await sheet.locator('tr', { hasText: 'EV-001' }).innerText(), /HYP-DB/);
+  assert.match(await sheet.locator('tr', { hasText: 'EV-002' }).innerText(), /aucune hypothèse/);
+  assert.match(text, /Mémoire liée \(1\)[\s\S]*ne prouvent rien[\s\S]*INC-1/);
+  assert.equal(await sheet.locator('.linked-incidents b').count(), 0, 'la cause retenue est du texte');
 
   assert.equal(await sheet.getByRole('button', { name: `Lancer : ${investigation.id}` }).count(), 0,
     'une investigation déjà en cours ne se relance pas');
@@ -89,6 +111,15 @@ try {
   await page.locator('#confirm-accept').click();
   await page.getByText('Investigation escaladée.').waitFor();
   assert.deepEqual(posts, [{ url: `/api/agent/investigations/${investigation.id}/escalate`, body: { reason: 'base de données injoignable' } }]);
+
+  // Un registre illisible se dit sans emporter la fiche.
+  ledgerStatus = 500;
+  await page.reload();
+  await page.getByRole('button', { name: `Ouvrir la fiche ${investigation.id}` }).click();
+  await sheet.getByText('Verrou exclusif sur orders_audit_log').waitFor();
+  assert.match(await sheet.innerText(), /Registre des preuves illisible/);
+  assert.match(await sheet.innerText(), /À l’appui : EV-001/);
+  ledgerStatus = 200;
 
   posts.length = 0;
   investigation.state = 'INGESTED'; summary.state = 'INGESTED';

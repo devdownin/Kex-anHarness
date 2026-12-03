@@ -50,6 +50,27 @@ await check('la navigation se lit en trois groupes, supervision d’abord, sans 
   await context.close();
 });
 
+await check('ouvert à froid, Audit montre le processus filtré avant même de connaître la liste des processus', async () => {
+  // La liste des processus vient de la vue d'ensemble : la retenir simule l'ordre d'un rechargement
+  // d'Audit, où elle n'arrive pas avant que le sélecteur soit lu.
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const { context, page } = await open(desktop, 'audit', { before: async (p) => {
+    await p.addInitScript(() => localStorage.setItem('kex.agent.operator-context',
+      JSON.stringify({ process: 'order-integration', period: '7d' })));
+    await p.route('**/api/agent/supervision/overview', async (route) => { await held; await route.fallback(); });
+  } });
+  await page.locator('#view-audit:not([hidden])').waitFor();
+  assert.equal(await page.inputValue('#context-process'), 'order-integration', 'un filtre actif se lisait « Tous »');
+  release();
+  // Le vrai nom remplace l'identifiant dès que les processus sont lus, sans doublon.
+  await page.goto(`${BASE}/#/incidents`);
+  await page.waitForFunction(() => [...document.querySelectorAll('#context-process option')]
+    .some((option) => option.value === 'order-integration' && option.textContent === 'Order Integration'));
+  assert.equal(await page.locator('#context-process option[value="order-integration"]').count(), 1);
+  await context.close();
+});
+
 await check('« À traiter » reste servie et désigne le Centre d’opérations comme entrée courante', async () => {
   const { context, page } = await open(desktop, 'attention');
   await page.locator('#view-attention:not([hidden])').waitFor();

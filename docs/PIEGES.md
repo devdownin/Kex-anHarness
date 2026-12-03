@@ -17,8 +17,8 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 30
-- [Tests](#tests) — 13
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 34
+- [Tests](#tests) — 14
 - [CI, image et publication](#ci-image-et-publication) — 8
 - [Protocole A2A](#protocole-a2a) — 19
 
@@ -782,9 +782,40 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   « Flux & intégrations », la vue disait autre chose, et seul un test lisant le `h1` rendu l'a vu
   (`flux.mjs`). Un module d'amélioration ajoute des blocs ; il ne renomme pas la vue qui les accueille.
 
+- **Une concomitance n'est pas un incident.** Le bandeau du Centre d'opérations annonçait « Incident
+  probable » pour plusieurs processus en anomalie au même cycle, alors que `CorrelatedIncident` ne
+  repose que sur la simultanéité. Le libellé est « Regroupement corrélé » partout où ce regroupement
+  s'affiche (`console.mjs`, `incidents.mjs`) ; le nom du type Java, lui, est resté.
+
+- **Un outil non classé n'a pas de niveau, même par prudence.** En passant à l'échelle N0–N3, prêter
+  N3 aux outils sans annotation (« comme le harnais pour un outil inconnu ») leur imposait une
+  confirmation que « Effet à vérifier » n'exigeait pas : la boîte modale restée ouverte a bloqué neuf
+  vérifications de `console.mjs` à la suite. Un outil non classé est signalé « Non classé », sans
+  niveau ni confirmation (`risk-scale.mjs`) ; la prudence du harnais vaut pour ce que l'agent exécute,
+  pas pour ce qu'un humain appelle en le voyant.
+
+- **Un filtre actif doit se lire avant que ses valeurs possibles soient connues.** Le sélecteur
+  « Processus » du contexte opérateur ne recevait ses options qu'avec la vue d'ensemble. Ouverts à
+  froid (rechargement, lien partagé), Audit ou Décisions filtraient bien sur `order-integration`,
+  mais le sélecteur, sans option correspondante, affichait « Tous ». `showContextProcess` pose
+  l'identifiant en option provisoire, renommée quand les processus arrivent (`shell.mjs`).
+
+- **Une encre d'état se mesure sur son fond pâle, pas sur le blanc.** `--ok` (#15803d) et `--warn`
+  (#b45309) passaient sur blanc mais tombaient à 4,3:1 et 4,4:1 sur `--ok-soft` et `--warn-soft`,
+  le fond des étiquettes d'état ; `kbd` en `--ink-3` tombait sous 4,5:1 sur le verre de la barre en
+  thème sombre. Les teintes sont assombries (#166534, #a14a0a), `kbd` passe en `--ink-2`, et
+  `surfaces.mjs` calcule le ratio de chaque étiquette dans les deux thèmes.
+
 ## Tests
 
 Mockito, Playwright, scripts navigateur et leur indépendance.
+
+- **Un état d'agent qui arrive par deux chemins se simule sur les deux.** La console rend la pastille
+  et `#freshness` depuis `/supervision/status` *et* depuis `agent` de `/supervision/overview`. Le test
+  « motif d'état long » de `first-run.mjs` ne simulait que `/status` : quand la vue d'ensemble
+  répondait après, son état réel (`IDLE`) effaçait l'`ERROR` simulé, et le lien vers le déroulé
+  n'apparaissait jamais — rouge en CI selon l'ordre d'arrivée. Simuler un état, c'est simuler
+  chaque réponse qui le porte.
 
 - **Une classe `@Configuration` imbriquée dans un test entre dans le contexte de l'application.**
   `@SpringBootApplication` scanne son paquet et tout ce qui est en dessous, classes de test

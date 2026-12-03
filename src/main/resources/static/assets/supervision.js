@@ -7,10 +7,11 @@ import {
   $, ago, api, busy, circuitBreakersValue, clockTime, confirmAction, cycleAction, definition, dismissDrawer,
   downloadCsv, drawerOpen, duration, el, empty, errorState, frag, freshnessTag, inOperatorPeriod, loading,
   openDrawer, operatorContext, params, percent, registerDrawer, render, report, setOperatorContext, setParams, skeleton, sortable, sparkline, stamp, stateMark,
-  stateTag, toast,
+  riskTag, stateTag, toast,
 } from './core.js';
 import * as forecasts from './forecasts.js';
 import { processForecasts } from './process-forecasts.js';
+import { RISK_LEVELS, riskLabel } from './risk-scale.js';
 import { heroCycle, heroSummary, lastCycleFailed } from './overview-summary.js';
 
 const BASE = '/api/agent/supervision';
@@ -119,8 +120,17 @@ const watchers = new Set();
 
 export const onSnapshot = (watcher) => watchers.add(watcher);
 
+// Niveau N0–N3 déclaré par capacité. Lu une fois : il vient de la configuration, qui ne change qu'au
+// redémarrage. Un échec laisse {@code null} — « non lu », distinct de « non déclaré » — et sera retenté.
+let risks = null;
+
+async function loadRisks() {
+  if (risks) return;
+  risks = await api(`${BASE}/risks`).catch(() => null);
+}
+
 export async function refresh() {
-  const next = await api(`${BASE}/overview`);
+  const [next] = await Promise.all([api(`${BASE}/overview`), loadRisks()]);
   const cycle = next.agent?.lastCycleId || next.agent?.lastCycleAt;
   const oldCycle = snapshot?.agent?.lastCycleId || snapshot?.agent?.lastCycleAt;
   animateCycleChanges = Boolean(cycle && oldCycle && cycle !== oldCycle);
@@ -394,7 +404,7 @@ function incidentWorkspace(data, decisionHistory) {
     const button = el('button', candidate.id === selected.id ? 'incident-choice selected' : 'incident-choice');
     button.type = 'button';
     button.setAttribute('aria-pressed', String(candidate.id === selected.id));
-    button.append(stateTag(candidate.severity), el('strong', null, candidate.title),
+    button.append(stateTag(candidate.severity), el('span', 'incident-kind', candidate.kind), el('strong', null, candidate.title),
       el('span', 'muted', `${candidate.alerts.length} symptôme(s) · ${ago(candidate.detectedAt) || 'à l’instant'}`));
     const evidenceCount = candidate.alerts.reduce((count, alert) => count + (alert.observations?.length || 0), 0);
     button.append(el('span', 'incident-choice-evidence',
@@ -420,6 +430,9 @@ function incidentCandidates(data) {
     return {
       id: `cycle:${incident.cycleId}`,
       cycleId: incident.cycleId,
+      // « Regroupement corrélé » et non « incident » : la seule concomitance dans un cycle, sans
+      // cause établie (CorrelatedIncident). L'appeler incident lui prêterait une unité qu'il n'a pas.
+      kind: 'Regroupement corrélé',
       title: `${incident.processCount} processus touchés simultanément`,
       severity: incident.severity,
       detectedAt: incident.detectedAt,
@@ -431,6 +444,7 @@ function incidentCandidates(data) {
   const standalone = alerts.filter((alert) => !claimed.has(alert.id)).map((alert) => ({
     id: `alert:${alert.id}`,
     cycleId: null,
+    kind: 'Alerte active',
     title: alert.title,
     severity: alert.severity,
     detectedAt: alert.lastSeenAt,
@@ -448,7 +462,7 @@ function incidentDetail(incident, data, decisionHistory) {
   detail.dataset.state = incident.severity;
   const head = el('header', 'incident-detail-head');
   const copy = el('div');
-  copy.append(el('span', 'panel-kicker', incident.cycleId ? `Cycle ${incident.cycleId}` : 'Alerte active'));
+  copy.append(el('span', 'panel-kicker', incident.cycleId ? `${incident.kind} · cycle ${incident.cycleId}` : incident.kind));
   copy.append(el('h2', null, incident.title));
   copy.append(el('p', 'muted', `${incident.processNames.join(', ')} · détecté ${ago(incident.detectedAt) || 'à l’instant'}`));
   head.append(copy, contextChatButton('Interroger l’agent', `Incident · ${incident.title}`,
@@ -793,7 +807,7 @@ function kpiIcon(kind) {
 function incidentBanners(incidents) {
   return (incidents || []).map((incident) => {
     const banner = el('div', incident.severity === 'ERROR' ? 'banner danger' : 'banner');
-    banner.append(`Incident probable : ${incident.processCount} processus en anomalie au même cycle `
+    banner.append(`Regroupement corrélé : ${incident.processCount} processus en anomalie au même cycle `
       + `(${incident.processNames.join(', ')}) — signale une cause commune possible, pas un diagnostic.`);
     const open = el('a', 'ghost', 'Ouvrir le cockpit');
     open.href = `#/incidents?incident=${encodeURIComponent(`cycle:${incident.cycleId}`)}`;
@@ -1336,8 +1350,29 @@ function approvalCard(decision) {
   return card;
 }
 
+/** Le niveau de la capacité d'une décision : {@code undefined} tant que l'échelle n'a pas été lue. */
+function riskOfDecision(decision) {
+  if (!risks) return undefined;
+  return risks[decision.capability] ?? null;
+}
+
+function riskLine(decision) {
+  const level = riskOfDecision(decision);
+  const line = el('p', 'decision-risk');
+  line.append(el('span', 'label', 'Niveau de risque '));
+  if (level === undefined) {
+    const unread = el('span', 'risk-tag', 'Niveau non lu');
+    unread.dataset.risk = 'none';
+    line.append(unread);
+  } else line.append(riskTag(level));
+  if (level === 'N3') line.append(el('span', 'hint', ' Interdite à l’agent : approuvée, elle sera bloquée et devra se mener hors agent.'));
+  else if (level === 'N2') line.append(el('span', 'hint', ' Validation humaine et plan de retour arrière requis.'));
+  return line;
+}
+
 function decisionActions(decision) {
   const wrap = el('div', 'decision-actions');
+  wrap.append(riskLine(decision));
   if (decision.expiresAt) {
     wrap.append(el('p', 'hint', `La demande expire ${ago(decision.expiresAt)}`));
   }
@@ -1365,8 +1400,11 @@ async function resolveDecision(decision, approve) {
       ['Pourquoi', decision.context || decision.objective || '—'],
       ['Impact estimé', decision.estimatedImpact || '—'],
       ['Confiance', percent(decision.confidence)],
+      ['Niveau de risque', riskOfDecision(decision) === undefined ? 'non lu' : riskLabel(riskOfDecision(decision))],
       ['Conséquence', approve
-        ? 'L’action part immédiatement vers l’outil MCP lié à la capacité.'
+        ? (riskOfDecision(decision) === 'N3'
+          ? 'Niveau N3 : le serveur bloquera l’exécution ; l’action se mène hors agent.'
+          : 'L’action part immédiatement vers l’outil MCP lié à la capacité.')
         : 'Aucune action ne sera exécutée ; le refus est conservé dans l’audit.'],
     ],
   });
@@ -1527,7 +1565,8 @@ async function openDecision(id) {
   setParams({ decision: id, processus: null, alerte: null }, true);
   openDrawer('Décision', loading());
   try {
-    const decision = await api(`${BASE}/decisions/${encodeURIComponent(id)}`);
+    // Le niveau se lit avec la décision : ouverte par un lien, elle peut précéder le premier relevé.
+    const [decision] = await Promise.all([api(`${BASE}/decisions/${encodeURIComponent(id)}`), loadRisks()]);
     const body = el('div', 'decision-detail');
     const hero = el('section', 'decision-hero');
     const meta = el('div', 'decision-meta');
@@ -1654,6 +1693,14 @@ export async function alerts() {
         text.append(el('strong', null, alert.title));
         text.append(el('span', 'muted', alert.recommendation || alert.analysis || ''));
         text.append(recurrence(alert));
+        // Une alerte prise dans un regroupement du même cycle y renvoie : c'est là qu'elle se lit
+        // avec les autres processus touchés en même temps.
+        const group = groupOf(alert);
+        if (group) {
+          const link = el('a', 'correlated-link', `Regroupement corrélé · ${group.processCount} processus`);
+          link.href = `#/incidents?incident=${encodeURIComponent(`cycle:${group.cycleId}`)}`;
+          text.append(link);
+        }
         line.append(text);
         const examine = el('button', 'ghost', 'Examiner');
         examine.type = 'button';
@@ -1674,6 +1721,10 @@ export async function alerts() {
     }
     return list;
   });
+}
+
+function groupOf(alert) {
+  return (current()?.incidents || []).find((incident) => (incident.alertIds || []).includes(alert.id)) || null;
 }
 
 /* ── Audit ─────────────────────────────────────────────────────────────── */
@@ -1778,7 +1829,7 @@ export async function agent() {
   const summary = $('#agent-summary');
   summary.replaceChildren(loading());
   try {
-    const [status, loaded] = await Promise.all([api(`${BASE}/status`), api(`${BASE}/policy`)]);
+    const [status, loaded] = await Promise.all([api(`${BASE}/status`), api(`${BASE}/policy`), loadRisks()]);
     policy = loaded;
     summary.replaceChildren(agentSummary(status, loaded));
     fillAgentForm(loaded);
@@ -1999,16 +2050,24 @@ function capabilityMatrix(loaded) {
   const table = el('table', 'grid');
   const head = el('thead');
   const headRow = el('tr');
-  ['Action', 'Déclarée', 'Effective', 'À partir de'].forEach((label) =>
+  ['Action', 'Risque', 'Déclarée', 'Effective', 'À partir de'].forEach((label) =>
     headRow.append(el('th', null, label)));
   head.append(headRow);
   table.append(head);
   const body = el('tbody');
   for (const [capability, label] of Object.entries(CAPABILITIES)) {
     const declared = loaded.autonomy?.[capability] || 'FORBIDDEN';
-    const effective = effectiveAutonomy(loaded.mode, declared);
+    const risk = risks ? risks[capability] ?? null : undefined;
+    const effective = riskBoundAutonomy(effectiveAutonomy(loaded.mode, declared), risk);
     const line = el('tr');
     line.append(el('td', null, label));
+    const riskCell = el('td');
+    if (risk === undefined) {
+      const unread = el('span', 'risk-tag', 'Niveau non lu');
+      unread.dataset.risk = 'none';
+      riskCell.append(unread);
+    } else riskCell.append(riskTag(risk));
+    line.append(riskCell);
     line.append(el('td', 'muted', AUTONOMY[declared]));
     const cell = el('td');
     cell.append(stateTag(effective === 'AUTOMATIC' ? 'OK' : effective === 'SUPERVISED' ? 'PENDING' : 'ERROR',
@@ -2023,7 +2082,35 @@ function capabilityMatrix(loaded) {
   table.append(body);
   const scroll = el('div', 'scroll-x');
   scroll.append(table);
-  return scroll;
+  const wrap = el('div');
+  wrap.append(scroll, riskScaleLegend());
+  return wrap;
+}
+
+/**
+ * Miroir de SupervisionService.execute : le niveau déclaré ne fait que restreindre. N3 n'est jamais
+ * exécutée par l'agent, N2 jamais sans un humain.
+ */
+function riskBoundAutonomy(effective, risk) {
+  if (risk === 'N3') return 'FORBIDDEN';
+  if (risk === 'N2' && effective === 'AUTOMATIC') return 'SUPERVISED';
+  return effective;
+}
+
+function riskScaleLegend() {
+  const section = el('div', 'risk-legend');
+  section.append(el('h3', null, 'Échelle de risque'));
+  section.append(el('p', 'hint', 'Le seul référentiel de la console, pour les actions comme pour les outils MCP. '
+    + 'Le niveau se déclare par capacité (kex.agent.supervision.actions.<capacité>.risk) ; non déclaré, il '
+    + 'n’est pas deviné. Il ne fait que restreindre l’autonomie.'));
+  const list = el('ul', 'risk-scale');
+  Object.entries(RISK_LEVELS).forEach(([level, item]) => {
+    const row = el('li');
+    row.append(riskTag(level), el('span', null, item.regime));
+    list.append(row);
+  });
+  section.append(list);
+  return section;
 }
 
 // Miroir de SupervisionPolicy.confidenceThresholdOf : un plancher par capacité ne peut que

@@ -330,4 +330,16 @@ class SupervisionControllerTest {
                 Capability.RESTART_CONSUMER, "objectif", "contexte", "Redémarrer", List.of(), "Faible",
                 0.96, status, "ok", "policy-v1", "corr", "opérateur", NOW, NOW, NOW.plusSeconds(1800));
     }
+
+    @Test
+    void un_niveau_de_risque_non_declare_se_serialise_nul_et_non_devine() {
+        java.util.Map<Capability, com.kex.agent.investigation.RiskLevel> risks = new java.util.EnumMap<>(Capability.class);
+        risks.put(Capability.NOTIFY, null);
+        risks.put(Capability.RESTART_CONSUMER, com.kex.agent.investigation.RiskLevel.N2);
+        given(supervision.risks()).willReturn(risks);
+
+        var body = mvc.get().uri("/api/agent/supervision/risks").assertThat().hasStatusOk().bodyJson();
+        body.extractingPath("$.RESTART_CONSUMER").isEqualTo("N2");
+        body.extractingPath("$.NOTIFY").isNull();
+    }
 }

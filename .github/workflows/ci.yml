@@ -241,6 +241,8 @@ jobs:
           node src/test/browser/investigations.mjs
           node src/test/browser/shell.mjs
           node src/test/browser/flux.mjs
+          node src/test/browser/incidents.mjs
+          node src/test/browser/risk.mjs
           node src/test/frontend/user-stream.mjs
           node src/test/frontend/markdown-table.mjs
           node src/test/frontend/markdown.mjs
@@ -255,6 +257,7 @@ jobs:
           node src/test/frontend/overview-summary.mjs
           node src/test/frontend/investigation-summary.mjs
           node src/test/frontend/kafka-reading.mjs
+          node src/test/frontend/risk-scale.mjs
           node src/test/frontend/blind-review.mjs
           node src/test/frontend/throttle.mjs
           node src/test/frontend/contrast.mjs

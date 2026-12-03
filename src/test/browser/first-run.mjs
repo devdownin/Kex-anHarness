@@ -536,11 +536,18 @@ await check('Connaissance parle d’usage, pas d’implémentation, et nomme un 
 
 await check('un motif d’état long tient sur une ligne et mène au déroulé', async () => {
   const { context, page } = await open(desktop, 'overview');
+  const failed = { state: 'ERROR', lastCycleAt: new Date().toISOString(),
+    stateReason: 'Dernier cycle en échec — détail dans le déroulé du cycle et l’audit, motif volontairement long pour déborder' };
+  // L'état de l'agent arrive par deux chemins, /status et la vue d'ensemble : simuler l'un seul laisse
+  // l'autre, arrivé après, effacer l'état simulé.
   await page.route('**/api/agent/supervision/status', async (route) => {
     const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), ...failed } });
+  });
+  await page.route('**/api/agent/supervision/overview', async (route) => {
+    const response = await route.fetch();
     const body = await response.json();
-    await route.fulfill({ response, json: { ...body, state: 'ERROR', lastCycleAt: new Date().toISOString(),
-      stateReason: 'Dernier cycle en échec — détail dans le déroulé du cycle et l’audit, motif volontairement long pour déborder' } });
+    await route.fulfill({ response, json: { ...body, agent: { ...body.agent, ...failed } } });
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('#freshness a[href="#/audit"]').waitFor();
