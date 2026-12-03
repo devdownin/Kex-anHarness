@@ -386,6 +386,7 @@ bloquante répond `504`.
 | [`docs/CARTE-OUTILS.md`](docs/CARTE-OUTILS.md) | Carte visuelle des outils : les 4 familles, le parcours gouverné en 6 étapes et la matrice question → outil |
 | [`docs/FORECAST-STACK.md`](docs/FORECAST-STACK.md) | La stack complète Kafka + Explorer + TimesFM, son diagnostic et son dépannage |
 | [`docs/MODEL-ROUTING-ROADMAP.md`](docs/MODEL-ROUTING-ROADMAP.md) | Routage multi-modèle par tâche (`kex.models`), Canary, Shadow Mode A, banc local et passerelle P4 `KafkaExplorer` |
+| [`docs/EVOLUTION-3-AIOPS-ROADMAP.md`](docs/EVOLUTION-3-AIOPS-ROADMAP.md) | Feuille de route Évolution 3 (AIOps/SRE) : investigations à états, hypothèses, scrubbing PII, matrice N0–N3 et banc `BENCH-SCN-001` |
 | [`docs/AGENT-EVALUATIONS.md`](docs/AGENT-EVALUATIONS.md) | Suites d'évaluation agentique et structurée, seuils `p50`/`p95` et garde-fous anti-régression |
 | [`docs/USER-WORKSPACE.md`](docs/USER-WORKSPACE.md) | L'espace utilisateur `/app` : demandes et missions guidées, approbations, historique et compétences d'équipe |
 | [`docs/EXEMPLES.md`](docs/EXEMPLES.md) | Exemples de prompts par capacité, ce que l'agent refuse, et une démonstration de cinq minutes |

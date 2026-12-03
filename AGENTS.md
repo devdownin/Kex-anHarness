@@ -87,6 +87,7 @@ Chacune a coûté un défaut ; la raison est dans [`docs/PIEGES.md`](docs/PIEGES
 | Tâches durables | [`docs/DURABLE-TASKS.md`](docs/DURABLE-TASKS.md) |
 | Serveurs MCP | [`docs/MCP.md`](docs/MCP.md) |
 | Protocole A2A v1.0.1 | [`docs/A2A-ROADMAP.md`](docs/A2A-ROADMAP.md) |
+| Évolution 3 AIOps/SRE & benchmark `BENCH-SCN-001` | [`docs/EVOLUTION-3-AIOPS-ROADMAP.md`](docs/EVOLUTION-3-AIOPS-ROADMAP.md) |
 | Métriques, traces, audit | [`docs/OBSERVABILITE.md`](docs/OBSERVABILITE.md) |
 | Présentation sans prérequis | [`docs/guide/README.md`](docs/guide/README.md) |
 
