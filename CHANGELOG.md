@@ -14,8 +14,18 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
   - Panneau contextuel non modal (380 px, poussant à partir de 1440 px) : ancrage de la vue et raccourcis de lecture seulement.
   - Tokens sémantiques `--status-*`, `--evidence-*`, `--risk-n0…n3` (alias des tokens existants, valables dans les deux thèmes) ; rail à 220 px, replié à 64 px et d'office sous 1280 px.
   - Tests : `src/test/browser/shell.mjs`, `src/test/frontend/investigation-summary.mjs`.
+- **Console, refonte, lot 2 : Flux & intégrations, Applications & services.**
+  - Flux & intégrations ouvre sur le cluster Kafka. Le bouton « Flux » d'un topic (ex-« Groupes ») ouvre la chaîne producteurs → topic → groupes consommateurs → services aval ; chaque élément porte son origine (déclaré, observé, les deux), ce qui n'a pas été observé est listé, et chaque lecture en échec se dit à sa place sans emporter les autres. Le topic ouvert passe dans l'adresse (`topic=`).
+  - Une file d'erreurs se diagnostique contre un topic source choisi par l'opérateur, jamais déduit de son nom.
+  - Applications & services reçoit le panneau **Services et dépendances** (topologie déclarée) et un tiroir par service (`service=`) avec ses voisins directs.
+  - Tests : `src/test/browser/flux.mjs`, `src/test/frontend/kafka-reading.mjs`.
+
+### Ajouté
+- `GET /api/agent/topology`, `/topology/topics/{topic}`, `/topology/services/{name}` : la mémoire sémantique en lecture, servie quand le moteur d'investigation est activé (`whoami.features.topology`). La vue d'ensemble n'appelle pas le broker.
+- `GET /api/agent/kafka/topics/{topic}/activity` et `/topics/{topic}/dlq?source=` : `kex_topic_activity` et `kex_dlq_diagnosis` relayés avec leur couverture, sans verdict ajouté ; outils réglables par `kex.agent.kafka.activity-tool` et `kex.agent.kafka.dlq-tool`.
 
 ### Corrigé
+- La vue Flux & intégrations s'intitulait « MCP & intégrations » : `mcp-ux.js` réécrivait le titre posé par `index.html` après chargement.
 - Centre d'opérations sans cycle exécuté (ou après un cycle en échec) : l'indicateur « Alertes actives » affiche « Non mesuré » et sa raison au lieu de 0, et le bloc Triage ne dit plus « aucune anomalie […] aucune intervention humaine n'est requise ».
 
 ### Ajouté

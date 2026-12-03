@@ -797,6 +797,8 @@ anomalie coûte plus cher que les jetons économisés.
 | `kex.models.shadow.{enabled,endpoint,sample-rate,tasks}` | `false`, *(vide)*, `0.05`, *(vide)* | Rejeu asynchrone *Mode A* sans outil MCP ni impact latence, imputé sur le budget isolé `kex-shadow`. Couvre l'appel bloquant et le flux du chat ; au plus quatre rejeux simultanés, les suivants sont sautés (`kex.model.shadow{outcome="skipped"}`) |
 | `kex.models.canary.{endpoint,ratio,tenants,tasks}` | *(vide)*, `0.0`, *(vide)*, *(vide)* | Promotion progressive déterministe (SHA-256 locataire + tâche) pour un endpoint déclaré |
 | `kex.agent.kafka.sql-validate-tool` | *(vide)* | Outil MCP en lecture seule utilisé par `POST /api/agent/kafka/sql/assist` (profil `SQL`, au plus deux corrections). Vide, la validation répond `UNAVAILABLE` sans jamais se déclarer valide |
+| `kex.agent.kafka.activity-tool` | `kex_topic_activity` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/activity` (tiroir d'un topic), sans verdict ajouté |
+| `kex.agent.kafka.dlq-tool` | `kex_dlq_diagnosis` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/dlq?source=` ; sans source, la lecture se déclare indisponible au lieu de deviner |
 
 Chaque destination a son propre délai (`kex.models.endpoints.<id>.timeout`, 45 s par défaut), et la
 bascule les enchaîne : une route dont la somme dépasse `kex.agent.request-timeout` coupe la dernière

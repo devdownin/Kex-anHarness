@@ -194,6 +194,52 @@ class KafkaViewServiceTest {
 
     /* ── Outillage ─────────────────────────────────────────────────────── */
 
+    @Test
+    void relaie_l_activite_d_un_topic_telle_quelle_avec_sa_couverture() {
+        Map<String, Object> data = Map.of("topics", List.of(Map.of("topic", "demo.orders", "verdict", "SILENT")));
+        respondsWith(Map.of("data", data, "coverage", Map.of("complete", false, "stopReason", "TIME_BUDGET")));
+
+        KafkaReading reading = service().activity("demo.orders");
+
+        assertThat(reading.unavailable()).isNull();
+        assertThat(reading.tool()).isEqualTo("kex_topic_activity");
+        assertThat(reading.data()).isEqualTo(data);
+        assertThat(reading.coverage().complete()).isFalse();
+        verify(toolCatalog).call("kafka-explorer", "kex_topic_activity", Map.of("topics", List.of("demo.orders")));
+    }
+
+    @Test
+    void une_dlq_sans_topic_source_ne_se_diagnostique_pas_et_le_dit() {
+        KafkaReading reading = service().deadLetters("demo.orders.dlt", " ");
+
+        assertThat(reading.data()).isNull();
+        assertThat(reading.unavailable()).contains("Topic source non indiqué");
+        verify(toolCatalog, never()).call(anyString(), anyString(), any());
+    }
+
+    @Test
+    void diagnostique_une_dlq_contre_sa_source() {
+        respondsWith(Map.of("data", Map.of("queueTopic", "demo.orders.dlt"), "coverage", Map.of("complete", true)));
+
+        KafkaReading reading = service().deadLetters("demo.orders.dlt", "demo.orders");
+
+        assertThat(reading.tool()).isEqualTo("kex_dlq_diagnosis");
+        assertThat(reading.data()).isEqualTo(Map.of("queueTopic", "demo.orders.dlt"));
+        verify(toolCatalog).call("kafka-explorer", "kex_dlq_diagnosis",
+                Map.of("queueTopic", "demo.orders.dlt", "sourceTopic", "demo.orders"));
+    }
+
+    @Test
+    void une_lecture_sans_connexion_ou_en_echec_dit_pourquoi() {
+        KafkaViewService unconfigured = new KafkaViewService(toolCatalog,
+                new KafkaProperties("", "kex_list_topics", "kex_consumer_lag", 200));
+        assertThat(unconfigured.activity("t").unavailable()).contains("kex.agent.kafka.connection");
+
+        when(toolCatalog.call(anyString(), anyString(), any()))
+                .thenReturn(new McpToolResult("kafka-explorer", "outil", true, List.of("topic inconnu"), null));
+        assertThat(service().activity("t").unavailable()).contains("topic inconnu");
+    }
+
     private KafkaViewService service() {
         return new KafkaViewService(toolCatalog,
                 new KafkaProperties("kafka-explorer", "kex_list_topics", "kex_consumer_lag", 200));

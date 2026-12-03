@@ -2916,3 +2916,20 @@ table.grid th button.sort { min-height: 32px; display: inline-flex; align-items:
 
 /* « Non mesuré » à la place d'un chiffre : lisible, plus discret qu'une valeur, jamais un 0. */
 .kpi-value[data-unmeasured] { font-size: var(--text-title); font-weight: 650; color: var(--status-unmeasured); }
+
+/* ── Flux & services (lot 2) : chaîne d'un topic, origine déclarée/observée ── */
+.flow-chain { display: flex; flex-direction: column; gap: 4px; }
+.flow-stage { position: relative; padding: 10px 0 12px 18px; border-left: 2px solid var(--line, rgba(127,127,127,.3)); }
+.flow-stage::before { content: ""; position: absolute; left: -6px; top: 14px; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--status-healthy, currentColor); opacity: .7; }
+.flow-stage h3 { margin: 0 0 4px; font-size: 13px; letter-spacing: .02em; text-transform: uppercase; color: var(--ink-3); }
+.flow-gaps::before { background: var(--status-unmeasured, #888); }
+.flow-services { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.flow-services li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.flow-owner { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.origin-tag { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 11px;
+  border: 1px solid currentColor; white-space: nowrap; }
+.origin-tag[data-origin="declared"] { color: var(--evidence-documentary, var(--ink-3)); border-style: dashed; }
+.origin-tag[data-origin="observed"] { color: var(--evidence-counted, var(--ink-2)); }
+.origin-tag[data-origin="declared+observed"] { color: var(--status-healthy, var(--ink-2)); }
+.inline-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0; }

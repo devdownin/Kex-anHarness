@@ -22,6 +22,7 @@ import * as skills from './skills.js';
 import * as supervision from './supervision.js';
 import * as tools from './tools.js';
 import * as tasks from './tasks.js';
+import * as topology from './topology.js';
 
 const BASE = '/api/agent/supervision';
 $('#refresh-forecasts').addEventListener('click', forecasts.view);
@@ -44,7 +45,7 @@ const VIEWS = {
   // l'une ne doit pas retarder l'autre, comme pour la configuration plus bas.
   agent: { title: 'Agent & MCP', load: () => Promise.all([supervision.agent(), skills.governance(),
     automations.panel(), channels.status()]) },
-  processes: { title: 'Applications & services', load: supervision.processes, scoped: true },
+  processes: { title: 'Applications & services', load: () => Promise.all([supervision.processes(), topology.services()]), scoped: true },
   decisions: { title: 'Décisions & approbations', load: supervision.decisions, scoped: true },
   // La configuration réunit deux lectures indépendantes : les seuils, modifiables, et le modèle,
   // qui ne l'est pas. Un seul écran, deux requêtes — celle du modèle ne doit pas retarder les seuils.

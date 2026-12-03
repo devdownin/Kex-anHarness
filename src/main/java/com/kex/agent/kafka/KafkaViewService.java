@@ -92,6 +92,35 @@ public class KafkaViewService {
                 envelope.warnings(), envelope.truncated(), null);
     }
 
+    /** Activité d'un topic : produit, silencieux ou non mesuré, selon l'outil. */
+    public KafkaReading activity(String topic) {
+        return reading(properties.activityTool(), Map.of("topics", List.of(topic)));
+    }
+
+    /**
+     * Diagnostic d'une file d'erreurs. Le topic source est exigé par l'outil : sans lui, il ne peut
+     * rapprocher les messages en erreur de leur origine, et l'écran le dit au lieu de deviner.
+     */
+    public KafkaReading deadLetters(String queueTopic, String sourceTopic) {
+        if (!StringUtils.hasText(sourceTopic)) {
+            return KafkaReading.unavailable(properties.dlqTool(),
+                    "Topic source non indiqué : le diagnostic d'une file d'erreurs se lit contre sa source");
+        }
+        return reading(properties.dlqTool(), Map.of("queueTopic", queueTopic, "sourceTopic", sourceTopic));
+    }
+
+    private KafkaReading reading(String tool, Map<String, Object> arguments) {
+        if (!StringUtils.hasText(properties.connection())) {
+            return KafkaReading.unavailable(tool, "Aucune connexion MCP configurée (kex.agent.kafka.connection)");
+        }
+        Envelope envelope = call(tool, arguments);
+        if (envelope.failure() != null) {
+            return KafkaReading.unavailable(tool, envelope.failure());
+        }
+        return new KafkaReading(tool, envelope.data(), envelope.coverage(), envelope.warnings(),
+                envelope.truncated(), null);
+    }
+
     /* ── Appel et lecture de l'enveloppe ───────────────────────────────── */
 
     /** @param failure ce qui a empêché d'aboutir, {@code null} quand l'appel a rendu une charge utile */

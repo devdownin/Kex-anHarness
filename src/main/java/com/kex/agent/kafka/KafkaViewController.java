@@ -5,6 +5,7 @@ package com.kex.agent.kafka;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -31,5 +32,16 @@ class KafkaViewController {
     @GetMapping("/topics/{topic}/lag")
     KafkaTopicLag lag(@PathVariable String topic) {
         return kafka.lag(topic);
+    }
+
+    @GetMapping("/topics/{topic}/activity")
+    KafkaReading activity(@PathVariable String topic) {
+        return kafka.activity(topic);
+    }
+
+    /** Le topic du chemin est la file d'erreurs ; {@code source} est celui dont elle reçoit les rejets. */
+    @GetMapping("/topics/{topic}/dlq")
+    KafkaReading deadLetters(@PathVariable String topic, @RequestParam(required = false) String source) {
+        return kafka.deadLetters(topic, source);
     }
 }

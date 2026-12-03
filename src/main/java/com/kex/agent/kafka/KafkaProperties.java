@@ -20,6 +20,8 @@ import org.springframework.validation.annotation.Validated;
  * @param sqlValidateTool outil MCP en lecture seule chargé de valider la syntaxe et le schéma d'une
  *                        requête SQL générée par l'assistant Flink SQL. Vide par défaut : la validation
  *                        se déclare {@code UNAVAILABLE} sans jamais affirmer qu'une requête est valide
+ * @param activityTool    outil qui distingue activité, silence et mesure incomplète d'un topic
+ * @param dlqTool         outil qui mesure une file d'erreurs contre son topic source
  */
 @ConfigurationProperties("kex.agent.kafka")
 @Validated
@@ -34,7 +36,11 @@ public record KafkaProperties(
         /** Plafond passé à l'outil ; il applique le sien, plus bas, s'il en a un. */
         @DefaultValue("200") @Positive int maxTopics,
 
-        @DefaultValue("") String sqlValidateTool) {
+        @DefaultValue("") String sqlValidateTool,
+
+        @DefaultValue("kex_topic_activity") String activityTool,
+
+        @DefaultValue("kex_dlq_diagnosis") String dlqTool) {
 
     @ConstructorBinding
     public KafkaProperties {
@@ -42,5 +48,9 @@ public record KafkaProperties(
 
     public KafkaProperties(String connection, String topicsTool, String lagTool, int maxTopics) {
         this(connection, topicsTool, lagTool, maxTopics, "");
+    }
+
+    public KafkaProperties(String connection, String topicsTool, String lagTool, int maxTopics, String sqlValidateTool) {
+        this(connection, topicsTool, lagTool, maxTopics, sqlValidateTool, "kex_topic_activity", "kex_dlq_diagnosis");
     }
 }

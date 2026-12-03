@@ -97,6 +97,18 @@ public final class TopologyGraph {
         return new TopicView(topic, producers, consumers);
     }
 
+    /** Les services déclarés, triés par nom. */
+    public List<String> serviceNames() {
+        return services.keySet().stream().sorted().toList();
+    }
+
+    /** Les topics qu'au moins un service déclare produire ou consommer, triés. */
+    public List<String> topics() {
+        return services.values().stream()
+                .flatMap(service -> java.util.stream.Stream.concat(service.produces().stream(), service.consumes().stream()))
+                .distinct().sorted().toList();
+    }
+
     public Service service(String name) {
         return name == null ? null : services.get(name);
     }

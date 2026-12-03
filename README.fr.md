@@ -142,8 +142,8 @@ en page d'accueil. Dans l'ordre de la navigation :
 | Écran | Ce à quoi il répond |
 |---|---|
 | **Centre d'opérations** | Synthèse, triage et anticipation : état global, investigations par état, ce qui demande mon attention, dépassements prédits, ce qui manque pour démarrer |
-| **Applications & services** | État, retard, couverture et tendance de chaque processus, avec des vues enregistrées |
-| **Flux & intégrations** | Vue cluster Kafka, connexions MCP (ajout, test, restriction par outil, diagnostic, import/export, invocation), agents pairs A2A v1.0.1, catalogue recommandé et assistant Flink SQL gouverné |
+| **Applications & services** | État, retard, couverture et tendance de chaque processus, avec des vues enregistrées ; services déclarés et leurs dépendances directes, chacun marqué déclaré ou observé |
+| **Flux & intégrations** | Cluster Kafka d'abord : un topic s'ouvre en chaîne producteurs → topic → groupes consommateurs → services aval, une file d'erreurs se diagnostique contre une source choisie ; puis connexions MCP (ajout, test, restriction par outil, diagnostic, import/export, invocation), agents pairs A2A v1.0.1, catalogue recommandé et assistant Flink SQL gouverné |
 | **Incidents & anomalies** | Symptômes, preuves, décisions et chronologie d'un incident, sur un seul écran |
 | **Alertes** | Regroupées, dédupliquées, liées à un processus et à une recommandation |
 | **Investigations** | Hypothèses avec le score calculé par le harnais, preuves enregistrées, transitions — sur activation |
@@ -337,6 +337,8 @@ signalé en panne par l'agent. Le détail est dans [`docs/MCP.md`](docs/MCP.md#s
 | `POST` | `/api/agent/supervision/pause` `…/resume` | Suspendre et reprendre les analyses |
 | `GET` | `/api/agent/kafka/topics` | Topics, avec les mesures absentes rendues absentes, jamais à zéro |
 | `GET` | `/api/agent/kafka/topics/{topic}/lag` | Les groupes qui lisent un topic, avec le verdict de retard de l'outil |
+| `GET` | `/api/agent/kafka/topics/{topic}/activity` `…/dlq?source=` | `kex_topic_activity` et `kex_dlq_diagnosis` relayés tels quels avec leur couverture, jamais recalculés |
+| `GET` | `/api/agent/topology` `…/topics/{topic}` `…/services/{name}` | Topologie déclarée et sa part observée, chaque élément avec son origine (moteur d'investigation activé) |
 | `POST` | `/api/agent/kafka/sql/assist` | Génération Flink SQL gouvernée avec validation MCP lecture seule bornée (jamais exécutée automatiquement) |
 | `GET` | `/api/agent/llm` | Modèle résolu, routes multi-modèles, état Canary & Shadow Mode A, disjoncteurs par endpoint |
 | `GET` | `/api/agent/supervision/alerts` | Dédupliquées, priorisées, portant chacune son action en attente |

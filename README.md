@@ -139,8 +139,8 @@ chat reachable but never the home screen. In navigation order:
 | Screen | What it answers |
 |---|---|
 | **Centre d'opérations** (Operations center) | Summary, triage and anticipation: overall state, investigations by state, what needs me, predicted breaches, what is still missing to get started |
-| **Applications & services** | Per-process state, delay, coverage and trend, with saved views |
-| **Flux & intégrations** (Flows & integrations) | Kafka cluster view, MCP connections (add, test, restrict per tool, diagnose, import/export, invoke), governed A2A v1.0.1 peer agents, the recommended catalogue and governed Flink SQL Assistant |
+| **Applications & services** | Per-process state, delay, coverage and trend, with saved views; declared services and their direct dependencies, each marked declared or observed |
+| **Flux & intégrations** (Flows & integrations) | Kafka cluster first: a topic opens as the chain producers → topic → consumer groups → downstream services, a dead-letter topic is diagnosed against a source you pick; then MCP connections (add, test, restrict per tool, diagnose, import/export, invoke), governed A2A v1.0.1 peer agents, the recommended catalogue and governed Flink SQL Assistant |
 | **Incidents & anomalies** | Symptoms, evidence, decisions and timeline of one incident, on one screen |
 | **Alertes** (Alerts) | Grouped, deduplicated, each tied to a process and a recommendation |
 | **Investigations** | Hypotheses with the harness-computed score, recorded evidence, state transitions — opt-in |
@@ -337,6 +337,8 @@ not running would make the agent report it as down. Details in
 | `POST` | `/api/agent/supervision/pause` `…/resume` | Stop and restart analysis |
 | `GET` | `/api/agent/kafka/topics` | Topics, with unmeasured values shown as unmeasured, never as zero |
 | `GET` | `/api/agent/kafka/topics/{topic}/lag` | The groups reading a topic, with the tool's own lag verdict |
+| `GET` | `/api/agent/kafka/topics/{topic}/activity` `…/dlq?source=` | `kex_topic_activity` and `kex_dlq_diagnosis` relayed as-is with their coverage, never recomputed |
+| `GET` | `/api/agent/topology` `…/topics/{topic}` `…/services/{name}` | Declared topology and its observed side, each element with its origin (when investigations are enabled) |
 | `POST` | `/api/agent/kafka/sql/assist` | Governed Flink SQL generation with bounded read-only MCP validation (never auto-executed) |
 | `GET` | `/api/agent/llm` | Resolved model, multi-model routes, Canary & Shadow Mode A status, endpoint circuit breakers |
 | `GET` | `/api/agent/supervision/alerts` | Deduplicated, prioritized, each carrying its pending action |

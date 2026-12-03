@@ -493,7 +493,7 @@
     <!-- ══ Processus ══ -->
     <section class="view" id="view-processes" hidden>
       <header class="workspace-heading">
-        <div><h1>Processus</h1><p>Les processus métier surveillés, leur état au dernier cycle et leurs tendances.</p></div>
+        <div><h1>Applications &amp; services</h1><p>Les processus métier surveillés, leur état au dernier cycle, et les services déclarés qui les portent.</p></div>
       </header>
       <section class="panel">
         <div class="panel-head">
@@ -515,6 +515,14 @@
           <button type="button" class="ghost danger" id="delete-process-view" disabled>Supprimer</button>
         </div>
         <div id="processes-table" data-skeleton="table"></div>
+      </section>
+      <section class="panel" id="topology-panel">
+        <div class="panel-head">
+          <div><span class="panel-kicker">Mémoire sémantique · déclarée</span><h2>Services et dépendances</h2></div>
+        </div>
+        <p class="hint">Services, topics et dépendances tels que l’exploitant les déclare. Kafka ne tient aucun
+          registre de producteurs ni de dépendances : ce qui n’est pas déclaré n’est pas inventé.</p>
+        <div id="topology-services" data-skeleton="table"></div>
       </section>
     </section>
 
@@ -732,10 +740,17 @@
     <!-- ══ Intégrations ══ -->
     <section class="view" id="view-integrations" hidden>
       <header class="workspace-heading">
-        <div><h1>Intégrations</h1><p>Connexions externes utilisées par l’agent pour observer et agir.</p></div>
+        <div><h1>Flux &amp; intégrations</h1><p>Les flux Kafka observés, puis les connexions externes qui les rendent lisibles et permettent d’agir.</p></div>
         <div class="panel-actions"><button type="button" class="ghost" id="refresh-tools"
                 aria-label="Actualiser les intégrations" title="Actualiser les intégrations">Actualiser</button></div>
       </header>
+      <section class="panel" id="kafka-panel">
+        <div class="panel-head"><div><span class="panel-kicker">Flux</span><h2>Cluster Kafka</h2></div></div>
+        <p class="hint">Relevé par les outils du serveur MCP, jamais recalculé ici : les verdicts de
+          retard sont ceux que l'outil rend, et une mesure absente s'affiche « non mesurée », pas zéro.
+          « Flux » ouvre la chaîne d’un topic : producteurs, topic, groupes, services aval.</p>
+        <div id="kafka-topics"></div>
+      </section>
       <section class="panel mcp-cockpit-panel">
         <div class="panel-head">
           <div><span class="panel-kicker">Cockpit MCP</span><h2>Connexions MCP</h2></div>
@@ -776,12 +791,6 @@
           motif de disqualification — calculés côté serveur, jamais recalculés ici. Une source
           interrogée à la demande, pas au sondage de fond : elle appelle un service tiers.</p>
         <div id="mcp-discovery"></div>
-      </section>
-      <section class="panel">
-        <div class="panel-head"><h2>Cluster Kafka</h2></div>
-        <p class="hint">Relevé par les outils du serveur MCP, jamais recalculé ici : les verdicts de
-          retard sont ceux que l'outil rend, et une mesure absente s'affiche « non mesurée », pas zéro.</p>
-        <div id="kafka-topics"></div>
       </section>
       <section class="panel" id="kafka-sql-assist-panel">
         <div class="panel-head">
