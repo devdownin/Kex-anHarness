@@ -2060,6 +2060,7 @@ lectures restent donc déclarées à la main (`tools.read-cache.ttl`). Détail e
 - *Une confiance calculée.* `HypothesisEngine` ne crédite une citation que si l'outil cité a réellement été appelé dans la fenêtre de l'investigation ; une preuve inventée ne compte pour rien.
 - *Le risque vient du catalogue.* Une action inconnue vaut N3 ; N2 et N3 attendent toujours une confirmation humaine.
 - *Trois mémoires séparées.* Épisodique (`EpisodicMemory`, nettoyée par `ToolOutputScrubber` avant écriture, rétention bornée, effacement journalisé), procédurale (`ProceduralMemory`, runbooks au statut APPROVED seulement) et sémantique (`SemanticMemory`, topologie déclarée marquée *déclarée / observée* contre le cluster via MCP en lecture seule). Un souvenir est un indice à revérifier, jamais une preuve.
+- *Pas d'action sans diagnostic.* `InvestigationRunner` ne rend l'action proposée par le modèle que si l'investigation a atteint `DIAGNOSED` ; une escalade n'en porte aucune, pour qu'aucune remédiation ne parte d'un souvenir seul.
 - *Corrélation par le graphe.* `AlertCorrelator` rattache une alerte qui partage un nœud, ou un voisin direct, avec une investigation ouverte dans la fenêtre ; deux pas dans le graphe ne suffisent pas.
 
 **Conséquences.** Le diagnostic coûte plusieurs tours et un budget dédié ; en échange, il se reprend après redémarrage, s'audite et se mesure sur `BENCH-SCN-001` ([feuille de route](EVOLUTION-3-AIOPS-ROADMAP.md)).
