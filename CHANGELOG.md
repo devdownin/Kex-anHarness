@@ -5,6 +5,19 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+- **Console, refonte « supervision d'abord », lot 1 : shell et Centre d'opérations.** Routes, identifiants DOM et appels API inchangés.
+  - Navigation en trois groupes (Supervision · Analyse & action · Système) ; la conversation n'est plus une entrée de pilotage. Libellés : Centre d'opérations, Applications & services, Flux & intégrations, Incidents & anomalies, Agent & MCP, Décisions & approbations, Paramètres. « À traiter » reste servie (`#/attention`) et désigne le Centre d'opérations dans la navigation.
+  - Centre d'opérations ordonné synthèse → triage → anticipation, avec un bloc **Investigations** : décompte par état de la machine, ouvertes quelle que soit la période, terminées dans la période, moteur éteint dit éteint.
+  - Période `6h` ; période et processus dans l'adresse (`periode`, `perimetre`), écrits seulement quand ils diffèrent du défaut.
+  - Barre du haut : locataire déclaré par `whoami` (aucun environnement inventé), bascule d'actualisation automatique liée à la préférence de Paramètres, ouverture du panneau contextuel. L'actualisation se suspend au survol ou au focus d'un tableau et part éteinte sous `prefers-reduced-motion`.
+  - Panneau contextuel non modal (380 px, poussant à partir de 1440 px) : ancrage de la vue et raccourcis de lecture seulement.
+  - Tokens sémantiques `--status-*`, `--evidence-*`, `--risk-n0…n3` (alias des tokens existants, valables dans les deux thèmes) ; rail à 220 px, replié à 64 px et d'office sous 1280 px.
+  - Tests : `src/test/browser/shell.mjs`, `src/test/frontend/investigation-summary.mjs`.
+
+### Corrigé
+- Centre d'opérations sans cycle exécuté (ou après un cycle en échec) : l'indicateur « Alertes actives » affiche « Non mesuré » et sa raison au lieu de 0, et le bloc Triage ne dit plus « aucune anomalie […] aucune intervention humaine n'est requise ».
+
 ### Ajouté
 - **Évolution 3, Phase 2c : la mémoire du banc servie par le harnais.** La suite `bench-single` lit incidents, runbooks et topologie par les outils `memory_*`, alimentés depuis la fixture ; `BenchMemoryServedByHarnessTest` vérifie sans modèle la DoD de la Phase 2 (variante A retrouvée, variante B non conclue).
 

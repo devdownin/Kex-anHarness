@@ -114,7 +114,29 @@
 
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --sans: "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --rail: 232px;
+  --rail: 220px;
+  --rail-collapsed: 64px;
+  --context-panel: 380px;
+
+  /* Tokens sémantiques de supervision. Des alias, pas une seconde palette : ils suivent les deux
+     thèmes parce que les tokens qu'ils désignent les suivent déjà. Aucun ne porte le sens seul —
+     chaque composant qui les emploie ajoute un glyphe et un libellé. */
+  --status-critical: var(--danger);
+  --status-critical-soft: var(--danger-soft);
+  --status-degraded: var(--warn);
+  --status-degraded-soft: var(--warn-soft);
+  --status-healthy: var(--ok);
+  --status-healthy-soft: var(--ok-soft);
+  --status-predicted: var(--pending);
+  --status-predicted-soft: var(--pending-soft);
+  --status-unmeasured: var(--ink-3);
+  --evidence-counted: var(--ink);
+  --evidence-ignored: var(--ink-3);
+  --evidence-documentary: var(--accent);
+  --risk-n0: var(--ok);
+  --risk-n1: var(--accent);
+  --risk-n2: var(--warn);
+  --risk-n3: var(--danger);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -2296,7 +2318,7 @@ dialog h2 { margin: 0 0 6px; font-size: 15px; }
 .rail-toggle svg { width: 17px; height: 17px; flex: none; transition: transform .16s ease; }
 
 @media (min-width: 861px) {
-  :root[data-rail="collapsed"] { --rail: 72px; }
+  :root[data-rail="collapsed"] { --rail: var(--rail-collapsed); }
   :root[data-rail="collapsed"] .rail { gap: 12px; padding-left: 9px; padding-right: 9px; }
   :root[data-rail="collapsed"] .brand { justify-content: center; }
   :root[data-rail="collapsed"] .brand-text,
@@ -2777,3 +2799,120 @@ table.grid th button.sort { min-height: 32px; display: inline-flex; align-items:
   }
   button:hover:not(:disabled), a.ghost:hover, .kpi:hover, .kpi:active, .nav-item:active { transform: none; }
 }
+
+/* ── Shell de supervision (lot 1) ────────────────────────────────────── */
+
+.tabular, .kpi-value, .freshness, time { font-variant-numeric: tabular-nums; }
+
+/* Locataire : un repère de périmètre, pas un bouton. */
+.scope-chip {
+  display: inline-flex; align-items: baseline; gap: 6px; max-width: 220px; padding: 5px 10px;
+  border-radius: 999px; border: 1px solid var(--hairline); background: var(--control-bg);
+  font-size: 12px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.scope-chip strong { color: var(--ink); font-weight: 650; overflow: hidden; text-overflow: ellipsis; }
+.auto-refresh-toggle, .context-panel-trigger { display: inline-flex; align-items: center; gap: 7px; }
+.auto-refresh-toggle[aria-pressed="false"] { color: var(--ink-3); }
+.auto-refresh-toggle[aria-pressed="false"] .topbar-label { text-decoration: line-through; text-decoration-thickness: 1px; }
+.context-panel-trigger[aria-expanded="true"] { background: var(--nav-active-bg); color: var(--accent); }
+/* La barre garde de la place pour le titre de la vue : mesurée, la barre complète (locataire, état,
+   recherche, notifications, deux bascules, « Exécuter maintenant », Réglages) réduisait le titre à
+   0 px dès 1024 px et le faisait déborder à 1440. Les gestes secondaires passent donc en icône
+   (nom accessible et infobulle conservés), d'abord les bascules, puis les notifications, puis la
+   recherche ; le locataire ne s'affiche qu'à partir de 1600 px — il reste lisible dans Réglages. */
+.auto-refresh-toggle .topbar-label, .context-panel-trigger .topbar-label { display: none; }
+.auto-refresh-toggle .topbar-ico, .context-panel-trigger .topbar-ico { display: block; }
+.auto-refresh-toggle, .context-panel-trigger { padding: 8px; min-width: 40px; justify-content: center; }
+@media (max-width: 1599px) {
+  .scope-chip { display: none; }
+  .notification-trigger .topbar-label { display: none; }
+  .notification-trigger .topbar-ico { display: block; }
+  .notification-trigger { position: relative; padding: 8px; min-width: 40px; justify-content: center; }
+  .notification-trigger .badge { position: absolute; top: -4px; right: -4px; }
+}
+@media (max-width: 1279px) {
+  .command-trigger .topbar-label { display: none; }
+}
+.topbar-id { min-width: 120px; }
+
+/* Panneau contextuel : poussé à partir de 1440 px, superposé en dessous, plein écran sur mobile.
+   Même matériau que l'assistant contextuel ; opaque à travers --glass-thick-bg (un flou imbriqué
+   ne verrait que sa propre surface). */
+.context-panel {
+  position: fixed;
+  inset: var(--float-gap) var(--float-gap) var(--float-gap) auto;
+  z-index: 34;
+  width: min(var(--context-panel), calc(100vw - 2 * var(--float-gap)));
+  display: flex; flex-direction: column;
+  border: 1px solid var(--glass-border-strong);
+  border-radius: 26px;
+  background: var(--sheen), var(--glass-thick-bg);
+  backdrop-filter: blur(var(--blur-thick)) saturate(var(--saturate-thick));
+  -webkit-backdrop-filter: blur(var(--blur-thick)) saturate(var(--saturate-thick));
+  box-shadow: var(--highlight), 0 0 0 1px var(--hairline), var(--depth-3);
+  overflow: hidden;
+  animation: drawer-in var(--dur-panel) var(--ease-spatial) both;
+}
+.context-panel-body { flex: 1; min-height: 0; overflow: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 12px; }
+.context-panel-body h3 { margin: 4px 0 0; font-size: var(--text-caption); color: var(--ink-2); }
+.context-anchor {
+  margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2);
+  font: 12px/1.5 var(--mono); color: var(--ink); overflow-wrap: anywhere;
+}
+.context-actions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+.context-actions a, .context-actions button {
+  display: flex; align-items: center; width: 100%; justify-content: flex-start; min-height: 36px; text-align: left;
+}
+/* Le panneau se pose sous la barre du haut, jamais dessus : superposé à elle, il masquait
+   « Exécuter maintenant » et Réglages, et la repousser avec la vue ne lui laissait plus la place de
+   son titre. `--topbar-bottom` est mesuré par console.js. À partir de 1440 px il pousse la vue ;
+   la grille à douze colonnes du Centre d'opérations suppose la largeur de l'écran, pas celle qui
+   reste, et revient donc à la colonne unique tant que l'écran n'atteint pas 1920 px. */
+@media (min-width: 861px) {
+  .context-panel { top: calc(var(--topbar-bottom, 0px) + var(--float-gap)); }
+}
+@media (min-width: 1440px) {
+  :root[data-context-panel="open"] main { margin-right: calc(var(--context-panel) + var(--float-gap)); }
+}
+@media (min-width: 1360px) and (max-width: 1919px) {
+  :root[data-context-panel="open"] #view-overview:not([hidden]) { display: flex; flex-direction: column; }
+  :root[data-context-panel="open"] #view-overview > .split { display: grid; }
+  :root[data-context-panel="open"] #view-overview > .overview-hero { min-height: 148px; }
+  :root[data-context-panel="open"] #view-overview > .kpis,
+  :root[data-context-panel="open"] #view-overview > .kpis > .kpis-grid { height: auto; }
+  :root[data-context-panel="open"] #view-overview > .kpis > .kpis-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+}
+@media (max-width: 860px) {
+  .context-panel { inset: 0; width: 100vw; border-radius: 0; border: 0; }
+}
+
+/* Bloc Investigations du Centre d'opérations : un décompte par état, chaque état cliquable. */
+.investigation-summary { display: flex; flex-direction: column; gap: 12px; }
+.investigation-summary-lead { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.investigation-summary-lead > strong { font-size: var(--text-title); }
+.investigation-states { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.investigation-state-link {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 10px 4px 4px;
+  border-radius: var(--radius-control); border: 1px solid var(--line-soft); color: inherit; text-decoration: none;
+}
+.investigation-state-link:hover { background: var(--control-bg-hover); }
+@media (min-width: 1360px) {
+  #view-overview > [data-dashboard-block="investigations"]:not(.dashboard-wide) { grid-column: span 7; }
+}
+
+/* Barre basse du téléphone : cinq entrées sur 390 px, un libellé court chacune. Les libellés longs
+   (« Applications & services ») passaient sur trois lignes et poussaient la barre hors de l'écran.
+   Le nom accessible reste l'aria-label complet. */
+.nav-label-short { display: none; }
+@media (max-width: 600px) {
+  .rail nav:not(.expanded) .nav-label-long { display: none; }
+  .rail nav:not(.expanded) .nav-label-short { display: inline; }
+}
+/* Sur téléphone, la bascule d'actualisation reste dans Paramètres : dans la barre, elle repoussait
+   « Réglages » de 30 px hors de l'écran, et la page entière défilait de côté. */
+@media (max-width: 600px) {
+  .auto-refresh-toggle { display: none; }
+}
+
+/* « Non mesuré » à la place d'un chiffre : lisible, plus discret qu'une valeur, jamais un 0. */
+.kpi-value[data-unmeasured] { font-size: var(--text-title); font-weight: 650; color: var(--status-unmeasured); }

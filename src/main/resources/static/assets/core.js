@@ -590,7 +590,7 @@ export function setOperatorContext(changes) {
 
 export function inOperatorPeriod(iso, context = operatorContext()) {
   if (!iso || context.period === 'all') return true;
-  const windows = { '15m': 15 * 60_000, '1h': 60 * 60_000, '24h': 24 * 60 * 60_000, '7d': 7 * 24 * 60 * 60_000 };
+  const windows = { '15m': 15 * 60_000, '1h': 60 * 60_000, '6h': 6 * 60 * 60_000, '24h': 24 * 60 * 60_000, '7d': 7 * 24 * 60 * 60_000 };
   const window = windows[context.period];
   return !window || Date.now() - new Date(iso).getTime() <= window;
 }

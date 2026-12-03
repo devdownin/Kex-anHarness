@@ -131,6 +131,25 @@ La terminologie suivante doit rester stable :
 
 Éviter d’utiliser indifféremment « service », « serveur » et « intégration » lorsqu’ils décrivent des objets différents.
 
+Termes de la console de supervision :
+
+- **Centre d’opérations** : l’écran d’accueil, lu dans l’ordre synthèse → triage → anticipation ;
+- **Panneau contextuel** : panneau non modal qui ancre la vue courante (écran · processus · période)
+  et n’offre que des gestes de lecture ou de navigation ;
+- **Non mesuré** : une valeur que rien n’a relevée — jamais affichée comme `0` ni comme un tiret
+  sans explication, toujours avec sa raison.
+
+## Shell de supervision
+
+- La navigation compte trois groupes : **Supervision**, **Analyse & action**, **Système**. La
+  conversation reste accessible (groupe Système, panneau contextuel) mais n’est jamais l’accueil.
+- Le périmètre affiché est le **locataire** déclaré par `whoami`. Aucun environnement n’est affiché :
+  aucune source ne l’expose.
+- La période et le processus voyagent dans l’adresse (`periode`, `perimetre`) dès qu’ils diffèrent du
+  défaut : un lien partagé rouvre la même vue filtrée.
+- L’actualisation automatique se suspend au survol ou au focus d’un tableau, et part éteinte sous
+  « mouvement réduit ».
+
 ## Critères UX de validation
 
 Une évolution MCP UI/UX est considérée acceptable si :

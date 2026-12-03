@@ -32,9 +32,16 @@ export async function whoami() {
       ? `Connecté comme ${data.name}`
       : `Connecté comme ${data.name} · locataire ${data.tenant}`;
     label.hidden = false;
+    // Le périmètre de la barre du haut : le locataire, la seule frontière que le serveur déclare.
+    const chip = $('#scope-chip');
+    if (chip) {
+      $('#scope-chip-tenant').textContent = data.tenant;
+      chip.hidden = !data.tenant;
+    }
   }
   catch {
     label.hidden = true;
+    if ($('#scope-chip')) $('#scope-chip').hidden = true;
   }
 }
 

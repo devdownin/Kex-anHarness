@@ -133,26 +133,34 @@ No Docker? [Run it from source](docs/CONFIGURATION.md#lancer-depuis-les-sources)
 The agent ships with its own operations console at `/`, built around one loop:
 **observe → understand → decide → act → verify.**
 
-The console's screens are in French. In navigation order:
+The console's screens are in French. The navigation has three groups — supervision first, the
+chat reachable but never the home screen. In navigation order:
 
 | Screen | What it answers |
 |---|---|
-| **Vue d'ensemble** (Overview) | Is everything running, what needs me, what is still missing to get started |
-| **Prévisions** (Forecasts) | TimesFM forecasts read from Kafka SQL Explorer, with their measured quality |
-| **À traiter** (To handle) | One queue: decisions awaiting a human, active alerts, degraded processes |
-| **Incidents** | Symptoms, evidence, decisions and timeline of one incident, on one screen |
-| **Processus** (Processes) | Per-process state, delay, coverage and trend, with saved views |
-| **Décisions** | Every decision, its observations, its confidence, and what it actually did |
-| **Conversation** | The chat, streamed, with the tools it ran and the resolved model route |
-| **Tâches** (Tasks) | Durable plans: proposal, approval, execution, measured success — opt-in |
-| **Activité** (Activity) | Alerts, decisions, actions and state changes in a single timeline |
+| **Centre d'opérations** (Operations center) | Summary, triage and anticipation: overall state, investigations by state, what needs me, predicted breaches, what is still missing to get started |
+| **Applications & services** | Per-process state, delay, coverage and trend, with saved views |
+| **Flux & intégrations** (Flows & integrations) | Kafka cluster view, MCP connections (add, test, restrict per tool, diagnose, import/export, invoke), governed A2A v1.0.1 peer agents, the recommended catalogue and governed Flink SQL Assistant |
+| **Incidents & anomalies** | Symptoms, evidence, decisions and timeline of one incident, on one screen |
 | **Alertes** (Alerts) | Grouped, deduplicated, each tied to a process and a recommendation |
-| **Agent** | Mode, per-capability autonomy and floors, performance, notifications, governance, automations |
-| **Intégrations** | MCP connections (add, test, restrict per tool, diagnose, import/export, invoke), governed A2A v1.0.1 peer agents, the recommended catalogue, Kafka cluster view and governed Flink SQL Assistant |
+| **Investigations** | Hypotheses with the harness-computed score, recorded evidence, state transitions — opt-in |
+| **Prévisions** (Forecasts) | TimesFM forecasts read from Kafka SQL Explorer, with their measured quality |
+| **Agent & MCP** | Mode, per-capability autonomy and floors, performance, notifications, governance, automations |
+| **Décisions & approbations** | Every decision, its observations, its confidence, and what it actually did |
+| **Tâches** (Tasks) | Durable plans: proposal, approval, execution, measured success — opt-in |
+| **Conversation** | The chat, streamed, with the tools it ran and the resolved model route |
+| **Activité** (Activity) | Alerts, decisions, actions and state changes in a single timeline |
 | **Connaissance** (Knowledge) | Long-term memory, durable summaries, knowledge base |
 | **Système** (System) | Instance health, tokens consumed, HTTP requests, JVM memory |
 | **Audit** | Actor, action, reason, policy version, result, correlation id |
-| **Configuration** | Console preferences, resolved model, multi-model routes (Canary & Shadow Mode A), detection thresholds, monitoring, Kex MCP server |
+| **Paramètres** (Settings) | Console preferences, resolved model, multi-model routes (Canary & Shadow Mode A), detection thresholds, monitoring, Kex MCP server |
+
+The former **À traiter** queue is still served at `#/attention`, as the triage queue of the
+Operations center. The period (`15m` to `7d`) and process filters travel in the address
+(`periode`, `perimetre`), so a shared link reopens the same filtered view. A non-modal **context
+panel** anchors the current view (screen · process · period) and offers read-only shortcuts only.
+Auto-refresh pauses while a table is hovered or focused, and starts off under the system's reduced
+motion setting.
 
 **On a fresh install**, the Overview opens with a setup checklist — API token, model key, a
 *reachable* MCP server, declared processes, the first cycle, Kafka — and says, step by step, what is

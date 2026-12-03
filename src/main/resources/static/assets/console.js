@@ -7,7 +7,8 @@
 
 import {
   $, DEFAULT_PERIOD, ago, api, featureApi, confirmAction, credentials, drawerOpen, duration, el, onCredentialChange, onUnauthorized, operatorContext,
-  refreshFreshnessTag, report, restoreDrawerFromUrl, setCycleGate, setOperatorContext, stamp, toast, viewName,
+  params, refreshFreshnessTag, report, restoreDrawerFromUrl, setCycleGate, setOperatorContext, setParams, stamp, toast,
+  viewName,
 } from './core.js';
 import * as a2a from './a2a.js';
 import * as automations from './automations.js';
@@ -32,25 +33,28 @@ const VIEWS = {
   tasks: { title: 'Tâches', load: () => Promise.all([tasks.view(), a2a.delegations()]) },
   investigations: { title: 'Investigations', load: investigations.view },
   forecasts: { title: 'Prévisions', load: forecasts.view },
-  overview: { title: 'Vue d’ensemble', load: supervision.overview, scoped: true },
-  attention: { title: 'À traiter', load: supervision.attentionView, scoped: true },
-  incidents: { title: 'Cockpit incident', load: supervision.incidents, scoped: true },
+  overview: { title: 'Centre d’opérations', load: () => Promise.all([supervision.overview(), investigations.dashboard()]),
+    scoped: true },
+  // Devenue le bloc Triage du Centre d'opérations : la route reste servie pour les liens existants,
+  // et la navigation désigne le Centre d'opérations comme entrée courante.
+  attention: { title: 'À traiter', load: supervision.attentionView, scoped: true, nav: 'overview' },
+  incidents: { title: 'Incidents & anomalies', load: supervision.incidents, scoped: true },
   activity: { title: 'Activité', load: supervision.activity, scoped: true },
   // La gouvernance (charte, compétences) est une lecture indépendante de l'état de l'agent :
   // l'une ne doit pas retarder l'autre, comme pour la configuration plus bas.
-  agent: { title: 'Agent', load: () => Promise.all([supervision.agent(), skills.governance(),
+  agent: { title: 'Agent & MCP', load: () => Promise.all([supervision.agent(), skills.governance(),
     automations.panel(), channels.status()]) },
-  processes: { title: 'Processus', load: supervision.processes, scoped: true },
-  decisions: { title: 'Décisions', load: supervision.decisions, scoped: true },
+  processes: { title: 'Applications & services', load: supervision.processes, scoped: true },
+  decisions: { title: 'Décisions & approbations', load: supervision.decisions, scoped: true },
   // La configuration réunit deux lectures indépendantes : les seuils, modifiables, et le modèle,
   // qui ne l'est pas. Un seul écran, deux requêtes — celle du modèle ne doit pas retarder les seuils.
   settings: {
-    title: 'Configuration',
+    title: 'Paramètres',
     load: () => Promise.all([supervision.settings(), llm.view(), mcpServer.view()]),
   },
   alerts: { title: 'Alertes', load: supervision.alerts, scoped: true },
   audit: { title: 'Audit', load: supervision.audit, scoped: true },
-  integrations: { title: 'Intégrations', load: tools.integrationsView },
+  integrations: { title: 'Flux & intégrations', load: tools.integrationsView },
   knowledge: { title: 'Connaissance', load: tools.knowledgeView },
   system: { title: 'Système', load: tools.systemView },
   chat: { title: 'Conversation', load: chat.prefill },
@@ -479,12 +483,14 @@ function badge(selector, count) {
 
 /* ── Contexte opérateur et tableau de bord ───────────────────────────── */
 
-const DASHBOARD_DEFAULT = ['onboarding', 'hero', 'kpis', 'forecasts', 'visit', 'incidents', 'verification', 'comparison', 'brief', 'operations', 'timeline'];
+// Synthèse, puis triage, puis anticipation : l'ordre de lecture de la règle des trois secondes.
+const DASHBOARD_DEFAULT = ['onboarding', 'hero', 'kpis', 'incidents', 'investigations', 'brief', 'operations', 'forecasts',
+  'visit', 'verification', 'comparison', 'timeline'];
 // Les blocs qui partagent une rangée dans la grille du grand écran (console.css, 1360 px et plus).
-const DASHBOARD_SHARED = new Set(['hero', 'kpis', 'brief', 'operations', 'timeline']);
+const DASHBOARD_SHARED = new Set(['hero', 'kpis', 'investigations', 'brief', 'operations', 'timeline']);
 const DASHBOARD_LABELS = {
   hero: 'Synthèse globale', kpis: 'Indicateurs clés', onboarding: 'Configuration restante',
-  forecasts: 'Risques à venir',
+  forecasts: 'Risques à venir', investigations: 'Investigations',
   visit: 'Depuis ma dernière visite', incidents: 'Incidents', verification: 'Vérification après action',
   comparison: 'Comparaison de cycles', brief: 'Synthèse de l’agent',
   operations: 'Processus et décisions', timeline: 'Dernier cycle',
@@ -578,6 +584,32 @@ function syncOperatorContext(data) {
   $('#context-period').value = current.period || DEFAULT_PERIOD;
 }
 
+/* ── Contexte dans l'adresse ─────────────────────────────────────────────
+   Un lien partagé doit rouvrir la même vue filtrée : la période et le processus voyagent dans le
+   hash (`periode`, `perimetre` — `processus` est déjà la clef du tiroir d'un processus). Seul un
+   contexte différent du défaut s'écrit, pour ne pas allonger chaque adresse d'un filtre neutre. */
+
+const PERIODS = new Set(['15m', '1h', '6h', '24h', '7d', 'all']);
+
+/** Vrai quand l'adresse imposait un autre contexte que celui mémorisé : la vue doit être relue. */
+function applyContextFromUrl() {
+  const query = params();
+  const current = operatorContext();
+  const changes = {};
+  const period = query.get('periode');
+  if (period && PERIODS.has(period) && period !== current.period) changes.period = period;
+  if (query.has('perimetre') && query.get('perimetre') !== current.process) changes.process = query.get('perimetre');
+  if (!Object.keys(changes).length) return false;
+  setOperatorContext(changes);
+  return true;
+}
+
+function writeContextToUrl() {
+  if (!VIEWS[currentView()]?.scoped) return;
+  const context = operatorContext();
+  setParams({ periode: context.period === DEFAULT_PERIOD ? null : context.period, perimetre: context.process || null });
+}
+
 /** Le contexte se lit sous le titre de la vue qui l'applique, comme ses autres filtres. */
 function placeOperatorContext(view) {
   const context = $('#operator-context');
@@ -595,14 +627,17 @@ function wireOperatorContext() {
   $('#context-period').value = current.period || DEFAULT_PERIOD;
   $('#context-process').addEventListener('change', (event) => {
     setOperatorContext({ process: event.target.value });
+    writeContextToUrl();
     reload();
   });
   $('#context-period').addEventListener('change', (event) => {
     setOperatorContext({ period: event.target.value });
+    writeContextToUrl();
     reload();
   });
   $('#context-reset').addEventListener('click', () => {
     setOperatorContext({ process: '', period: DEFAULT_PERIOD });
+    writeContextToUrl();
     // Les listes suivent même sans instantané : syncOperatorContext n'agit qu'une fois les processus
     // lus, et « Réinitialiser » laissait l'ancienne période affichée sur Audit ou Décisions.
     $('#context-process').value = '';
@@ -704,7 +739,8 @@ onCredentialChange((value) => {
 const railToggle = $('#rail-toggle');
 try {
   const storedRail = localStorage.getItem('kex.agent.rail');
-  const compactViewport = matchMedia('(min-width: 861px) and (max-width: 1100px)').matches;
+  // Replié d'office sous 1280 px : à 220 px, le rail mangeait la grille des tableaux denses.
+  const compactViewport = matchMedia('(min-width: 861px) and (max-width: 1279px)').matches;
   document.documentElement.dataset.rail = storedRail || (compactViewport ? 'collapsed' : 'expanded');
 } catch {
   document.documentElement.dataset.rail = 'expanded';
@@ -811,8 +847,29 @@ const preference = {
   },
 };
 
+// Sous « mouvement réduit » du système, l'actualisation automatique part éteinte : un tableau qui se
+// redessine seul est un mouvement que la personne n'a pas demandé. Un choix explicite l'emporte.
+const autoRefreshEnabled = () => preference.get('auto-refresh',
+  matchMedia('(prefers-reduced-motion: reduce)').matches ? 'false' : 'true') !== 'false';
+
+function syncAutoRefreshButton() {
+  const on = autoRefreshEnabled();
+  const button = $('#auto-refresh-toggle');
+  button.setAttribute('aria-pressed', String(on));
+  $('#auto-refresh-label').textContent = on ? 'Auto 15 s' : 'Auto désactivé';
+  button.title = on ? 'Actualisation automatique toutes les 15 s — suspendue au survol d’un tableau'
+    : 'Actualisation automatique désactivée';
+  $('#preference-auto-refresh').checked = on;
+}
+
+$('#auto-refresh-toggle').addEventListener('click', () => {
+  preference.set('auto-refresh', String(!autoRefreshEnabled()));
+  syncAutoRefreshButton();
+  $('#announcer').textContent = autoRefreshEnabled() ? 'Actualisation automatique activée' : 'Actualisation automatique désactivée';
+});
+
 function applyPreferences() {
-  const autoRefresh = preference.get('auto-refresh', 'true') !== 'false';
+  const autoRefresh = autoRefreshEnabled();
   const identifiers = preference.get('identifiers', 'true') === 'true';
   const reducedMotion = preference.get('reduced-motion', 'false') === 'true';
   const dateFormat = preference.get('date-format', 'absolute');
@@ -822,6 +879,7 @@ function applyPreferences() {
   $('#preference-identifiers').checked = identifiers;
   $('#preference-reduced-motion').checked = reducedMotion;
   $('#preference-date-format').value = dateFormat;
+  syncAutoRefreshButton();
   syncThemeButton();
   syncDensityButton();
 }
@@ -850,8 +908,10 @@ $('#preference-date-format').addEventListener('change', (event) => {
   reload();
 });
 
-$('#preference-auto-refresh').addEventListener('change', (event) =>
-  preference.set('auto-refresh', String(event.target.checked)));
+$('#preference-auto-refresh').addEventListener('change', (event) => {
+  preference.set('auto-refresh', String(event.target.checked));
+  syncAutoRefreshButton();
+});
 
 $('#preference-identifiers').addEventListener('change', (event) => {
   preference.set('identifiers', String(event.target.checked));
@@ -892,20 +952,22 @@ function commandItems() {
   const snapshot = supervision.current();
   const recent = readJson(RECENT_COMMANDS_STORAGE, []).map((item) => ({ ...item, group: 'Récents' }));
   const commands = [
-    { label: 'Vue d’ensemble', group: 'Navigation', kind: 'Navigation', href: '#/overview', keywords: 'accueil dashboard' },
+    { label: 'Centre d’opérations', group: 'Navigation', kind: 'Navigation', href: '#/overview', keywords: 'accueil dashboard vue d’ensemble synthèse' },
     { label: 'Prévisions', group: 'Navigation', kind: 'Navigation', href: '#/forecasts', keywords: 'forecast timesfm metriques tendance' },
-    { label: 'À traiter', group: 'Navigation', kind: 'Navigation', href: '#/attention', keywords: 'priorités actions' },
+    { label: 'File de triage', group: 'Navigation', kind: 'Navigation', href: '#/attention', keywords: 'à traiter priorités actions' },
     { label: 'Activité', group: 'Navigation', kind: 'Navigation', href: '#/activity', keywords: 'timeline historique événements' },
-    { label: 'Incidents', group: 'Navigation', kind: 'Navigation', href: '#/incidents', keywords: 'investigation' },
-    { label: 'Processus', group: 'Navigation', kind: 'Navigation', href: '#/processes', keywords: 'supervision' },
-    { label: 'Décisions', group: 'Navigation', kind: 'Navigation', href: '#/decisions', keywords: 'approbation validation' },
+    { label: 'Incidents & anomalies', group: 'Navigation', kind: 'Navigation', href: '#/incidents', keywords: 'incident anomalie cockpit' },
+    { label: 'Investigations', group: 'Navigation', kind: 'Navigation', href: '#/investigations', keywords: 'hypothèses preuves diagnostic' },
+    { label: 'Applications & services', group: 'Navigation', kind: 'Navigation', href: '#/processes', keywords: 'processus supervision services' },
+    { label: 'Décisions & approbations', group: 'Navigation', kind: 'Navigation', href: '#/decisions', keywords: 'décisions approbation validation' },
     { label: 'Tâches', group: 'Navigation', kind: 'Navigation', href: '#/tasks', keywords: 'plans durables exécution' },
     { label: 'Conversation', group: 'Navigation', kind: 'Navigation', href: '#/chat', keywords: 'agent chat' },
-    { label: 'Agent', group: 'Navigation', kind: 'Navigation', href: '#/agent', keywords: 'autonomie politique charte gouvernance compétences' },
+    { label: 'Agent & MCP', group: 'Navigation', kind: 'Navigation', href: '#/agent', keywords: 'agent autonomie politique charte gouvernance compétences' },
+    { label: 'Panneau contextuel', group: 'Actions', kind: 'Action', action: () => $('#open-context-panel').click(), keywords: 'contexte ancrage actions rapides' },
     { label: 'Connaissance', group: 'Navigation', kind: 'Navigation', href: '#/knowledge', keywords: 'mémoire résumés documents rag' },
     { label: 'Système', group: 'Navigation', kind: 'Navigation', href: '#/system', keywords: 'santé health métriques actuator' },
     { label: 'Audit', group: 'Navigation', kind: 'Navigation', href: '#/audit', keywords: 'journal historique traçabilité' },
-    { label: 'Connexions MCP', group: 'MCP', kind: 'Intégrations', href: '#/integrations', keywords: 'serveur outils externe' },
+    { label: 'Connexions MCP', group: 'MCP', kind: 'Intégrations', href: '#/integrations', keywords: 'serveur outils externe flux & intégrations kafka topics lag' },
     { label: 'Serveur MCP Kex', group: 'MCP', kind: 'Configuration', href: '#/settings', keywords: 'sessions catalogue playground' },
     { label: 'Exécuter une analyse maintenant', group: 'Actions', kind: 'Action', action: runCycle, keywords: 'cycle lancer run' },
     { label: 'Nouvelle automatisation', group: 'Actions', kind: 'Action', href: '#/agent', keywords: 'planifier schedule cron' },
@@ -1085,11 +1147,13 @@ const SELF_REFRESHING = new Set([
  */
 function paused() {
   return document.hidden || drawerOpen() || !$('#context-chat').hidden
-    || document.querySelector('dialog[open]') !== null;
+    || document.querySelector('dialog[open]') !== null
+    // Une ligne ne se déplace pas sous le pointeur ni sous le focus clavier de qui la lit.
+    || document.querySelector('main table:hover, main table:focus-within') !== null;
 }
 
 async function backgroundRefresh() {
-  if (paused() || preference.get('auto-refresh', 'true') === 'false') return;
+  if (paused() || !autoRefreshEnabled()) return;
   await refreshStatus(true);
   const view = currentView();
   if (SELF_REFRESHING.has(view)) await VIEWS[view].load?.();
@@ -1135,6 +1199,92 @@ addEventListener('online', () => {
 });
 addEventListener('offline', syncConnectivity);
 
+/* ── Panneau contextuel ────────────────────────────────────────────────── */
+
+const PERIOD_NAMES = { '15m': '15 min', '1h': '1 h', '6h': '6 h', '24h': '24 h', '7d': '7 j', all: 'toute la période' };
+
+function contextAnchor(view) {
+  const parts = [VIEWS[view].title];
+  if (!VIEWS[view].scoped) return [...parts, 'sans filtre de contexte'].join(' · ');
+  const context = operatorContext();
+  const process = context.process
+    ? (supervision.current()?.processes || []).find((item) => item.processId === context.process)?.name || context.process
+    : 'tous les processus';
+  return [...parts, process, PERIOD_NAMES[context.period] || context.period].join(' · ');
+}
+
+/** Gestes de lecture (N0) ou de navigation : rien ici ne modifie un système. */
+function contextActions(view) {
+  const link = (label, href) => {
+    const anchor = el('a', 'ghost', label);
+    anchor.href = href;
+    return anchor;
+  };
+  const button = (label, handler) => {
+    const node = el('button', 'ghost', label);
+    node.type = 'button';
+    node.addEventListener('click', handler);
+    return node;
+  };
+  const actions = [
+    button('Interroger l’agent sur ce contexte', () => {
+      closeContextPanel();
+      dispatchEvent(new CustomEvent('kex:context-chat', { detail: {
+        title: 'Interroger l’agent', context: `Contexte de la console : ${contextAnchor(view)}.`,
+        contextId: `context-panel:${contextAnchor(view)}`,
+      } }));
+    }),
+    button('Actualiser la vue', () => reload()),
+  ];
+  if (view === 'overview') actions.push(link('Ouvrir la file de triage', '#/attention'), link('Investigations', '#/investigations'));
+  if (view !== 'chat') actions.push(link('Ouvrir la conversation', '#/chat'));
+  return actions;
+}
+
+function renderContextPanel(view = currentView()) {
+  if ($('#context-panel').hidden) return;
+  $('#context-panel-title').textContent = VIEWS[view].title;
+  $('#context-panel-anchor').textContent = contextAnchor(view);
+  $('#context-panel-actions').replaceChildren(...contextActions(view).map((action) => {
+    const item = el('li');
+    item.append(action);
+    return item;
+  }));
+}
+
+function openContextPanel({ focus = true } = {}) {
+  $('#context-panel').hidden = false;
+  document.documentElement.dataset.contextPanel = 'open';
+  $('#open-context-panel').setAttribute('aria-expanded', 'true');
+  try { localStorage.setItem('kex.agent.context-panel', 'open'); } catch { /* préférence locale */ }
+  renderContextPanel();
+  if (focus) $('#context-panel-close').focus();
+}
+
+function closeContextPanel() {
+  const hadFocus = $('#context-panel').contains(document.activeElement);
+  $('#context-panel').hidden = true;
+  delete document.documentElement.dataset.contextPanel;
+  $('#open-context-panel').setAttribute('aria-expanded', 'false');
+  try { localStorage.removeItem('kex.agent.context-panel'); } catch { /* préférence locale */ }
+  if (hadFocus) $('#open-context-panel').focus();
+}
+
+// Le panneau se cale sous la barre du haut, dont la hauteur dépend de la largeur et du contenu.
+new ResizeObserver(() => {
+  const bottom = Math.round($('.topbar').getBoundingClientRect().bottom);
+  document.documentElement.style.setProperty('--topbar-bottom', `${bottom}px`);
+}).observe($('.topbar'));
+
+$('#open-context-panel').addEventListener('click', () =>
+  ($('#context-panel').hidden ? openContextPanel() : closeContextPanel()));
+$('#context-panel-close').addEventListener('click', closeContextPanel);
+$('#context-panel').addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeContextPanel();
+});
+// Le panneau suit le contexte : un changement de processus ou de période se relit dans l'ancrage.
+addEventListener('kex:operator-context', () => renderContextPanel());
+
 /* ── Routage ───────────────────────────────────────────────────────────── */
 
 const currentView = () => (VIEWS[viewName()] ? viewName() : 'overview');
@@ -1144,14 +1294,24 @@ let rendered = null;
 async function route() {
   const view = currentView();
   forecasts.setActive(view === 'forecasts');
+  if (VIEWS[view].scoped && applyContextFromUrl()) {
+    rendered = null;
+    syncOperatorContext(supervision.current());
+    const context = operatorContext();
+    $('#context-process').value = context.process || '';
+    $('#context-period').value = context.period || DEFAULT_PERIOD;
+  }
   // Un changement de paramètre — filtre, panneau ouvert — n'est pas un changement de vue : le
   // recharger referait une requête et écraserait ce que l'utilisateur vient d'ouvrir.
   if (view !== rendered) {
     rendered = view;
+    const navKey = VIEWS[view].nav || view;
     for (const key of Object.keys(VIEWS)) {
       $(`#view-${key}`).hidden = key !== view;
+      // Une vue absorbée par une autre (alias) n'a plus d'entrée propre dans la navigation.
       const link = document.querySelector(`.nav-item[data-view="${key}"]`);
-      if (key === view) link.setAttribute('aria-current', 'page');
+      if (!link) continue;
+      if (key === navKey) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
     // Sur mobile la navigation défile horizontalement : l'entrée courante doit être visible, sinon
@@ -1160,6 +1320,8 @@ async function route() {
     // l'aimantation recaler sur la voisine, l'entrée courante coupée au bord droit.
     document.querySelector('.nav-item[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'start' });
     placeOperatorContext(view);
+    writeContextToUrl();
+    renderContextPanel(view);
     $('#crumb').textContent = VIEWS[view].title;
     // Le titre suit la vue : un onglet parmi dix ne se retrouve pas, et un signet pris sur un
     // écran précis reviendrait avec le nom de l'application pour seul repère.
@@ -1262,6 +1424,10 @@ $('#credential-label').textContent = credentials.get() ? 'Jeton actif' : 'Jeton 
 // Une ligne directe, pas onCredentialChange : ce jeton vient de sessionStorage, il ne passe
 // jamais par credentials.set() ici, donc l'écouteur ne se déclencherait pas de lui-même.
 if (credentials.get()) skills.whoami();
+// Rouvert au rechargement sans prendre le focus : la personne n'a rien demandé à cet instant.
+try {
+  if (localStorage.getItem('kex.agent.context-panel') === 'open') openContextPanel({ focus: false });
+} catch { /* préférence locale facultative */ }
 route();
 refreshStatus();
 if (!credentials.get()) openCredentials();

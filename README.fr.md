@@ -136,26 +136,34 @@ JDK 21 et `./mvnw spring-boot:run`.
 L'agent sert sa propre console d'exploitation sur `/`, construite autour d'une seule boucle :
 **observer → comprendre → décider → agir → vérifier.**
 
-Dans l'ordre de la navigation :
+La navigation compte trois groupes — la supervision d'abord, la conversation accessible mais jamais
+en page d'accueil. Dans l'ordre de la navigation :
 
 | Écran | Ce à quoi il répond |
 |---|---|
-| **Vue d'ensemble** | Est-ce que tout tourne, qu'est-ce qui demande mon attention, que manque-t-il pour démarrer |
-| **Prévisions** | Les prévisions TimesFM lues dans Kafka SQL Explorer, avec leur qualité mesurée |
-| **À traiter** | Une seule file : décisions à valider, alertes actives, processus dégradés |
-| **Incidents** | Symptômes, preuves, décisions et chronologie d'un incident, sur un seul écran |
-| **Processus** | État, retard, couverture et tendance de chaque processus, avec des vues enregistrées |
-| **Décisions** | Chaque décision, ses observations, sa confiance, et ce qu'elle a réellement fait |
-| **Conversation** | Le chat, en flux, avec les outils qu'il a exécutés et la route de modèle retenue |
-| **Tâches** | Plans durables : proposition, approbation, exécution, réussite mesurée — sur activation |
-| **Activité** | Alertes, décisions, actions et changements d'état réunis dans un seul fil |
+| **Centre d'opérations** | Synthèse, triage et anticipation : état global, investigations par état, ce qui demande mon attention, dépassements prédits, ce qui manque pour démarrer |
+| **Applications & services** | État, retard, couverture et tendance de chaque processus, avec des vues enregistrées |
+| **Flux & intégrations** | Vue cluster Kafka, connexions MCP (ajout, test, restriction par outil, diagnostic, import/export, invocation), agents pairs A2A v1.0.1, catalogue recommandé et assistant Flink SQL gouverné |
+| **Incidents & anomalies** | Symptômes, preuves, décisions et chronologie d'un incident, sur un seul écran |
 | **Alertes** | Regroupées, dédupliquées, liées à un processus et à une recommandation |
-| **Agent** | Mode, autonomie et planchers par capacité, performances, notifications, gouvernance, automatisations |
-| **Intégrations** | Connexions MCP (ajout, test, restriction par outil, diagnostic, import/export, invocation), agents pairs A2A v1.0.1, catalogue recommandé, vue cluster Kafka et assistant Flink SQL gouverné |
+| **Investigations** | Hypothèses avec le score calculé par le harnais, preuves enregistrées, transitions — sur activation |
+| **Prévisions** | Les prévisions TimesFM lues dans Kafka SQL Explorer, avec leur qualité mesurée |
+| **Agent & MCP** | Mode, autonomie et planchers par capacité, performances, notifications, gouvernance, automatisations |
+| **Décisions & approbations** | Chaque décision, ses observations, sa confiance, et ce qu'elle a réellement fait |
+| **Tâches** | Plans durables : proposition, approbation, exécution, réussite mesurée — sur activation |
+| **Conversation** | Le chat, en flux, avec les outils qu'il a exécutés et la route de modèle retenue |
+| **Activité** | Alertes, décisions, actions et changements d'état réunis dans un seul fil |
 | **Connaissance** | Mémoire long-terme, résumés durables, base de connaissance |
 | **Système** | Santé de l'instance, jetons consommés, requêtes HTTP, mémoire JVM |
 | **Audit** | Acteur, action, motif, version de politique, résultat, identifiant de corrélation |
-| **Configuration** | Préférences de la console, modèle résolu, routes multi-modèles (Canary et Shadow Mode A), seuils de détection, surveillance, serveur MCP Kex |
+| **Paramètres** | Préférences de la console, modèle résolu, routes multi-modèles (Canary et Shadow Mode A), seuils de détection, surveillance, serveur MCP Kex |
+
+L'ancienne file **À traiter** reste servie sur `#/attention`, comme file de triage du Centre
+d'opérations. La période (`15m` à `7d`) et le processus voyagent dans l'adresse (`periode`,
+`perimetre`) : un lien partagé rouvre la même vue filtrée. Un **panneau contextuel** non modal
+ancre la vue courante (écran · processus · période) et n'offre que des raccourcis de lecture.
+L'actualisation automatique se suspend au survol ou au focus d'un tableau, et part éteinte sous le
+réglage « mouvement réduit » du système.
 
 **Sur une installation neuve**, la Vue d'ensemble s'ouvre sur une mise en route — jeton d'API, clé
 du modèle, serveur MCP *joignable*, processus déclarés, premier cycle, Kafka — qui dit, étape par

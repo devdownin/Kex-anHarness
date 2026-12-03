@@ -7,8 +7,10 @@
 // n'existe que si `kex.agent.investigation.enabled` vaut `true` : un 404 dit « éteinte ».
 
 import {
-  $, ago, api, busy, confirmAction, el, empty, featureApi, render, sortable, stamp, stateTag, toast,
+  $, ago, api, busy, confirmAction, el, empty, errorState, featureApi, inOperatorPeriod, render, sortable, stamp,
+  stateTag, toast,
 } from './core.js';
+import { investigationCounts } from './investigation-summary.js';
 
 const BASE = '/api/agent/investigations';
 
@@ -268,6 +270,56 @@ function verdictAction(investigation, confirmed) {
     await view();
   }));
   return button;
+}
+
+/**
+ * Bloc « Investigations » du Centre d'opérations : décompte par état, lu sur la même liste que la
+ * vue. Le témoin de chargement n'apparaît qu'au premier rendu — le sondage de fond ne doit pas
+ * faire clignoter un bloc déjà affiché.
+ */
+export async function dashboard() {
+  const host = $('#overview-investigations');
+  if (!host) return;
+  if (!host.firstChild) host.replaceChildren(el('p', 'state loading', 'Lecture des investigations…'));
+  let data;
+  try {
+    data = await load();
+  }
+  catch (error) {
+    host.replaceChildren(errorState(error, dashboard));
+    return;
+  }
+  // Une fonction éteinte n'est pas une panne : on dit quelle propriété la commande.
+  if (data.disabled) {
+    host.replaceChildren(empty('Moteur d’investigation désactivé.',
+      'kex.agent.investigation.enabled vaut false : aucune alerte n’ouvre d’investigation.'));
+    return;
+  }
+  const counts = investigationCounts(data.rows, (iso) => inOperatorPeriod(iso));
+  if (!counts.states.length) {
+    host.replaceChildren(empty('Aucune investigation.',
+      'Une alerte reçue ouvre une investigation ; les terminées comptent dans la période choisie.'));
+    return;
+  }
+  const wrap = el('div', 'investigation-summary');
+  const lead = el('p', 'investigation-summary-lead');
+  lead.append(el('strong', 'tabular', counts.open), el('span', null, ` ouverte${counts.open === 1 ? '' : 's'}`));
+  if (counts.awaitingHuman) {
+    lead.append(el('span', null, ' · '), stateTag('PENDING', `${counts.awaitingHuman} attend${counts.awaitingHuman === 1 ? '' : 'ent'} un humain`));
+  }
+  if (counts.finished) lead.append(el('span', 'muted', ` · ${counts.finished} terminée${counts.finished === 1 ? '' : 's'} dans la période`));
+  const list = el('ul', 'investigation-states');
+  for (const [state, count] of counts.states) {
+    const item = el('li');
+    const link = el('a', 'investigation-state-link');
+    link.href = '#/investigations';
+    link.append(tag(STATES, state), el('span', 'tabular strong', count));
+    link.setAttribute('aria-label', `${(STATES[state] || [null, state])[1]} : ${count}`);
+    item.append(link);
+    list.append(item);
+  }
+  wrap.append(lead, list);
+  host.replaceChildren(wrap);
 }
 
 export function wire() {
