@@ -31,7 +31,7 @@ public final class FileInvestigationRepository implements InvestigationRepositor
 
     public FileInvestigationRepository(ObjectMapper mapper, Path directory) {
         this.mapper = mapper.copy().findAndRegisterModules().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        this.directory = directory.toAbsolutePath();
+        this.directory = directory.toAbsolutePath().normalize();
     }
 
     @Override
@@ -65,7 +65,20 @@ public final class FileInvestigationRepository implements InvestigationRepositor
     }
 
     private DurableFiles files(String id) {
-        return new DurableFiles(mapper, directory.resolve(id + ".json"));
+        return new DurableFiles(mapper, inside(directory, id + ".json"));
+    }
+
+    /**
+     * Le fichier {@code name} dans {@code directory}, et nulle part ailleurs. L'identifiant est déjà
+     * filtré par {@link #ID}, mais il vient d'une URL : le chemin résolu est normalisé et vérifié
+     * contre le répertoire, garde que l'analyse statique reconnaît là où elle ne lit pas la regex.
+     */
+    static Path inside(Path directory, String name) {
+        Path resolved = directory.resolve(name).normalize();
+        if (!resolved.startsWith(directory) || resolved.equals(directory)) {
+            throw new IllegalArgumentException("Chemin hors du répertoire de stockage : " + name);
+        }
+        return resolved;
     }
 
     private List<Investigation> all() {
