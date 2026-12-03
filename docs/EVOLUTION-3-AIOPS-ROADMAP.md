@@ -415,12 +415,12 @@ Un premier essai sur `openrouter/free` n'a donné que 13 essais exploitables sur
 quota gratuit (50 requêtes par jour, alors qu'un essai en coûte de 5 à 12) : la mesure demande un
 modèle fixe et un quota suffisant.
 
-**Phase 1 — livrée en partie (1a).** Le découpage :
+**Phase 1 — livrée en partie (1a et 1b).** Le découpage :
 
 | Lot | Contenu | État |
 |---|---|---|
 | **1a** | `InvestigationEngine` à checkpoints fichiers (chaque transition persistée, version contrôlée, reprise `resume`), déduplication ADR-08, cloisonnement par locataire, budgets ; `HypothesisEngine` ; `ToolOutputScrubber` branché dans `ToolInvocationPolicy` ; `SreToolMapping` lu depuis `kex.agent.investigation.tool-mapping` | Livré, opt-in |
-| **1b** | Dépôt JDBC `V16` sous `shared-memory`, API `/api/agent/investigations/**`, vue **Investigations** de la console, `coverage` et `measured` sur `ToolCallRecorder` | À faire |
+| **1b** | Dépôt JDBC `V16` sous `shared-memory` (une seule investigation ouverte par alerte, garantie par un index unique entre répliques), API `/api/agent/investigations/**` (lecture, ouverture, annulation, escalade avec motif), vue **Investigations** de la console, `stopReason` et `measured` sur chaque appel enregistré par `ToolCallRecorder` | Livré, opt-in |
 | **1c** | Boucle qui fait proposer hypothèses et appels au modèle à travers le moteur, exécutant *Single-Agent* du banc, mesure de la variante A (`>= 73/85`, `>= 9/10`) | À faire |
 
 Ce que 1a a tranché du §6.2 :
@@ -438,6 +438,10 @@ Ce que 1a a tranché du §6.2 :
   preuve ne compte que si son `evidence_id` renvoie à un appel que le harnais a enregistré, avec le
   même outil, réussi, mesuré, non documentaire et dans `time_window`. Un contrôle manquant est
   bloquant quand il commence par `[bloquant]`.
+
+Ce que 1b a tranché : un opérateur ouvre, annule ou escalade une investigation, mais ne pose ni
+hypothèse ni preuve. Une preuve saisie à la main n'aurait pas la provenance qui la fait compter ;
+c'est la boucle du lot 1c qui les apporte au moteur.
 
 Restent ouverts : la rétention et le droit à l'effacement en mémoire épisodique (Phase 2), et la
 mesure du MTTI (de `INGESTED` à `DIAGNOSED`, horodatés par le moteur dans `events`).

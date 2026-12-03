@@ -135,7 +135,7 @@ class InvestigationEngineTest {
         assertThat(resumed.state()).isEqualTo(InvestigationState.INVESTIGATING);
         assertThat(resumed.observations()).extracting(ToolObservation::evidenceId).containsExactly("EV-001");
         assertThat(resumed.hypotheses()).extracting(Hypothesis::hypothesisId).containsExactly("HYP-DB", "HYP-DEPLOY");
-        assertThat(resumed.alert()).isEqualTo(ALERT);
+        assertThat(resumed.alert()).containsAllEntriesOf(ALERT).containsEntry("source", "alertmanager");
         assertThat(restarted.record(TENANT, id, "obs.query_metrics", success("prom"), true, 0).evidenceId()).isEqualTo("EV-002");
         assertThat(restarted.list(TENANT)).extracting(Investigation::id).containsExactly(id);
     }

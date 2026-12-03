@@ -59,6 +59,9 @@
       <a class="nav-item" href="#/forecasts" data-view="forecasts" aria-label="Prévisions">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 18V5M4 18h16M6 15l4-5 4 2 6-7"/></svg>
         Prévisions</a>
+      <a class="nav-item" href="#/investigations" data-view="investigations" aria-label="Investigations">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5M8.5 10.5h4M10.5 8.5v4"/></svg>
+        Investigations</a>
       <a class="nav-item" href="#/tasks" data-view="tasks" aria-label="Tâches">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="m8.5 12 2.4 2.4 4.8-4.8"/></svg>
         Tâches</a>
@@ -855,6 +858,18 @@
         <p class="hint">Tâches déléguées à des agents A2A approuvés, isolées par locataire et suivies avec leur empreinte de preuve.</p>
         <div id="a2a-delegations"></div>
       </section>
+    </section>
+
+    <!-- ══ Investigations ══ -->
+    <section class="view" id="view-investigations" hidden>
+      <header class="workspace-heading">
+        <div><h1>Investigations</h1><p>Hypothèses concurrentes, preuves enregistrées par le harnais et transitions de chaque investigation.</p></div>
+        <div class="panel-actions"><button type="button" class="ghost" id="refresh-investigations">Actualiser</button></div>
+      </header>
+      <section class="panel">
+        <div id="investigation-list" aria-label="Investigations du locataire"></div>
+      </section>
+      <section class="panel" id="investigation-detail" aria-label="Fiche de l’investigation" hidden></section>
     </section>
 
     <!-- ══ Conversation ══ -->

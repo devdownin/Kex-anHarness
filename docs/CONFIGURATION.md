@@ -94,7 +94,7 @@ Moteur d'investigation à checkpoints ([feuille de route](EVOLUTION-3-AIOPS-ROAD
 | Clé | Défaut | Rôle |
 |---|---|---|
 | `enabled` | `false` | Construit le moteur, le `HypothesisEngine` et le dépôt de checkpoints |
-| `store-path` | `.kex/investigations` | Un fichier JSON par investigation, écrit atomiquement ; instance unique |
+| `store-path` | `.kex/investigations` | Un fichier JSON par investigation, écrit atomiquement, sur une instance unique. Sous `shared-memory`, les checkpoints vont en base (migration `V16`) et ce chemin n'est pas lu |
 | `confidence-threshold` | `0.85` | Seuil qu'une hypothèse doit atteindre, score **calculé par le harnais** |
 | `budget.max-tool-calls` | `12` | Appels d'outils par investigation. `0` lève la borne |
 | `budget.max-tokens` | `200000` | Jetons facturés par investigation, raisonnement compris |

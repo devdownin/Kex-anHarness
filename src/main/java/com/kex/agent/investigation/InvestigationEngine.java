@@ -83,10 +83,20 @@ public final class InvestigationEngine {
         if (open.isPresent()) return new Ingestion(open.get(), true);
         Instant now = clock.instant();
         String id = "INV-" + ID_TIME.format(now) + "-" + HexFormat.of().formatHex(bytes(3));
-        Investigation created = new Investigation(id, tenant, key, InvestigationState.INGESTED, alert,
+        // Le nom et la source restent lisibles dans le checkpoint, sans relire la clé de déduplication.
+        Map<String, Object> received = new java.util.LinkedHashMap<>(alert == null ? Map.of() : alert);
+        received.putIfAbsent("alert_name", alertName);
+        if (source != null) received.putIfAbsent("source", source);
+        Investigation created = new Investigation(id, tenant, key, InvestigationState.INGESTED, received,
                 budgets.apply(tenant), now, null, now, 0, 0, List.of(), List.of(),
                 List.of(new InvestigationEvent(null, InvestigationState.INGESTED, now, "alerte " + alertName)), null, 0);
-        repository.save(created);
+        try {
+            repository.save(created);
+        }
+        catch (InvestigationRepository.CheckpointConflictException ex) {
+            // Une autre réplique a ouvert la même alerte entre la lecture et l'écriture (ADR-08).
+            return repository.findOpen(key).map(existing -> new Ingestion(existing, true)).orElseThrow(() -> ex);
+        }
         return new Ingestion(created, false);
     }
 

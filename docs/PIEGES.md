@@ -18,7 +18,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 25
-- [Tests](#tests) — 12
+- [Tests](#tests) — 13
 - [CI, image et publication](#ci-image-et-publication) — 8
 - [Protocole A2A](#protocole-a2a) — 19
 
@@ -755,6 +755,15 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
 ## Tests
 
 Mockito, Playwright, scripts navigateur et leur indépendance.
+
+- **Une classe `@Configuration` imbriquée dans un test entre dans le contexte de l'application.**
+  `@SpringBootApplication` scanne son paquet et tout ce qui est en dessous, classes de test
+  comprises dès qu'elles sont sur le classpath. Une configuration de test qui déclarait un
+  `ObjectMapper` nu, pour un `ApplicationContextRunner`, a ainsi remplacé celui de l'application
+  (déclaré `@ConditionalOnMissingBean`, avec le module `java.time`) dans `HarnessWiringTest`, qui
+  échouait ensuite à écrire un `Instant` — dans un autre paquet, sans lien apparent. Une
+  configuration de test reste sans `@Configuration` (`@EnableConfigurationProperties` suffit à
+  `withUserConfiguration`) et ses beans passent par `withBean`.
 
 - **Deux stubs Mockito qui matchent le même appel : le dernier enregistré gagne**, pas le premier.
   Un test qui stubbe une erreur avant d'appeler un `service(...)` fabriqué par un helper — lequel
