@@ -2049,3 +2049,17 @@ propagation du contexte de trace n'est pas portée sur les connexions modernes, 
 `server/discover`, les listes et `resources/read` — jamais pour `tools/call` : les durées du cache des
 lectures restent donc déclarées à la main (`tools.read-cache.ttl`). Détail et mode d'emploi :
 [`MCP.md`](MCP.md#connexions-mcp-2026-07-28).
+
+## Investigations à états (Évolution 3, ADR)
+
+**Contexte.** Une supervision en un appel ne sait ni reprendre un diagnostic interrompu, ni dire sur quelles preuves elle conclut, ni se souvenir d'un incident déjà résolu.
+
+**Décision.**
+
+- *Une machine à états, pas un prompt.* `InvestigationEngine` porte les transitions ; le modèle propose des hypothèses et des citations, le moteur décide. `CLOSED` n'est atteignable que depuis `VERIFYING` ou depuis `CONFIRMING` confirmé par un humain : une investigation close est une investigation vérifiée.
+- *Une confiance calculée.* `HypothesisEngine` ne crédite une citation que si l'outil cité a réellement été appelé dans la fenêtre de l'investigation ; une preuve inventée ne compte pour rien.
+- *Le risque vient du catalogue.* Une action inconnue vaut N3 ; N2 et N3 attendent toujours une confirmation humaine.
+- *Trois mémoires séparées.* Épisodique (`EpisodicMemory`, nettoyée par `ToolOutputScrubber` avant écriture, rétention bornée, effacement journalisé), procédurale (`ProceduralMemory`, runbooks au statut APPROVED seulement) et sémantique (`SemanticMemory`, topologie déclarée marquée *déclarée / observée* contre le cluster via MCP en lecture seule). Un souvenir est un indice à revérifier, jamais une preuve.
+- *Corrélation par le graphe.* `AlertCorrelator` rattache une alerte qui partage un nœud, ou un voisin direct, avec une investigation ouverte dans la fenêtre ; deux pas dans le graphe ne suffisent pas.
+
+**Conséquences.** Le diagnostic coûte plusieurs tours et un budget dédié ; en échange, il se reprend après redémarrage, s'audite et se mesure sur `BENCH-SCN-001` ([feuille de route](EVOLUTION-3-AIOPS-ROADMAP.md)).

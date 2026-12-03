@@ -546,3 +546,14 @@ See [the A2A architecture & roadmap](docs/A2A-ROADMAP.md), [A2A configuration](d
 - **Two-phase supervision (`kex.agent.supervision.two-phase-reasoning`)** — optional split between MCP tool collection (`DIAGNOSTIC`) and pure JSON synthesis (`REASONING`), keeping every anomaly anchored to Phase 1 tool calls while accommodating reasoner-only endpoints.
 - **Governed Flink SQL Assistant** — `POST /api/agent/kafka/sql/assist` (and the panel inside **Intégrations → Cluster Kafka**) generates candidate Flink SQL queries under the `SQL` profile and runs a bounded deterministic read-only MCP validation loop (`VALIDATE`/`EXPLAIN`), never auto-executing anything.
 - **Local OpenAI-compatible eval bench** — `scripts/evals-run.sh` / `scripts/evals-run.ps1`, `p50`/`p95` latency scoring and the `kex-reasoner-v1` suite; see [the model routing roadmap](docs/MODEL-ROUTING-ROADMAP.md) and [agent evaluations](docs/AGENT-EVALUATIONS.md).
+
+## Stateful investigations (Evolution 3)
+
+Opt-in (`kex.agent.investigation.enabled=false` by default), a checkpointed investigation engine turns an alert into a governed diagnosis:
+
+- **Explicit state machine** — `OPEN → HYPOTHESES → COLLECTING → EVALUATING → DIAGNOSED → CONFIRMING → VERIFYING → CLOSED`, `ESCALATED` as the exit; checkpoints on file or PostgreSQL (`V16`), bounded by an investigation budget.
+- **Computed confidence** — the score is counted from cited tool calls the harness actually observed, never stated by the model; an N2/N3 action always waits for a human (`POST /api/agent/investigations/{id}/confirm`).
+- **Three memory compartments** — episodic (closed incidents, scrubbed, `V17`), procedural (approved runbooks) and semantic (declared topology checked against the cluster), served by the local tools `memory_search_similar_incidents`, `memory_get_validated_runbook` and `memory_get_topology`.
+- **Alert correlation** — a second alert on the same or a neighbouring node within the window attaches to the open investigation instead of opening another.
+
+See [the Evolution 3 roadmap](docs/EVOLUTION-3-AIOPS-ROADMAP.md) and [configuration](docs/CONFIGURATION.md#kexagentinvestigation-évolution-3-phase-1).
