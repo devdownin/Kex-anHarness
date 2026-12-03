@@ -385,6 +385,7 @@ simply stops, which a client cannot tell apart from a finished answer. Exchanges
 | [`docs/CARTE-OUTILS.md`](docs/CARTE-OUTILS.md) | Visual tool map (FR): the 4 tool families, 6-step governed pipeline, and question → tool matrix |
 | [`docs/FORECAST-STACK.md`](docs/FORECAST-STACK.md) | The complete Kafka + Explorer + TimesFM stack, its diagnostic, and troubleshooting |
 | [`docs/MODEL-ROUTING-ROADMAP.md`](docs/MODEL-ROUTING-ROADMAP.md) | Task-based multi-model routing (`kex.models`), Canary, Shadow Mode A, local evals and `KafkaExplorer` P4 gateway |
+| [`docs/EVOLUTION-3-AIOPS-ROADMAP.md`](docs/EVOLUTION-3-AIOPS-ROADMAP.md) | Evolution 3 AIOps/SRE roadmap (FR): stateful investigations, hypotheses, PII scrubbing, N0–N3 risk matrix and `BENCH-SCN-001` |
 | [`docs/AGENT-EVALUATIONS.md`](docs/AGENT-EVALUATIONS.md) | Agentic & structured evaluation suites, `p50`/`p95` thresholds and regression gates |
 | [`docs/USER-WORKSPACE.md`](docs/USER-WORKSPACE.md) | The `/app` user workspace: guided starters & missions, approvals, history and team skills |
 | [`docs/EXEMPLES.md`](docs/EXEMPLES.md) | Example prompts per capability, what the agent refuses, and a five-minute demo |
