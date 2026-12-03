@@ -554,12 +554,14 @@ await check('une fonction éteinte n’est pas appelée pour lire son 404', asyn
   const { context, page } = await open(desktop, 'agent');
   const disabled = [];
   page.on('request', (request) => {
-    if (/\/api\/agent\/(tasks|automations)(\/|$|\?)/.test(new URL(request.url()).pathname)) disabled.push(request.url());
+    if (/\/api\/agent\/(tasks|automations|investigations)(\/|$|\?)/.test(new URL(request.url()).pathname)) disabled.push(request.url());
   });
   await page.click('[data-agent-tab="automations"]');
   await page.waitForFunction(() => document.querySelector('#automations-list').textContent.includes('désactivées'));
   await page.goto(`${BASE}/#/tasks`);
   await page.waitForFunction(() => /désactivées/.test(document.querySelector('#task-note').textContent));
+  await page.goto(`${BASE}/#/investigations`);
+  await page.waitForFunction(() => /désactivé/.test(document.querySelector('#investigation-list').textContent));
   await page.goto(`${BASE}/app/#/work`, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => /non activée/.test(document.querySelector('#work-freshness')?.textContent || ''));
   assert.deepEqual(disabled, []);

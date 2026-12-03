@@ -4,12 +4,16 @@ package com.kex.agent.investigation;
 
 import java.time.Duration;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * Plafonds d'une investigation (§6.2) : appels d'outils, jetons facturés et durée depuis le triage.
  * Zéro lève une borne. Sans valeur écrite, « budget épuisé » ne serait pas testable : la transition
  * vers {@code ESCALATED} en dépend.
  */
-public record InvestigationBudget(int maxToolCalls, long maxTokens, Duration maxDuration) {
+public record InvestigationBudget(@JsonProperty("max_tool_calls") int maxToolCalls,
+                                  @JsonProperty("max_tokens") long maxTokens,
+                                  @JsonProperty("max_duration") Duration maxDuration) {
 
     public static final InvestigationBudget DEFAULT = new InvestigationBudget(12, 200_000, Duration.ofMinutes(10));
 

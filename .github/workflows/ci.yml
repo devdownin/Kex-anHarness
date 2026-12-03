@@ -238,6 +238,7 @@ jobs:
           node src/test/browser/mcp-services.mjs
           node src/test/browser/mcp-skills.mjs
           node src/test/browser/tasks.mjs
+          node src/test/browser/investigations.mjs
           node src/test/frontend/user-stream.mjs
           node src/test/frontend/markdown-table.mjs
           node src/test/frontend/markdown.mjs

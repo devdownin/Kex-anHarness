@@ -38,9 +38,18 @@ public sealed interface AgentEvent {
     record ToolStart(String tool) implements AgentEvent {
     }
 
-    record ToolCall(String tool, long durationMillis, boolean failed, String observedAt, String result) implements AgentEvent {
+    /**
+     * @param stopReason motif d'arrêt déclaré par le résultat ({@code coverage.stopReason}), sinon {@code null}
+     * @param measured   {@code false} si une mesure du résultat a échoué, {@code null} s'il n'en déclare aucune
+     */
+    record ToolCall(String tool, long durationMillis, boolean failed, String observedAt, String result,
+                    String stopReason, Boolean measured) implements AgentEvent {
         public ToolCall(String tool, long durationMillis, boolean failed) {
             this(tool, durationMillis, failed, null, null);
+        }
+
+        public ToolCall(String tool, long durationMillis, boolean failed, String observedAt, String result) {
+            this(tool, durationMillis, failed, observedAt, result, null, null);
         }
     }
 }

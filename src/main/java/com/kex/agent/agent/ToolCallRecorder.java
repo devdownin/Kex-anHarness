@@ -53,8 +53,10 @@ public final class ToolCallRecorder {
     }
 
     private void record(String tool, long durationMillis, boolean failed, Object result) {
+        ToolResultSignals signals = ToolResultSignals.from(result);
         AgentEvent.ToolCall call = new AgentEvent.ToolCall(tool, durationMillis, failed,
-                java.time.Instant.now().toString(), ToolResultEvidence.sanitize(result));
+                java.time.Instant.now().toString(), ToolResultEvidence.sanitize(result), signals.stopReason(),
+                signals.measured());
         calls.add(call);
         if (sink != null) {
             sink.tryEmitNext(call);

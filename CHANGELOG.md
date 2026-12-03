@@ -6,6 +6,11 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Évolution 3, Phase 1b : persistance partagée, API et vue Investigations.** Toujours opt-in.
+  - Migration `V16` : checkpoints en base sous `shared-memory` ; une seule investigation ouverte par alerte, même ouverte au même instant par deux répliques.
+  - API `/api/agent/investigations` (rôles `OPERATOR` et `ADMIN`) : liste, fiche, ouverture, annulation et escalade avec motif et acteur dans la piste. Un autre locataire lit 404.
+  - Vue **Investigations** de la console : hypothèses avec le score calculé par le harnais, preuves enregistrées (mesurée, couverture, document), transitions.
+  - Chaque appel d'outil enregistré porte le motif d'arrêt de sa couverture et le fait qu'une mesure a échoué (`stopReason`, `measured`).
 - **Évolution 3, Phase 1a : moteur d'investigation, score calculé, masquage des sorties d'outils.** Opt-in (`kex.agent.investigation.enabled`, `kex.agent.tools.scrubbing.enabled`), éteint par défaut.
   - `InvestigationEngine` : machine à états à checkpoints fichiers (chaque transition persistée, version contrôlée), reprise après redémarrage, déduplication par alerte (ADR-08), cloisonnement par locataire, budgets d'appels, de jetons et de durée par investigation et par locataire.
   - `HypothesisEngine` : le score de confiance est calculé à partir des appels que le harnais a enregistrés ; une preuve citée qui ne renvoie à aucun appel réussi et mesuré, ou un document, ne pèse rien. Le seuil exige deux sources distinctes, une rivale réfutée et aucun contrôle bloquant.

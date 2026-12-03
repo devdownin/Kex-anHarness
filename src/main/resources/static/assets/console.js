@@ -14,6 +14,7 @@ import * as automations from './automations.js';
 import * as channels from './channels.js';
 import * as chat from './chat.js';
 import * as forecasts from './forecasts.js';
+import * as investigations from './investigations.js';
 import * as llm from './llm.js';
 import * as mcpServer from './mcp-server.js';
 import * as skills from './skills.js';
@@ -29,6 +30,7 @@ $('#refresh-forecasts').addEventListener('click', forecasts.view);
 // poussait le contenu vers le bas pour rien.
 const VIEWS = {
   tasks: { title: 'Tâches', load: () => Promise.all([tasks.view(), a2a.delegations()]) },
+  investigations: { title: 'Investigations', load: investigations.view },
   forecasts: { title: 'Prévisions', load: forecasts.view },
   overview: { title: 'Vue d’ensemble', load: supervision.overview, scoped: true },
   attention: { title: 'À traiter', load: supervision.attentionView, scoped: true },
@@ -1199,6 +1201,7 @@ forecasts.wire();
 llm.wire();
 skills.wire();
 automations.wire();
+investigations.wire();
 tasks.wire();
 $('#refresh-tasks')?.addEventListener('click', () => { a2a.delegations().catch(() => {}); });
 chat.wire(openCredentials);

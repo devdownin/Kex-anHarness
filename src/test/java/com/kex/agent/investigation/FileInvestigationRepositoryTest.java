@@ -87,4 +87,15 @@ class FileInvestigationRepositoryTest {
 
         assertThat(repository.find("INV-J")).contains(stored);
     }
+
+    @Test
+    void un_nom_qui_sortirait_du_repertoire_est_refuse() {
+        Path root = directory.toAbsolutePath().normalize();
+        org.assertj.core.api.Assertions.assertThat(FileInvestigationRepository.inside(root, "INV-1.json"))
+                .isEqualTo(root.resolve("INV-1.json"));
+        for (String escaping : java.util.List.of("../x.json", "a/../../x.json", ".", "")) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> FileInvestigationRepository.inside(root, escaping))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
 }
