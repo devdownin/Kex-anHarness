@@ -65,6 +65,56 @@ class InvestigationControllerTest {
     }
 
     @Test
+    void confirmer_clot_avec_lacteur_et_la_memoire_se_lit_puis_sefface() {
+        var controller = controller(null);
+        var memory = new EpisodicMemory(new FileIncidentStore(new ObjectMapper(), directory.resolve("inc")), null,
+                java.time.Duration.ofDays(30), Clock.systemUTC());
+        engine.onClosed((investigation, runbook, resolution) -> memory.capture(investigation, runbook, resolution));
+        Principal alice = operator("alice");
+        String tenant = com.kex.agent.config.ActorIdentity.tenantOf(alice);
+        String id = controller.open(alice, new InvestigationController.OpenRequest("alertmanager", "Lag", Map.of("topic", "t"),
+                Map.of())).getBody().investigation().id();
+        driveToConfirming(tenant, id);
+
+        assertThatThrownBy(() -> controller.confirm(alice, id, new InvestigationController.Confirmation(true, "", null)))
+                .isInstanceOf(IllegalArgumentException.class);
+        Investigation closed = controller.confirm(alice, id, new InvestigationController.Confirmation(true, "lag résorbé",
+                "RB-1"));
+        assertThat(closed.state()).isEqualTo(InvestigationState.CLOSED);
+        assertThat(closed.events().getLast().reason()).isEqualTo("Confirmée par alice : lag résorbé");
+
+        var memoryController = new InvestigationMemoryController(memory);
+        assertThat(memoryController.list(alice)).singleElement()
+                .extracting(IncidentRecord::runbookId).isEqualTo("RB-1");
+        String incident = EpisodicMemory.incidentId(id);
+        assertThatThrownBy(() -> memoryController.forget(alice, incident, new InvestigationController.Reason(" ")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(memoryController.forget(operator("bob"), incident, new InvestigationController.Reason("RGPD"))
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(memoryController.forget(alice, incident, new InvestigationController.Reason("demande RGPD"))
+                .getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(memoryController.list(alice)).isEmpty();
+        assertThat(memoryController.invalid(new IllegalArgumentException("x")).getStatus()).isEqualTo(400);
+    }
+
+    private void driveToConfirming(String tenant, String id) {
+        engine.triage(tenant, id);
+        engine.hypothesize(tenant, id, java.util.List.of(InvestigationEngineTest.open("A", java.util.List.of(), java.util.List.of()),
+                InvestigationEngineTest.open("B", java.util.List.of(), java.util.List.of())));
+        for (String tool : java.util.List.of("db.get_active_locks", "obs.query_metrics", "k8s.get_workload_health")) {
+            engine.record(tenant, id, tool, new ToolEnvelope(ToolEnvelope.Status.SUCCESS, new ToolEnvelope.Provenance(
+                    tool.substring(0, tool.indexOf('.')), java.time.Instant.now(), 1L, RiskLevel.N0, false, java.util.List.of()),
+                    new ToolEnvelope.Coverage(com.kex.agent.supervision.StopReason.EXHAUSTED), Map.of(), false), true, 0);
+        }
+        engine.evaluate(tenant, id, java.util.List.of(
+                InvestigationEngineTest.open("A", java.util.List.of(InvestigationEngineTest.cite("EV-001", "db.get_active_locks"),
+                        InvestigationEngineTest.cite("EV-002", "obs.query_metrics")), java.util.List.of()),
+                InvestigationEngineTest.open("B", java.util.List.of(), java.util.List.of(
+                        InvestigationEngineTest.cite("EV-003", "k8s.get_workload_health")))));
+        engine.conclude(tenant, id, null, false);
+    }
+
+    @Test
     void sans_boucle_configuree_le_lancement_est_refuse() {
         var controller = controller(null);
         Principal alice = operator("alice");

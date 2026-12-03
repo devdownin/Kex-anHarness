@@ -61,6 +61,24 @@ class AgentToolRegistryTest {
                 .containsExactly("recall_facts");
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void les_outils_de_memoire_dinvestigation_sajoutent_quand_le_moteur_est_allume() {
+        ObjectProvider<ToolCallbackProvider> providers = mock(ObjectProvider.class);
+        when(providers.orderedStream()).thenAnswer(ignored -> Stream.empty());
+        ObjectProvider<MemoryTools> memory = mock(ObjectProvider.class);
+        when(memory.stream()).thenAnswer(ignored -> Stream.empty());
+        ObjectProvider<com.kex.agent.investigation.InvestigationMemoryTools> investigation = mock(ObjectProvider.class);
+        var tools = mock(com.kex.agent.investigation.InvestigationMemoryTools.class);
+        when(investigation.stream()).thenAnswer(ignored -> Stream.of(tools));
+        AgentToolRegistry registry = new AgentToolRegistry(providers, memory, CircuitBreakerRegistry.ofDefaults(),
+                policy(Map.of()));
+        assertThat(registry.callbacks()).isEmpty();
+        registry.setInvestigationMemory(investigation);
+        assertThat(registry.callbacks()).extracting(callback -> callback.getToolDefinition().name())
+                .containsExactlyInAnyOrder("memory_search_similar_incidents", "memory_get_validated_runbook");
+    }
+
     private ToolInvocationPolicy policy(Map<String, ToolControlProperties.Rule> rules) {
         return new ToolInvocationPolicy(new ToolControlProperties(false, 12, 256, 1000, rules, List.of()), new ObjectMapper());
     }

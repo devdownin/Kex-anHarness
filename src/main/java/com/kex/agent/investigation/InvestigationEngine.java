@@ -29,6 +29,8 @@ import java.util.stream.Collectors;
  */
 public final class InvestigationEngine {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(InvestigationEngine.class);
+
     public static final int MIN_HYPOTHESES = 2;
     public static final int MAX_HYPOTHESES = 4;
     private static final DateTimeFormatter ID_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
@@ -87,6 +89,8 @@ public final class InvestigationEngine {
         Map<String, Object> received = new java.util.LinkedHashMap<>(alert == null ? Map.of() : alert);
         received.putIfAbsent("alert_name", alertName);
         if (source != null) received.putIfAbsent("source", source);
+        // Le périmètre d'ouverture est gardé : c'est lui que la mémoire épisodique rapproche.
+        if (scope != null && !scope.isEmpty()) received.putIfAbsent("scope", Map.copyOf(scope));
         Investigation created = new Investigation(id, tenant, key, InvestigationState.INGESTED, received,
                 budgets.apply(tenant), now, null, now, 0, 0, List.of(), List.of(),
                 List.of(new InvestigationEvent(null, InvestigationState.INGESTED, now, "alerte " + alertName)), null, 0);
@@ -205,6 +209,44 @@ public final class InvestigationEngine {
         InvestigationState next = InvestigationState.afterDiagnosis(proposed, autonomyGranted);
         return save(load(tenant, id).transition(next, clock.instant(),
                 proposed == null ? "aucune action proposée" : "action " + proposed + " proposée"));
+    }
+
+    /** Prévenu quand une investigation atteint {@code CLOSED} ; c'est là que la mémoire épisodique écrit. */
+    @FunctionalInterface
+    public interface ClosedListener {
+        void closed(Investigation investigation, String runbookId, String resolution);
+    }
+
+    private volatile ClosedListener closedListener;
+
+    public void onClosed(ClosedListener listener) {
+        this.closedListener = listener;
+    }
+
+    /**
+     * Verdict humain sur un diagnostic sans action (ou à action N3) : confirmé, l'investigation est
+     * close et capitalisée ; infirmé, elle est escaladée avec la fiche telle qu'elle est. Le motif est
+     * exigé dans les deux cas, et le runbook que l'opérateur désigne est retenu avec l'incident.
+     */
+    public synchronized Investigation confirm(String tenant, String id, boolean confirmed, String reason, String runbookId) {
+        if (reason == null || reason.isBlank()) throw new IllegalArgumentException("Un motif est requis");
+        Investigation current = load(tenant, id);
+        if (current.state() != InvestigationState.CONFIRMING) {
+            throw new IllegalStateException("Seul un diagnostic en attente de confirmation se confirme (état " + current.state() + ")");
+        }
+        if (!confirmed) return escalate(tenant, id, reason.strip());
+        Investigation closed = save(current.transition(InvestigationState.CLOSED, clock.instant(), reason.strip()));
+        ClosedListener listener = closedListener;
+        if (listener != null) {
+            try {
+                listener.closed(closed, runbookId, reason.strip());
+            }
+            catch (RuntimeException ex) {
+                // La clôture est écrite ; une mémoire indisponible ne la défait pas, elle se dit.
+                log.warn("Investigation {} close mais non retenue en mémoire épisodique : {}", id, ex.getMessage());
+            }
+        }
+        return closed;
     }
 
     /** Dernier checkpoint écrit ; c'est de là qu'une investigation reprend après un redémarrage. */

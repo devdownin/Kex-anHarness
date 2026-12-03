@@ -41,7 +41,7 @@ JDK 21 au minimum (la CI et l'image tournent en 21).
 | `tools/` | Sélection et politique des outils |
 | `harness/` | Compaction, résultats d'outils stockés, découverte, délégation |
 | `knowledge/` | Base de connaissance optionnelle : magasin vectoriel, advisor, ingestion |
-| `investigation/` | Évolution 3 : contrats (états, hypothèses, enveloppe d'outil, risque N0–N3, rôles SRE) et moteur à checkpoints, score d'hypothèse calculé, budgets, boucle agent unique `InvestigationRunner` (Phase 1, opt-in) |
+| `investigation/` | Évolution 3 : contrats (états, hypothèses, enveloppe d'outil, risque N0–N3, rôles SRE) et moteur à checkpoints, score d'hypothèse calculé, budgets, boucle agent unique `InvestigationRunner`, mémoire épisodique et procédurale (Phases 1 et 2, opt-in) |
 | `supervision/` | Cycle d'analyse, politique d'autonomie, décisions, validation humaine, audit |
 | `execution/` | Tâches durables |
 | `memory/`, `skills/` | Mémoire long terme, compétences, charte |

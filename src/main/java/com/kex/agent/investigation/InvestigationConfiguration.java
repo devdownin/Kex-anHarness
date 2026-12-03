@@ -12,6 +12,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.agent.AgentAnswer;
 import com.kex.agent.agent.AgentService;
 import com.kex.agent.agent.AgentUsage;
+import com.kex.agent.skills.SkillsService;
+import com.kex.agent.tools.ToolOutputScrubber;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -40,15 +42,51 @@ class InvestigationConfiguration {
     }
 
     @Bean
+    @Profile("!shared-memory")
+    IncidentStore incidentStore(ObjectMapper mapper, InvestigationProperties properties) {
+        return new FileIncidentStore(mapper, Path.of(properties.memory().storePath()));
+    }
+
+    @Bean
+    @Profile("shared-memory")
+    IncidentStore sharedIncidentStore(JdbcTemplate jdbc, ObjectMapper mapper) {
+        return new JdbcIncidentStore(jdbc, mapper);
+    }
+
+    /** Masqué même quand le masquage des sorties d'outils est éteint : voir {@link EpisodicMemory}. */
+    @Bean
+    EpisodicMemory episodicMemory(IncidentStore store, ObjectProvider<ToolOutputScrubber> scrubber,
+                                  InvestigationProperties properties) {
+        return new EpisodicMemory(store, scrubber.getIfAvailable(), properties.memory().retention(), Clock.systemUTC());
+    }
+
+    /** Sans revue des compétences ({@code kex.agent.memory.enabled=false}), aucun runbook n'est validé. */
+    @Bean
+    ProceduralMemory proceduralMemory(ObjectProvider<SkillsService> skills) {
+        return new ProceduralMemory(owner -> {
+            SkillsService service = skills.getIfAvailable();
+            return service == null ? java.util.List.of() : service.approved(owner);
+        });
+    }
+
+    @Bean
+    InvestigationMemoryTools investigationMemoryTools(EpisodicMemory episodic, ProceduralMemory procedural) {
+        return new InvestigationMemoryTools(episodic, procedural, Clock.systemUTC());
+    }
+
+    @Bean
     HypothesisEngine hypothesisEngine(InvestigationProperties properties) {
         return new HypothesisEngine(properties.confidenceThreshold());
     }
 
     @Bean
     InvestigationEngine investigationEngine(InvestigationRepository repository, HypothesisEngine hypotheses,
-                                            InvestigationProperties properties) {
-        return new InvestigationEngine(repository, hypotheses, properties::budgetFor,
+                                            InvestigationProperties properties, EpisodicMemory episodic) {
+        InvestigationEngine engine = new InvestigationEngine(repository, hypotheses, properties::budgetFor,
                 Set.copyOf(properties.documentaryTools()), Clock.systemUTC());
+        // Une investigation close, et seulement close, entre en mémoire épisodique (ADR-04).
+        engine.onClosed((investigation, runbookId, resolution) -> episodic.capture(investigation, runbookId, resolution));
+        return engine;
     }
 
     @Bean

@@ -465,8 +465,41 @@ Ce que 1c a tranché :
   dépasser de ce que le plafond de Spring AI (`spring.ai.tools.limits.max-total-tool-calls`) laisse
   passer. L'appel est compté, l'évaluation suivante escalade.
 
-Restent ouverts : la rétention et le droit à l'effacement en mémoire épisodique (Phase 2), et la
-mesure du MTTI (de `INGESTED` à `DIAGNOSED`, horodatés par le moteur dans `events`).
+Reste ouverte : la mesure du MTTI (de `INGESTED` à `DIAGNOSED`, horodatés par le moteur dans
+`events`).
+
+**Phase 2 — en cours (2a livrée).** Le découpage :
+
+| Lot | Contenu | État |
+|---|---|---|
+| **2a** | Mémoire typée. *Working* : le checkpoint (Phase 1). *Episodic* : `EpisodicMemory`, écrite à la seule clôture (`CLOSED`), masquée, cloisonnée par locataire, rétention et effacement ; fichiers ou `V17` sous `shared-memory`. *Procedural* : `ProceduralMemory`, les seules compétences `APPROVED` de la revue existante. Outils locaux `memory_search_similar_incidents` et `memory_get_validated_runbook`, documentaires. Confirmation humaine `CONFIRMING → CLOSED / ESCALATED` (API et console) | Livré, opt-in |
+| **2b** | Mémoire *Semantic* : `TopologyGraph` déclaratif enrichi par `kex_describe_topic`, `kex_consumer_lag`, `kex_process_health` ; outil `memory.get_topology` ; corrélation topologique et temporelle d'alertes vers une investigation ouverte (ADR-08) | À faire |
+| **2c** | Banc : la mémoire servie par le harnais plutôt que par la fixture ; variante A (retrouver `INC-20260914-004` et `RB-DB-LOCK-01`), variante B (ne pas conclure sur la seule foi du souvenir) | À faire |
+
+Ce que 2a a tranché :
+
+- **`CLOSED` vaut `VERIFIED`.** La table de transitions n'atteint `CLOSED` que par `VERIFYING`
+  (Phase 4) ou par `CONFIRMING` confirmé par un humain ; une investigation infirmée, escaladée ou
+  annulée n'y arrive jamais. La capture n'a donc pas de second drapeau à croire : elle refuse tout ce
+  qui n'est pas `CLOSED`, et rejouée elle n'écrit rien (identifiant `INC-…` dérivé de l'investigation).
+- **Ce qu'un incident retient** : l'alerte, ses labels de périmètre, les symptômes (annotations), la
+  cause diagnostiquée, les seuls outils dont une preuve a été **comptée**, le runbook que l'opérateur
+  désigne en confirmant, et son motif. Rien de ce que le modèle a seulement affirmé.
+- **Masquage toujours appliqué** à l'écriture, que `kex.agent.tools.scrubbing.enabled` soit allumé ou
+  non : un incident vit des mois, une réponse quelques minutes.
+- **Rétention** : 365 jours par défaut (`memory.retention`). Un incident expiré n'est plus rendu ; il
+  est purgé à l'écriture suivante, sans `@Scheduled` nu (ADR-07). **Effacement** :
+  `DELETE /api/agent/investigations/memory/incidents/{id}`, motif exigé, journalisé avec l'acteur,
+  sans le contenu effacé.
+- **Similarité lisible** : même alerte (0,5), labels de périmètre partagés (0,1 chacun, 0,3 au plus),
+  mots communs aux symptômes et à la cause (0,2 au plus) ; chaque résultat dit pourquoi. C'est une
+  orientation, pas un score de vérité, et les deux outils sont dans `documentary-tools` : un souvenir
+  ne compte jamais comme preuve.
+- **Procédural sans nouvelle écriture** : un runbook est une compétence `APPROVED` de la revue
+  `SkillsService`, identifiée par le préfixe de son titre (`RB-DB-LOCK-01 — …`). Une compétence en
+  attente, rejetée ou retirée n'est jamais rendue.
+- **Le locataire d'un outil vient du contexte** (`kex.owner`), jamais d'un argument du modèle ; la
+  boucle d'investigation y place le locataire de l'investigation.
 
 ### 6.2 Exigences transverses à trancher avant la Phase 1
 

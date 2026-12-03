@@ -105,6 +105,8 @@ Moteur d'investigation à checkpoints ([feuille de route](EVOLUTION-3-AIOPS-ROAD
 | `read-only-tools` | *(vide)* | Noms **exposés** des outils N0 que la boucle (`POST /api/agent/investigations/{id}/run`) peut appeler, comparés tels quels par la politique de tâche. Vide, aucune collecte : la boucle escalade faute de preuve |
 | `action-risks.<outil>` | *(vide)* | Niveau N0–N3 d'un outil d'action qu'une proposition peut nommer. Le niveau écrit par le modèle n'est pas lu ; un outil absent d'ici et de `read-only-tools` est traité comme N3 |
 | `max-rounds` | `3` | Tours collecte-évaluation avant escalade. Au moins `1` |
+| `memory.store-path` | `.kex/incidents` | Mémoire épisodique : un fichier par incident clos, sur une instance unique. Sous `shared-memory`, en base (migration `V17`) |
+| `memory.retention` | `365d` | Au-delà, un incident n'est plus rendu, puis il est purgé à l'écriture suivante |
 
 ### `kex.agent.supervision.*` (nouveautés)
 

@@ -20,6 +20,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param readOnlyTools noms exposés des outils N0 que la boucle peut appeler ; vide, aucune collecte
  * @param actionRisks niveau des outils d'action qu'une proposition peut nommer ; un outil absent est N3
  * @param maxRounds tours de collecte avant escalade
+ * @param memory mémoire épisodique : emplacement et rétention
  */
 @ConfigurationProperties("kex.agent.investigation")
 public record InvestigationProperties(@DefaultValue("false") boolean enabled,
@@ -33,7 +34,22 @@ public record InvestigationProperties(@DefaultValue("false") boolean enabled,
                                       Map<String, List<String>> toolMapping,
                                       List<String> readOnlyTools,
                                       Map<String, RiskLevel> actionRisks,
-                                      @DefaultValue("3") int maxRounds) {
+                                      @DefaultValue("3") int maxRounds,
+                                      Memory memory) {
+
+    /**
+     * @param storePath un fichier par incident sur une instance unique ; en base sous {@code shared-memory}
+     * @param retention au-delà, un incident n'est plus rendu et il est purgé
+     */
+    public record Memory(String storePath, Duration retention) {
+        public Memory {
+            storePath = storePath == null || storePath.isBlank() ? ".kex/incidents" : storePath;
+            retention = retention == null ? Duration.ofDays(365) : retention;
+            if (retention.isNegative() || retention.isZero()) {
+                throw new IllegalArgumentException("kex.agent.investigation.memory.retention doit être positive");
+            }
+        }
+    }
 
     /** Plafonds écrits ; un champ absent reprend celui du niveau au-dessus. */
     public record Budget(Integer maxToolCalls, Long maxTokens, Duration maxDuration) {}
@@ -45,6 +61,7 @@ public record InvestigationProperties(@DefaultValue("false") boolean enabled,
         toolMapping = toolMapping == null ? Map.of() : Map.copyOf(toolMapping);
         readOnlyTools = readOnlyTools == null ? List.of() : List.copyOf(readOnlyTools);
         actionRisks = actionRisks == null ? Map.of() : Map.copyOf(actionRisks);
+        memory = memory == null ? new Memory(null, null) : memory;
         if (maxRounds < 1) throw new IllegalArgumentException("kex.agent.investigation.max-rounds doit valoir au moins 1");
     }
 

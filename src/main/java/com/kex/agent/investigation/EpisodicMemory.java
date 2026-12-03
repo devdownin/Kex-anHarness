@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Kex Agent AI Contributors
+package com.kex.agent.investigation;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import com.kex.agent.tools.ToolOutputScrubber;
+
+/**
+ * Mémoire épisodique (§5.4, ADR-04) : les incidents résolus d'un locataire, et rien d'autre.
+ * <ul>
+ *   <li><b>Écriture</b> : seulement depuis une investigation {@code CLOSED}, que la table de
+ *       transitions n'atteint qu'après une vérification ou une confirmation humaine ; une
+ *       investigation escaladée, annulée ou encore ouverte n'y entre jamais.</li>
+ *   <li><b>Contenu</b> : masqué avant l'écriture, que le masquage des sorties d'outils soit allumé
+ *       ou non — un incident vit plus longtemps qu'une réponse, et le §6.2 exige qu'aucune donnée
+ *       personnelle n'y entre en clair.</li>
+ *   <li><b>Rétention</b> : au-delà de {@code retention}, un incident n'est plus rendu et il est
+ *       purgé ; l'effacement d'un incident désigné est immédiat.</li>
+ * </ul>
+ * Ce qu'elle rend oriente une investigation ; un souvenir ne prouve rien (§5.3).
+ */
+public final class EpisodicMemory {
+
+    /** Un incident retrouvé et ce qui le rapproche de la recherche. */
+    public record Match(IncidentRecord incident, double similarity, List<String> reasons) {}
+
+    private static final Set<String> STOP_WORDS = Set.of("le", "la", "les", "de", "des", "du", "un", "une", "sur", "et",
+            "en", "par", "pour", "au", "aux", "the", "of", "on", "and", "a", "to", "in", "is");
+
+    private final IncidentStore store;
+    private final ToolOutputScrubber scrubber;
+    private final Duration retention;
+    private final Clock clock;
+
+    public EpisodicMemory(IncidentStore store, ToolOutputScrubber scrubber, Duration retention, Clock clock) {
+        if (retention == null || retention.isNegative() || retention.isZero()) {
+            throw new IllegalArgumentException("La rétention de la mémoire épisodique doit être positive");
+        }
+        this.store = store;
+        this.scrubber = scrubber == null ? new ToolOutputScrubber() : scrubber;
+        this.retention = retention;
+        this.clock = clock;
+    }
+
+    /** Identifiant d'incident d'une investigation : stable, pour que la capture soit idempotente. */
+    public static String incidentId(String investigationId) {
+        return "INC-" + (investigationId.startsWith("INV-") ? investigationId.substring(4) : investigationId);
+    }
+
+    /**
+     * Retient une investigation close. Rend l'incident écrit, ou {@code null} quand il n'y a rien à
+     * retenir (pas close, sans diagnostic, ou déjà retenue).
+     */
+    public IncidentRecord capture(Investigation investigation, String runbookId, String resolution) {
+        if (investigation.state() != InvestigationState.CLOSED || investigation.diagnosis() == null) return null;
+        Hypothesis retained = investigation.hypotheses().stream()
+                .filter(h -> h.hypothesisId().equals(investigation.diagnosis())).findFirst().orElse(null);
+        if (retained == null) return null;
+        Map<String, ToolObservation> ledger = new LinkedHashMap<>();
+        investigation.observations().forEach(o -> ledger.put(o.evidenceId(), o));
+        List<String> tools = retained.supportingEvidence().stream()
+                .map(e -> e.evidenceId() == null ? null : ledger.get(e.evidenceId()))
+                .filter(o -> o != null && o.countable()).map(ToolObservation::tool).distinct().toList();
+        Instant closedAt = investigation.events().isEmpty() ? clock.instant() : investigation.events().getLast().at();
+        IncidentRecord incident = new IncidentRecord(incidentId(investigation.id()), investigation.tenant(),
+                investigation.id(), closedAt, scrub(text(investigation.alert().get("alert_name"))),
+                scope(investigation.alert()), scrub(symptoms(investigation.alert())), scrub(retained.statement()), tools,
+                runbookId == null || runbookId.isBlank() ? null : runbookId.strip(), scrub(resolution));
+        // La purge suit les écritures plutôt qu'un @Scheduled nu (ADR-07) : sans écriture, rien de
+        // nouveau ne vieillit, et la lecture filtre déjà ce qui a dépassé la rétention.
+        purge();
+        return store.save(incident) ? incident : null;
+    }
+
+    /**
+     * Incidents du locataire proches de la recherche, du plus proche au plus lointain. Même alerte,
+     * labels de périmètre partagés et mots communs aux symptômes et à la cause : une heuristique
+     * lisible, que {@code reasons} détaille, et non un score de vérité.
+     */
+    public List<Match> search(String tenant, String alertName, Map<String, String> scope, String query, int limit) {
+        Instant cutoff = clock.instant().minus(retention);
+        Set<String> words = words(query);
+        Map<String, String> wanted = scope == null ? Map.of() : scope;
+        return store.list(tenant).stream().filter(incident -> !incident.closedAt().isBefore(cutoff)).map(incident -> {
+            double score = 0;
+            List<String> reasons = new java.util.ArrayList<>();
+            if (alertName != null && alertName.equalsIgnoreCase(incident.alertName())) {
+                score += 0.5;
+                reasons.add("même alerte");
+            }
+            long shared = wanted.entrySet().stream()
+                    .filter(entry -> Objects.equals(entry.getValue(), incident.scope().get(entry.getKey()))).count();
+            if (shared > 0) {
+                score += Math.min(0.3, 0.1 * shared);
+                reasons.add(shared + " label(s) de périmètre en commun");
+            }
+            if (!words.isEmpty()) {
+                Set<String> known = words(incident.symptoms() + " " + incident.rootCause());
+                long common = words.stream().filter(known::contains).count();
+                if (common > 0) {
+                    score += 0.2 * common / words.size();
+                    reasons.add(common + " mot(s) en commun");
+                }
+            }
+            return new Match(incident, Math.round(score * 100) / 100.0, List.copyOf(reasons));
+        }).filter(match -> match.similarity() > 0)
+                .sorted(Comparator.comparingDouble(Match::similarity).reversed()
+                        .thenComparing(match -> match.incident().closedAt(), Comparator.reverseOrder()))
+                .limit(Math.max(1, Math.min(limit, 20))).toList();
+    }
+
+    /** Incidents du locataire encore dans la rétention, les plus récents d'abord. */
+    public List<IncidentRecord> list(String tenant) {
+        Instant cutoff = clock.instant().minus(retention);
+        return store.list(tenant).stream().filter(incident -> !incident.closedAt().isBefore(cutoff)).toList();
+    }
+
+    /** Droit à l'effacement : l'incident disparaît, pour toutes les recherches à venir. */
+    public boolean forget(String tenant, String incidentId) {
+        return store.delete(tenant, incidentId);
+    }
+
+    /** Purge ce qui a dépassé la rétention ; rend le nombre d'incidents effacés. */
+    public int purge() {
+        return store.purgeBefore(clock.instant().minus(retention));
+    }
+
+    public Duration retention() {
+        return retention;
+    }
+
+    private String scrub(String text) {
+        return text == null ? null : scrubber.scrub(text).text();
+    }
+
+    private static String symptoms(Map<String, Object> alert) {
+        if (alert.get("annotations") instanceof Map<?, ?> annotations) {
+            String summary = text(annotations.get("summary"));
+            String description = text(annotations.get("description"));
+            if (summary != null || description != null) {
+                return Arrays.stream(new String[] {summary, description}).filter(Objects::nonNull)
+                        .collect(Collectors.joining(" — "));
+            }
+        }
+        return text(alert.get("alert_name"));
+    }
+
+    /** Labels de périmètre : ceux de l'alerte ({@code labels}), sinon ceux de l'ouverture ({@code scope}). */
+    static Map<String, String> scope(Map<String, Object> alert) {
+        Object labels = alert.get("labels") instanceof Map<?, ?> map ? map : alert.get("scope");
+        if (!(labels instanceof Map<?, ?> map)) return Map.of();
+        Map<String, String> result = new LinkedHashMap<>();
+        map.forEach((key, value) -> {
+            if (key != null && value != null && !(value instanceof Map<?, ?>) && !(value instanceof List<?>)) {
+                result.put(String.valueOf(key), String.valueOf(value));
+            }
+        });
+        return result;
+    }
+
+    private static String text(Object value) {
+        return value instanceof String text && !text.isBlank() ? text.strip() : null;
+    }
+
+    static Set<String> words(String text) {
+        if (text == null) return Set.of();
+        return Arrays.stream(text.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}_]+"))
+                .filter(word -> word.length() > 2 && !STOP_WORDS.contains(word)).collect(Collectors.toSet());
+    }
+}

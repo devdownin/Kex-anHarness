@@ -6,6 +6,11 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Évolution 3, Phase 2a : mémoire typée des investigations.** Toujours opt-in.
+  - Mémoire épisodique : un incident est retenu à la seule clôture d'une investigation (vérifiée ou confirmée par un humain), masqué, cloisonné par locataire, avec rétention (`memory.retention`, 365 jours) et effacement motivé (`DELETE /api/agent/investigations/memory/incidents/{id}`). Migration `V17` sous `shared-memory`.
+  - Mémoire procédurale : les runbooks sont les compétences approuvées de la revue existante, rien d'autre.
+  - Outils locaux `memory_search_similar_incidents` et `memory_get_validated_runbook` : ils orientent, ils ne prouvent pas.
+  - Confirmation humaine d'un diagnostic (`POST /api/agent/investigations/{id}/confirm`, boutons **Confirmer** / **Infirmer** de la console).
 - **Évolution 3, Phase 1c : boucle d'investigation agent unique.** Toujours opt-in.
   - `InvestigationRunner` : le modèle pose les hypothèses, collecte avec les seuls outils de lecture de `kex.agent.investigation.read-only-tools`, puis révise en citant les preuves numérotées par le harnais. Le moteur note et décide : diagnostic, nouveau tour (`max-rounds`) ou escalade.
   - Le score, les preuves absentes du registre et le niveau de risque écrits par le modèle ne sont pas crus ; le niveau d'une action vient de `action-risks` (N3 par défaut).
