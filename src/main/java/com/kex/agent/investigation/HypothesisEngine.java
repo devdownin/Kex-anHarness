@@ -144,7 +144,7 @@ public final class HypothesisEngine {
     }
 
     /** Spring AI retire les séparateurs des noms d'outils : on compare sans eux. */
-    static String normalise(String tool) {
+    public static String normalise(String tool) {
         return tool == null ? "" : tool.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
     }
 

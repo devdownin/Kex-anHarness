@@ -184,8 +184,11 @@ function observations(rows) {
   return scroll;
 }
 
+const RUNNABLE = new Set(['INGESTED', 'TRIAGED']);
+
 function actions(investigation) {
   const bar = el('div', 'panel-actions');
+  if (RUNNABLE.has(investigation.state)) bar.append(runAction(investigation));
   if (investigation.state === 'INGESTED') bar.append(action(investigation, 'cancel', 'Annuler', 'Annulée avant le triage'));
   if (ESCALATABLE.has(investigation.state)) bar.append(action(investigation, 'escalate', 'Escalader', 'Passer la main à un humain'));
   return bar;
@@ -203,6 +206,26 @@ function action(investigation, verb, label, title) {
     if (!answer.confirmed || !answer.reason) return;
     await api(`${BASE}/${encodeURIComponent(investigation.id)}/${verb}`, { method: 'POST', body: { reason: answer.reason } });
     toast(verb === 'escalate' ? 'Investigation escaladée.' : 'Investigation annulée.');
+    await view();
+  }));
+  return button;
+}
+
+// La boucle tourne côté serveur, hors de la requête : 202 dit « accepté », la fiche se relit ensuite.
+function runAction(investigation) {
+  const button = el('button', 'primary', 'Lancer');
+  button.type = 'button';
+  button.setAttribute('aria-label', `Lancer : ${investigation.id}`);
+  button.addEventListener('click', () => busy(button, async () => {
+    // Sans motif demandé, confirmAction rend un booléen.
+    const confirmed = await confirmAction({
+      title: 'Lancer l’investigation', accept: 'Lancer',
+      lines: [['Investigation', investigation.id], ['Alerte', investigation.alert?.alert_name ?? '—'],
+        ['Outils', 'lecture seule, liste blanche du serveur']],
+    });
+    if (!confirmed) return;
+    await api(`${BASE}/${encodeURIComponent(investigation.id)}/run`, { method: 'POST' });
+    toast('Investigation lancée : la fiche se met à jour à chaque checkpoint.');
     await view();
   }));
   return button;

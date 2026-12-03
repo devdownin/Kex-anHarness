@@ -102,6 +102,9 @@ Moteur d'investigation à checkpoints ([feuille de route](EVOLUTION-3-AIOPS-ROAD
 | `tenants.<locataire>.*` | *(vide)* | Mêmes trois plafonds pour un locataire ; un champ absent reprend `budget.*` |
 | `documentary-tools` | `memory.search_similar_incidents`, `memory.get_validated_runbook`, `spectra_search`, `spectra_list_documents`, `spectra_preview_document` | Outils dont la sortie oriente sans prouver : elle ne compte pas dans un score |
 | `tool-mapping.<rôle>` | *(table KafkaExplorer)* | Rôle SRE → outils réels (ADR-06). Vide, la table du §5.5 |
+| `read-only-tools` | *(vide)* | Noms **exposés** des outils N0 que la boucle (`POST /api/agent/investigations/{id}/run`) peut appeler, comparés tels quels par la politique de tâche. Vide, aucune collecte : la boucle escalade faute de preuve |
+| `action-risks.<outil>` | *(vide)* | Niveau N0–N3 d'un outil d'action qu'une proposition peut nommer. Le niveau écrit par le modèle n'est pas lu ; un outil absent d'ici et de `read-only-tools` est traité comme N3 |
+| `max-rounds` | `3` | Tours collecte-évaluation avant escalade. Au moins `1` |
 
 ### `kex.agent.supervision.*` (nouveautés)
 

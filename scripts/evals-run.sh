@@ -34,7 +34,8 @@ case "$suite" in
   reasoner) test_class="ReasonerEvalTest"; default_report="target/agent-evals/reasoner-candidate.json" ;;
   conversation) test_class="ConversationEvalTest"; default_report="target/agent-evals/conversation-candidate.json" ;;
   bench) test_class="BaselineInvestigationEvalTest"; default_report="target/agent-evals/bench-baseline.json" ;;
-  *) echo 'KEX_EVAL_SUITE must be agent, reasoner, conversation or bench' >&2; exit 2 ;;
+  bench-single) test_class="SingleAgentInvestigationEvalTest"; default_report="target/agent-evals/bench-single-agent.json" ;;
+  *) echo 'KEX_EVAL_SUITE must be agent, reasoner, conversation, bench or bench-single' >&2; exit 2 ;;
 esac
 
 export KEX_RUN_AGENT_EVALS=true

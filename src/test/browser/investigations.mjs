@@ -44,7 +44,7 @@ const server = createServer(async (req, res) => {
     if (disabled) { res.writeHead(404); res.end('{"detail":"disabled"}'); return; }
     if (req.method === 'POST') {
       let body = ''; for await (const chunk of req) body += chunk;
-      posts.push({ url: req.url, body: JSON.parse(body) });
+      posts.push({ url: req.url, body: body ? JSON.parse(body) : null });
       investigation.state = 'ESCALATED'; summary.state = 'ESCALATED';
       res.end(JSON.stringify(investigation)); return;
     }
@@ -75,6 +75,8 @@ try {
   assert.match(text, /\[bloquant\] lire pg_locks/);
   assert.equal(await page.locator('img').count(), 0, 'le nom d’alerte est du texte, jamais du HTML');
 
+  assert.equal(await sheet.getByRole('button', { name: `Lancer : ${investigation.id}` }).count(), 0,
+    'une investigation déjà en cours ne se relance pas');
   await page.getByRole('button', { name: `Escalader : ${investigation.id}` }).click();
   await page.locator('#confirm-accept').click();
   assert.equal(posts.length, 0, 'un motif est exigé avant d’escalader');
@@ -82,6 +84,15 @@ try {
   await page.locator('#confirm-accept').click();
   await page.getByText('Investigation escaladée.').waitFor();
   assert.deepEqual(posts, [{ url: `/api/agent/investigations/${investigation.id}/escalate`, body: { reason: 'base de données injoignable' } }]);
+
+  posts.length = 0;
+  investigation.state = 'INGESTED'; summary.state = 'INGESTED';
+  await page.reload();
+  await page.getByRole('button', { name: `Ouvrir la fiche ${investigation.id}` }).click();
+  await page.getByRole('button', { name: `Lancer : ${investigation.id}` }).click();
+  await page.locator('#confirm-accept').click();
+  await page.getByText('Investigation lancée').waitFor();
+  assert.deepEqual(posts.map((post) => post.url), [`/api/agent/investigations/${investigation.id}/run`]);
 
   disabled = true;
   const off = await browser.newPage();

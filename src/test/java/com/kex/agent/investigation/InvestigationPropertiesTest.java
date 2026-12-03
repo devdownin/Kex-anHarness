@@ -52,16 +52,31 @@ class InvestigationPropertiesTest {
                 "kex.agent.investigation.confidence-threshold=0.9",
                 "kex.agent.investigation.budget.max-tool-calls=20",
                 "kex.agent.investigation.tenants.payments.max-duration=2m",
-                "kex.agent.investigation.tool-mapping[db.get_active_locks][0]=pg_locks").run(context -> {
-            assertThat(context).hasSingleBean(InvestigationEngine.class);
+                "kex.agent.investigation.tool-mapping[db.get_active_locks][0]=pg_locks",
+                "kex.agent.investigation.read-only-tools[0]=dbget_active_locks",
+                "kex.agent.investigation.action-risks[db.terminate_session]=N2",
+                "kex.agent.investigation.max-rounds=2").run(context -> {
+            assertThat(context).hasSingleBean(InvestigationEngine.class).hasSingleBean(InvestigationRunner.class);
             assertThat(context.getBean(HypothesisEngine.class).threshold()).isEqualTo(0.9);
             InvestigationProperties properties = context.getBean(InvestigationProperties.class);
             assertThat(properties.budgetFor("autre")).isEqualTo(new InvestigationBudget(20, 200_000, Duration.ofMinutes(10)));
             assertThat(properties.budgetFor("payments")).isEqualTo(new InvestigationBudget(20, 200_000, Duration.ofMinutes(2)));
             assertThat(context.getBean(SreToolMapping.class).toolsFor("db.get_active_locks")).containsExactly("pg_locks");
+            assertThat(properties.risks()).containsEntry("dbget_active_locks", RiskLevel.N0)
+                    .containsEntry("db.terminate_session", RiskLevel.N2);
+            assertThat(properties.maxRounds()).isEqualTo(2);
             String id = context.getBean(InvestigationEngine.class).ingest("t", "s", "a", Map.of(), Map.of()).investigation().id();
             assertThat(directory.resolve(id + ".json")).exists();
         });
+    }
+
+    @Test
+    void zero_tour_est_refuse_et_une_action_declaree_garde_son_niveau() {
+        assertThatThrownBy(() -> new InvestigationProperties(false, "x", 0.85, null, null, null, null, null, null, 0))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("max-rounds");
+        var properties = new InvestigationProperties(false, "x", 0.85, null, null, null, null, List.of("a"),
+                Map.of("a", RiskLevel.N2), 1);
+        assertThat(properties.risks()).containsExactly(Map.entry("a", RiskLevel.N2));
     }
 
     @Test
@@ -71,9 +86,9 @@ class InvestigationPropertiesTest {
         assertThatThrownBy(() -> new InvestigationBudget(0, 0, Duration.ofSeconds(-1)))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(new InvestigationBudget(0, 0, null).exhausted(1_000, 1_000_000, Duration.ofDays(1))).isNull();
-        assertThat(new InvestigationProperties(false, "x", 0.85, null, null, null, null).budgetFor("t"))
+        assertThat(new InvestigationProperties(false, "x", 0.85, null, null, null, null, null, null, 3).budgetFor("t"))
                 .isEqualTo(InvestigationBudget.DEFAULT);
-        assertThat(new InvestigationProperties(false, "x", 0.85, null, null, List.of(), Map.of()).mapping())
+        assertThat(new InvestigationProperties(false, "x", 0.85, null, null, List.of(), Map.of(), null, null, 3).mapping())
                 .isSameAs(SreToolMapping.KAFKA_EXPLORER);
     }
 }

@@ -415,13 +415,13 @@ Un premier essai sur `openrouter/free` n'a donné que 13 essais exploitables sur
 quota gratuit (50 requêtes par jour, alors qu'un essai en coûte de 5 à 12) : la mesure demande un
 modèle fixe et un quota suffisant.
 
-**Phase 1 — livrée en partie (1a et 1b).** Le découpage :
+**Phase 1 — livrée (1a, 1b, 1c) ; la mesure de la variante A attend un modèle.** Le découpage :
 
 | Lot | Contenu | État |
 |---|---|---|
 | **1a** | `InvestigationEngine` à checkpoints fichiers (chaque transition persistée, version contrôlée, reprise `resume`), déduplication ADR-08, cloisonnement par locataire, budgets ; `HypothesisEngine` ; `ToolOutputScrubber` branché dans `ToolInvocationPolicy` ; `SreToolMapping` lu depuis `kex.agent.investigation.tool-mapping` | Livré, opt-in |
 | **1b** | Dépôt JDBC `V16` sous `shared-memory` (une seule investigation ouverte par alerte, garantie par un index unique entre répliques), API `/api/agent/investigations/**` (lecture, ouverture, annulation, escalade avec motif), vue **Investigations** de la console, `stopReason` et `measured` sur chaque appel enregistré par `ToolCallRecorder` | Livré, opt-in |
-| **1c** | Boucle qui fait proposer hypothèses et appels au modèle à travers le moteur, exécutant *Single-Agent* du banc, mesure de la variante A (`>= 73/85`, `>= 9/10`) | À faire |
+| **1c** | `InvestigationRunner` : le modèle pose 2 à 4 hypothèses, collecte avec les seuls outils de `read-only-tools`, révise en citant les `EV-nnn` que le harnais a attribués ; le moteur note et décide. Déclenchement `POST /api/agent/investigations/{id}/run` (202, boucle hors requête). Suite `bench-single` (`SingleAgentInvestigationEvalTest`) | Livré, opt-in ; mesure de la variante A (`>= 73/85`, `>= 9/10`) à faire |
 
 Ce que 1a a tranché du §6.2 :
 
@@ -442,6 +442,28 @@ Ce que 1a a tranché du §6.2 :
 Ce que 1b a tranché : un opérateur ouvre, annule ou escalade une investigation, mais ne pose ni
 hypothèse ni preuve. Une preuve saisie à la main n'aurait pas la provenance qui la fait compter ;
 c'est la boucle du lot 1c qui les apporte au moteur.
+
+Ce que 1c a tranché :
+
+- **Trois appels au modèle par tour, un seul avec des outils.** Poser les hypothèses et les réviser
+  se fait sans outil ; seule la collecte reçoit la liste blanche, par `AgentService.askReadOnly`,
+  donc sous la politique de tâche, les disjoncteurs et le masquage existants. L'outil N2 n'y est
+  jamais.
+- **Ce que le modèle écrit et que le harnais ne croit pas** : son score (recalculé), une preuve dont
+  le numéro n'est pas dans le registre (ignorée), le niveau de risque de son action (relu dans
+  `action-risks`, N3 pour un inconnu), la fenêtre de temps (celle de l'investigation). Une hypothèse
+  qu'il invente à la révision est ignorée ; s'il n'en pose qu'une, la rivale manquante est dite
+  telle quelle (« autre cause, non formulée par le modèle ») plutôt qu'inventée.
+- **Source d'une preuve** : la famille de l'outil (`db`, `obs`, `kafka`…), lue sur son nom canonique
+  ou sur son rôle SRE. Deux outils de la même famille ne font pas deux sources ; deux outils non
+  classés non plus.
+- **Le banc lit le checkpoint, pas la réponse** : la cause racine est l'hypothèse diagnostiquée et
+  ses seules citations comptées. `SingleAgentBenchOutcomeTest` vérifie sans modèle qu'une
+  investigation idéale atteint 85/85 sur la grille INTERIM, et qu'une lecture de verrou inventée
+  n'y rapporte rien.
+- **Le budget d'appels est vérifié entre deux tours**, pas pendant une collecte : un tour peut le
+  dépasser de ce que le plafond de Spring AI (`spring.ai.tools.limits.max-total-tool-calls`) laisse
+  passer. L'appel est compté, l'évaluation suivante escalade.
 
 Restent ouverts : la rétention et le droit à l'effacement en mémoire épisodique (Phase 2), et la
 mesure du MTTI (de `INGESTED` à `DIAGNOSED`, horodatés par le moteur dans `events`).
