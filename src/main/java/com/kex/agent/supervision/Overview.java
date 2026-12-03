@@ -15,10 +15,11 @@ import java.util.List;
  *               produit ni alerte ni décision au dernier cycle, même en anomalie réelle
  * @param incidents concomitance d'anomalies sur plusieurs processus au même cycle — un signal
  *               grossier de cause commune, pas une causalité établie, vide la plupart du temps
+ * @param business contexte métier déclaré des processus qui en ont un : déclaré, jamais mesuré
  */
 public record Overview(AgentStatus agent, int processesMonitored, int processesOk, int processesWarning,
                        int processesError, int processesUnknown, int anomaliesDetected,
                        int pendingApprovals, List<ProcessSnapshot> processes, List<Alert> alerts,
                        List<Decision> pending, CycleReport lastCycle, List<MaintenanceWindow> maintenance,
-                       List<CorrelatedIncident> incidents) {
+                       List<CorrelatedIncident> incidents, List<ProcessBusiness> business) {
 }

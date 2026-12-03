@@ -1629,6 +1629,56 @@ class SupervisionServiceTest {
         verify(agentService, org.mockito.Mockito.times(2)).clear(org.mockito.ArgumentMatchers.endsWith("-reason"));
     }
 
+    @Test
+    void a_gravite_egale_le_processus_declare_critique_passe_devant() {
+        MonitoredProcess billing = new MonitoredProcess("billing", "Billing", "Facturation", "billing", null,
+                List.of(), new BusinessContext(Criticality.CRITICAL, null, null, null));
+        MonitoredProcess undeclared = new MonitoredProcess("stock", "Stock", "Stocks", "stock", null);
+        analysisReturns(Map.of(
+                "processes", List.of(
+                        Map.of("processId", "order-integration", "state", "WARNING"),
+                        Map.of("processId", "stock", "state", "WARNING"),
+                        Map.of("processId", "billing", "state", "WARNING")),
+                "anomalies", List.of(warning("order-integration", 3), warning("stock", 1), warning("billing", 1))));
+        SupervisionService service = service(properties(List.of(ORDERS, undeclared, billing), Map.of(), Map.of()));
+
+        service.runCycle("test");
+
+        // Le critique déclaré d'abord ; ensuite l'ordre habituel, déclarés ou non : ne rien déclarer
+        // ne fait pas passer derrière un processus « bas » qui n'existe pas.
+        assertThat(service.alerts()).extracting(Alert::processId).first().isEqualTo("billing");
+        assertThat(service.overview().business()).singleElement()
+                .satisfies(business -> assertThat(business.criticality()).isEqualTo(Criticality.CRITICAL));
+    }
+
+    @Test
+    void l_echeance_metier_se_lit_dans_son_fuseau_pour_le_jour_courant() {
+        // 05:32 UTC le 15 septembre : 07:32 à Paris, l'échéance de 10:00 tombe à 08:00 UTC.
+        MonitoredProcess orders = new MonitoredProcess(ORDERS.id(), ORDERS.name(), "Commandes", "topic", null,
+                List.of(), new BusinessContext(null, "10:00", "Europe/Paris", "Commandes non expédiées"));
+        SupervisionService service = service(properties(List.of(orders), Map.of(), Map.of()));
+
+        assertThat(service.overview().business()).singleElement().satisfies(business -> {
+            assertThat(business.deadlineAt()).isEqualTo(Instant.parse("2026-09-15T08:00:00Z"));
+            assertThat(business.zone()).isEqualTo("Europe/Paris");
+            assertThat(business.criticality()).as("non déclarée, pas « basse »").isNull();
+            assertThat(business.impact()).isEqualTo("Commandes non expédiées");
+        });
+    }
+
+    @Test
+    void un_processus_sans_contexte_metier_n_en_recoit_pas_un_invente() {
+        SupervisionService service = service(properties(List.of(ORDERS), Map.of(), Map.of()));
+
+        assertThat(service.overview().business()).isEmpty();
+    }
+
+    private static Map<String, Object> warning(String processId, int confidenceTenths) {
+        return Map.of("processId", processId, "title", "Retard sur " + processId, "severity", "WARNING",
+                "observations", List.of(Map.of("label", "Consumer lag", "value", "12421", "tool", "kex_consumer_lag")),
+                "analysis", "Retard", "confidence", confidenceTenths / 10.0);
+    }
+
     private void analysisReturns(Map<String, Object> content) {
         when(agentService.askStructured(anyString(), anyString(), any()))
                 .thenReturn(new AgentStructuredAnswer("cycle", content, MEASURED, null, "end_turn"));

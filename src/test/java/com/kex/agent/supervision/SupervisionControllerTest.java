@@ -71,13 +71,18 @@ class SupervisionControllerTest {
     @Test
     void rend_la_vue_d_ensemble_en_une_requete() {
         given(supervision.overview()).willReturn(new Overview(status(AgentState.OPERATIONAL), 24, 23, 1, 0, 0,
-                3, 2, List.of(), List.of(), List.of(), null, List.of(), List.of()));
+                3, 2, List.of(), List.of(), List.of(), null, List.of(), List.of(),
+                List.of(new ProcessBusiness("orders", "Commandes", Criticality.CRITICAL, "Commandes non expédiées",
+                        "10:00", "Europe/Paris", java.time.Instant.parse("2026-12-03T09:00:00Z")))));
         given(supervision.alerts()).willReturn(List.of());
 
         assertThat(mvc.get().uri("/api/agent/supervision/overview"))
                 .hasStatusOk()
                 .bodyJson()
                 .extractingPath("$.processesMonitored").isEqualTo(24);
+        assertThat(mvc.get().uri("/api/agent/supervision/overview"))
+                .bodyJson()
+                .extractingPath("$.business[0].criticality").isEqualTo("CRITICAL");
     }
 
     @Test

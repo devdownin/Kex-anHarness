@@ -12,6 +12,7 @@ import {
 import * as forecasts from './forecasts.js';
 import { processForecasts } from './process-forecasts.js';
 import { RISK_LEVELS, riskLabel } from './risk-scale.js';
+import { businessFacts, criticalityRank } from './business.js';
 import { heroCycle, heroSummary, lastCycleFailed } from './overview-summary.js';
 
 const BASE = '/api/agent/supervision';
@@ -145,6 +146,22 @@ export async function refresh() {
 }
 
 export const current = () => snapshot;
+
+/** Contexte métier déclaré d'un processus, absent quand rien n'est déclaré. */
+const businessOf = (processId) => (snapshot?.business || []).find((item) => item.processId === processId);
+
+/** Criticité, échéance et impact déclarés, sur une ligne ; rien quand rien n'est déclaré. */
+function businessLine(processId) {
+  const facts = businessFacts(businessOf(processId));
+  if (!facts.length) return null;
+  const line = el('div', 'business-line');
+  facts.forEach((fact) => {
+    const item = el('span', `business-fact business-${fact.kind}`, fact.text);
+    if (fact.tone) item.dataset.tone = fact.tone;
+    line.append(item);
+  });
+  return line;
+}
 
 function matchesOperatorProcess(item, context) {
   if (!context.process) return true;
@@ -455,8 +472,11 @@ function incidentCandidates(data) {
     processNames: [alert.processName],
     hypothesis: alert.analysis || 'Analyse en attente.',
   }));
+  // À gravité égale, le processus déclaré le plus critique d'abord — comme côté serveur pour les alertes.
+  const rank = (incident) => Math.min(...incident.alerts.map((alert) => criticalityRank(businessOf(alert.processId))), Infinity);
   return [...correlated, ...standalone].sort((left, right) =>
     Number(right.severity === 'ERROR') - Number(left.severity === 'ERROR')
+      || rank(left) - rank(right)
       || String(right.detectedAt).localeCompare(String(left.detectedAt)));
 }
 
@@ -573,6 +593,8 @@ function incidentSymptom(alert) {
   inspect.setAttribute('aria-label', `Examiner : ${alert.title}`);
   inspect.addEventListener('click', () => openAnomaly(alert));
   item.append(inspect);
+  const business = businessLine(alert.processId);
+  if (business) item.append(business);
   return item;
 }
 
@@ -1198,6 +1220,8 @@ function alertCard(alert) {
   head.append(stateTag(alert.severity));
   card.append(head);
   card.append(el('p', 'muted', alert.processName));
+  const business = businessLine(alert.processId);
+  if (business) card.append(business);
   card.append(recurrence(alert));
   card.append(confidenceBar(alert.confidence, alert.observations?.length));
   const open = el('button', 'ghost', 'Examiner');
@@ -1361,6 +1385,10 @@ function approvalCard(decision) {
   const card = el('article', 'card approval');
   card.append(el('h3', null, 'Action requise'));
   card.append(el('p', 'strong', decision.action));
+  // L'échéance pèse sur la décision : approuver à 9 h 58 pour une échéance de 10 h n'est pas
+  // le même choix qu'à 7 h.
+  const business = businessLine(decision.processId);
+  if (business) card.append(business);
   card.append(definition('Pourquoi', el('span', null, decision.context || decision.objective || '—')));
   card.append(definition('Impact estimé', el('span', null, decision.estimatedImpact || '—')));
   const parameters = actionParameters(decision);

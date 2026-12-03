@@ -5,6 +5,8 @@ package com.kex.agent.supervision;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -249,12 +251,22 @@ public class SupervisionService {
                     latest.knowledgeReference()));
         }
 
-        // Une erreur passe devant un avertissement, un symptôme qui se répète devant un isolé.
+        // Une erreur passe devant un avertissement ; à gravité égale, le processus déclaré le plus
+        // critique, puis un symptôme qui se répète devant un isolé. Une criticité non déclarée vient
+        // après les déclarées : la déclarer ne peut que remonter un processus, jamais en enfoncer un autre.
+        Map<String, Integer> criticality = new HashMap<>();
+        processes().forEach(process -> criticality.put(process.id(), rank(process)));
         alerts.sort(Comparator
                 .comparingInt((Alert alert) -> alert.severity() == ProcessState.ERROR ? 0 : 1)
+                .thenComparingInt(alert -> criticality.getOrDefault(alert.processId(), Criticality.values().length))
                 .thenComparing(Comparator.comparingInt(Alert::occurrences).reversed())
                 .thenComparing(Comparator.comparing(Alert::lastSeenAt).reversed()));
         return List.copyOf(alerts);
+    }
+
+    private static int rank(MonitoredProcess process) {
+        return process.business() == null || process.business().criticality() == null
+                ? Criticality.values().length : process.business().criticality().ordinal();
     }
 
     private static ProcessState worst(List<Anomaly> occurrences) {
@@ -425,7 +437,24 @@ public class SupervisionService {
                 count(counts, ProcessState.OK), count(counts, ProcessState.WARNING),
                 count(counts, ProcessState.ERROR), count(counts, ProcessState.UNKNOWN),
                 open.size(), pending().size(), current, open, pending(), cycles.first(),
-                activeMaintenanceWindows(), incidents());
+                activeMaintenanceWindows(), incidents(), business());
+    }
+
+    /**
+     * Le contexte métier déclaré, avec l'échéance du jour dans son fuseau. Seuls les processus qui en
+     * déclarent un y figurent : un absent n'est pas « non critique », il n'est pas renseigné.
+     */
+    List<ProcessBusiness> business() {
+        Instant now = clock.instant();
+        return processes().stream().filter(process -> process.business() != null).map(process -> {
+            BusinessContext business = process.business();
+            Instant deadlineAt = business.deadline() == null ? null
+                    : LocalDate.ofInstant(now, business.zoneId())
+                            .atTime(LocalTime.parse(business.deadline()))
+                            .atZone(business.zoneId()).toInstant();
+            return new ProcessBusiness(process.id(), process.name(), business.criticality(), business.impact(),
+                    business.deadline(), business.zoneId().getId(), deadlineAt);
+        }).toList();
     }
 
     /* ── Maintenance ───────────────────────────────────────────────────── */

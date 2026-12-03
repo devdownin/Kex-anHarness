@@ -41,6 +41,11 @@ const decision = { id: 'D-1', cycleId: 'c42', anomalyId: 'a-orders', processId: 
   confidence: 0.88, status: 'PENDING_APPROVAL', result: null, policyVersion: 'v1', correlationId: 'x', resolvedBy: null,
   decidedAt: now, resolvedAt: null, expiresAt: null, actionArguments: { consumerGroup: 'order-processor-group' } };
 
+// Contexte métier déclaré pour un seul des deux processus : l'autre ne doit rien recevoir d'inventé.
+const business = [{ processId: 'order-integration', name: 'Order Integration', criticality: 'CRITICAL',
+  impact: 'Commandes clients non expédiées', deadline: '10:00', zone: 'Europe/Paris',
+  deadlineAt: new Date(Date.now() + 42 * 60_000 + 20_000).toISOString() }];
+
 async function open(view, { urgent = true, width = 1440 } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 900 } });
   const page = await context.newPage();
@@ -51,7 +56,7 @@ async function open(view, { urgent = true, width = 1440 } = {}) {
     const response = await route.fetch();
     const body = await response.json();
     await route.fulfill({ response, json: urgent ? { ...body, alerts, pending: [decision], anomaliesDetected: 2, pendingApprovals: 1,
-      processesWarning: 1, processesError: 1, processesUnknown: 0,
+      processesWarning: 1, processesError: 1, processesUnknown: 0, business,
       incidents: [{ cycleId: 'c42', detectedAt: now, processCount: 2, processNames: ['Order Integration', 'Customer Import'],
         severity: 'ERROR', titles: alerts.map((item) => item.title), alertIds: ['a-orders', 'a-customers'] }] } : body });
   });
@@ -115,6 +120,23 @@ await check('sur téléphone, le titre d’une décision garde sa ligne et l’�
   assert.ok(title.width >= 180, `titre sur ${Math.round(title.width)} px : cassé mot par mot`);
   const overlap = title.x < tag.x + tag.width && tag.x < title.x + title.width && title.y < tag.y + tag.height && tag.y < title.y + title.height;
   assert.ok(!overlap, 'l’étiquette d’état recouvre le titre');
+  await context.close();
+});
+
+await check('impact métier : criticité, échéance et impact déclarés là où l’on tranche, rien pour un processus sans déclaration', async () => {
+  const { context, page } = await open('overview');
+  const line = page.locator('#view-overview .card.approval .business-line');
+  await line.waitFor();
+  const text = await line.innerText();
+  assert.match(text, /Criticité Critique/);
+  assert.match(text, /Échéance 10:00 : il reste 4[12] min/);
+  assert.match(text, /Impact déclaré : Commandes clients non expédiées/);
+  await page.goto(`${BASE}/#/incidents`);
+  const symptoms = page.locator('.incident-symptom');
+  await symptoms.first().waitFor();
+  assert.equal(await symptoms.filter({ hasText: 'Commandes non intégrées' }).locator('.business-line').count(), 1);
+  assert.equal(await symptoms.filter({ hasText: 'Taux de rejet' }).locator('.business-line').count(), 0,
+    'un processus sans déclaration reçoit un contexte métier');
   await context.close();
 });
 

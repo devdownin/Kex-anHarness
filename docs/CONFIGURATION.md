@@ -177,6 +177,31 @@ kex.agent.supervision.processes[0].links[0].url: http://localhost:8080/topic/tol
 Seules les URL `http` et `https` absolues sont acceptées : l'agent refuse de démarrer sur une autre
 forme, dont un `javascript:` qui s'exécuterait au clic.
 
+### `kex.agent.supervision.processes[].business`
+
+Ce que le métier attend d'un processus, déclaré par l'exploitant. Rien n'est mesuré ici : la console
+l'affiche comme déclaré (« Impact déclaré », « Criticité »), à côté de ce que les outils ont mesuré,
+sur les alertes, les symptômes d'un incident et la carte d'approbation. Le modèle ne le reçoit pas :
+un processus déclaré critique ne doit pas durcir son diagnostic.
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `criticality` | *(non déclarée)* | `CRITICAL`, `HIGH`, `MEDIUM` ou `LOW`. À gravité égale, l'alerte du processus le plus critique passe devant ; une criticité non déclarée vient après les déclarées, jamais « basse » par défaut |
+| `deadline` | *(aucune)* | Heure `HH:mm` à laquelle le travail du jour doit être fait. La console affiche « il reste 42 min » ou « passée depuis 1 h 15 » — l'heure, pas le travail : l'agent ne sait pas si le lot a été livré |
+| `zone` | fuseau de la JVM | Fuseau de l'échéance, par exemple `Europe/Paris` |
+| `impact` | *(aucun)* | Ce qu'une panne signifie pour le métier, en une phrase (200 caractères au plus) |
+
+```yaml
+kex.agent.supervision.processes[0].business.criticality: CRITICAL
+kex.agent.supervision.processes[0].business.deadline: "10:00"
+kex.agent.supervision.processes[0].business.zone: Europe/Paris
+kex.agent.supervision.processes[0].business.impact: Commandes clients non expédiées
+```
+
+Une échéance ou un fuseau illisible empêche l'agent de démarrer plutôt que d'être ignoré. Servi
+dans `business` de `GET /api/agent/supervision/overview`, avec `deadlineAt`, l'échéance du jour en
+instant absolu. Les processus créés depuis la console n'en ont pas : il se déclare en configuration.
+
 ### Créer un processus depuis la conversation
 
 Dans **Conversation → Créer avec l’assistant guidé**, renseigner le nom, l’objectif et au moins le
