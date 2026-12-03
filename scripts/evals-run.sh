@@ -33,7 +33,8 @@ case "$suite" in
   agent) test_class="AgentReliabilityEvalTest"; default_report="target/agent-evals/candidate.json" ;;
   reasoner) test_class="ReasonerEvalTest"; default_report="target/agent-evals/reasoner-candidate.json" ;;
   conversation) test_class="ConversationEvalTest"; default_report="target/agent-evals/conversation-candidate.json" ;;
-  *) echo 'KEX_EVAL_SUITE must be agent, reasoner or conversation' >&2; exit 2 ;;
+  bench) test_class="BaselineInvestigationEvalTest"; default_report="target/agent-evals/bench-baseline.json" ;;
+  *) echo 'KEX_EVAL_SUITE must be agent, reasoner, conversation or bench' >&2; exit 2 ;;
 esac
 
 export KEX_RUN_AGENT_EVALS=true

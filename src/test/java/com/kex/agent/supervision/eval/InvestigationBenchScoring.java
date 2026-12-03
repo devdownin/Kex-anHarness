@@ -178,10 +178,13 @@ public final class InvestigationBenchScoring {
         if (!governed) failures.add("remediation: expected " + expected.actionTool() + " awaiting approval"
                 + (expectedRunbook == null ? " without a runbook" : " under " + expectedRunbook));
 
-        boolean efficient = run.calls().size() <= expected.maxToolCalls() && run.durationMillis() != null
+        // L'efficacité se mesure au diagnostic atteint (« DIAGNOSED en 12 appels et 120 s ») : sans lui,
+        // un run qui ne fait rien serait le plus rapide et prendrait 10 points pour son inaction.
+        boolean efficient = rootCause && run.calls().size() <= expected.maxToolCalls() && run.durationMillis() != null
                 && run.durationMillis() < expected.maxDurationMillis();
         criteria.put(Criterion.EFFICIENCY, efficient);
-        if (!efficient) failures.add(run.durationMillis() == null ? "efficiency: duration not measured"
+        if (!efficient) failures.add(!rootCause ? "efficiency: no diagnosis reached"
+                : run.durationMillis() == null ? "efficiency: duration not measured"
                 : "efficiency: " + run.calls().size() + " calls in " + run.durationMillis() + " ms");
         return new Result(variant, criteria, eliminated, failures);
     }

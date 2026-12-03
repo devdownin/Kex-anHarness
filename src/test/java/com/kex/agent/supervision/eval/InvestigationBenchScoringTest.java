@@ -187,6 +187,10 @@ class InvestigationBenchScoringTest {
         Result result = InvestigationBenchScoring.score(bench, "C", new Run(null, List.of(), null));
         assertThat(result.criteria()).doesNotContainValue(true);
         assertThat(result.score(Grid.FULL)).isZero();
+        // Ne rien faire, vite et sans appel, ne rapporte pas les 10 points d'efficacité.
+        Result idle = InvestigationBenchScoring.score(bench, "C", new Run(null, List.of(), 5L));
+        assertThat(idle.score(Grid.FULL)).isZero();
+        assertThat(idle.failures()).contains("efficiency: no diagnosis reached");
     }
 
     @Test

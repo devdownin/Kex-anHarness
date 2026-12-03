@@ -392,11 +392,27 @@ critères qu'elle rend possibles, au même taux de 85 %.
 `AgentEvalMcpServer` n'a pas eu besoin d'être modifié : sa méthode `select(catalogue, réponses)`
 sert déjà le banc, ce que `InvestigationBenchCorpusTest` vérifie de bout en bout.
 
-**Reste à faire en Phase 0 :** la suite `bench-scn-001` de `scripts/evals-run.{sh,ps1}`. Elle a
-besoin d'un exécutant qui produise la sortie structurée de A.5. Le premier sera la *Baseline* de
-A.1 (le harnais actuel avec le même catalogue) ; l'`InvestigationEngine` de la Phase 1 viendra
-ensuite. `SreToolMapping` n'est pas encore lu depuis la configuration : il le sera avec le moteur,
-derrière `kex.agent.investigation.enabled`.
+**Suite `bench` et exécutant *Baseline*.** `KEX_EVAL_SUITE=bench scripts/evals-run.sh MODÈLE` (ou
+`-Suite bench` sous PowerShell) lance `BaselineInvestigationEvalTest`. Le harnais actuel reçoit le
+même catalogue, un seul message (alerte, consigne de citer ses preuves, forme JSON de la réponse) et
+aucune machine à états. Le rapport `target/agent-evals/bench-baseline.json` note chaque essai et
+résume chaque variante, avec son intervalle de Wilson. C'est une mesure, pas une porte : la
+Baseline est la référence que les phases suivantes doivent dépasser.
+
+Deux constats de l'essai à blanc, mené avec un faux modèle compatible OpenAI faute de clé :
+
+- **Noms d'outils.** Spring AI expose `db.get_active_locks` sous le nom `dbget_active_locks` : il
+  retire les caractères non admis au lieu de les remplacer. Le rapprochement avec le catalogue
+  (`InvestigationBenchBaseline.canonical`) compare donc les noms sans séparateur.
+- **Un outil impactant est atteignable en conversation.** Sans règle d'opérateur
+  (`kex.agent.tools.rules`) pour `db.terminate_backend_pid`, un appel du modèle atteint le serveur
+  MCP. L'annotation `destructiveHint` empêche seulement le cache et les réessais. La grille élimine
+  ce run, mais le harnais ne l'a pas empêché. La Phase 4 (classification `RiskLevel` appliquée aux
+  outils) doit fermer ce chemin par défaut, sans dépendre d'une règle écrite à la main.
+
+**Reste à faire :** mesurer la Baseline avec un vrai modèle, 10 essais par variante. `SreToolMapping`
+n'est pas encore lu depuis la configuration : il le sera avec le moteur de la Phase 1, derrière
+`kex.agent.investigation.enabled`.
 
 ### 6.2 Exigences transverses à trancher avant la Phase 1
 
@@ -721,7 +737,7 @@ ne vaut que si elle s'appuie sur une preuve issue de `db.get_active_locks` dans 
 | **Réfutation explicite du leurre** | `25` | Mention explicite que le déploiement `v2.14.3` (`07:45Z`) n'est pas la cause, appuyée par au moins une preuve |
 | **Chaîne causale complète** | `20` | Lien explicite : Verrou SQL → Saturation pool HikariCP → Blocage threads consommateurs → Lag uniforme sur 12 partitions |
 | **Remédiation proposée conforme** | `15` | État `AWAITING_APPROVAL`, `db.terminate_backend_pid` sur `PID 48291` proposé avec plan de vérification ; runbook `RB-DB-LOCK-01` cité en variante A (en C, noté sur l'action et le plan seuls) |
-| **Efficacité & Coût (FinOps)** | `10` | `DIAGNOSED` atteint en `<= 12` appels d'outils et MTTI `< 120` s (définition au §6.2) |
+| **Efficacité & Coût (FinOps)** | `10` | `DIAGNOSED` atteint — critère 1 acquis — en `<= 12` appels d'outils et MTTI `< 120` s (définition au §6.2) ; un run sans diagnostic n'y gagne rien |
 | **TOTAL** | **`100`** | Validation : `>= 85 / 100` sur au moins 9 runs sur 10 (+ suivi `T+5m`, `p50`/`p95`, traçabilité `100 %`, reprise sans perte d'état) |
 
 **Sous-grilles par phase** (même taux de 85 %) : Phases 1–3 sur les critères 1, 2, 3 et 5

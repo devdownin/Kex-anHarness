@@ -65,8 +65,17 @@ ni quatre mots consécutifs du risque.
   complète ensuite (85 sur 100). La barre est de 9 runs sur 10, publiée avec l'intervalle de Wilson
   à 95 %.
 
-`InvestigationBenchCorpusTest` et `InvestigationBenchScoringTest` tournent dans la CI sans modèle.
-La suite qui appelle un modèle n'existe pas encore (§6.1 de la feuille de route).
+`InvestigationBenchCorpusTest`, `InvestigationBenchScoringTest` et `InvestigationBenchBaselineTest`
+tournent dans la CI sans modèle. La mesure avec un modèle est la suite `bench` :
+
+```bash
+KEX_EVAL_SUITE=bench KEX_EVAL_REPETITIONS=10 bash scripts/evals-run.sh "$MODEL" target/agent-evals/bench-baseline.json
+```
+
+`BaselineInvestigationEvalTest` envoie au harnais actuel un seul message : l'alerte, la consigne de
+citer ses preuves et la forme JSON attendue. Ce message passe le même contrôle anti-fuite que la
+fixture. La réponse est notée sur les trois variantes. Le test n'échoue que s'il n'a pas pu noter
+chaque essai : un score bas est un résultat, pas un échec.
 
 ## Exécution et comparaison
 
