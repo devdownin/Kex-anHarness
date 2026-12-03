@@ -2985,3 +2985,8 @@ table.grid th button.sort { min-height: 32px; display: inline-flex; align-items:
 .onboarding[data-collapsed="true"] .onboarding-steps { display: none; }
 .onboarding[data-collapsed="true"] .panel-head { margin-bottom: 0; }
 .onboarding .panel-actions { display: flex; align-items: center; gap: 10px; }
+
+/* Un module éteint se replie dans la ligne « Non activé ici », toujours en dernier. */
+.dashboard-inactive { display: none !important; }
+.overview-inactive { order: 9999; padding: 0 4px; }
+.overview-inactive p { margin: 0; }

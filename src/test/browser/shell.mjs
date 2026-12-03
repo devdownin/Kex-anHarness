@@ -215,8 +215,13 @@ await check('Centre d’opérations : un moteur éteint se dit éteint, pas en p
       await route.fulfill({ response, json: { ...body, features: { ...body.features, investigations: false } } });
     });
   } });
-  await page.locator('#overview-investigations [data-empty-state]').waitFor();
-  assert.match(await page.textContent('#overview-investigations'), /kex\.agent\.investigation\.enabled/);
+  // Replié dans « Non activé ici » plutôt qu'un bloc entier qui repousse la situation réelle.
+  const inactive = page.locator('#overview-inactive');
+  await inactive.waitFor();
+  assert.match(await inactive.innerText(), /Non activé ici : Investigations automatiques/);
+  assert.match(await inactive.textContent(), /kex\.agent\.investigation\.enabled/);
+  assert.equal(await page.locator('[data-dashboard-block="investigations"]').isVisible(), false);
+  assert.equal(await page.locator('#overview-investigations [data-error-state]').count(), 0, 'éteint n’est pas en panne');
   await context.close();
 });
 

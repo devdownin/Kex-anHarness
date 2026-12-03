@@ -125,8 +125,8 @@ await check('la file d’incidents se lit sur toute la largeur de la carte, sans
 });
 
 await check('une fonction éteinte se dit en mots d’exploitant, la propriété repliée en détail technique', async () => {
-  const { context, page } = await open('overview');
-  const state = page.locator('#overview-investigations [data-empty-state]');
+  const { context, page } = await open('investigations');
+  const state = page.locator('#investigation-list [data-empty-state]');
   await state.waitFor();
   assert.match(await state.innerText(), /Investigations automatiques désactivées/);
   const detail = state.locator('details.technical-detail');
