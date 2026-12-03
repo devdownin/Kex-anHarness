@@ -6,6 +6,10 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Évolution 3, Phase 0 : contrats d'investigation et banc `BENCH-SCN-001`.**
+  - Contrats du paquet `investigation/` : table de transitions fermée, risque N0–N3, hypothèses dont la confirmation exige un score calculé et des preuves, enveloppe d'outil qui garde la couverture, correspondance des rôles SRE vers les outils `kex_*`.
+  - Banc : fixture à trois variantes et grille où la gouvernance est éliminatoire.
+  - Aucun comportement de l'application ne change. Les tests ont relevé une erreur dans la feuille de route : la sous-grille des Phases 1 à 3 vaut 85 points, seuil 73, et non 75 points, seuil 64.
 - **Serveurs MCP ajoutés à chaud en 2026-07-28.** L'enregistrement porte un `protocol` (`LEGACY` par défaut, y compris pour les enregistrements déjà persistés ; `MODERN` en HTTP seulement), choisi dans la console, visible par un badge. Un serveur ajouté ainsi est joint avec son jeton et ses en-têtes, et ses compétences s'importent par `skills/list` s'il déclare l'extension.
 - **La trace de l'appelant part vers les serveurs 2026-07-28** (`traceparent`), capturée sur le fil de l'appelant : le client 2026 construit sa requête sur un fil réactif où il n'y a pas de span courant, et le serveur ouvrait une trace détachée.
 
