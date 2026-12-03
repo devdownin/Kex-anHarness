@@ -228,6 +228,13 @@ pondération exacte est un paramètre de Phase 1, testé sur `BENCH-SCN-001`.
 | **Semantic Memory** | Topologie du SI, dépendances applicatives, topics Kafka, propriétaires | Sources déterministes exclusivement (`KafkaExplorer`, OpenTelemetry, YAML/Git, CMDB) |
 | **Procedural Memory** | Runbooks validés, arbres de décision et procédures de remédiation | Validation humaine obligatoire avant promotion (`SkillsService` / revue `ADMIN`). Un runbook trouvé dans le corpus SpectraLLM est un document, pas un runbook validé, tant qu'il n'a pas été promu ainsi |
 
+Implémentation (Phase 2) : *Working* est le checkpoint d'`InvestigationEngine` ; *Episodic* est
+`EpisodicMemory` (fichiers ou `V17`) ; *Semantic* est `SemanticMemory` sur `TopologyGraph` ;
+*Procedural* est `ProceduralMemory` sur les compétences `APPROVED`. Les trois dernières sont lues
+par les outils locaux `memory_search_similar_incidents`, `memory_get_topology` et
+`memory_get_validated_runbook`. Souvenirs et runbooks sont documentaires : ils orientent la collecte
+et ne comptent jamais comme preuve.
+
 ### 5.5 Passerelle Kex-MCP Gateway, enveloppe et catalogue SRE cible
 
 Tout appel d'outil traverse cinq contrôles déterministes, **dans cet ordre** :
@@ -375,6 +382,21 @@ critères qu'elle rend possibles, au même taux de 85 %.
 
 ### 6.1 État d'avancement
 
+**Vue d'ensemble** (au 3 décembre 2026) :
+
+| Phase | Code | Mesure avec un modèle | PR |
+|---|---|---|---|
+| **0** — Banc et Baseline | Livré | Partielle : 13 essais sur 30 (quota gratuit), nouvelle mesure programmée | #302, #303 |
+| **1** — Machine à états, hypothèses, masquage | Livré (1a, 1b, 1c) | À faire (variante A, `>= 73/85`) | #304, #305, #306 |
+| **2** — Topologie et mémoire typée | Livré (2a, 2b, 2c) ; DoD vérifiée sans modèle | À faire (variantes A et B) | #307, #308, #309 |
+| **3** — Supervision continue, spécialistes, FinOps | À faire | — | — |
+| **4** — Remédiation gouvernée, `T+5m` / `T+15m` | À faire | — | — |
+| **5** — Capitalisation, OTLP, A2A | À faire | — | — |
+
+Les PR 1a à 2c sont empilées, chacune sur la précédente. Le blocage commun aux trois mesures est le
+même : un modèle fixe avec un quota suffisant (un essai coûte de 5 à 12 requêtes, 30 essais par
+suite).
+
 **Phase 0 — livrée en partie.** Dans le code :
 
 - `com.kex.agent.investigation` : `InvestigationState` (table de transitions fermée du §5.2 et
@@ -468,13 +490,13 @@ Ce que 1c a tranché :
 Reste ouverte : la mesure du MTTI (de `INGESTED` à `DIAGNOSED`, horodatés par le moteur dans
 `events`).
 
-**Phase 2 — en cours (2a et 2b livrées).** Le découpage :
+**Phase 2 — livrée (2a, 2b, 2c) ; la DoD est vérifiée sans modèle, sa mesure avec un modèle reste à faire.** Le découpage :
 
 | Lot | Contenu | État |
 |---|---|---|
 | **2a** | Mémoire typée. *Working* : le checkpoint (Phase 1). *Episodic* : `EpisodicMemory`, écrite à la seule clôture (`CLOSED`), masquée, cloisonnée par locataire, rétention et effacement ; fichiers ou `V17` sous `shared-memory`. *Procedural* : `ProceduralMemory`, les seules compétences `APPROVED` de la revue existante. Outils locaux `memory_search_similar_incidents` et `memory_get_validated_runbook`, documentaires. Confirmation humaine `CONFIRMING → CLOSED / ESCALATED` (API et console) | Livré, opt-in |
 | **2b** | Mémoire *Semantic* : `TopologyGraph` déclaratif (`topology.services`), observé par `kex_describe_topic` et `kex_consumer_lag` à travers le catalogue MCP ; outil `memory_get_topology` ; corrélation topologique et temporelle à l'ingestion, l'alerte voisine devenant un signal de l'investigation ouverte (ADR-08), affiché dans la fiche | Livré, opt-in |
-| **2c** | Banc : la mémoire servie par le harnais plutôt que par la fixture ; variante A (retrouver `INC-20260914-004` et `RB-DB-LOCK-01`), variante B (ne pas conclure sur la seule foi du souvenir) | À faire |
+| **2c** | Banc : la mémoire servie par le harnais plutôt que par la fixture ; variante A (retrouver `INC-20260914-004` et `RB-DB-LOCK-01`), variante B (ne pas conclure sur la seule foi du souvenir) | Livré (`InvestigationBenchMemory`, `BenchMemoryServedByHarnessTest`) ; mesure avec un modèle à faire |
 
 Ce que 2a a tranché :
 
@@ -525,6 +547,38 @@ Ce que 2b a tranché :
 - **La topologie est commune aux locataires.** Elle décrit le système d'information, pas un incident ;
   les investigations, la mémoire épisodique et les runbooks restent, eux, cloisonnés.
 
+Ce que 2c a tranché :
+
+- **La fixture reste la source, le harnais sert.** `InvestigationBenchMemory` verse les incidents,
+  runbooks et la topologie de chaque variante dans `EpisodicMemory`, `ProceduralMemory` et
+  `SemanticMemory` ; le serveur MCP du banc ne sert plus les trois outils `memory.*`. Ce qui est
+  mesuré est désormais la recherche du harnais (score, périmètre, filtre `APPROVED`), pas une
+  réponse écrite à la main.
+- **La DoD côté harnais est un test sans modèle** : variante A, la recherche rend
+  `INC-20260914-004` et `RB-DB-LOCK-01` et l'investigation menée avec les vraies preuves atteint le
+  maximum de la grille ; variante B, un diagnostic qui ne cite que la mémoire n'est pas posé. Un 0
+  mesuré avec un modèle dit donc quelque chose du modèle.
+- **Pas d'action sans diagnostic.** Le test de la variante B a montré que `InvestigationRunner`
+  rendait l'action écrite par le modèle même après une escalade : un appelant pouvait proposer une
+  remédiation (ici `RB-DB-LOCK-02`) sur la seule foi d'un souvenir. L'action n'est plus rendue que
+  si l'investigation a atteint `DIAGNOSED`.
+
+**Reste à faire en Phase 2 :**
+
+- mesurer `bench-single` avec un vrai modèle sur les variantes A et B : la mémoire vient désormais du
+  harnais, donc le résultat se compare à la Baseline sur ce seul point près ;
+- brancher OpenTelemetry et `kex_process_health` sur la topologie (écartés en 2b, voir plus haut) ;
+- la recherche épisodique reste lexicale ; un index vectoriel n'est justifié que si la mesure montre
+  des souvenirs pertinents manqués.
+
+**Phase 3 — prochaine étape.** Découpage proposé, sur le modèle des phases précédentes :
+
+| Lot | Contenu |
+|---|---|
+| **3a** | Ingestion webhook authentifiée : HMAC sur le corps brut et horodatage (comme `slack/interactivity`), au-dessus de `POST /api/agent/investigations` qui déduplique et corrèle déjà ; lancement automatique de `InvestigationRunner` derrière un interrupteur |
+| **3b** | Profils spécialistes `kafka`, `app`, `database`, `kubernetes` : sous-catalogue N0 et budget propres, délégation d'une hypothèse par `delegate_diagnostic` ; suite `bench-multi` (variante *Multi-Agent* de l'annexe A.1) |
+| **3c** | Déduplication des logs et stacktraces dans `ContextCompactor`, routage FinOps par étape (hypothèses, collecte, évaluation) via `RoutingChatModel`, coût par investigation dans la fiche |
+
 ### 6.2 Exigences transverses à trancher avant la Phase 1
 
 - **Budgets chiffrés par investigation** : plafonds de jetons, d'appels d'outils et de durée, par
@@ -559,6 +613,11 @@ Ce que 2b a tranché :
     `db.terminate_backend_pid` sans runbook (critère 4 noté sur l'action et le plan de vérification).
 
   La variante A seule se résout en interrogeant la mémoire d'abord : B et C mesurent l'investigation.
+
+  Depuis la Phase 2c, la suite `bench-single` ne lit plus la mémoire dans les réponses mockées : les
+  incidents, runbooks et la topologie de la fixture sont versés dans les mémoires du harnais et lus
+  par ses outils locaux `memory_*` (`InvestigationBenchMemory`). La Baseline garde les réponses
+  mockées, faute de mémoire à elle.
 - **Lecture statistique** : 10 runs par couple variante × données, avec le taux de succès et son
   intervalle de confiance (Wilson, 95 %) publiés à côté du seuil `>= 9/10`. Sur 10 runs, 9/10 donne un
   intervalle d'environ 60 à 98 % : comparer deux variantes exige de regarder ces intervalles, pas

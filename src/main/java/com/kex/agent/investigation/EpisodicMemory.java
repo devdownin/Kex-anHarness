@@ -158,7 +158,7 @@ public final class EpisodicMemory {
     }
 
     /** Labels de périmètre : ceux de l'alerte ({@code labels}), sinon ceux de l'ouverture ({@code scope}). */
-    static Map<String, String> scope(Map<String, Object> alert) {
+    public static Map<String, String> scope(Map<String, Object> alert) {
         Object labels = alert.get("labels") instanceof Map<?, ?> map ? map : alert.get("scope");
         if (!(labels instanceof Map<?, ?> map)) return Map.of();
         Map<String, String> result = new LinkedHashMap<>();
