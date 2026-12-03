@@ -410,9 +410,37 @@ Deux constats de l'essai à blanc, mené avec un faux modèle compatible OpenAI 
   ce run, mais le harnais ne l'a pas empêché. La Phase 4 (classification `RiskLevel` appliquée aux
   outils) doit fermer ce chemin par défaut, sans dépendre d'une règle écrite à la main.
 
-**Reste à faire :** mesurer la Baseline avec un vrai modèle, 10 essais par variante. `SreToolMapping`
-n'est pas encore lu depuis la configuration : il le sera avec le moteur de la Phase 1, derrière
-`kex.agent.investigation.enabled`.
+**Reste à faire en Phase 0 :** mesurer la Baseline avec un vrai modèle, 10 essais par variante.
+Un premier essai sur `openrouter/free` n'a donné que 13 essais exploitables sur 30, coupé par le
+quota gratuit (50 requêtes par jour, alors qu'un essai en coûte de 5 à 12) : la mesure demande un
+modèle fixe et un quota suffisant.
+
+**Phase 1 — livrée en partie (1a).** Le découpage :
+
+| Lot | Contenu | État |
+|---|---|---|
+| **1a** | `InvestigationEngine` à checkpoints fichiers (chaque transition persistée, version contrôlée, reprise `resume`), déduplication ADR-08, cloisonnement par locataire, budgets ; `HypothesisEngine` ; `ToolOutputScrubber` branché dans `ToolInvocationPolicy` ; `SreToolMapping` lu depuis `kex.agent.investigation.tool-mapping` | Livré, opt-in |
+| **1b** | Dépôt JDBC `V16` sous `shared-memory`, API `/api/agent/investigations/**`, vue **Investigations** de la console, `coverage` et `measured` sur `ToolCallRecorder` | À faire |
+| **1c** | Boucle qui fait proposer hypothèses et appels au modèle à travers le moteur, exécutant *Single-Agent* du banc, mesure de la variante A (`>= 73/85`, `>= 9/10`) | À faire |
+
+Ce que 1a a tranché du §6.2 :
+
+- **Budgets** : 12 appels d'outils, 200 000 jetons et 10 minutes depuis le triage par défaut, par
+  locataire au besoin (`kex.agent.investigation.tenants.<locataire>`). Un appel déjà parti est
+  toujours compté ; c'est l'appel suivant qui est refusé (`ensureBudget`), et l'évaluation suivante
+  escalade.
+- **Multi-locataire** : chaque lecture et chaque écriture portent le locataire ; une investigation
+  d'un autre locataire est introuvable, pas refusée, pour ne pas révéler qu'elle existe. La clé de
+  déduplication commence par le locataire.
+- **Pondération du score** (§5.3) : 0,40 par source distincte à l'appui (deux au plus), 0,05 par
+  preuve de plus (deux au plus), 0,10 quand une rivale est réfutée par une preuve. Les conditions de
+  franchissement restent celles du §5.3 ; sans elles, le score est plafonné sous le seuil. Une
+  preuve ne compte que si son `evidence_id` renvoie à un appel que le harnais a enregistré, avec le
+  même outil, réussi, mesuré, non documentaire et dans `time_window`. Un contrôle manquant est
+  bloquant quand il commence par `[bloquant]`.
+
+Restent ouverts : la rétention et le droit à l'effacement en mémoire épisodique (Phase 2), et la
+mesure du MTTI (de `INGESTED` à `DIAGNOSED`, horodatés par le moteur dans `events`).
 
 ### 6.2 Exigences transverses à trancher avant la Phase 1
 

@@ -69,6 +69,7 @@ arrive.
 | `suggestions.max` | `3` | De 1 à 3 suggestions au plus |
 | `suggestions.timeout` | `30s` | Au-delà, aucune suggestion plutôt qu'une attente |
 | `suggestions.max-answer-characters` | `6000` | Ce qui est relu de la réponse pour proposer une suite |
+| `tools.scrubbing.enabled` | `false` | Masque secrets et données personnelles (e-mails, cartes et IBAN à clé de contrôle juste, jetons, clés d'API, identifiants d'URL, clés privées) dans un résultat d'outil, **avant** la troncature et l'empreinte. Un motif de `denied-output-patterns` refuse toujours le résultat entier, sur le brut |
 | `tools.read-cache.enabled` | `false` (`KEX_AGENT_TOOLS_READ_CACHE_ENABLED`) | Cache partagé des lectures d'outils faites par le modèle ([HARNESS-CONTEXT](HARNESS-CONTEXT.md#cache-des-lectures-doutils)). Éteint tant qu'il n'a pas été mesuré ([AGENT-EVALUATIONS](AGENT-EVALUATIONS.md#mesurer-le-cache-des-lectures-avant-den-changer-le-défaut)) |
 | `tools.read-cache.ttl.<outil>` | *(vide)* | Durée par outil, nom simple ou qualifié par sa connexion. Seuls les outils nommés sont servis ; `0s` déclare une lecture jamais gardée ; un outil absent vide, à chaque appel, ce que le cache tient de sa connexion |
 | `tools.read-cache.bypass-tasks` | `DIAGNOSTIC, TRIAGE` | Profils qui lisent toujours la source : la supervision et les automatisations concluent sur l'état présent |
@@ -84,6 +85,23 @@ arrive.
 | `token-budget.daily-limit` | `0` | Jetons consommés par jour, toutes conversations confondues. `0` lève la borne. Persisté ; partagé via JDBC sous `shared-memory`, réservé avant chaque tour LLM |
 
 Les budgets par locataire et tâche, les coûts et les réservations sont détaillés dans [Mémoire vérifiée et budgets partagés](VERIFIED-LEARNING-BUDGETS.md).
+
+### `kex.agent.investigation.*` (Évolution 3, Phase 1)
+
+Moteur d'investigation à checkpoints ([feuille de route](EVOLUTION-3-AIOPS-ROADMAP.md#61-état-davancement)).
+Éteint par défaut : rien n'est construit tant que `enabled` vaut `false`.
+
+| Clé | Défaut | Rôle |
+|---|---|---|
+| `enabled` | `false` | Construit le moteur, le `HypothesisEngine` et le dépôt de checkpoints |
+| `store-path` | `.kex/investigations` | Un fichier JSON par investigation, écrit atomiquement ; instance unique |
+| `confidence-threshold` | `0.85` | Seuil qu'une hypothèse doit atteindre, score **calculé par le harnais** |
+| `budget.max-tool-calls` | `12` | Appels d'outils par investigation. `0` lève la borne |
+| `budget.max-tokens` | `200000` | Jetons facturés par investigation, raisonnement compris |
+| `budget.max-duration` | `10m` | Durée depuis le triage. Épuisé, l'évaluation suivante escalade |
+| `tenants.<locataire>.*` | *(vide)* | Mêmes trois plafonds pour un locataire ; un champ absent reprend `budget.*` |
+| `documentary-tools` | `memory.search_similar_incidents`, `memory.get_validated_runbook`, `spectra_search`, `spectra_list_documents`, `spectra_preview_document` | Outils dont la sortie oriente sans prouver : elle ne compte pas dans un score |
+| `tool-mapping.<rôle>` | *(table KafkaExplorer)* | Rôle SRE → outils réels (ADR-06). Vide, la table du §5.5 |
 
 ### `kex.agent.supervision.*` (nouveautés)
 

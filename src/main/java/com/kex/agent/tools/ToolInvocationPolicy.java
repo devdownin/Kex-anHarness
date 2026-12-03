@@ -29,6 +29,20 @@ public class ToolInvocationPolicy {
     }
 
     private DeclaredToolHints hints;
+    private ToolOutputScrubber scrubber;
+
+    /** Présent seulement si {@code kex.agent.tools.scrubbing.enabled} : sinon le contenu passe tel quel. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void scrubber(ToolOutputScrubber scrubber) {
+        this.scrubber = scrubber;
+    }
+
+    /** Refus d'opérateur d'abord, sur le brut ; masquage ensuite, avant toute troncature ou empreinte. */
+    private String screened(String tool, String content) {
+        String value = content == null ? "" : content;
+        checkOutput(tool, value);
+        return scrubber == null ? value : scrubber.scrub(value).text();
+    }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void hints(DeclaredToolHints hints) {
@@ -38,8 +52,7 @@ public class ToolInvocationPolicy {
     public int resultLimit() { return properties.maxResultCharacters(); }
 
     public String boundResult(String tool, String content, String arguments, org.springframework.ai.chat.model.ToolContext context) {
-        String value = content == null ? "" : content;
-        checkOutput(tool, value);
+        String value = screened(tool, content);
         if (value.length() <= properties.maxResultCharacters()) return value;
         if (properties.maxResultCharacters() < 384) return boundResult(tool, value);
         String id = results == null ? null : results.getObject().offload(tool, arguments, value, context);
@@ -159,8 +172,7 @@ public class ToolInvocationPolicy {
 
     /** Refuse le contenu sensible avant la troncature ; le hash identifie sans stocker le résultat. */
     public String boundResult(String tool, String content) {
-        String value = content == null ? "" : content;
-        checkOutput(tool, value);
+        String value = screened(tool, content);
         return ToolResultPreview.bound(value, properties.maxResultCharacters());
     }
 

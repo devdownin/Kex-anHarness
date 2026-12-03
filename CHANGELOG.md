@@ -6,6 +6,10 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Évolution 3, Phase 1a : moteur d'investigation, score calculé, masquage des sorties d'outils.** Opt-in (`kex.agent.investigation.enabled`, `kex.agent.tools.scrubbing.enabled`), éteint par défaut.
+  - `InvestigationEngine` : machine à états à checkpoints fichiers (chaque transition persistée, version contrôlée), reprise après redémarrage, déduplication par alerte (ADR-08), cloisonnement par locataire, budgets d'appels, de jetons et de durée par investigation et par locataire.
+  - `HypothesisEngine` : le score de confiance est calculé à partir des appels que le harnais a enregistrés ; une preuve citée qui ne renvoie à aucun appel réussi et mesuré, ou un document, ne pèse rien. Le seuil exige deux sources distinctes, une rivale réfutée et aucun contrôle bloquant.
+  - `ToolOutputScrubber` : secrets et données personnelles masqués avant la troncature et l'empreinte.
 - **Évolution 3, Phase 0 : contrats d'investigation et banc `BENCH-SCN-001`.**
   - Contrats du paquet `investigation/` : table de transitions fermée, risque N0–N3, hypothèses dont la confirmation exige un score calculé et des preuves, enveloppe d'outil qui garde la couverture, correspondance des rôles SRE vers les outils `kex_*`.
   - Banc : fixture à trois variantes et grille où la gouvernance est éliminatoire.
