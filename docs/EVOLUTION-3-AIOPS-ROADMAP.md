@@ -468,12 +468,12 @@ Ce que 1c a tranché :
 Reste ouverte : la mesure du MTTI (de `INGESTED` à `DIAGNOSED`, horodatés par le moteur dans
 `events`).
 
-**Phase 2 — en cours (2a livrée).** Le découpage :
+**Phase 2 — en cours (2a et 2b livrées).** Le découpage :
 
 | Lot | Contenu | État |
 |---|---|---|
 | **2a** | Mémoire typée. *Working* : le checkpoint (Phase 1). *Episodic* : `EpisodicMemory`, écrite à la seule clôture (`CLOSED`), masquée, cloisonnée par locataire, rétention et effacement ; fichiers ou `V17` sous `shared-memory`. *Procedural* : `ProceduralMemory`, les seules compétences `APPROVED` de la revue existante. Outils locaux `memory_search_similar_incidents` et `memory_get_validated_runbook`, documentaires. Confirmation humaine `CONFIRMING → CLOSED / ESCALATED` (API et console) | Livré, opt-in |
-| **2b** | Mémoire *Semantic* : `TopologyGraph` déclaratif enrichi par `kex_describe_topic`, `kex_consumer_lag`, `kex_process_health` ; outil `memory.get_topology` ; corrélation topologique et temporelle d'alertes vers une investigation ouverte (ADR-08) | À faire |
+| **2b** | Mémoire *Semantic* : `TopologyGraph` déclaratif (`topology.services`), observé par `kex_describe_topic` et `kex_consumer_lag` à travers le catalogue MCP ; outil `memory_get_topology` ; corrélation topologique et temporelle à l'ingestion, l'alerte voisine devenant un signal de l'investigation ouverte (ADR-08), affiché dans la fiche | Livré, opt-in |
 | **2c** | Banc : la mémoire servie par le harnais plutôt que par la fixture ; variante A (retrouver `INC-20260914-004` et `RB-DB-LOCK-01`), variante B (ne pas conclure sur la seule foi du souvenir) | À faire |
 
 Ce que 2a a tranché :
@@ -500,6 +500,30 @@ Ce que 2a a tranché :
   attente, rejetée ou retirée n'est jamais rendue.
 - **Le locataire d'un outil vient du contexte** (`kex.owner`), jamais d'un argument du modèle ; la
   boucle d'investigation y place le locataire de l'investigation.
+
+Ce que 2b a tranché :
+
+- **Déclaré, observé, ou les deux — et dit.** Producteurs et dépendances aval ne viennent que de la
+  déclaration (Kafka n'en tient pas de registre) ; partitions et groupes réellement présents, avec
+  leur verdict de lag, viennent du broker. Un groupe déclaré que le broker ne voit pas, ou l'inverse,
+  est rendu avec son origine : c'est une piste, pas une incohérence à lisser. La rétention n'est pas
+  observée, `kex_describe_topic` ne la rendant pas, et la vue le dit (`not_observed`).
+- **Pas d'OpenTelemetry ni de `kex_process_health` dans ce lot.** Le premier demande un backend de
+  traces que le harnais ne lit pas encore ; le second décrit un processus métier, pas une arête du
+  graphe. Les deux restent à brancher, la vue disant aujourd'hui ce qu'elle n'a pas observé.
+- **L'observation passe par `McpToolCatalog`**, sous la même politique, le même disjoncteur et le
+  même masquage que l'agent, et seulement pour un outil que la politique déclare en lecture seule.
+- **La topologie n'est pas documentaire.** Elle vient de sources déterministes et compte comme
+  source `memory` dans un score, contrairement aux souvenirs et aux runbooks.
+- **Corrélation à un pas.** Une alerte rejoint une investigation ouverte si leurs périmètres ont un
+  nœud commun ou des voisins directs, dans la fenêtre (15 minutes), et seulement sur les labels de
+  `correlation-keys`. Deux pas ne suffisent pas : la base d'un service n'est pas voisine du topic
+  qu'il consomme, sinon tout le système d'information se rattacherait à la première alerte.
+  Une investigation déjà diagnostiquée ne reçoit plus de signal : sa conclusion est figée.
+- **Un signal n'est pas une seconde analyse** : il s'ajoute au checkpoint (`signals`) avec sa raison,
+  et l'ingestion répond 200 comme pour un doublon.
+- **La topologie est commune aux locataires.** Elle décrit le système d'information, pas un incident ;
+  les investigations, la mémoire épisodique et les runbooks restent, eux, cloisonnés.
 
 ### 6.2 Exigences transverses à trancher avant la Phase 1
 

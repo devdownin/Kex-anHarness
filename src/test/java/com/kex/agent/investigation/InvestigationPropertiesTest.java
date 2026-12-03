@@ -55,7 +55,11 @@ class InvestigationPropertiesTest {
                 "kex.agent.investigation.tool-mapping[db.get_active_locks][0]=pg_locks",
                 "kex.agent.investigation.read-only-tools[0]=dbget_active_locks",
                 "kex.agent.investigation.action-risks[db.terminate_session]=N2",
-                "kex.agent.investigation.max-rounds=2").run(context -> {
+                "kex.agent.investigation.max-rounds=2",
+                "kex.agent.investigation.topology.observe=false",
+                "kex.agent.investigation.topology.correlation-window=5m",
+                "kex.agent.investigation.topology.services.order-processor-service.consumes[0]=orders-events",
+                "kex.agent.investigation.topology.services.order-processor-service.depends-on[0]=pg-orders-prod").run(context -> {
             assertThat(context).hasSingleBean(InvestigationEngine.class).hasSingleBean(InvestigationRunner.class);
             assertThat(context.getBean(HypothesisEngine.class).threshold()).isEqualTo(0.9);
             InvestigationProperties properties = context.getBean(InvestigationProperties.class);
@@ -67,7 +71,17 @@ class InvestigationPropertiesTest {
             assertThat(properties.maxRounds()).isEqualTo(2);
             assertThat(properties.memory().retention()).isEqualTo(Duration.ofDays(365));
             assertThat(context).hasSingleBean(EpisodicMemory.class).hasSingleBean(ProceduralMemory.class)
-                    .hasSingleBean(InvestigationMemoryTools.class).hasSingleBean(IncidentStore.class);
+                    .hasSingleBean(InvestigationMemoryTools.class).hasSingleBean(IncidentStore.class)
+                    .hasSingleBean(SemanticMemory.class);
+            assertThat(properties.topology().correlationWindow()).isEqualTo(Duration.ofMinutes(5));
+            assertThat(context.getBean(SemanticMemory.class).graph().neighbours("order-processor-service"))
+                    .containsExactlyInAnyOrder("orders-events", "pg-orders-prod");
+            // La corrélation est branchée : une alerte sur la base rejoint celle du service.
+            InvestigationEngine wired = context.getBean(InvestigationEngine.class);
+            String first = wired.ingest("t2", "s", "Errors", Map.of("service", "order-processor-service"), Map.of())
+                    .investigation().id();
+            assertThat(wired.ingest("t2", "s", "Pool", Map.of("database", "pg-orders-prod"), Map.of()).investigation().id())
+                    .isEqualTo(first);
             String id = context.getBean(InvestigationEngine.class).ingest("t", "s", "a", Map.of(), Map.of()).investigation().id();
             assertThat(directory.resolve(id + ".json")).exists();
         });
@@ -75,14 +89,20 @@ class InvestigationPropertiesTest {
 
     @Test
     void zero_tour_est_refuse_et_une_action_declaree_garde_son_niveau() {
-        assertThatThrownBy(() -> new InvestigationProperties(false, "x", 0.85, null, null, null, null, null, null, 0, null))
+        assertThatThrownBy(() -> new InvestigationProperties(false, "x", 0.85, null, null, null, null, null, null, 0, null, null))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("max-rounds");
         var properties = new InvestigationProperties(false, "x", 0.85, null, null, null, null, List.of("a"),
-                Map.of("a", RiskLevel.N2), 1, null);
+                Map.of("a", RiskLevel.N2), 1, null, null);
         assertThat(properties.risks()).containsExactly(Map.entry("a", RiskLevel.N2));
         assertThatThrownBy(() -> new InvestigationProperties.Memory(null, Duration.ofDays(-1)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("retention");
         assertThat(new InvestigationProperties.Memory(" ", null).storePath()).isEqualTo(".kex/incidents");
+        var topology = new InvestigationProperties.Topology(null, null, null, null, null, null);
+        assertThat(topology.connection()).isEqualTo("kafka-explorer");
+        assertThat(topology.observe()).isTrue();
+        assertThat(topology.correlationKeys()).contains("service", "topic", "consumer_group");
+        assertThatThrownBy(() -> new InvestigationProperties.Topology(null, null, null, null, Duration.ZERO, null))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -92,9 +112,9 @@ class InvestigationPropertiesTest {
         assertThatThrownBy(() -> new InvestigationBudget(0, 0, Duration.ofSeconds(-1)))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(new InvestigationBudget(0, 0, null).exhausted(1_000, 1_000_000, Duration.ofDays(1))).isNull();
-        assertThat(new InvestigationProperties(false, "x", 0.85, null, null, null, null, null, null, 3, null).budgetFor("t"))
+        assertThat(new InvestigationProperties(false, "x", 0.85, null, null, null, null, null, null, 3, null, null).budgetFor("t"))
                 .isEqualTo(InvestigationBudget.DEFAULT);
-        assertThat(new InvestigationProperties(false, "x", 0.85, null, null, List.of(), Map.of(), null, null, 3, null).mapping())
+        assertThat(new InvestigationProperties(false, "x", 0.85, null, null, List.of(), Map.of(), null, null, 3, null, null).mapping())
                 .isSameAs(SreToolMapping.KAFKA_EXPLORER);
     }
 }

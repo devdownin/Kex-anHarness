@@ -6,6 +6,10 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Évolution 3, Phase 2b : topologie et corrélation d'alertes.** Toujours opt-in.
+  - Topologie déclarée (`kex.agent.investigation.topology.services`), observée par `kex_describe_topic` et `kex_consumer_lag` à travers le catalogue MCP ; chaque élément dit s'il est déclaré, observé ou les deux, et ce qui n'a pas pu être observé est nommé.
+  - Outil local `memory_get_topology` : producteurs, groupes et leur verdict, services consommateurs et dépendances aval.
+  - Une alerte voisine d'une investigation ouverte (nœud commun ou voisin direct, dans `correlation-window`) y est rattachée comme signal plutôt qu'ouverte à part ; la fiche de la console les liste.
 - **Évolution 3, Phase 2a : mémoire typée des investigations.** Toujours opt-in.
   - Mémoire épisodique : un incident est retenu à la seule clôture d'une investigation (vérifiée ou confirmée par un humain), masqué, cloisonné par locataire, avec rétention (`memory.retention`, 365 jours) et effacement motivé (`DELETE /api/agent/investigations/memory/incidents/{id}`). Migration `V17` sous `shared-memory`.
   - Mémoire procédurale : les runbooks sont les compétences approuvées de la revue existante, rien d'autre.

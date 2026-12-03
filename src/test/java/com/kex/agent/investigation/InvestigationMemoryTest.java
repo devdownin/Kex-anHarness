@@ -215,7 +215,7 @@ class InvestigationMemoryTest {
     void les_outils_lisent_le_locataire_du_contexte_et_se_declarent_documentaires() {
         engine.confirm(TENANT, confirming(TENANT, "alertmanager", "Verrou sur orders_audit_log"), true, "ok", "RB-DB-LOCK-01");
         var tools = new InvestigationMemoryTools(memory, new ProceduralMemory(owner -> List.of(
-                skill("s1", "RB-DB-LOCK-01 — Verrou PostgreSQL", "APPROVED"))), clock);
+                skill("s1", "RB-DB-LOCK-01 — Verrou PostgreSQL", "APPROVED"))), new SemanticMemory(null, null), clock);
         var context = new ToolContext(Map.of(MemoryIdentity.OWNER_CONTEXT_KEY, TENANT));
 
         Map<String, Object> found = tools.searchSimilarIncidents("KafkaConsumerLagHigh", null, "orders-events", null, null, context);

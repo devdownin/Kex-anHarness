@@ -17,6 +17,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  *
  * @param dedupKey clé de déduplication de l'ADR-08 ({@code locataire + source + alerte + labels})
  * @param diagnosis identifiant de l'hypothèse retenue, une fois {@code DIAGNOSED}
+ * @param signals alertes rattachées à cette investigation plutôt qu'ouvertes à part (ADR-08)
  */
 public record Investigation(String id,
                             String tenant,
@@ -33,7 +34,29 @@ public record Investigation(String id,
                             List<ToolObservation> observations,
                             List<InvestigationEvent> events,
                             String diagnosis,
-                            long version) {
+                            long version,
+                            List<Signal> signals) {
+
+    /**
+     * Une alerte reçue pendant l'investigation et rattachée à elle : même périmètre ou voisin direct
+     * dans la topologie, dans la fenêtre de corrélation. C'est un signal de plus, pas une seconde
+     * analyse.
+     */
+    public record Signal(@JsonProperty("alert_name") String alertName, String source, Map<String, String> scope,
+                         @JsonProperty("received_at") Instant receivedAt, String reason) {
+        public Signal {
+            scope = scope == null ? Map.of() : Map.copyOf(scope);
+        }
+    }
+
+    /** Checkpoint sans signal rattaché, la forme d'avant la Phase 2b. */
+    public Investigation(String id, String tenant, String dedupKey, InvestigationState state, Map<String, Object> alert,
+                         InvestigationBudget budget, Instant createdAt, Instant triagedAt, Instant updatedAt, int toolCalls,
+                         long tokens, List<Hypothesis> hypotheses, List<ToolObservation> observations,
+                         List<InvestigationEvent> events, String diagnosis, long version) {
+        this(id, tenant, dedupKey, state, alert, budget, createdAt, triagedAt, updatedAt, toolCalls, tokens, hypotheses,
+                observations, events, diagnosis, version, List.of());
+    }
 
     public Investigation {
         if (id == null || id.isBlank() || tenant == null || tenant.isBlank() || dedupKey == null || state == null
@@ -45,6 +68,7 @@ public record Investigation(String id,
         observations = observations == null ? List.of() : List.copyOf(observations);
         events = events == null ? List.of() : List.copyOf(events);
         updatedAt = updatedAt == null ? createdAt : updatedAt;
+        signals = signals == null ? List.of() : List.copyOf(signals);
     }
 
     /** Ce que l'investigation a consommé depuis le triage, horloge du harnais. */
@@ -63,12 +87,12 @@ public record Investigation(String id,
         history.add(new InvestigationEvent(state, next, at, reason));
         return new Investigation(id, tenant, dedupKey, next, alert, budget, createdAt,
                 next == InvestigationState.TRIAGED ? at : triagedAt, at, toolCalls, tokens, hypotheses, observations,
-                history, diagnosis, version + 1);
+                history, diagnosis, version + 1, signals);
     }
 
     Investigation withHypotheses(List<Hypothesis> next, String retained, Instant at) {
         return new Investigation(id, tenant, dedupKey, state, alert, budget, createdAt, triagedAt, at, toolCalls, tokens,
-                next, observations, events, retained, version + 1);
+                next, observations, events, retained, version + 1, signals);
     }
 
     Investigation withObservation(ToolObservation observation, long addedTokens, Instant at) {
@@ -76,11 +100,18 @@ public record Investigation(String id,
         next.add(observation);
         return new Investigation(id, tenant, dedupKey, state, alert, budget, createdAt, triagedAt, at,
                 Math.addExact(toolCalls, 1), Math.addExact(tokens, addedTokens), hypotheses, next, events, diagnosis,
-                version + 1);
+                version + 1, signals);
     }
 
     Investigation withTokens(long addedTokens, Instant at) {
         return new Investigation(id, tenant, dedupKey, state, alert, budget, createdAt, triagedAt, at, toolCalls,
-                Math.addExact(tokens, addedTokens), hypotheses, observations, events, diagnosis, version + 1);
+                Math.addExact(tokens, addedTokens), hypotheses, observations, events, diagnosis, version + 1, signals);
+    }
+
+    Investigation withSignal(Signal signal, Instant at) {
+        List<Signal> next = new ArrayList<>(signals);
+        next.add(signal);
+        return new Investigation(id, tenant, dedupKey, state, alert, budget, createdAt, triagedAt, at, toolCalls, tokens,
+                hypotheses, observations, events, diagnosis, version + 1, next);
     }
 }

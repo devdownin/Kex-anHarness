@@ -16,6 +16,8 @@ const investigation = {
   id: 'INV-20261203-080000-abcdef', tenant: 't', state: 'INVESTIGATING', budget: { max_tool_calls: 12, max_tokens: 200000 },
   alert: { alert_name: 'Lag <img src=x onerror="window.hacked=true">', source: 'alertmanager' },
   created_at: now, updated_at: now, tool_calls: 3, tokens: 600, diagnosis: null,
+  signals: [{ alert_name: 'PgPoolExhausted', source: 'prometheus', received_at: now,
+    reason: 'voisins directs : pg-orders-prod — order-processor-service' }],
   hypotheses: [
     { hypothesis_id: 'HYP-DB', statement: 'Verrou exclusif sur orders_audit_log', status: 'SUPPORTED', confidence_score: 0.8499,
       supporting_evidence: [evidence('EV-001', 'db.get_active_locks')], refuting_evidence: [], missing_checks: ['[bloquant] lire pg_locks'] },
@@ -74,6 +76,9 @@ try {
   assert.match(text, /document \(oriente, ne prouve pas\)/);
   assert.match(text, /\[bloquant\] lire pg_locks/);
   assert.equal(await page.locator('img').count(), 0, 'le nom d’alerte est du texte, jamais du HTML');
+  assert.match(text, /Signaux rattachés \(1\)/);
+  assert.match(text, /PgPoolExhausted/);
+  assert.match(text, /voisins directs : pg-orders-prod — order-processor-service/);
 
   assert.equal(await sheet.getByRole('button', { name: `Lancer : ${investigation.id}` }).count(), 0,
     'une investigation déjà en cours ne se relance pas');

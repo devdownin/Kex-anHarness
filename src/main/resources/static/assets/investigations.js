@@ -133,6 +133,20 @@ function sheet(investigation) {
   root.append(investigation.observations.length ? observations(investigation.observations)
     : empty('Aucun appel d’outil enregistré.'));
 
+  // Alertes voisines rattachées plutôt qu'ouvertes à part (ADR-08) : chacune dit pourquoi.
+  const signals = investigation.signals ?? [];
+  if (signals.length) {
+    root.append(el('h3', null, `Signaux rattachés (${signals.length})`));
+    const list = el('ul');
+    signals.forEach((signal) => {
+      const item = el('li');
+      item.append(el('span', 'strong', signal.alert_name ?? '—'), el('span', 'muted', ` ${stamp(signal.received_at)} `),
+        el('span', null, `${signal.source ?? ''} — ${signal.reason ?? ''}`));
+      list.append(item);
+    });
+    root.append(list);
+  }
+
   root.append(el('h3', null, 'Transitions'));
   const events = el('ol');
   investigation.events.forEach((event) => {
