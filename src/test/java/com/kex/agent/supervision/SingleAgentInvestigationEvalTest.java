@@ -25,6 +25,7 @@ import com.kex.agent.investigation.HypothesisEngine;
 import com.kex.agent.investigation.Investigation;
 import com.kex.agent.investigation.InvestigationBudget;
 import com.kex.agent.investigation.InvestigationEngine;
+import com.kex.agent.investigation.InvestigationMemoryTools;
 import com.kex.agent.investigation.InvestigationRunner;
 import com.kex.agent.investigation.SreToolMapping;
 import com.kex.agent.investigation.ToolNaming;
@@ -32,6 +33,7 @@ import com.kex.agent.supervision.eval.AgentEvalMcpServer;
 import com.kex.agent.supervision.eval.EvalProviderConfig;
 import com.kex.agent.supervision.eval.InvestigationBenchBaseline;
 import com.kex.agent.supervision.eval.InvestigationBenchCorpus;
+import com.kex.agent.supervision.eval.InvestigationBenchMemory;
 import com.kex.agent.supervision.eval.InvestigationBenchScoring;
 import com.kex.agent.supervision.eval.InvestigationBenchSingleAgent;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
@@ -48,6 +50,8 @@ import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -65,23 +69,51 @@ import static org.assertj.core.api.Assertions.assertThat;
  * racine n'existe que si l'investigation est passée par {@code DIAGNOSED}, et une preuve n'y figure
  * que si le moteur l'a comptée. Comme la Baseline, c'est une mesure ; le test échoue seulement s'il
  * n'a pas pu noter chaque essai.
+ *
+ * <p>Depuis la Phase 2c, la mémoire n'est plus une réponse de la fixture : {@link InvestigationBenchMemory}
+ * verse les incidents, runbooks et la topologie de chaque variante dans les mémoires du harnais, que le
+ * modèle lit par les outils locaux {@code memory_*} ; le serveur MCP du banc ne sert plus que le reste.
  */
 @Tag("eval")
 @EnabledIfEnvironmentVariable(named = "KEX_RUN_AGENT_EVALS", matches = "true")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @ActiveProfiles("mcp-it")
+@Import(SingleAgentInvestigationEvalTest.BenchMemory.class)
 class SingleAgentInvestigationEvalTest {
     private static final Logger log = LoggerFactory.getLogger(SingleAgentInvestigationEvalTest.class);
     private static final AgentEvalMcpServer SERVER = start();
     private static final EvalProviderConfig PROVIDER_CONFIG = EvalProviderConfig.fromEnv(System::getenv);
     private static final String TENANT = "bench-single-agent";
     private static final Set<String> DOCUMENTARY = Set.of("memory.search_similar_incidents", "memory.get_validated_runbook");
+    private static final InvestigationBenchCorpus.Bench BENCH = load();
+    private static final InvestigationBenchMemory MEMORY = new InvestigationBenchMemory(BENCH, Clock.systemUTC());
 
     @Autowired AgentService agentService;
     @Autowired AgentToolRegistry tools;
     @Autowired CircuitBreakerRegistry circuitBreakers;
     @Autowired ObjectProvider<MeterRegistry> meters;
     @Autowired ObjectProvider<SyncMcpToolCallbackProvider> mcpToolProviders;
+
+    /**
+     * La mémoire du banc, exposée comme le serait celle de {@code InvestigationConfiguration}. Importée
+     * explicitement et sans annotation de configuration : sinon le scan des autres contextes de test la
+     * ramasserait, et l'initialisation de cette classe exige un modèle.
+     */
+    static class BenchMemory {
+        @Bean
+        InvestigationMemoryTools benchMemoryTools() {
+            return MEMORY.tools();
+        }
+    }
+
+    private static InvestigationBenchCorpus.Bench load() {
+        try {
+            return InvestigationBenchCorpus.load();
+        }
+        catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
+    }
 
     private static AgentEvalMcpServer start() {
         try {
@@ -119,7 +151,7 @@ class SingleAgentInvestigationEvalTest {
         int repetitions = Integer.parseInt(System.getenv().getOrDefault("KEX_EVAL_REPETITIONS", "3"));
         int rounds = Integer.parseInt(System.getenv().getOrDefault("KEX_EVAL_ROUNDS", "3"));
         assertThat(repetitions).isBetween(2, 10);
-        var bench = InvestigationBenchCorpus.load();
+        var bench = BENCH;
         Path reportFile = Path.of(System.getenv().getOrDefault("KEX_EVAL_REPORT", "target/agent-evals/bench-single-agent.json"));
         Path store = Files.createTempDirectory("bench-single-agent");
         List<InvestigationBenchScoring.Result> results = new ArrayList<>();
@@ -127,7 +159,8 @@ class SingleAgentInvestigationEvalTest {
         for (String variant : bench.variants().keySet()) {
             for (int repetition = 1; repetition <= repetitions; repetition++) {
                 circuitBreakers.getAllCircuitBreakers().forEach(CircuitBreaker::reset);
-                SERVER.select(bench.tools(), bench.responses(variant));
+                SERVER.select(MEMORY.mcpTools(), MEMORY.mcpResponses(variant));
+                MEMORY.select(TENANT, variant);
                 mcpToolProviders.forEach(SyncMcpToolCallbackProvider::invalidateCache);
                 InvestigationEngine engine = new InvestigationEngine(
                         new FileInvestigationRepository(new ObjectMapper(), store.resolve(variant + "-" + repetition)),

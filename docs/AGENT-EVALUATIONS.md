@@ -84,7 +84,9 @@ KEX_EVAL_SUITE=bench-single KEX_EVAL_REPETITIONS=10 bash scripts/evals-run.sh "$
 ```
 
 `SingleAgentInvestigationEvalTest` mène chaque essai par `InvestigationRunner` : même serveur MCP,
-même fixture, même grille. La grille lit le checkpoint, pas la réponse : la cause racine est
+même fixture, même grille. Depuis la Phase 2c, la mémoire (incidents, runbooks, topologie) est
+servie par les outils locaux `memory_*` du harnais, alimentés depuis la fixture par
+`InvestigationBenchMemory`, et non plus par le serveur MCP du banc. La grille lit le checkpoint, pas la réponse : la cause racine est
 l'hypothèse que le moteur a diagnostiquée, avec les seules citations qu'il a comptées. Le champ
 `answer` du rapport garde le chemin d'états, les hypothèses notées et les preuves. `KEX_EVAL_ROUNDS`
 (3 par défaut) borne les tours de collecte. Un essai coûte au moins trois requêtes au modèle, plus

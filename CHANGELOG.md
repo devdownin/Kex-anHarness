@@ -6,6 +6,12 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Évolution 3, Phase 2c : la mémoire du banc servie par le harnais.** La suite `bench-single` lit incidents, runbooks et topologie par les outils `memory_*`, alimentés depuis la fixture ; `BenchMemoryServedByHarnessTest` vérifie sans modèle la DoD de la Phase 2 (variante A retrouvée, variante B non conclue).
+
+### Corrigé
+- `InvestigationRunner` ne rend plus l'action proposée par le modèle quand l'investigation n'a pas atteint de diagnostic : une remédiation ne peut plus être proposée sur la seule foi d'un souvenir.
+
+### Ajouté
 - **Évolution 3, Phase 2b : topologie et corrélation d'alertes.** Toujours opt-in.
   - Topologie déclarée (`kex.agent.investigation.topology.services`), observée par `kex_describe_topic` et `kex_consumer_lag` à travers le catalogue MCP ; chaque élément dit s'il est déclaré, observé ou les deux, et ce qui n'a pas pu être observé est nommé.
   - Outil local `memory_get_topology` : producteurs, groupes et leur verdict, services consommateurs et dépendances aval.

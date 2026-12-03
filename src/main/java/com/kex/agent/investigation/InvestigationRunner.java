@@ -120,9 +120,12 @@ public final class InvestigationRunner {
         if (current.state() == InvestigationState.INVESTIGATING) {
             current = engine.escalate(tenant, id, "tours de collecte épuisés (" + maxRounds + ") sans diagnostic");
         }
-        if (current.state() == InvestigationState.DIAGNOSED) {
-            current = engine.conclude(tenant, id, action == null ? null : action.risk(), false);
+        if (current.state() != InvestigationState.DIAGNOSED) {
+            // Sans diagnostic, l'action écrite par le modèle n'a rien sur quoi s'appuyer : la rendre
+            // laisserait un appelant proposer une remédiation sur la seule foi d'un souvenir.
+            return new Outcome(current, null, round);
         }
+        current = engine.conclude(tenant, id, action == null ? null : action.risk(), false);
         return new Outcome(current, action, round);
     }
 

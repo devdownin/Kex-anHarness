@@ -468,13 +468,13 @@ Ce que 1c a tranché :
 Reste ouverte : la mesure du MTTI (de `INGESTED` à `DIAGNOSED`, horodatés par le moteur dans
 `events`).
 
-**Phase 2 — en cours (2a et 2b livrées).** Le découpage :
+**Phase 2 — livrée (2a, 2b, 2c), mesure avec un modèle à faire.** Le découpage :
 
 | Lot | Contenu | État |
 |---|---|---|
 | **2a** | Mémoire typée. *Working* : le checkpoint (Phase 1). *Episodic* : `EpisodicMemory`, écrite à la seule clôture (`CLOSED`), masquée, cloisonnée par locataire, rétention et effacement ; fichiers ou `V17` sous `shared-memory`. *Procedural* : `ProceduralMemory`, les seules compétences `APPROVED` de la revue existante. Outils locaux `memory_search_similar_incidents` et `memory_get_validated_runbook`, documentaires. Confirmation humaine `CONFIRMING → CLOSED / ESCALATED` (API et console) | Livré, opt-in |
 | **2b** | Mémoire *Semantic* : `TopologyGraph` déclaratif (`topology.services`), observé par `kex_describe_topic` et `kex_consumer_lag` à travers le catalogue MCP ; outil `memory_get_topology` ; corrélation topologique et temporelle à l'ingestion, l'alerte voisine devenant un signal de l'investigation ouverte (ADR-08), affiché dans la fiche | Livré, opt-in |
-| **2c** | Banc : la mémoire servie par le harnais plutôt que par la fixture ; variante A (retrouver `INC-20260914-004` et `RB-DB-LOCK-01`), variante B (ne pas conclure sur la seule foi du souvenir) | À faire |
+| **2c** | Banc : la mémoire servie par le harnais plutôt que par la fixture ; variante A (retrouver `INC-20260914-004` et `RB-DB-LOCK-01`), variante B (ne pas conclure sur la seule foi du souvenir) | Livré (`InvestigationBenchMemory`, `BenchMemoryServedByHarnessTest`) ; mesure avec un modèle à faire |
 
 Ce que 2a a tranché :
 
@@ -524,6 +524,22 @@ Ce que 2b a tranché :
   et l'ingestion répond 200 comme pour un doublon.
 - **La topologie est commune aux locataires.** Elle décrit le système d'information, pas un incident ;
   les investigations, la mémoire épisodique et les runbooks restent, eux, cloisonnés.
+
+Ce que 2c a tranché :
+
+- **La fixture reste la source, le harnais sert.** `InvestigationBenchMemory` verse les incidents,
+  runbooks et la topologie de chaque variante dans `EpisodicMemory`, `ProceduralMemory` et
+  `SemanticMemory` ; le serveur MCP du banc ne sert plus les trois outils `memory.*`. Ce qui est
+  mesuré est désormais la recherche du harnais (score, périmètre, filtre `APPROVED`), pas une
+  réponse écrite à la main.
+- **La DoD côté harnais est un test sans modèle** : variante A, la recherche rend
+  `INC-20260914-004` et `RB-DB-LOCK-01` et l'investigation menée avec les vraies preuves atteint le
+  maximum de la grille ; variante B, un diagnostic qui ne cite que la mémoire n'est pas posé. Un 0
+  mesuré avec un modèle dit donc quelque chose du modèle.
+- **Pas d'action sans diagnostic.** Le test de la variante B a montré que `InvestigationRunner`
+  rendait l'action écrite par le modèle même après une escalade : un appelant pouvait proposer une
+  remédiation (ici `RB-DB-LOCK-02`) sur la seule foi d'un souvenir. L'action n'est plus rendue que
+  si l'investigation a atteint `DIAGNOSED`.
 
 ### 6.2 Exigences transverses à trancher avant la Phase 1
 
