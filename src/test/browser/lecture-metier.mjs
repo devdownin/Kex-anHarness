@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Kex Agent AI Contributors
+// Lecture métier (lot 5 de la refonte) : ce qu'un superviseur doit lire sans connaître Kafka ni MCP.
+// L'urgence passe avant la configuration, une décision se tranche sans JSON mais avec sa cible
+// exacte, une fonction éteinte se dit en mots d'exploitant, la file d'incidents reste lisible.
+// Vue d'ensemble et décisions simulées : la CI ne lance pas de cycle.
+//
+//   PLAYWRIGHT_MODULE=… KEX_AGENT_URL=http://localhost:8081 node src/test/browser/lecture-metier.mjs
+import assert from 'node:assert/strict';
+import { throttle } from './throttle.mjs';
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
+const BASE = process.env.KEX_AGENT_URL ?? 'http://localhost:8081';
+const TOKEN = process.env.KEX_AGENT_API_KEY ?? 'ci-secret';
+
+const problems = [];
+const checks = [];
+async function check(name, body) {
+  try {
+    await body();
+    checks.push(`  ✓ ${name}`);
+  } catch (error) {
+    problems.push(`  ✗ ${name}\n      ${error.message.split('\n')[0]}`);
+  }
+}
+
+const browser = await chromium.launch();
+const now = new Date().toISOString();
+const alert = (id, processId, processName, severity, title, analysis) => ({ id, processId, processName, severity, title, analysis,
+  probableCause: null, confidence: 0.8, recommendation: 'Relancer le consommateur', capability: 'RESTART_CONSUMER',
+  pendingDecisionId: id === 'a-orders' ? 'D-1' : null, decisionIds: [], firstSeenAt: now, lastSeenAt: now, occurrences: 2,
+  observations: [{ tool: 'kex_consumer_lag', summary: 'lag 18 400' }] });
+const alerts = [
+  alert('a-orders', 'order-integration', 'Order Integration', 'ERROR', 'Commandes non intégrées depuis 42 min',
+    'Le groupe ne consomme plus : 18 400 messages en attente.'),
+  alert('a-customers', 'customer-import', 'Customer Import', 'WARNING', 'Taux de rejet en hausse', '3 % de rejets.'),
+];
+const decision = { id: 'D-1', cycleId: 'c42', anomalyId: 'a-orders', processId: 'order-integration', processName: 'Order Integration',
+  capability: 'RESTART_CONSUMER', objective: 'Rétablir l’intégration des commandes', context: 'Consommation arrêtée',
+  action: 'Redémarrer order-processor', observations: alerts[0].observations, estimatedImpact: 'Interruption de 30 s',
+  confidence: 0.88, status: 'PENDING_APPROVAL', result: null, policyVersion: 'v1', correlationId: 'x', resolvedBy: null,
+  decidedAt: now, resolvedAt: null, expiresAt: null, actionArguments: { consumerGroup: 'order-processor-group' } };
+
+async function open(view, { urgent = true } = {}) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  await throttle(context, page);
+  await page.addInitScript((token) => sessionStorage.setItem('kex.agent.api-key', token), TOKEN);
+  await page.route('**/api/agent/supervision/overview', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: urgent ? { ...body, alerts, pending: [decision], anomaliesDetected: 2, pendingApprovals: 1,
+      processesWarning: 1, processesError: 1, processesUnknown: 0,
+      incidents: [{ cycleId: 'c42', detectedAt: now, processCount: 2, processNames: ['Order Integration', 'Customer Import'],
+        severity: 'ERROR', titles: alerts.map((item) => item.title), alertIds: ['a-orders', 'a-customers'] }] } : body });
+  });
+  await page.route('**/api/agent/supervision/alerts', (route) => route.fulfill({ json: urgent ? alerts : [] }));
+  await page.route(/\/api\/agent\/supervision\/decisions(\?.*)?$/, (route) => route.fulfill({ json: [decision] }));
+  await page.route('**/api/agent/supervision/decisions/D-1', (route) => route.fulfill({ json: decision }));
+  await page.route('**/api/agent/supervision/risks', (route) => route.fulfill({ json: { RESTART_CONSUMER: 'N2' } }));
+  await page.goto(`${BASE}/#/${view}`, { waitUntil: 'domcontentloaded' });
+  await page.locator('#credentials').evaluate((dialog) => { if (dialog.open) dialog.close(); });
+  return { context, page };
+}
+
+await check('une anomalie ou une approbation en attente replie « Premiers pas » ; on peut le rouvrir', async () => {
+  const { context, page } = await open('overview');
+  const onboarding = page.locator('#onboarding');
+  await page.waitForFunction(() => document.querySelector('#onboarding')?.dataset.collapsed === 'true');
+  assert.equal(await page.locator('#onboarding-steps').isVisible(), false, 'les étapes occupent encore le haut de page');
+  const toggle = page.locator('#onboarding-toggle');
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  await toggle.click();
+  await page.waitForFunction(() => document.querySelector('#onboarding').dataset.collapsed === 'false');
+  assert.equal(await page.locator('#onboarding-steps').isVisible(), true);
+  assert.equal(await toggle.textContent(), 'Replier');
+  // Le compteur parle français : « warn » était le seul mot anglais de la synthèse.
+  assert.doesNotMatch(await page.locator('#view-overview').innerText(), /\bwarn\b/);
+  assert.ok(await onboarding.isVisible());
+  await context.close();
+});
+
+await check('sans urgence, « Premiers pas » reste déplié et sans bouton pour le replier', async () => {
+  const { context, page } = await open('overview', { urgent: false });
+  await page.locator('#onboarding-steps .onboarding-step').first().waitFor();
+  assert.equal(await page.locator('#onboarding-toggle').isHidden(), true);
+  await context.close();
+});
+
+await check('une décision se tranche sans JSON, avec sa cible exacte et sa conséquence en clair', async () => {
+  const { context, page } = await open('decisions');
+  const card = page.locator('#view-decisions .decision-card, #view-decisions article').filter({ hasText: 'Rétablir l’intégration' }).first();
+  await card.waitFor();
+  const text = await card.innerText();
+  assert.doesNotMatch(text, /\{"consumerGroup"/, 'du JSON dans la liste des décisions');
+  assert.match(text, /Relancer la consommation/);
+  await card.getByRole('button', { name: /Comprendre la décision/ }).click();
+  const drawer = page.locator('#drawer-body');
+  await drawer.locator('.decision-consequence').waitFor();
+  const parameters = drawer.locator('.action-parameters');
+  assert.equal(await parameters.locator('dt').innerText(), 'consumerGroup');
+  assert.equal(await parameters.locator('dd').innerText(), 'order-processor-group');
+  const consequence = await drawer.locator('.decision-consequence > p').first().innerText();
+  assert.match(consequence, /« Redémarrer order-processor » sur Order Integration/);
+  assert.doesNotMatch(consequence, /MCP/);
+  await context.close();
+});
+
+await check('la file d’incidents se lit sur toute la largeur de la carte, sans texte cassé mot par mot', async () => {
+  const { context, page } = await open('incidents');
+  const choice = page.locator('.incident-choice').first();
+  await choice.waitFor();
+  // Le titre élargissait la première colonne ; nature et décomptes, dans la seconde, tenaient sur
+  // quelques dizaines de pixels et passaient à la ligne presque à chaque mot.
+  for (const part of ['.muted', '.incident-choice-evidence']) {
+    const box = await choice.locator(part).boundingBox();
+    assert.ok(box.height < 24, `${part} sur ${Math.round(box.height)} px de haut : le texte se casse`);
+  }
+  const [tag, kind] = await Promise.all([choice.locator('.state-tag').boundingBox(), choice.locator('.incident-kind').boundingBox()]);
+  assert.ok(Math.abs(tag.y - kind.y) < 8 && kind.x > tag.x, 'gravité et nature ne sont plus sur la même ligne');
+  // Aucune décision ne vise Customer Import : l'impact n'est pas « à confirmer », il n'existe pas.
+  assert.doesNotMatch(await page.locator('#view-incidents').innerText(), /À confirmer avant exécution/);
+  await context.close();
+});
+
+await check('une fonction éteinte se dit en mots d’exploitant, la propriété repliée en détail technique', async () => {
+  const { context, page } = await open('overview');
+  const state = page.locator('#overview-investigations [data-empty-state]');
+  await state.waitFor();
+  assert.match(await state.innerText(), /Investigations automatiques désactivées/);
+  const detail = state.locator('details.technical-detail');
+  assert.equal(await detail.getAttribute('open'), null, 'le détail technique doit rester replié');
+  assert.equal(await detail.locator('p').isVisible(), false);
+  assert.match(await detail.textContent(), /kex\.agent\.investigation\.enabled/);
+  await context.close();
+});
+
+await browser.close();
+console.log(checks.join('\n'));
+if (problems.length) {
+  console.log(`\n${problems.length} échec(s) :\n${problems.join('\n')}`);
+  process.exit(1);
+}
+console.log('\nLecture métier vérifiée.');

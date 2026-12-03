@@ -145,7 +145,7 @@ try {
   disabled = true;
   const off = await browser.newPage();
   await off.goto(`http://127.0.0.1:${server.address().port}`);
-  await off.getByText('Moteur d’investigation désactivé.').waitFor();
+  await off.getByText('Investigations automatiques désactivées.').waitFor();
   assert.equal(await page.evaluate(() => window.hacked), undefined);
   assert.deepEqual(errors, []);
   console.log('investigations.mjs : OK');

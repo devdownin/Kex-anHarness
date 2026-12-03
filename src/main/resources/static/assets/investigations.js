@@ -8,7 +8,7 @@
 
 import {
   $, ago, api, busy, confirmAction, el, empty, errorState, featureApi, inOperatorPeriod, render, sortable, stamp,
-  stateTag, toast,
+  stateTag, toast, unavailableFeature,
 } from './core.js';
 import { investigationCounts } from './investigation-summary.js';
 
@@ -44,6 +44,10 @@ const tag = (table, state) => stateTag(...(table[state] || ['UNKNOWN', state]));
 
 let selected = null;
 
+const investigationsOff = () => unavailableFeature('Investigations automatiques désactivées.',
+  'Les alertes restent suivies dans Incidents & anomalies ; aucune enquête automatique ne les approfondit.',
+  'kex.agent.investigation.enabled vaut false : aucune alerte n’ouvre d’investigation.');
+
 export async function view() {
   await list();
   if (selected) await detail(selected);
@@ -63,8 +67,7 @@ async function list() {
   await render($('#investigation-list'), load, (data) => {
     if (data.disabled) {
       $('#investigation-detail').hidden = true;
-      return empty('Moteur d’investigation désactivé.',
-        'kex.agent.investigation.enabled vaut false : aucune alerte n’ouvre d’investigation.');
+      return investigationsOff();
     }
     if (!data.rows.length) {
       return empty('Aucune investigation ouverte.',
@@ -371,8 +374,7 @@ export async function dashboard() {
   }
   // Une fonction éteinte n'est pas une panne : on dit quelle propriété la commande.
   if (data.disabled) {
-    host.replaceChildren(empty('Moteur d’investigation désactivé.',
-      'kex.agent.investigation.enabled vaut false : aucune alerte n’ouvre d’investigation.'));
+    host.replaceChildren(investigationsOff());
     return;
   }
   const counts = investigationCounts(data.rows, (iso) => inOperatorPeriod(iso));

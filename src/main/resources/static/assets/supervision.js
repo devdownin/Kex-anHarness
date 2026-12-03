@@ -39,7 +39,8 @@ function remember(key, value) {
 const CAPABILITIES = {
   NOTIFY: 'Notifier',
   CREATE_INCIDENT: 'Créer un incident',
-  RESTART_CONSUMER: 'Redémarrer un consumer',
+  // « consumer » est le mot de Kafka ; le superviseur lit ce que l'action rétablit.
+  RESTART_CONSUMER: 'Relancer la consommation',
   REPLAY_MESSAGES: 'Rejouer des messages',
   MODIFY_CONFIGURATION: 'Modifier une configuration',
   DECLARE_ANOMALY: 'Déclarer une anomalie',
@@ -230,12 +231,14 @@ function agentBrief(data) {
   }
   const severity = alert.severity === 'ERROR' ? 'critique' : 'à surveiller';
   wrap.append(el('p', 'brief-lead',
-    `${alert.processName} est ${severity} : ${alert.analysis || alert.title}.`));
+    // L'analyse du modèle finit souvent sa phrase : on ne pose le point que s'il manque.
+    `${alert.processName} est ${severity} : ${(alert.analysis || alert.title).replace(/[.\s]+$/, '')}.`));
   if (alert.probableCause) wrap.append(el('p', null, `Cause probable : ${alert.probableCause}`));
   if (alert.recommendation) wrap.append(el('p', 'hint', `Recommandation : ${alert.recommendation}`));
   const actions = el('div', 'brief-actions');
-  const inspect = el('button', 'ghost', 'Examiner l’alerte');
+  const inspect = el('button', 'ghost', 'Examiner');
   inspect.type = 'button';
+  inspect.setAttribute('aria-label', `Examiner : ${alert.title}`);
   inspect.addEventListener('click', () => openAnomaly(alert));
   actions.append(inspect);
   if (alert.pendingDecisionId) {
@@ -538,12 +541,14 @@ function recommendedActionSection(incident, related) {
       stateTag(recommendedAlert.severity, 'Recommandation'),
       el('h4', null, recommendedAlert.recommendation),
       definition('Pourquoi', el('span', null, recommendedAlert.analysis || recommendedAlert.title)),
-      definition('Impact estimé', el('span', null, 'À confirmer avant exécution')),
+      // Aucune décision, donc aucune estimation : le dire plutôt que d'annoncer une valeur à venir.
+      definition('Impact estimé', el('span', 'muted', 'Non estimé : aucune action n’a encore été proposée')),
       confidenceBar(recommendedAlert.confidence, recommendedAlert.observations?.length),
     );
     const actions = el('div', 'row-end');
-    const inspect = el('button', 'ghost', 'Voir l’alerte');
+    const inspect = el('button', 'ghost', 'Examiner');
     inspect.type = 'button';
+    inspect.setAttribute('aria-label', `Examiner : ${recommendedAlert.title}`);
     inspect.addEventListener('click', () => openAnomaly(recommendedAlert));
     actions.append(inspect, contextChatButton('Investiguer', `Alerte · ${recommendedAlert.title}`,
       alertContext(recommendedAlert), `alert:${recommendedAlert.id}`, 'primary'));
@@ -563,8 +568,9 @@ function incidentSymptom(alert) {
   const item = el('div', 'incident-symptom');
   item.append(stateTag(alert.severity), el('strong', null, alert.title),
     el('span', 'muted', `${alert.processName} · ${alert.occurrences || 1} relevé(s)`));
-  const inspect = el('button', 'ghost', 'Détail');
+  const inspect = el('button', 'ghost', 'Examiner');
   inspect.type = 'button';
+  inspect.setAttribute('aria-label', `Examiner : ${alert.title}`);
   inspect.addEventListener('click', () => openAnomaly(alert));
   item.append(inspect);
   return item;
@@ -749,7 +755,7 @@ function kpis(data, before) {
 const unmeasuredAlerts = (data) => !data.anomaliesDetected && (lastCycleFailed(data) || !data.agent?.lastCycleAt);
 
 const subtitle = (data) =>
-  [`${data.processesOk} OK`, data.processesWarning && `${data.processesWarning} warn`,
+  [`${data.processesOk} OK`, data.processesWarning && `${data.processesWarning} attention`,
     data.processesError && `${data.processesError} erreur`,
     data.processesUnknown && `${data.processesUnknown} inconnu`]
     .filter(Boolean).join(' · ') || 'Aucun déclaré';
@@ -809,7 +815,8 @@ function incidentBanners(incidents) {
     const banner = el('div', incident.severity === 'ERROR' ? 'banner danger' : 'banner');
     banner.append(`Regroupement corrélé : ${incident.processCount} processus en anomalie au même cycle `
       + `(${incident.processNames.join(', ')}) — signale une cause commune possible, pas un diagnostic.`);
-    const open = el('a', 'ghost', 'Ouvrir le cockpit');
+    // Le lien porte le nom de la vue où il mène : « cockpit » n'était écrit nulle part ailleurs.
+    const open = el('a', 'ghost', 'Voir le regroupement');
     open.href = `#/incidents?incident=${encodeURIComponent(`cycle:${incident.cycleId}`)}`;
     banner.append(open);
     return banner;
@@ -1336,15 +1343,28 @@ function confidenceBar(confidence, observations) {
     : 'Aucune observation à l’appui');
 }
 
+/**
+ * Ce qui partira vers l'outil, lisible sans JSON : là où un humain approuve, il doit voir la cible
+ * exacte de l'action, puisque c'est elle — et non le libellé du modèle — qui atteint l'outil.
+ */
+function actionParameters(decision) {
+  const entries = Object.entries(decision.actionArguments || {});
+  if (!entries.length) return null;
+  const list = el('dl', 'action-parameters');
+  for (const [key, value] of entries) {
+    list.append(el('dt', null, key), el('dd', 'mono', typeof value === 'string' ? value : JSON.stringify(value)));
+  }
+  return list;
+}
+
 function approvalCard(decision) {
   const card = el('article', 'card approval');
   card.append(el('h3', null, 'Action requise'));
   card.append(el('p', 'strong', decision.action));
   card.append(definition('Pourquoi', el('span', null, decision.context || decision.objective || '—')));
   card.append(definition('Impact estimé', el('span', null, decision.estimatedImpact || '—')));
-  if (decision.actionArguments && Object.keys(decision.actionArguments).length) {
-    card.append(definition('Arguments', el('code', null, JSON.stringify(decision.actionArguments))));
-  }
+  const parameters = actionParameters(decision);
+  if (parameters) card.append(definition('Paramètres', parameters));
   card.append(confidenceBar(decision.confidence, decision.observations?.length));
   card.append(decisionActions(decision));
   return card;
@@ -1499,9 +1519,7 @@ function decisionRow(decision) {
   preview.append(decisionFact('Diagnostic', decision.context || 'Aucun diagnostic détaillé fourni.'));
   preview.append(decisionFact('Action proposée', decision.action));
   preview.append(decisionFact('Impact estimé', decision.estimatedImpact || 'Non renseigné'));
-  if (decision.actionArguments && Object.keys(decision.actionArguments).length) {
-    preview.append(decisionFact('Arguments transmis à l’outil', JSON.stringify(decision.actionArguments)));
-  }
+  // Les arguments bruts ne servent pas à trancher : ils restent dans « Données techniques » du tiroir.
   card.append(preview);
   const open = el('button', 'ghost', 'Comprendre la décision');
   open.type = 'button';
@@ -1608,6 +1626,8 @@ async function openDecision(id) {
     proposed.append(el('p', 'decision-action-text', decision.action));
     proposed.append(definition('Capacité', el('span', null,
       CAPABILITIES[decision.capability] || decision.capability)));
+    const parameters = actionParameters(decision);
+    if (parameters) proposed.append(definition('Paramètres transmis', parameters));
     body.append(proposed);
 
     const impact = decisionSection('Impact et risques');
@@ -1623,8 +1643,8 @@ async function openDecision(id) {
     if (decision.status === 'PENDING_APPROVAL') {
       const consequence = el('section', 'decision-consequence');
       consequence.append(el('strong', null, 'Conséquence de l’approbation'));
-      consequence.append(el('p', null,
-        'L’action est transmise immédiatement à l’outil MCP lié à cette capacité.'));
+      consequence.append(el('p', null, `Dès votre approbation, l’agent exécute « ${decision.action} »`
+        + `${decision.processName ? ` sur ${decision.processName}` : ''}, sans autre confirmation.`));
       consequence.append(decisionActions(decision));
       body.append(consequence);
     }
@@ -1643,6 +1663,7 @@ async function openDecision(id) {
     technicalBody.append(definition('Politique', el('span', null, decision.policyVersion)));
     technicalBody.append(definition('Corrélation', el('code', null, decision.correlationId)));
     technicalBody.append(definition('Cycle', el('code', null, decision.cycleId)));
+    technicalBody.append(definition('Capacité', el('code', null, decision.capability)));
     technical.append(technicalBody);
     body.append(technical);
     openDrawer(decision.action, body);

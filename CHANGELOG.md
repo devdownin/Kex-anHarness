@@ -5,6 +5,18 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+- **Console, refonte, lot 5 : lecture métier.**
+  - « Premiers pas » se replie sur une ligne tant qu'une anomalie ou une approbation attend : la situation n'est plus repoussée sous la ligne de flottaison.
+  - Décisions : plus de JSON dans la liste ; là où l'on approuve, les paramètres transmis se lisent clé → valeur et la conséquence nomme l'action et le processus. « Redémarrer un consumer » devient « Relancer la consommation ».
+  - Fonctions éteintes (investigations, topologie) dites en mots d'exploitant, la propriété en cause repliée en « Détail technique ».
+  - Vocabulaire : « Examiner », « Voir le regroupement », « Tout ce qui est à traiter » ; « attention » au lieu de « warn » ; impact « non estimé » sans décision.
+  - Test : `src/test/browser/lecture-metier.mjs`.
+
+### Corrigé
+- La file d'incidents cassait nature et décomptes presque mot par mot depuis l'étiquette « Regroupement corrélé » (lot 3).
+- La situation opérationnelle doublait le point final d'une analyse déjà ponctuée.
+
 ### Corrigé
 - **Console, refonte, étape 4 (contrôle qualité).**
   - Ouverts à froid, Audit et Décisions affichaient « Tous » dans le sélecteur de processus alors que la vue était filtrée : le processus du contexte s'affiche désormais avant la lecture de la liste.

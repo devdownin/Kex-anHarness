@@ -170,7 +170,8 @@ export function integrationsLink(reason) {
 }
 
 function note(read) {
-  if (read?.unavailable) return empty('Lecture indisponible.', read.unavailable, integrationsLink(read.unavailable));
+  // Le motif reste visible : c'est la cause (« Lecture refusée »), pas un réglage à cacher.
+  if (read?.unavailable) return empty('Prévisions indisponibles.', read.unavailable, integrationsLink(read.unavailable));
   if (!read || read.truncated || read.coverage?.complete !== true) {
     return empty('Lecture incomplète.', 'La couverture de cette réponse ne permet pas de conclure.');
   }

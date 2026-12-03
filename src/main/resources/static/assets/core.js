@@ -249,6 +249,19 @@ export function empty(message, detail, action) {
 }
 
 /**
+ * Une fonction absente se dit en mots d'exploitant ; la propriété en cause reste à portée, repliée.
+ * Un superviseur lisait « kex.agent.investigation.enabled vaut false » sur le Centre d'opérations :
+ * vrai, mais adressé à qui configure l'agent, pas à qui surveille les processus.
+ */
+export function unavailableFeature(message, detail, technical, action) {
+  const node = empty(message, detail, action);
+  const more = el('details', 'technical-detail');
+  more.append(el('summary', null, 'Détail technique'), el('p', 'hint', technical));
+  node.append(more);
+  return node;
+}
+
+/**
  * Désactive un bouton le temps de son action. Sans cela, un double-clic part deux fois : la seconde
  * requête se heurte au verrou d'idempotence (409) ou à une ressource déjà supprimée (404), et
  * l'écran rend un toast rouge pour une action qui a pourtant abouti.
