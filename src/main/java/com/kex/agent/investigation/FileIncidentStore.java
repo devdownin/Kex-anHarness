@@ -24,7 +24,7 @@ public final class FileIncidentStore implements IncidentStore {
 
     public FileIncidentStore(ObjectMapper mapper, Path directory) {
         this.mapper = mapper.copy().findAndRegisterModules().disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        this.directory = directory.toAbsolutePath();
+        this.directory = directory.toAbsolutePath().normalize();
     }
 
     @Override
@@ -63,7 +63,7 @@ public final class FileIncidentStore implements IncidentStore {
         if (!FileInvestigationRepository.ID.matcher(incidentId).matches()) {
             throw new IllegalArgumentException("Identifiant d'incident invalide");
         }
-        return directory.resolve(incidentId + ".json");
+        return FileInvestigationRepository.inside(directory, incidentId + ".json");
     }
 
     private static boolean remove(Path path) {
