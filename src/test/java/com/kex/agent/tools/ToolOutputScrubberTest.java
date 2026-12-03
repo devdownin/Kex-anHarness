@@ -69,4 +69,35 @@ class ToolOutputScrubberTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> policy.boundResult("read", "SECRET-1 a@b.fr"))
                 .isInstanceOf(SecurityException.class);
     }
+
+    @Test
+    void les_entrees_pathologiques_restent_lineaires() {
+        var scrubber = new ToolOutputScrubber();
+        String[] hostile = {
+                "-----BEGIN PRIVATE KEY-----".repeat(20_000),
+                "bA".repeat(50_000) + "://",
+                "b".repeat(100_000) + "@",
+                "a.".repeat(50_000) + "@x"};
+        for (String text : hostile) {
+            long started = System.nanoTime();
+            var result = scrubber.scrub(text);
+            assertThat(java.time.Duration.ofNanos(System.nanoTime() - started)).isLessThan(java.time.Duration.ofSeconds(2));
+            assertThat(result.masked()).isEmpty();
+        }
+    }
+
+    @Test
+    void plusieurs_cles_sont_masquees_et_un_debut_sans_fin_est_laisse() {
+        String two = "a -----BEGIN EC PRIVATE KEY-----\nX\n-----END EC PRIVATE KEY----- b "
+                + "-----BEGIN PRIVATE KEY-----\nY\n-----END PRIVATE KEY----- c";
+        var result = new ToolOutputScrubber().scrub(two);
+        assertThat(result.text()).isEqualTo("a [MASQUÉ:private_key] b [MASQUÉ:private_key] c");
+        assertThat(result.masked()).containsEntry("private_key", 2);
+        String open = "-----BEGIN PRIVATE KEY-----\nY sans fin";
+        assertThat(new ToolOutputScrubber().scrub(open).text()).isEqualTo(open);
+        String lower = "-----BEGIN rsa PRIVATE KEY-----\nY\n-----END rsa PRIVATE KEY-----";
+        assertThat(new ToolOutputScrubber().scrub(lower).masked()).doesNotContainKey("private_key");
+        assertThat(new ToolOutputScrubber().scrub("ops@team.example.org, dba@db.internal.example.com").masked())
+                .containsEntry("email", 2);
+    }
 }
