@@ -186,6 +186,39 @@ try {
     await context.close();
   });
 
+  await check('étiquettes d’état et raccourci : 4,5:1 au moins, en clair et en sombre', async () => {
+    // Le contraste se calcule sur le fond opaque de l'étiquette ; pour le raccourci, sur la barre
+    // posée sur le fond de page, sans compter le flou qui ne fait qu'atténuer ce qu'il y a dessous.
+    for (const colorScheme of ['light', 'dark']) {
+      const { context, page } = await open(desktop, 'overview', { colorScheme });
+      const ratios = await page.evaluate(() => {
+        const rgba = (c) => { const p = c.match(/[\d.]+/g).map(Number); return [p[0], p[1], p[2], p[3] ?? 1]; };
+        const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
+          .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3])).concat(1);
+        const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+        const out = {};
+        for (const state of ['OK', 'WARNING', 'ERROR', 'PENDING']) {
+          const tag = Object.assign(document.createElement('span'), { className: 'state-tag', textContent: state });
+          tag.dataset.state = state;
+          document.querySelector('#main').append(tag);
+          const s = getComputedStyle(tag);
+          out[state] = ratio(rgba(s.color), rgba(s.backgroundColor));
+          tag.remove();
+        }
+        const kbd = document.querySelector('.command-trigger kbd');
+        // Le fond de page est un dégradé : sa couleur de départ, --bg, sert de sol.
+        const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().slice(1);
+        let ground = [0, 2, 4].map((i) => parseInt(bg.slice(i, i + 2), 16)).concat(1);
+        for (const node of [document.querySelector('.topbar'), kbd.parentElement, kbd]) ground = over(rgba(getComputedStyle(node).backgroundColor), ground);
+        out.kbd = ratio(rgba(getComputedStyle(kbd).color), ground);
+        return out;
+      });
+      for (const [what, value] of Object.entries(ratios)) assert.ok(value >= 4.5, `${colorScheme} ${what} à ${value.toFixed(2)}:1`);
+      await context.close();
+    }
+  });
+
   await check('dialogue : plan le plus proche, voile léger', async () => {
     const { context, page } = await open(desktop, 'overview', { colorScheme: 'dark' });
     await page.evaluate(() => document.querySelector('#credentials').showModal());

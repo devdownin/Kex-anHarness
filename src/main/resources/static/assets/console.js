@@ -575,15 +575,32 @@ function syncOperatorContext(data) {
   const select = $('#context-process');
   if (!select || !data?.processes) return;
   const current = operatorContext();
-  const existing = new Set([...select.options].map((option) => option.value));
+  const existing = new Map([...select.options].map((option) => [option.value, option]));
   for (const process of data.processes) {
-    if (existing.has(process.processId)) continue;
+    const known = existing.get(process.processId);
+    // Une option posée avant la lecture des processus prend ici son vrai nom.
+    if (known) { known.textContent = process.name || process.processId; continue; }
     const option = document.createElement('option');
     option.value = process.processId; option.textContent = process.name || process.processId;
     select.append(option);
   }
-  select.value = current.process || '';
+  showContextProcess(current.process);
   $('#context-period').value = current.period || DEFAULT_PERIOD;
+}
+
+/**
+ * Affiche le processus du contexte même avant que la liste des processus soit lue. Audit ou
+ * Décisions ouverts à froid filtraient sur un processus tandis que la liste, encore vide, affichait
+ * « Tous » : un filtre actif doit toujours se lire, quitte à n'en montrer que l'identifiant.
+ */
+function showContextProcess(process) {
+  const select = $('#context-process');
+  if (process && ![...select.options].some((option) => option.value === process)) {
+    const option = document.createElement('option');
+    option.value = process; option.textContent = process;
+    select.append(option);
+  }
+  select.value = process || '';
 }
 
 /* ── Contexte dans l'adresse ─────────────────────────────────────────────
@@ -626,7 +643,7 @@ function placeOperatorContext(view) {
 
 function wireOperatorContext() {
   const current = operatorContext();
-  $('#context-process').value = current.process || '';
+  showContextProcess(current.process);
   $('#context-period').value = current.period || DEFAULT_PERIOD;
   $('#context-process').addEventListener('change', (event) => {
     setOperatorContext({ process: event.target.value });
@@ -1301,7 +1318,7 @@ async function route() {
     rendered = null;
     syncOperatorContext(supervision.current());
     const context = operatorContext();
-    $('#context-process').value = context.process || '';
+    showContextProcess(context.process);
     $('#context-period').value = context.period || DEFAULT_PERIOD;
   }
   // Un changement de paramètre — filtre, panneau ouvert — n'est pas un changement de vue : le

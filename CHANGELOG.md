@@ -5,6 +5,12 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Corrigé
+- **Console, refonte, étape 4 (contrôle qualité).**
+  - Ouverts à froid, Audit et Décisions affichaient « Tous » dans le sélecteur de processus alors que la vue était filtrée : le processus du contexte s'affiche désormais avant la lecture de la liste.
+  - Contraste AA : les étiquettes d'état « OK » et « Attention » en thème clair (4,3:1 et 4,4:1) et le raccourci clavier de la barre en thème sombre passent au-dessus de 4,5:1.
+  - Test `first-run.mjs` : l'état d'erreur simulé l'est aussi dans la vue d'ensemble, qui l'effaçait selon l'ordre d'arrivée des réponses.
+
 ### Modifié
 - **Console, refonte, lot 4 : échelle de risque unique N0–N3, Agent & MCP, Décisions & approbations, Prévisions.**
   - Les niveaux d'impact des outils MCP (Lecture, Écriture, Administration, Effet à vérifier) deviennent N0–N3 ; un outil sans annotation est « Non classé », sans niveau prêté. N1 ne se déduit jamais.

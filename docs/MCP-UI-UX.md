@@ -198,6 +198,23 @@ Une évolution MCP UI/UX est considérée acceptable si :
 9. les états ne reposent pas uniquement sur la couleur ;
 10. les parcours restent utilisables au clavier et avec les technologies d’assistance.
 
+## Contrôle qualité de la refonte
+
+Douze vues (Centre d'opérations, Incidents, Alertes, Investigations, Prévisions, Applications &
+services, Flux & intégrations, Décisions & approbations, Agent & MCP, Audit, Activité, Paramètres)
+contrôlées à 1440, 1280 et 1024 px, en thème clair et sombre :
+
+- aucun débordement horizontal, aucune erreur console, titres de vue identiques à la navigation ;
+- contraste texte/fond calculé (WCAG AA) sur la vue, la barre, la navigation et le contexte ;
+- contexte opérateur conservé d'une vue à l'autre, au rechargement et par lien partagé ; absent des
+  vues qu'il ne filtre pas ;
+- échec serveur rendu comme une erreur, liste vide comme un état vide, jamais l'un pour l'autre ;
+- focus visible à chaque arrêt de tabulation, Échap referme le tiroir et rend le focus au
+  déclencheur, palette de commandes au clavier.
+
+Les états non mesurés, la confirmation N1–N3 et le lien de chaque preuve à son appel d'outil sont
+couverts par `flux.mjs`, `risk.mjs` et `investigations.mjs`.
+
 ## Relation avec la documentation technique
 
 Pour les propriétés Spring, variables d’environnement, transports, politiques de sécurité, persistance chiffrée et APIs REST, voir [MCP.md](MCP.md) et [CONFIGURATION.md](CONFIGURATION.md).

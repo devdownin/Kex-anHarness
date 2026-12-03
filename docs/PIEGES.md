@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 32
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 34
 - [Tests](#tests) — 14
 - [CI, image et publication](#ci-image-et-publication) — 8
 - [Protocole A2A](#protocole-a2a) — 19
@@ -793,6 +793,18 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   vérifications de `console.mjs` à la suite. Un outil non classé est signalé « Non classé », sans
   niveau ni confirmation (`risk-scale.mjs`) ; la prudence du harnais vaut pour ce que l'agent exécute,
   pas pour ce qu'un humain appelle en le voyant.
+
+- **Un filtre actif doit se lire avant que ses valeurs possibles soient connues.** Le sélecteur
+  « Processus » du contexte opérateur ne recevait ses options qu'avec la vue d'ensemble. Ouverts à
+  froid (rechargement, lien partagé), Audit ou Décisions filtraient bien sur `order-integration`,
+  mais le sélecteur, sans option correspondante, affichait « Tous ». `showContextProcess` pose
+  l'identifiant en option provisoire, renommée quand les processus arrivent (`shell.mjs`).
+
+- **Une encre d'état se mesure sur son fond pâle, pas sur le blanc.** `--ok` (#15803d) et `--warn`
+  (#b45309) passaient sur blanc mais tombaient à 4,3:1 et 4,4:1 sur `--ok-soft` et `--warn-soft`,
+  le fond des étiquettes d'état ; `kbd` en `--ink-3` tombait sous 4,5:1 sur le verre de la barre en
+  thème sombre. Les teintes sont assombries (#166534, #a14a0a), `kbd` passe en `--ink-2`, et
+  `surfaces.mjs` calcule le ratio de chaque étiquette dans les deux thèmes.
 
 ## Tests
 
