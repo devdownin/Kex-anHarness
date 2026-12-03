@@ -260,7 +260,10 @@
       <section class="panel onboarding" id="onboarding" data-dashboard-block="onboarding" hidden>
         <div class="panel-head">
           <div><span class="panel-kicker">Premiers pas</span><h2>Configurer votre centre de contrôle</h2></div>
-          <span class="onboarding-progress" id="onboarding-progress"></span>
+          <div class="panel-actions">
+            <span class="onboarding-progress" id="onboarding-progress"></span>
+            <button type="button" class="ghost compact" id="onboarding-toggle" aria-controls="onboarding-steps" hidden>Afficher les étapes</button>
+          </div>
         </div>
         <div class="onboarding-steps" id="onboarding-steps"></div>
       </section>
@@ -291,7 +294,7 @@
             <span class="panel-kicker">Triage</span>
             <h2>Situation opérationnelle</h2>
           </div>
-          <a class="ghost" href="#/attention" aria-label="Ouvrir la file de triage">Ouvrir la file de triage</a>
+          <a class="ghost" href="#/attention" aria-label="Voir tout ce qui est à traiter">Tout ce qui est à traiter</a>
         </div>
         <div id="agent-brief"></div>
       </section>

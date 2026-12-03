@@ -61,9 +61,29 @@ The whole stack — Kafka 4.3 (KRaft), Explorer with its MCP server on, and this
 is one `docker compose up` away from
 [the repository](https://github.com/devdownin/Kex-anHarness#-quick-start).
 
+## The Control Center, supervision first
+
+On images built from a release **after 0.60.0**, the console is reorganised around supervision
+(the console is in French). Navigation reads in three groups — *Supervision*, *Analyse & action*,
+*Système* — and the filtered screens keep the period and process you picked, in their address too:
+
+| Screen | What a supervisor reads there |
+|---|---|
+| **Centre d'opérations** | Overall state, what needs a human, predicted breaches; the setup checklist folds to one line while an anomaly or an approval is waiting |
+| **Incidents & anomalies** | Symptoms, evidence, decisions and timeline on one screen. Processes hit in the same cycle form a *Regroupement corrélé* (correlated grouping) — never an established incident. Alerts are a tab here |
+| **Investigations** | The confidence threshold, what holds each hypothesis back, every cited piece of evidence counted or set aside with its reason, and similar closed incidents (opt-in) |
+| **Flux & intégrations** | The Kafka cluster first — a topic opens as producers → topic → consumer groups → downstream services, each marked declared or observed; then MCP connections and A2A peers |
+| **Applications & services** | Per-process state, delay and coverage, plus declared services and their dependencies |
+| **Décisions & approbations** | Each decision with its evidence, confidence and N0–N3 risk level; where you approve, the exact parameters sent to the tool and what approving triggers, in plain words |
+
+**One risk scale, N0–N3**, for MCP tools and approvals alike. A level only ever restricts: an
+action declared `N2` is never run by the agent on its own, `N3` is blocked even once approved. An
+unannotated tool is *unclassified*, never given a level. Declare a capability's level with
+`kex.agent.supervision.actions.<CAPABILITY>.risk` — for instance through `SPRING_APPLICATION_JSON`.
+
 ## MCP from the browser
 
-Under **Intégrations** (the console is in French), connections can be tested before they are added,
+Under **Flux & intégrations** (**Intégrations** on 0.60.0 and earlier), connections can be tested before they are added,
 enabled or disabled, restricted per tool, diagnosed, and imported/exported. HTTP, SSE and stdio
 transports are supported. Each connection's **Details** panel exposes active/idle MCP sessions and
 recent activity, and lets you call tools, browse/read resources and select resource templates;
@@ -185,7 +205,8 @@ The Kafka SQL Explorer MCP server is **read-only by default**. In front
 of it the agent observes and recommends; it does not act. Where a capability can act, autonomy is
 declared per capability, an execution mode can only narrow it, and anything below the confidence
 floor goes back to a human. Nothing here is a default you inherit by accident: an unlisted capability
-is forbidden.
+is forbidden. A declared risk level narrows it further: `N2` always waits for a person, `N3` never
+runs through the agent.
 
 <!-- ecosystem:start -->
 ## 🧩 Ecosystem

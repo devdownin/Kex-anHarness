@@ -183,6 +183,26 @@ Termes de la console de supervision :
 - **Mémoire liée** : les incidents clos proches, avec ce qui les rapproche. Ils orientent, ne prouvent
   rien et ne comptent pas dans le score.
 
+## Lecture métier
+
+La console s'adresse d'abord à qui surveille les processus, pas à qui configure l'agent :
+
+- **L'urgence passe avant la configuration.** Tant qu'une anomalie ou une approbation attend,
+  « Premiers pas » se replie sur une ligne (« Afficher les étapes ») au lieu de tenir le haut du
+  Centre d'opérations.
+- **Une décision se tranche sans JSON.** La liste des décisions ne montre plus les arguments bruts ;
+  là où l'on approuve (carte d'approbation, tiroir), ils restent visibles en *Paramètres transmis*,
+  clé → valeur : c'est la cible exacte qui atteint l'outil, l'humain doit la voir. La conséquence
+  de l'approbation nomme l'action et le processus, sans parler d'outil MCP.
+- **Une fonction éteinte se dit en mots d'exploitant** (« Investigations automatiques
+  désactivées », « Topologie non déclarée ») ; la propriété à changer reste dans un *Détail
+  technique* replié. Le motif d'une lecture indisponible, lui, reste visible : c'est une cause.
+- **Un vocabulaire stable.** « Examiner » ouvre un symptôme partout ; « Voir le regroupement » et
+  « Tout ce qui est à traiter » nomment ce qu'ils ouvrent. « Relancer la consommation » remplace
+  « Redémarrer un consumer », « attention » remplace « warn ».
+- **Pas d'impact promis.** Sans décision proposée, l'impact se dit « non estimé », jamais « à
+  confirmer ».
+
 ## Critères UX de validation
 
 Une évolution MCP UI/UX est considérée acceptable si :

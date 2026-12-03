@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 34
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 37
 - [Tests](#tests) — 14
 - [CI, image et publication](#ci-image-et-publication) — 8
 - [Protocole A2A](#protocole-a2a) — 19
@@ -805,6 +805,21 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   le fond des étiquettes d'état ; `kbd` en `--ink-3` tombait sous 4,5:1 sur le verre de la barre en
   thème sombre. Les teintes sont assombries (#166534, #a14a0a), `kbd` passe en `--ink-2`, et
   `surfaces.mjs` calcule le ratio de chaque étiquette dans les deux thèmes.
+
+- **Un élément ajouté à une grille à deux colonnes décale tous les suivants.** L'étiquette
+  « Regroupement corrélé » (lot 3) a pris la seconde cellule de la carte d'incident : le titre est
+  passé dans la première colonne, dimensionnée sur son contenu, et nature et décomptes se sont
+  retrouvés dans une seconde colonne de quelques pixels, cassés presque mot par mot. Chaque enfant
+  d'une grille dit sa colonne (`grid-column: 1 / -1` pour ce qui couvre la carte) ; le test mesure
+  la hauteur des lignes, pas seulement leur présence (`lecture-metier.mjs`).
+
+- **Ôter le JSON d'une décision ne doit pas ôter sa cible.** Les arguments transmis à l'outil
+  encombraient la liste des décisions ; les replier partout aurait fait approuver un humain sans
+  voir ce qui part vers l'outil d'écriture. Ils quittent la liste, mais restent visibles, lisibles
+  clé → valeur, là où l'on approuve (`actionParameters`).
+
+- **Une phrase composée autour d'un texte du modèle ne re-ponctue pas.** « … : ${analysis}. »
+  donnait « orders.. » dès que l'analyse finissait sa phrase. Le point n'est ajouté que s'il manque.
 
 ## Tests
 

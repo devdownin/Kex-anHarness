@@ -5,7 +5,7 @@
 // dit d'où il vient — déclaré par l'exploitant, observé sur le broker, ou les deux — parce qu'un
 // consommateur déclaré que le broker ne voit pas est une information, pas une erreur à lisser.
 
-import { $, api, el, empty, errorState, featureEnabled, openDrawer, registerDrawer, render, setDrawerParam } from './core.js';
+import { $, api, el, empty, errorState, featureEnabled, openDrawer, registerDrawer, render, setDrawerParam, unavailableFeature } from './core.js';
 
 const BASE = '/api/agent/topology';
 
@@ -38,7 +38,8 @@ export async function load(path = '') {
 }
 
 export function disabledState() {
-  return empty('Topologie non déclarée.',
+  return unavailableFeature('Topologie non déclarée.',
+    'Les applications et leurs dépendances n’ont pas été décrites à l’agent : il ne les invente pas.',
     'kex.agent.investigation.enabled vaut false : services, dépendances et producteurs ne sont connus que '
     + 'par kex.agent.investigation.topology.services.');
 }

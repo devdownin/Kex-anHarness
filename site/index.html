@@ -91,16 +91,16 @@
             <div class="text-center mb-12">
                 <h2 class="text-primary font-bold tracking-widest text-sm uppercase mb-4">Screens</h2>
                 <h3 class="text-3xl sm:text-4xl font-bold text-white">The Control Center the agent serves itself.</h3>
-                <p class="text-slate-400 max-w-2xl mx-auto mt-4">Sixteen Control Center screens to observe, understand, decide, act and verify — plus the <span class="font-mono text-slate-300">/app</span> user workspace for guided missions and sourced evidence — served from port 8081.</p>
+                <p class="text-slate-400 max-w-2xl mx-auto mt-4">Fifteen Control Center screens, supervision first — observe, understand, decide, act and verify — plus the <span class="font-mono text-slate-300">/app</span> user workspace for guided missions and sourced evidence — served from port 8081. The console speaks French.</p>
             </div>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <figure class="glass-effect rounded-2xl p-3">
-                    <img src="img/overview.png" alt="The Overview screen: first-run checklist, supervised processes, alerts and pending actions" class="rounded-xl w-full h-auto" loading="lazy">
-                    <figcaption class="text-sm text-slate-400 px-2 pt-3"><span class="text-white font-semibold">Overview</span> — what is supervised, what was analysed, what waits for a human, and what is still missing to get there.</figcaption>
+                    <img src="img/overview.png" alt="The Operations center: overall state, supervised processes, alerts and pending actions" class="rounded-xl w-full h-auto" loading="lazy">
+                    <figcaption class="text-sm text-slate-400 px-2 pt-3"><span class="text-white font-semibold">Centre d’opérations</span> (Operations center) — what is supervised, what was analysed, what waits for a human; the setup checklist folds away as soon as something needs attention.</figcaption>
                 </figure>
                 <figure class="glass-effect rounded-2xl p-3">
-                    <img src="img/integrations.png" alt="The Integrations screen: the Kafka SQL Explorer MCP connection and its tools" class="rounded-xl w-full h-auto" loading="lazy">
-                    <figcaption class="text-sm text-slate-400 px-2 pt-3"><span class="text-white font-semibold">Integrations</span> — the MCP servers and governed A2A v1.0.1 peer agents the agent consumes, their tools, health and calls; here Kafka SQL Explorer's read-only server.</figcaption>
+                    <img src="img/integrations.png" alt="The Flows &amp; integrations screen: the Kafka cluster, then the Kafka SQL Explorer MCP connection and its tools" class="rounded-xl w-full h-auto" loading="lazy">
+                    <figcaption class="text-sm text-slate-400 px-2 pt-3"><span class="text-white font-semibold">Flux &amp; intégrations</span> (Flows &amp; integrations) — the Kafka cluster first, each topic read as producers → topic → consumer groups → downstream services; then the MCP servers and governed A2A v1.0.1 peer agents the agent consumes, here Kafka SQL Explorer's read-only server.</figcaption>
                 </figure>
             </div>
         </div>
@@ -321,6 +321,18 @@
                 <div class="glass-effect p-6 rounded-2xl">
                     <h4 class="text-lg font-bold text-white mb-2">Audit trail</h4>
                     <p class="text-sm text-slate-400">What the agent saw, decided and did, with the tool calls behind it — a decision can be read back, not just believed.</p>
+                </div>
+                <div class="glass-effect p-6 rounded-2xl">
+                    <h4 class="text-lg font-bold text-white mb-2">One risk scale, N0–N3</h4>
+                    <p class="text-sm text-slate-400">MCP tools and approvals share the same scale. A level only ever restricts: N2 never runs on the agent's own, N3 is blocked even once approved. An unannotated tool stays <em>unclassified</em> — no level is lent to it.</p>
+                </div>
+                <div class="glass-effect p-6 rounded-2xl">
+                    <h4 class="text-lg font-bold text-white mb-2">Correlated, not concluded</h4>
+                    <p class="text-sm text-slate-400">Processes hit in the same cycle form a <em>correlated grouping</em>, never an established incident. An investigation shows its confidence threshold, what holds each hypothesis back, and every cited piece of evidence counted or set aside — with the reason.</p>
+                </div>
+                <div class="glass-effect p-6 rounded-2xl">
+                    <h4 class="text-lg font-bold text-white mb-2">Written for the supervisor</h4>
+                    <p class="text-sm text-slate-400">Urgency comes before setup, a decision reads without JSON — yet where you approve, the exact parameters sent to the tool stay in plain sight. A disabled feature says so in operations terms, its property one click away.</p>
                 </div>
                 <div class="glass-effect p-6 rounded-2xl">
                     <h4 class="text-lg font-bold text-white mb-2">Honest states</h4>

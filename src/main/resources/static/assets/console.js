@@ -413,6 +413,9 @@ function mcpStep(mcp) {
   };
 }
 
+// Déplié à la demande pendant une urgence, le reste jusqu'au rechargement de la page.
+let onboardingExpanded = false;
+
 async function renderOnboarding(data) {
   const host = $('#onboarding');
   if (!host || !data) return;
@@ -445,6 +448,19 @@ async function renderOnboarding(data) {
   const incomplete = steps.filter((step) => !step.done);
   host.hidden = incomplete.length === 0;
   if (host.hidden) return;
+  // Une anomalie ou une approbation en attente passe avant la configuration : l'encart, qui tenait
+  // le haut du Centre d'opérations, repoussait la situation sous la ligne de flottaison.
+  const urgent = (data.anomaliesDetected || 0) + (data.pendingApprovals || 0) > 0;
+  const collapsed = urgent && !onboardingExpanded;
+  host.dataset.collapsed = String(collapsed);
+  const toggle = $('#onboarding-toggle');
+  toggle.hidden = !urgent;
+  toggle.textContent = collapsed ? 'Afficher les étapes' : 'Replier';
+  toggle.setAttribute('aria-expanded', String(!collapsed));
+  toggle.onclick = () => {
+    onboardingExpanded = collapsed;
+    renderOnboarding(supervision.current());
+  };
   // « 3/6 » se lisait aussi bien « trois faites » que « trois restantes » au-dessus des trois étapes
   // affichées ; et les étapes faites disparaissaient sans trace.
   const done = steps.filter((step) => step.done);
@@ -1256,7 +1272,7 @@ function contextActions(view) {
     }),
     button('Actualiser la vue', () => reload()),
   ];
-  if (view === 'overview') actions.push(link('Ouvrir la file de triage', '#/attention'), link('Investigations', '#/investigations'));
+  if (view === 'overview') actions.push(link('Voir tout ce qui est à traiter', '#/attention'), link('Investigations', '#/investigations'));
   if (view !== 'chat') actions.push(link('Ouvrir la conversation', '#/chat'));
   return actions;
 }
