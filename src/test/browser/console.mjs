@@ -194,8 +194,8 @@ await check('un agent qui n’a rien analysé n’est pas OPÉRATIONNEL', async 
 });
 
 await check('le titre de la page suit la vue', async () => {
-  assert.match(await page.title(), /^Configuration — /);
-  assert.equal(await page.$eval('#announcer', (node) => node.textContent), 'Configuration');
+  assert.match(await page.title(), /^Paramètres — /);
+  assert.equal(await page.$eval('#announcer', (node) => node.textContent), 'Paramètres');
 });
 
 await check('la palette de commandes regroupe navigation, actions et MCP, et gère aria-activedescendant', async () => {

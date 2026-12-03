@@ -200,6 +200,16 @@ function agentBrief(data) {
   const alert = data.alerts?.[0];
   const pending = data.pending?.length || 0;
   if (!alert) {
+    // Sans cycle, ou après un cycle en échec, rien n'a été cherché : « aucune anomalie » serait une
+    // absence affirmée sans relevé. Le constat n'est dit que sur un cycle qui a abouti.
+    if (data.processesMonitored && (!data.agent?.lastCycleAt || lastCycleFailed(data))) {
+      wrap.append(el('p', 'brief-lead', data.agent?.lastCycleAt
+        ? 'Le dernier cycle a échoué : l’état des processus n’a pas été relevé.'
+        : 'Aucun cycle exécuté : aucune anomalie n’a encore été recherchée.'));
+      wrap.append(el('p', 'hint', pending ? `${pending} décision(s) reste(nt) néanmoins à traiter.`
+        : 'Lancez une analyse pour obtenir un premier constat.'));
+      return wrap;
+    }
     const message = data.processesMonitored
       ? `Le dernier cycle n’a relevé aucune anomalie active sur les ${data.processesMonitored} processus surveillés.`
       : 'Aucun processus n’est encore configuré : l’agent ne peut pas établir de diagnostic.';
@@ -305,7 +315,7 @@ export async function attentionView() {
 
 /* ── Pages vides ───────────────────────────────────────────────────────── */
 
-const PERIOD_LABELS = { '15m': '15 dernières minutes', '1h': 'dernière heure', '24h': '24 dernières heures', '7d': '7 derniers jours' };
+const PERIOD_LABELS = { '15m': '15 dernières minutes', '1h': 'dernière heure', '6h': '6 dernières heures', '24h': '24 dernières heures', '7d': '7 derniers jours' };
 
 /** La page vide d'une liste a besoin de l'instantané pour savoir si un cycle a jamais tourné. */
 async function withSnapshot(rows) {
@@ -706,10 +716,12 @@ function kpis(data, before) {
     kpi('Dernière analyse', clockTime(data.agent.lastCycleAt),
       data.agent.staleSince ? 'Données potentiellement obsolètes' : ago(data.agent.lastCycleAt) || 'Jamais',
       '#/audit', data.agent.staleSince ? 'WARNING' : null, 'cycle'),
-    // Un cycle en échec n'a rien relevé : « 0 · Aucune au dernier cycle » se lisait comme un relevé sain.
-    kpi('Alertes actives', lastCycleFailed(data) && !data.anomaliesDetected ? '—' : data.anomaliesDetected,
+    // Un cycle en échec — ou aucun cycle — n'a rien relevé : « 0 · Aucune au dernier cycle » se
+    // lisait comme un relevé sain. Une mesure absente se dit « non mesuré », avec sa raison.
+    kpi('Alertes actives', unmeasuredAlerts(data) ? 'Non mesuré' : data.anomaliesDetected,
       lastCycleFailed(data) ? 'Non relevées : dernier cycle en échec'
-        : data.anomaliesDetected ? 'Encore vues au dernier cycle' : 'Aucune au dernier cycle',
+        : !data.agent?.lastCycleAt ? 'Non relevées : aucun cycle exécuté'
+          : data.anomaliesDetected ? 'Encore vues au dernier cycle' : 'Aucune au dernier cycle',
       '#/alerts', lastCycleFailed(data) ? 'ERROR' : data.anomaliesDetected ? 'WARNING' : null, 'alerts',
       before && delta(data.anomaliesDetected, before.anomaliesDetected)),
     kpi('Actions en attente', data.pendingApprovals,
@@ -719,6 +731,8 @@ function kpis(data, before) {
   );
   return wrap;
 }
+
+const unmeasuredAlerts = (data) => !data.anomaliesDetected && (lastCycleFailed(data) || !data.agent?.lastCycleAt);
 
 const subtitle = (data) =>
   [`${data.processesOk} OK`, data.processesWarning && `${data.processesWarning} warn`,
@@ -739,7 +753,9 @@ function kpi(label, value, detail, href, state, kind, change) {
     card.dataset.state = state;
     valueLine.append(el('span', 'kpi-mark', stateMark(state)));
   }
-  valueLine.append(el('strong', 'kpi-value', value));
+  const strong = el('strong', 'kpi-value', value);
+  if (value === 'Non mesuré') strong.dataset.unmeasured = 'true';
+  valueLine.append(strong);
   card.append(el('span', 'kpi-label', label), valueLine, el('span', 'kpi-detail', detail));
   if (change) {
     const changeTag = el('span', 'kpi-change', change);

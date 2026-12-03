@@ -66,20 +66,8 @@ function button(label, className = 'ghost') {
 }
 
 function enhanceEntryPoint() {
-  const nav = document.querySelector('[data-view="integrations"]');
-  if (nav && !nav.dataset.mcpUx) {
-    nav.dataset.mcpUx = '1';
-    const text = [...nav.childNodes].find((candidate) => candidate.nodeType === Node.TEXT_NODE && candidate.textContent.trim());
-    if (text) text.textContent = ' MCP & intégrations';
-    nav.setAttribute('aria-label', 'MCP et intégrations');
-  }
-  const view = document.querySelector('#view-integrations');
-  const heading = view?.querySelector('.workspace-heading > div');
-  if (heading && !heading.dataset.mcpUx) {
-    heading.dataset.mcpUx = '1';
-    heading.querySelector('h1').textContent = 'MCP & intégrations';
-    heading.querySelector('p').textContent = 'Connecter Kex à des services MCP et connecter des clients MCP à Kex depuis un même point d’entrée.';
-  }
+  // Le libellé de l'entrée et le titre de la vue appartiennent à index.html : les réécrire ici
+  // faisait dire « MCP & intégrations » à une vue que la navigation nomme « Flux & intégrations ».
   const cockpit = document.querySelector('.mcp-cockpit-panel');
   if (!cockpit || document.querySelector('#mcp-home')) return;
   const home = document.createElement('section');

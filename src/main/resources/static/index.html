@@ -31,52 +31,52 @@
          police à l'autre, et détonnaient à côté du logo. Aucune police d'icônes chargée — même
          contrainte que le reste de la console : pas d'outillage, pas de dépendance externe. -->
     <nav aria-label="Sections" id="rail-nav">
-      <span class="nav-section">Opérer</span>
-      <a class="nav-item nav-primary" href="#/overview" data-view="overview" aria-label="Vue d'ensemble">
+      <!-- Trois groupes, la supervision d'abord : la conversation n'est plus une entrée de
+           pilotage, elle s'ouvre depuis le panneau contextuel ou « Système ». « À traiter » est
+           devenu le bloc Triage du Centre d'opérations ; sa route reste servie (alias). -->
+      <span class="nav-section">Supervision</span>
+      <a class="nav-item nav-primary" href="#/overview" data-view="overview" aria-label="Centre d'opérations">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg>
-        Vue d'ensemble</a>
-      <a class="nav-item nav-primary" href="#/attention" data-view="attention" aria-label="À traiter">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 21 19H3Z"/><path d="M12 10.3v3.4"/><circle cx="12" cy="16.4" r=".9" fill="currentColor" stroke="none"/></svg>
-        À traiter <span class="badge" id="nav-attention" hidden>0</span></a>
-      <a class="nav-item" href="#/incidents" data-view="incidents" aria-label="Incidents">
+        <span class="nav-label-long">Centre d'opérations</span><span class="nav-label-short" aria-hidden="true">Opérations</span> <span class="badge" id="nav-attention" hidden>0</span></a>
+      <a class="nav-item nav-primary" href="#/processes" data-view="processes" aria-label="Applications &amp; services">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 10.5h16M4 15h16"/></svg>
+        <span class="nav-label-long">Applications &amp; services</span><span class="nav-label-short" aria-hidden="true">Services</span></a>
+      <a class="nav-item nav-primary" href="#/integrations" data-view="integrations" aria-label="Flux &amp; intégrations">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 7h8v10H8z"/><path d="M4 10h4M16 10h4M4 14h4M16 14h4"/></svg>
+        <span class="nav-label-long">Flux &amp; intégrations</span><span class="nav-label-short" aria-hidden="true">Flux</span></a>
+
+      <hr>
+      <span class="nav-section">Analyse &amp; action</span>
+      <a class="nav-item nav-primary" href="#/incidents" data-view="incidents" aria-label="Incidents &amp; anomalies">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 5h14v14H5z"/><path d="M8 9h8M8 12h5M8 15h7"/></svg>
-        Incidents</a>
-      <a class="nav-item nav-primary" href="#/decisions" data-view="decisions" aria-label="Décisions">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 4 20 12 12 20 4 12Z"/></svg>
-        Décisions <span class="badge" id="nav-pending" hidden>0</span></a>
-      <a class="nav-item nav-primary" href="#/chat" data-view="chat" aria-label="Conversation">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 5.5h15v11h-9.2L6 20v-3.5H4.5Z"/></svg>
-        Conversation</a>
+        <span class="nav-label-long">Incidents &amp; anomalies</span><span class="nav-label-short" aria-hidden="true">Incidents</span></a>
       <a class="nav-item nav-secondary" href="#/alerts" data-view="alerts" aria-label="Alertes">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 4 21 19H3Z"/><path d="M12 10.3v3.4"/></svg>
         Alertes <span class="badge" id="nav-alerts" hidden>0</span></a>
-
-      <hr>
-      <span class="nav-section">Superviser</span>
-      <a class="nav-item nav-primary" href="#/processes" data-view="processes" aria-label="Processus">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 10.5h16M4 15h16"/></svg>
-        Processus</a>
-      <a class="nav-item" href="#/forecasts" data-view="forecasts" aria-label="Prévisions">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 18V5M4 18h16M6 15l4-5 4 2 6-7"/></svg>
-        Prévisions</a>
       <a class="nav-item" href="#/investigations" data-view="investigations" aria-label="Investigations">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5M8.5 10.5h4M10.5 8.5v4"/></svg>
         Investigations</a>
+      <a class="nav-item" href="#/forecasts" data-view="forecasts" aria-label="Prévisions">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 18V5M4 18h16M6 15l4-5 4 2 6-7"/></svg>
+        Prévisions</a>
+
+      <hr>
+      <span class="nav-section">Système</span>
+      <a class="nav-item" href="#/agent" data-view="agent" aria-label="Agent &amp; MCP">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="6.5" y="8" width="11" height="10" rx="2.5"/><path d="M12 8V5.5M4 12.5h2.5M17.5 12.5H20"/></svg>
+        Agent &amp; MCP</a>
+      <a class="nav-item nav-primary" href="#/decisions" data-view="decisions" aria-label="Décisions &amp; approbations">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 4 20 12 12 20 4 12Z"/></svg>
+        <span class="nav-label-long">Décisions &amp; approbations</span><span class="nav-label-short" aria-hidden="true">Décisions</span> <span class="badge" id="nav-pending" hidden>0</span></a>
       <a class="nav-item" href="#/tasks" data-view="tasks" aria-label="Tâches">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="m8.5 12 2.4 2.4 4.8-4.8"/></svg>
         Tâches</a>
+      <a class="nav-item" href="#/chat" data-view="chat" aria-label="Conversation">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 5.5h15v11h-9.2L6 20v-3.5H4.5Z"/></svg>
+        Conversation</a>
       <a class="nav-item" href="#/activity" data-view="activity" aria-label="Activité">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 12h3l2-5 4 10 2-5h3"/><circle cx="12" cy="12" r="9"/></svg>
         Activité</a>
-
-      <hr>
-      <span class="nav-section">Plateforme</span>
-      <a class="nav-item" href="#/agent" data-view="agent" aria-label="Agent">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="6.5" y="8" width="11" height="10" rx="2.5"/><path d="M12 8V5.5M4 12.5h2.5M17.5 12.5H20"/></svg>
-        Agent</a>
-      <a class="nav-item" href="#/integrations" data-view="integrations" aria-label="Intégrations">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 7h8v10H8z"/><path d="M4 10h4M16 10h4M4 14h4M16 14h4"/></svg>
-        Intégrations</a>
       <a class="nav-item" href="#/knowledge" data-view="knowledge" aria-label="Connaissance">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 5h6v14H5zM13 5h6v14h-6z"/><path d="M8 8h1M16 8h1"/></svg>
         Connaissance</a>
@@ -86,9 +86,9 @@
       <a class="nav-item" href="#/audit" data-view="audit" aria-label="Audit">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="4" width="14" height="16" rx="1.5"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
         Audit</a>
-      <a class="nav-item" href="#/settings" data-view="settings" aria-label="Configuration">
+      <a class="nav-item" href="#/settings" data-view="settings" aria-label="Paramètres">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 5v2.2M12 16.8V19M5 12h2.2M16.8 12H19"/></svg>
-        Configuration</a>
+        Paramètres</a>
       <!-- Mobile seulement : dix-sept entrées défilaient dans la barre basse, la plupart hors de vue.
            Cinq entrées de pilotage restent, le reste s'ouvre ici. -->
       <button type="button" class="nav-item nav-more" id="nav-more" aria-label="Plus de sections" title="Plus de sections" aria-expanded="false" aria-controls="rail-nav">
@@ -109,12 +109,17 @@
 
   <header class="topbar glass-thin">
     <div class="topbar-id">
-      <div class="crumb" id="crumb">Vue d'ensemble</div>
+      <div class="crumb" id="crumb">Centre d’opérations</div>
       <!-- La fraîcheur des données est une règle P0 de la spec : jamais masquée. -->
       <div class="freshness" id="freshness">Aucune analyse exécutée</div>
     </div>
 
     <div class="topbar-right">
+      <!-- Le périmètre lu par l'agent : le locataire que whoami déclare. Pas d'environnement — aucune
+           source ne l'expose, et un libellé inventé ferait croire à une séparation qui n'existe pas. -->
+      <span class="scope-chip" id="scope-chip" hidden title="Locataire dont l’agent lit et écrit les données">
+        <span class="scope-chip-label">Locataire</span> <strong id="scope-chip-tenant"></strong>
+      </span>
       <!-- L'état combine pastille, forme et libellé : la couleur seule ne porte jamais l'information. -->
       <span class="status" id="agent-status" data-state="unknown">
         <span class="status-mark" aria-hidden="true">●</span>
@@ -127,6 +132,16 @@
       <button type="button" class="ghost notification-trigger" id="open-notifications" aria-label="Ouvrir les notifications">
         <svg class="topbar-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
         <span class="topbar-label">Notifications</span> <span class="badge" id="notification-count" hidden>0</span>
+      </button>
+      <!-- Même préférence que dans Paramètres : suspendue au survol ou au focus d'un tableau, pour
+           qu'une ligne ne se déplace pas sous le pointeur. -->
+      <button type="button" class="ghost auto-refresh-toggle" id="auto-refresh-toggle" aria-pressed="true" aria-label="Actualisation automatique">
+        <svg class="topbar-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 4.5V8h-3.5"/></svg>
+        <span class="topbar-label" id="auto-refresh-label">Auto 15 s</span>
+      </button>
+      <button type="button" class="ghost context-panel-trigger" id="open-context-panel" aria-expanded="false" aria-controls="context-panel" aria-label="Panneau contextuel" title="Panneau contextuel">
+        <svg class="topbar-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M14 5v14"/></svg>
+        <span class="topbar-label">Contexte</span>
       </button>
       <button type="button" class="primary" id="run-cycle">Exécuter maintenant</button>
       <details class="action-menu">
@@ -171,7 +186,7 @@
       </label>
       <label>Période
         <select id="context-period">
-          <option value="15m">15 min</option><option value="1h">1 h</option>
+          <option value="15m">15 min</option><option value="1h">1 h</option><option value="6h">6 h</option>
           <option value="24h">24 h</option><option value="7d">7 jours</option><option value="all">Tout</option>
         </select>
       </label>
@@ -179,7 +194,7 @@
     </section>
 
 
-    <!-- ══ Vue d'ensemble ══ -->
+    <!-- ══ Prévisions ══ -->
     <section class="view" id="view-forecasts" hidden>
       <header class="workspace-heading">
         <div><h1>Prévisions des métriques</h1><p>Anticiper les évolutions à partir des résultats calculés par KafkaExplorer.</p></div>
@@ -216,8 +231,10 @@
       </div>
       <section class="overview-hero" data-dashboard-block="hero" aria-labelledby="overview-title">
         <div class="hero-copy">
-          <span class="hero-eyebrow">Centre de supervision</span>
-          <h1 id="overview-title">Kex veille sur vos processus</h1>
+          <!-- Règle des trois secondes : l'état d'abord, pas un message d'accueil. Le résumé dessous
+               est calculé sur l'instantané de supervision (heroSummary), jamais rédigé d'avance. -->
+          <span class="hero-eyebrow">Synthèse</span>
+          <h1 id="overview-title">Centre d’opérations</h1>
           <p id="overview-summary">Connectez l’agent pour obtenir une synthèse opérationnelle.</p>
           <div class="hero-cycle" id="overview-cycle" role="status">
             <span class="hero-cycle-dot" aria-hidden="true"></span>
@@ -229,7 +246,15 @@
              qui compte sur cet écran, la mise en route. -->
       </section>
       <div class="kpis" id="kpis" data-dashboard-block="kpis"></div>
+      <section class="panel" data-dashboard-block="investigations" aria-labelledby="overview-investigations-title">
+        <div class="panel-head">
+          <div><span class="panel-kicker">Synthèse</span><h2 id="overview-investigations-title">Investigations</h2></div>
+          <a class="ghost" href="#/investigations" aria-label="Voir toutes les investigations">Tout voir</a>
+        </div>
+        <div id="overview-investigations" aria-live="polite"></div>
+      </section>
       <section class="panel" data-dashboard-block="forecasts" aria-labelledby="forecast-dashboard-title">
+        <span class="panel-kicker">Anticipation</span>
         <h2 id="forecast-dashboard-title">Risques à venir</h2>
         <p class="hint">Dépassements prédits selon les seuils déclarés. Une estimation ne confirme pas un incident.</p>
         <div id="forecast-dashboard-content" aria-live="polite"></div>
@@ -265,23 +290,23 @@
       <section class="panel agent-brief-panel" data-dashboard-block="brief">
         <div class="panel-head">
           <div>
-            <span class="panel-kicker">Synthèse de l’agent</span>
+            <span class="panel-kicker">Triage</span>
             <h2>Situation opérationnelle</h2>
           </div>
-          <a class="ghost" href="#/attention" aria-label="Voir ce qui demande une action">Voir ce qui demande une action</a>
+          <a class="ghost" href="#/attention" aria-label="Ouvrir la file de triage">Ouvrir la file de triage</a>
         </div>
         <div id="agent-brief"></div>
       </section>
       <div class="split" data-dashboard-block="operations">
         <section class="panel">
           <div class="panel-head">
-            <h2>Processus surveillés</h2>
+            <div><span class="panel-kicker">Triage</span><h2>Processus surveillés</h2></div>
             <a class="ghost" href="#/processes" aria-label="Voir tous les processus">Tout voir</a>
           </div>
           <div id="overview-processes" data-skeleton="table"></div>
         </section>
         <section class="panel">
-          <div class="panel-head"><h2>Demande une décision</h2></div>
+          <div class="panel-head"><div><span class="panel-kicker">Anticipation</span><h2>Demande une décision</h2></div></div>
           <div id="overview-attention" data-skeleton="list"></div>
         </section>
       </div>
@@ -468,7 +493,7 @@
     <!-- ══ Processus ══ -->
     <section class="view" id="view-processes" hidden>
       <header class="workspace-heading">
-        <div><h1>Processus</h1><p>Les processus métier surveillés, leur état au dernier cycle et leurs tendances.</p></div>
+        <div><h1>Applications &amp; services</h1><p>Les processus métier surveillés, leur état au dernier cycle, et les services déclarés qui les portent.</p></div>
       </header>
       <section class="panel">
         <div class="panel-head">
@@ -490,6 +515,14 @@
           <button type="button" class="ghost danger" id="delete-process-view" disabled>Supprimer</button>
         </div>
         <div id="processes-table" data-skeleton="table"></div>
+      </section>
+      <section class="panel" id="topology-panel">
+        <div class="panel-head">
+          <div><span class="panel-kicker">Mémoire sémantique · déclarée</span><h2>Services et dépendances</h2></div>
+        </div>
+        <p class="hint">Services, topics et dépendances tels que l’exploitant les déclare. Kafka ne tient aucun
+          registre de producteurs ni de dépendances : ce qui n’est pas déclaré n’est pas inventé.</p>
+        <div id="topology-services" data-skeleton="table"></div>
       </section>
     </section>
 
@@ -707,10 +740,17 @@
     <!-- ══ Intégrations ══ -->
     <section class="view" id="view-integrations" hidden>
       <header class="workspace-heading">
-        <div><h1>Intégrations</h1><p>Connexions externes utilisées par l’agent pour observer et agir.</p></div>
+        <div><h1>Flux &amp; intégrations</h1><p>Les flux Kafka observés, puis les connexions externes qui les rendent lisibles et permettent d’agir.</p></div>
         <div class="panel-actions"><button type="button" class="ghost" id="refresh-tools"
                 aria-label="Actualiser les intégrations" title="Actualiser les intégrations">Actualiser</button></div>
       </header>
+      <section class="panel" id="kafka-panel">
+        <div class="panel-head"><div><span class="panel-kicker">Flux</span><h2>Cluster Kafka</h2></div></div>
+        <p class="hint">Relevé par les outils du serveur MCP, jamais recalculé ici : les verdicts de
+          retard sont ceux que l'outil rend, et une mesure absente s'affiche « non mesurée », pas zéro.
+          « Flux » ouvre la chaîne d’un topic : producteurs, topic, groupes, services aval.</p>
+        <div id="kafka-topics"></div>
+      </section>
       <section class="panel mcp-cockpit-panel">
         <div class="panel-head">
           <div><span class="panel-kicker">Cockpit MCP</span><h2>Connexions MCP</h2></div>
@@ -751,12 +791,6 @@
           motif de disqualification — calculés côté serveur, jamais recalculés ici. Une source
           interrogée à la demande, pas au sondage de fond : elle appelle un service tiers.</p>
         <div id="mcp-discovery"></div>
-      </section>
-      <section class="panel">
-        <div class="panel-head"><h2>Cluster Kafka</h2></div>
-        <p class="hint">Relevé par les outils du serveur MCP, jamais recalculé ici : les verdicts de
-          retard sont ceux que l'outil rend, et une mesure absente s'affiche « non mesurée », pas zéro.</p>
-        <div id="kafka-topics"></div>
       </section>
       <section class="panel" id="kafka-sql-assist-panel">
         <div class="panel-head">
@@ -942,6 +976,25 @@
       <button type="button" class="ghost" id="drawer-close" aria-label="Fermer le panneau">✕</button>
     </div>
     <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <!-- Panneau contextuel non modal : il ancre la vue (processus, période) et n'offre que des gestes
+       de lecture (N0) ou qui passent par une approbation. Il ne remplace ni le tiroir de détail,
+       modal, ni l'assistant contextuel, qu'il ouvre. -->
+  <aside class="context-panel" id="context-panel" hidden aria-labelledby="context-panel-title">
+    <div class="drawer-head">
+      <div>
+        <span class="panel-kicker">Contexte</span>
+        <h2 id="context-panel-title">Vue courante</h2>
+      </div>
+      <button type="button" class="ghost" id="context-panel-close" aria-label="Fermer le panneau contextuel">✕</button>
+    </div>
+    <div class="context-panel-body">
+      <p class="context-anchor" id="context-panel-anchor"></p>
+      <h3>Actions rapides</h3>
+      <ul class="context-actions" id="context-panel-actions"></ul>
+      <p class="hint">Lecture seule : toute action qui modifie un système passe par Décisions &amp; approbations.</p>
+    </div>
   </aside>
 
   <!-- Assistant contextuel non modal : le cockpit reste lisible pendant l'échange. -->

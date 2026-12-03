@@ -68,4 +68,17 @@ class KafkaViewControllerTest {
         response.extractingPath("$.groups[0].verdict").isEqualTo("STALLED");
         response.extractingPath("$.groupsInCluster").isEqualTo(2);
     }
+
+    @Test
+    void relaie_l_activite_et_le_diagnostic_de_dlq() {
+        given(kafka.activity("demo.orders")).willReturn(new KafkaReading("kex_topic_activity",
+                java.util.Map.of("verdict", "SILENT"), Coverage.notReported(), List.of(), false, null));
+        given(kafka.deadLetters("demo.dlt", "demo.orders")).willReturn(
+                KafkaReading.unavailable("kex_dlq_diagnosis", "injoignable"));
+
+        mvc.get().uri("/api/agent/kafka/topics/demo.orders/activity").assertThat().hasStatusOk().bodyJson()
+                .extractingPath("$.data.verdict").isEqualTo("SILENT");
+        mvc.get().uri("/api/agent/kafka/topics/demo.dlt/dlq?source=demo.orders").assertThat().hasStatusOk().bodyJson()
+                .extractingPath("$.unavailable").isEqualTo("injoignable");
+    }
 }

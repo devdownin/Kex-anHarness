@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 25
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 30
 - [Tests](#tests) — 13
 - [CI, image et publication](#ci-image-et-publication) — 8
 - [Protocole A2A](#protocole-a2a) — 19
@@ -751,6 +751,36 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   repoussaient en plus la saisie hors de vue. Les cellules se coupent entre les mots (`break-word`,
   6 à 40 caractères), une colonne alignée à droite ne se coupe pas (`chat-num`), le conteneur est
   borné en hauteur avec un en-tête collant. `console.mjs` le mesure à 390 px.
+
+- **Chaque geste ajouté à la barre du haut se paie sur le titre de la vue.** `.topbar-id` est le seul
+  élément élastique de la barre : trois boutons de plus (locataire, actualisation, panneau
+  contextuel) l'ont réduit à 0 px de 1024 à 1440 px, sans débordement visible ni erreur — le titre
+  disparaissait simplement, et le clic sur `#crumb` d'un test existant échouait par expiration. Les
+  gestes secondaires passent en icône par paliers de largeur, `.topbar-id` garde un `min-width`, et
+  `shell.mjs` mesure le titre de 1024 à 1920 px.
+
+- **Sur téléphone, un élément qui dépasse élargit le viewport de mise en page au lieu de déborder.**
+  La barre du haut, plus large de 30 px que l'écran, faisait passer `innerWidth` de 390 à 421 :
+  aucun défilement horizontal mesuré par `scrollWidth - innerWidth`, mais la barre basse décalée de
+  9 px hors de l'écran. Seule la position du rail (`surfaces.mjs`) l'a vu. Un libellé de navigation
+  long (« Applications & services ») passait aussi sur trois lignes dans la barre basse : elle porte
+  désormais un libellé court (`.nav-label-short`), le nom accessible restant l'`aria-label` complet.
+
+- **« Aucune anomalie » n'est un constat que si un cycle a cherché.** Sur une installation qui n'avait
+  jamais lancé de cycle, le Centre d'opérations affichait « Alertes actives : 0 » et « Le dernier
+  cycle n'a relevé aucune anomalie […] Aucune intervention humaine n'est requise » : un zéro et une
+  absence affirmés sans relevé. Le bloc Triage et l'indicateur testent désormais `lastCycleAt` et
+  `lastCycle.failure` avant de conclure, et disent « Non mesuré » avec la raison (`shell.mjs`).
+
+- **La palette de commandes ne garde qu'une entrée par adresse.** Ajouter « Flux & intégrations »
+  vers `#/integrations` a fait disparaître « Connexions MCP », qui pointait au même endroit et venait
+  après : le dédoublonnage par `href` s'applique avant le filtre de recherche. Une vue renommée
+  enrichit les mots-clés de l'entrée existante plutôt que d'en ajouter une seconde.
+
+- **Le titre d'une vue appartient à `index.html`.** `mcp-ux.js` réécrivait après chargement le titre
+  de `#view-integrations` en « MCP & intégrations » : la navigation, la barre et l'onglet disaient
+  « Flux & intégrations », la vue disait autre chose, et seul un test lisant le `h1` rendu l'a vu
+  (`flux.mjs`). Un module d'amélioration ajoute des blocs ; il ne renomme pas la vue qui les accueille.
 
 ## Tests
 

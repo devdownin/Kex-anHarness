@@ -9,7 +9,7 @@ L’interface doit permettre de comprendre MCP sans exiger de connaître immédi
 1. **Connecter Kex à des services MCP** : Kex agit comme client MCP et consomme les outils, ressources ou prompts exposés par des serveurs externes.
 2. **Connecter des clients à Kex** : Kex expose son propre serveur MCP à des applications clientes.
 
-Le Control Center présente ces deux directions dans un point d’entrée commun **MCP & intégrations**, puis dirige l’utilisateur vers le parcours approprié.
+Le Control Center présente ces deux directions dans la vue **Flux & intégrations**, sous le cluster Kafka, puis dirige l’utilisateur vers le parcours approprié.
 
 ## Connecter Kex à des services MCP
 
@@ -130,6 +130,39 @@ La terminologie suivante doit rester stable :
 - **Diagnostic** : état et informations de dépannage d’une connexion.
 
 Éviter d’utiliser indifféremment « service », « serveur » et « intégration » lorsqu’ils décrivent des objets différents.
+
+Termes de la console de supervision :
+
+- **Centre d’opérations** : l’écran d’accueil, lu dans l’ordre synthèse → triage → anticipation ;
+- **Panneau contextuel** : panneau non modal qui ancre la vue courante (écran · processus · période)
+  et n’offre que des gestes de lecture ou de navigation ;
+- **Non mesuré** : une valeur que rien n’a relevée — jamais affichée comme `0` ni comme un tiret
+  sans explication, toujours avec sa raison.
+
+## Shell de supervision
+
+- La navigation compte trois groupes : **Supervision**, **Analyse & action**, **Système**. La
+  conversation reste accessible (groupe Système, panneau contextuel) mais n’est jamais l’accueil.
+- Le périmètre affiché est le **locataire** déclaré par `whoami`. Aucun environnement n’est affiché :
+  aucune source ne l’expose.
+- La période et le processus voyagent dans l’adresse (`periode`, `perimetre`) dès qu’ils diffèrent du
+  défaut : un lien partagé rouvre la même vue filtrée.
+- L’actualisation automatique se suspend au survol ou au focus d’un tableau, et part éteinte sous
+  « mouvement réduit ».
+
+## Flux et services
+
+- Le tiroir d’un topic se lit dans le sens du flux : **producteurs → topic → groupes consommateurs →
+  services aval**, puis ce qui n’a pas été observé. Chaque élément porte son origine : *Déclaré*
+  (trait pointillé), *Observé*, *Déclaré et observé*. Kafka ne tient aucun registre de producteurs :
+  sans déclaration, la console dit « aucun producteur déclaré », jamais « personne ne produit ».
+- Les lectures `kex_topic_activity` et `kex_dlq_diagnosis` sont montrées champ par champ, sous le nom
+  que l’outil leur donne, avec leur couverture. Un champ nul est « non rendu », une mesure absente
+  « non mesuré » : jamais zéro. D’une réponse multi-topics, seule la ligne du topic ouvert est montrée.
+- Une file d’erreurs se diagnostique contre un topic source **choisi** : la console ne le déduit pas
+  du nom.
+- Topologie éteinte (`kex.agent.investigation.enabled=false`) : producteurs, services aval et panneau
+  Services le disent, sans requête ; les groupes et leur retard restent lisibles.
 
 ## Critères UX de validation
 

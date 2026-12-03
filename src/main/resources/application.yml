@@ -281,6 +281,9 @@ kex:
       connection: kafka-explorer
       topics-tool: kex_list_topics
       lag-tool: kex_consumer_lag
+      # Lectures du tiroir d'un topic : relayées telles quelles, jamais recalculées.
+      activity-tool: kex_topic_activity
+      dlq-tool: kex_dlq_diagnosis
       max-topics: 200
     knowledge:
       # Éteinte : elle exige un modèle d'embeddings, donc une infrastructure que l'agent n'impose
