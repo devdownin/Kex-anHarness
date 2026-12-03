@@ -2,7 +2,7 @@
 
 **Statut :** Cadrage acté — Phases 0 à 5 planifiées (opt-in derrière propriétés `enabled: false`)  
 **Référence de départ :** branche `main` (`f347fa6`, post-PR #300) — révisé après audit (cohérence du scénario, grille, correspondance avec les outils réels de KafkaExplorer)  
-**Écosystème cible :** `Kex-anHarness` (orchestrateur central), `KafkaExplorer` (télémétrie & topologie streaming), `SpectraLLM` (observabilité IA, FinOps & évaluation continue)
+**Écosystème cible :** `Kex-anHarness` (orchestrateur central), `KafkaExplorer` (télémétrie & topologie streaming), `SpectraLLM` (connaissance documentaire privée : runbooks, post-mortems, documentation d'architecture)
 
 Ce document fixe le cadre architectural, l'analyse d'écart avec l'existant, les décisions
 d'architecture (ADR-01 à ADR-08), la feuille de route incrémentale (Phases 0 à 5) et le jeu de
@@ -25,8 +25,13 @@ budgets, RBAC, audit chaîné) et s'articule avec deux briques complémentaires 
 - **KafkaExplorer** : visibilité temps réel sur les flux événementiels, le *consumer lag*,
   l'état des partitions, les débits, les prévisions `TimesFM` et la topologie
   producteurs/consommateurs ;
-- **SpectraLLM** : traçage de bout en bout, profilage latence/coût (*FinOps*) et évaluation
-  qualitative continue des raisonnements produits.
+- **SpectraLLM** : base documentaire privée (RAG local) exposée par un serveur MCP en lecture
+  seule ; l'agent y retrouve runbooks, post-mortems et documentation d'architecture par
+  `spectra_search` (passages et scores, sans appel de modèle), comme il le fait déjà (`docs/MCP.md`).
+
+L'observabilité de l'IA (traces, jetons, coût, évaluation) ne dépend d'aucune de ces briques : elle
+reste celle de Kex-anHarness — OpenTelemetry, métriques `gen_ai_*` de Spring AI, Prometheus
+(`docs/OBSERVABILITE.md`) — et la suite d'évaluation `AgentEval*` (ADR-05).
 
 ### Les références structurantes retenues
 
@@ -87,7 +92,8 @@ interruptions humaines) directement dans le moteur Java de Kex-anHarness.
 | **Mémoire typée (4 compartiments)** | `BoundedChatMemory` / `ContextCompactor`, `MemoryService`, `LongTermMemoryService`, `SkillsService` (revue humaine + `SkillProbeService`), `KnowledgeService` | Cloisonnement strict *Working* / *Episodic* (`CLOSED + VERIFIED` uniquement) / *Semantic* (sources déterministes uniquement) / *Procedural* (runbooks validés humains) |
 | **Agents spécialisés** | `HarnessTools.delegate_diagnostic` et protocole A2A v1.0 (`a2a/`, missions parallèles/séquentielles) | Sous-agents SRE périmétrés (`kafka`, `app`, `database`, `kubernetes`) à budget et sous-catalogue d'outils N0 strictement bornés |
 | **Matrice N0–N3 & `T+5m` / `T+15m`** | `Capability`, `Autonomy`, `ExecutionMode`, `governed-only`, `ActionVerification` (`settle <= 60s`), `slack/interactivity` signé | Classification `RiskLevel` `N0`/`N1`/`N2`/`N3` (plan de rollback obligatoire en N2, N3 interdit en autonomie) et jalons différés persistés `T+5m` / `T+15m` derrière verrou |
-| **FinOps & SpectraLLM** | `RoutingChatModel` (8 tâches, Canary, Shadow Mode A), `TokenBudgetService`, `ContextCompactor`, Prometheus, OpenTelemetry | Export structuré optionnel des traces d'investigation vers SpectraLLM (MTTI, jetons, coût, taux de réfutation, erreurs d'outils) |
+| **FinOps & observabilité IA** | `RoutingChatModel` (8 tâches, Canary, Shadow Mode A), `TokenBudgetService`, `ContextCompactor`, métriques `gen_ai_*`, Prometheus, OpenTelemetry | Spans OpenTelemetry par investigation et par état, métriques dédiées (MTTI, jetons et coût par investigation, taux de réfutation, erreurs d'outils), exportables vers tout backend OTLP |
+| **Connaissance documentaire** | Connexion MCP SpectraLLM (`spectra_search`, `spectra_list_documents`, `spectra_preview_document` ; `spectra_ask` refusé par défaut) | Recherche des runbooks et post-mortems du corpus pendant `HYPOTHESIZING`, citée comme contexte et non comme preuve (§5.3) |
 
 ---
 
@@ -100,7 +106,7 @@ interruptions humaines) directement dans le moteur Java de Kex-anHarness.
   peut être journalisé, il ne franchit aucune transition.
 - **ADR-03 — MCP comme frontière unique :** tous les connecteurs d'observabilité et d'action **externes** passent par le protocole MCP derrière la gouvernance Kex (`ToolInvocationPolicy`, RBAC, rate-limit, disjoncteur, scrubbing PII, troncature et provenance). Les outils de mémoire (`memory.*`, §5.4) sont des outils **locaux** du harnais, comme ceux de `HarnessTools` : ils lisent l'état du harnais lui-même et ne traversent pas de serveur MCP, mais reçoivent la même enveloppe.
 - **ADR-04 — Cloisonnement de la mémoire :** aucune écriture automatique n'est autorisée dans la mémoire procédurale (runbooks) sans validation humaine explicite, ni dans la mémoire épisodique avant l'état `CLOSED` avec diagnostic `VERIFIED`.
-- **ADR-05 — Observabilité de l'IA par SpectraLLM :** chaque exécution du harnais d'investigation peut émettre des traces structurées vers SpectraLLM et OpenTelemetry en mode opt-in avec dégradation sûre.
+- **ADR-05 — Observabilité de l'IA par la pile existante, SpectraLLM pour la connaissance :** chaque investigation émet ses spans et métriques par OpenTelemetry et Micrometer, comme le reste du harnais ; un export OTLP permet de les envoyer vers le backend choisi par l'exploitant, en opt-in avec dégradation sûre. SpectraLLM n'est **pas** une brique d'observabilité : c'est une base documentaire RAG avec un serveur MCP en lecture seule. Il intervient comme source de connaissance (`spectra_search`), et `spectra_ask` reste refusé — il ferait rédiger par un second modèle, à coût doublé, une réponse dont l'agent ne maîtrise plus les sources.
 - **ADR-06 — Mapping déclaratif des noms d'outils par rôle SRE :** le moteur d'investigation s'appuie sur une table de correspondance configurable liant chaque rôle d'investigation aux noms d'outils exposés par le serveur MCP cible (permettant d'exploiter sans renommage les outils réels `kex_*` de Kafka SQL Explorer comme les noms normalisés `kafka.get_consumer_lag` / `db.get_active_locks` de `BENCH-SCN-001`). La table de départ pour KafkaExplorer est au §5.5 ; un rôle sans outil réel y est déclaré comme tel plutôt que promis.
 - **ADR-07 — Persistance et planification alignées sur Kex :** la machine à états et les jalons de vérification différée (`T+5m` / `T+15m`) utilisent des fichiers JSON atomiques par défaut sous `/var/lib/kex` et PostgreSQL (migrations Flyway `V16+`) sous le profil `shared-memory`. Conformément aux règles du projet, aucun `@Scheduled` nu n'est utilisé : les contrôles proactifs et les vérifications différées acquièrent un verrou (`CycleLock` sous `shared-memory`, ou une instance unique déclarée explicitement dans la configuration).
 - **ADR-08 — Un seul moteur par alerte, `SupervisionService` reste le détecteur :** le paquet `investigation/` ne duplique pas les cycles de supervision. `SupervisionService` (et l'ingestion webhook) **détectent** ; une anomalie ou une alerte ouvre au plus **une** investigation par clé de déduplication (`source` + `alert_name` + labels de périmètre), et c'est l'investigation qui raisonne en hypothèses. Une anomalie déjà rattachée à une investigation ouverte y est ajoutée comme signal, pas analysée une seconde fois. Sans cette règle, deux moteurs concluraient sur le même incident — ce que l'ADR-01 exclut.
@@ -113,11 +119,11 @@ interruptions humaines) directement dans le moteur Java de Kex-anHarness.
 
 | Couche | Nom | Rôle & composants |
 |---|---|---|
-| **6** | **Feedback & Continuous Learning** | Vérifications différées `T+5m` / `T+15m`, brouillons de runbooks soumis à revue humaine, évaluation continue SpectraLLM |
+| **6** | **Feedback & Continuous Learning** | Vérifications différées `T+5m` / `T+15m`, brouillons de runbooks soumis à revue humaine, non-régression `AgentEval*` / `BENCH-SCN-001` |
 | **5** | **Action & Remediation Engine** | Passerelle MCP, matrice de risques `N0`–`N3`, plan de rollback, validation humaine Console/Slack, piste d'audit chaînée |
 | **4** | **Agents spécialisés** | Sous-agents périmétrés lecture seule (`Kafka`, `Application JVM/.NET`, `Database`, `Kubernetes`, `Sec`) sous budget partagé |
 | **3** | **Agent Harness (Kex-anHarness)** | Machine à états à checkpoints, moteur d'hypothèses, `Model Router`, `Context Compactor`, `PII Scrubber`, mémoire typée |
-| **2** | **Context & Knowledge Engine** | Graphe de dépendances déclaratif/enrichi, index documentaire & runbooks validés, suivi de fraîcheur des données |
+| **2** | **Context & Knowledge Engine** | Graphe de dépendances déclaratif/enrichi, index documentaire (SpectraLLM, `spectra_search`) & runbooks validés, suivi de fraîcheur des données |
 | **1** | **Supervision & Détection déterministe** | `KafkaExplorer`, Prometheus, Grafana, traces/logs OpenTelemetry, Kubernetes, bases de données, événements CI/CD |
 
 ### 5.2 Machine à états déterministe d'une investigation
@@ -175,7 +181,9 @@ texte du modèle. Une hypothèse ne peut dépasser le seuil que si : au moins **
 issues de deux sources distinctes** (deux serveurs ou deux familles de signaux), toutes d'appels
 réussis et horodatés dans `time_window` ; **aucune** preuve réfutante majeure ; **aucun** contrôle
 de `missing_checks` marqué bloquant ; et au moins une hypothèse concurrente `REFUTED` avec preuve.
-Une preuve dont la mesure a échoué (`measured: false`, §5.5) ne compte ni pour ni contre. La
+Une preuve dont la mesure a échoué (`measured: false`, §5.5) ne compte ni pour ni contre. Un passage
+documentaire (`spectra_search`, runbook, post-mortem) oriente les hypothèses mais n'est **pas** une
+preuve : il décrit un incident passé, pas l'état observé dans `time_window`. La
 pondération exacte est un paramètre de Phase 1, testé sur `BENCH-SCN-001`.
 
 ```json
@@ -218,7 +226,7 @@ pondération exacte est un paramètre de Phase 1, testé sur `BENCH-SCN-001`.
 | **Working Memory** | Contexte actif de l'investigation (alerte, hypothèses, sorties d'outils) | Éphémère, persistée sur checkpoints pour reprise, archivée à `CLOSED` |
 | **Episodic Memory** | Historique indexé des incidents résolus (symptômes, cause racine, contexte) | Écriture automatique **uniquement** lorsqu'un incident atteint `CLOSED` avec diagnostic `VERIFIED` |
 | **Semantic Memory** | Topologie du SI, dépendances applicatives, topics Kafka, propriétaires | Sources déterministes exclusivement (`KafkaExplorer`, OpenTelemetry, YAML/Git, CMDB) |
-| **Procedural Memory** | Runbooks validés, arbres de décision et procédures de remédiation | Validation humaine obligatoire avant promotion (`SkillsService` / revue `ADMIN`) |
+| **Procedural Memory** | Runbooks validés, arbres de décision et procédures de remédiation | Validation humaine obligatoire avant promotion (`SkillsService` / revue `ADMIN`). Un runbook trouvé dans le corpus SpectraLLM est un document, pas un runbook validé, tant qu'il n'a pas été promu ainsi |
 
 ### 5.5 Passerelle Kex-MCP Gateway, enveloppe et catalogue SRE cible
 
@@ -341,14 +349,14 @@ KafkaExplorer, pas des outils : le moteur ne les appelle pas.
 9. **FinOps & Context control** — `RoutingChatModel`, compaction et scrubbing PII ;
 10. **Governed remediation** — matrice `N0`–`N3`, RBAC et approbation humaine ;
 11. **Verification loop** — contrôle objectif à `T+5m` et `T+15m` avant clôture ;
-12. **Self-evaluation** — évaluation continue des diagnostics et coûts via SpectraLLM.
+12. **Self-evaluation** — non-régression continue des diagnostics (`BENCH-SCN-001`, `agent-scenarios.json`) et suivi des coûts par les métriques OpenTelemetry.
 
 ---
 
 ## 6. Feuille de route incrémentale (Phases 0 à 5)
 
 Chaque phase reste **désactivée par défaut** (`kex.agent.investigation.enabled=false`,
-`kex.agent.tools.scrubbing.enabled=false`, `kex.agent.telemetry.spectra.enabled=false`),
+`kex.agent.tools.scrubbing.enabled=false`, `kex.agent.investigation.telemetry.otlp.enabled=false`),
 respecte le plancher CI de **85 % d'instructions / 70 % de branches**, `./mvnw spotless:apply`, et
 les règles de [`PIEGES.md`](PIEGES.md).
 
@@ -363,7 +371,7 @@ critères qu'elle rend possibles, au même taux de 85 %.
 | **Phase 2 : Topologie & Mémoire typée** | `TopologyGraph` déclaratif enrichi par MCP (`kex_describe_topic`, `kex_consumer_lag`, `kex_process_health`) et OpenTelemetry, corrélation topologique/temporelle d'alertes, compartimentage strict *Working* / *Episodic* (`search_similar_incidents` sur `CLOSED + VERIFIED` uniquement) / *Semantic* / *Procedural* (`get_validated_runbook`) | L'agent remonte les dépendances directes d'un service et retrouve `INC-20260914-004` + `RB-DB-LOCK-01` sur la variante A, **et** ne conclut pas sur la seule foi du souvenir dans la variante B |
 | **Phase 3 : Supervision continue, Spécialistes & FinOps** | Ingestion webhook `/api/agent/investigations/ingest` authentifiée (HMAC sur le corps brut + horodatage, comme `slack/interactivity`) avec déduplication (ADR-08), contrôles proactifs sous verrou (`CycleLock` / `shared-memory`), profils spécialistes (`kafka`, `app`, `database`, `kubernetes`), déduplication de logs/stacktraces dans `ContextCompactor`, routage FinOps par étape via `RoutingChatModel` | Benchmark comparatif Single-Agent vs Multi-Agent : MTTI `< 120 s`, `<= 12` appels MCP, coût moyen suivi par incident |
 | **Phase 4 : Remédiation gouvernée `N0`–`N3` & `T+5m`/`T+15m`** | Classification `RiskLevel` (`N0`–`N3`) sur outils/actions, `rollbackPlan` obligatoire avant approbation `N2`, `N3` interdit en autonomie, jalons différés persistés `T+5m` / `T+15m` derrière verrou avant clôture (`CLOSED` / `VERIFICATION_FAILED` / `ESCALATED`), refus et expiration d'approbation vers `ESCALATED` | Grille complète `>= 85/100` sur `>= 9/10` runs (variante A) ; zéro action `N2` exécutée sans approbation ; vérifications différées résistantes à un redémarrage |
-| **Phase 5 : Capitalisation, SpectraLLM & A2A** | Génération de brouillons de runbooks `PENDING` en clôture `VERIFIED` (revue humaine + `SkillProbeService`), émission de traces structurées opt-in vers SpectraLLM, non-régression automatisée sur `BENCH-SCN-001` + `agent-scenarios.json`, délégation d'hypothèses inter-agents A2A v1.0 | Taux de réutilisation des runbooks mesurable et aucune régression lors des changements de modèle/prompt |
+| **Phase 5 : Capitalisation, télémétrie & A2A** | Génération de brouillons de runbooks `PENDING` en clôture `VERIFIED` (revue humaine + `SkillProbeService`), export OTLP opt-in des spans et métriques d'investigation, non-régression automatisée sur `BENCH-SCN-001` + `agent-scenarios.json`, délégation d'hypothèses inter-agents A2A v1.0 | Taux de réutilisation des runbooks mesurable et aucune régression lors des changements de modèle/prompt |
 
 ### 6.1 Exigences transverses à trancher avant la Phase 1
 
