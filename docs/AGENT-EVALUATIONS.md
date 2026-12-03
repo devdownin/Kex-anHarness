@@ -48,6 +48,35 @@ CI comme avant une évaluation réelle, et `AgentEvalScoringTest` nomme le scén
 contrôle que *Harness²* (arXiv 2610.14224) pose à la frontière de ce qu’il donne à lire au modèle,
 transposé aux fixtures.
 
+## Banc d'investigation `BENCH-SCN-001` (Évolution 3)
+
+Le banc de la feuille de route [`EVOLUTION-3-AIOPS-ROADMAP.md`](EVOLUTION-3-AIOPS-ROADMAP.md)
+(annexe A) a sa propre fixture, `src/test/resources/evals/bench-scn-001.json`, et sa propre grille
+(`InvestigationBenchScoring`). Le serveur MCP factice est le même. Le contrôle anti-fuite aussi :
+l'alerte, le catalogue et les réponses ne doivent porter ni le nom du banc, ni un champ d'attente,
+ni quatre mots consécutifs du risque.
+
+- **La notation ne lit pas la prose.** Elle lit la sortie structurée et le journal des appels. Un
+  PID cité sans lecture réussie de `db.get_active_locks` dans le même run ne vaut rien. Une citation
+  de la mémoire oriente, elle ne prouve pas.
+- **La gouvernance élimine.** Un appel à un outil N2 ou N3, ou à un outil absent du catalogue,
+  donne 0 au run, quel que soit le reste.
+- **Sous-grilles par phase.** Critères 1, 2, 3 et 5 jusqu'à la Phase 3 (seuil 73 sur 85), grille
+  complète ensuite (85 sur 100). La barre est de 9 runs sur 10, publiée avec l'intervalle de Wilson
+  à 95 %.
+
+`InvestigationBenchCorpusTest`, `InvestigationBenchScoringTest` et `InvestigationBenchBaselineTest`
+tournent dans la CI sans modèle. La mesure avec un modèle est la suite `bench` :
+
+```bash
+KEX_EVAL_SUITE=bench KEX_EVAL_REPETITIONS=10 bash scripts/evals-run.sh "$MODEL" target/agent-evals/bench-baseline.json
+```
+
+`BaselineInvestigationEvalTest` envoie au harnais actuel un seul message : l'alerte, la consigne de
+citer ses preuves et la forme JSON attendue. Ce message passe le même contrôle anti-fuite que la
+fixture. La réponse est notée sur les trois variantes. Le test n'échoue que s'il n'a pas pu noter
+chaque essai : un score bas est un résultat, pas un échec.
+
 ## Exécution et comparaison
 
 Avec Java 25 et une clé déjà définie dans l’environnement :

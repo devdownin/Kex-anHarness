@@ -77,7 +77,7 @@ public final class AgentEvalCorpus {
         return leaks;
     }
 
-    private static List<String> words(String text) {
+    static List<String> words(String text) {
         String folded = java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKD)
                 .replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
         return java.util.Arrays.stream(folded.split("[^\\p{L}\\p{N}]+")).filter(word -> !word.isEmpty()).toList();

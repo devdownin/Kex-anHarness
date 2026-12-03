@@ -41,6 +41,7 @@ JDK 21 au minimum (la CI et l'image tournent en 21).
 | `tools/` | Sélection et politique des outils |
 | `harness/` | Compaction, résultats d'outils stockés, découverte, délégation |
 | `knowledge/` | Base de connaissance optionnelle : magasin vectoriel, advisor, ingestion |
+| `investigation/` | Évolution 3 (Phase 0) : contrats d'investigation — états, hypothèses, enveloppe d'outil, risque N0–N3, correspondance des rôles SRE |
 | `supervision/` | Cycle d'analyse, politique d'autonomie, décisions, validation humaine, audit |
 | `execution/` | Tâches durables |
 | `memory/`, `skills/` | Mémoire long terme, compétences, charte |
