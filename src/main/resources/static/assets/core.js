@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Kex Agent AI Contributors
 
+import { RISK_LEVELS, riskLabel } from './risk-scale.js';
+
 // Socle partagé : appels HTTP, jeton, fabriques DOM et les états UX que la spec impose de traiter
 // explicitement — chargement, vide, erreur, données obsolètes.
 
@@ -463,6 +465,17 @@ export function definition(label, value) {
   dd.append(value);
   row.append(dd);
   return row;
+}
+
+/**
+ * Pastille de l'échelle N0–N3. Un niveau absent se dit « non déclaré » : la console n'en devine aucun.
+ * Le régime du niveau est dans le titre, pour qu'aucune pastille ne se lise sans sa conséquence.
+ */
+export function riskTag(level, classified = true) {
+  const tag = el('span', 'risk-tag', riskLabel(level, classified));
+  tag.dataset.risk = RISK_LEVELS[level] ? level : 'none';
+  tag.title = RISK_LEVELS[level]?.regime || 'Aucun niveau déclaré pour cette capacité (kex.agent.supervision.actions.<capacité>.risk).';
+  return tag;
 }
 
 export function stateTag(state, label) {

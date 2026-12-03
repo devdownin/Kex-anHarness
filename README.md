@@ -144,8 +144,8 @@ chat reachable but never the home screen. In navigation order:
 | **Incidents & anomalies** | Two tabs. *Incidents*: symptoms, evidence, decisions and timeline on one screen; processes hit in the same cycle appear as a *correlated grouping* (*Regroupement corrélé*), never as an established incident. *Alertes*: grouped, deduplicated, each tied to a process, a recommendation and its grouping |
 | **Investigations** | Hypotheses with the harness-computed score against the confidence threshold, what keeps each one below it, every cited piece of evidence counted or set aside with the reason, the tool calls and the closed incidents they resemble — opt-in |
 | **Prévisions** (Forecasts) | TimesFM forecasts read from Kafka SQL Explorer, with their measured quality |
-| **Agent & MCP** | Mode, per-capability autonomy and floors, performance, notifications, governance, automations |
-| **Décisions & approbations** | Every decision, its observations, its confidence, and what it actually did |
+| **Agent & MCP** | Mode, per-capability autonomy and floors with each capability's declared N0–N3 risk level and the autonomy it actually leaves, performance, notifications, governance, automations |
+| **Décisions & approbations** | Every decision, its observations, its confidence, its N0–N3 risk level, and what it actually did |
 | **Tâches** (Tasks) | Durable plans: proposal, approval, execution, measured success — opt-in |
 | **Conversation** | The chat, streamed, with the tools it ran and the resolved model route |
 | **Activité** (Activity) | Alerts, decisions, actions and state changes in a single timeline |
@@ -333,6 +333,7 @@ not running would make the agent report it as down. Details in
 | `GET` | `/api/agent/supervision/decisions` | Every decision, with its observations and outcome |
 | `POST` | `/api/agent/supervision/decisions/{id}/approve` `…/reject` | Human-in-the-loop on a pending action |
 | `GET` `PUT` | `/api/agent/supervision/policy` | Mode, per-capability autonomy and confidence floors, thresholds — versioned |
+| `GET` | `/api/agent/supervision/risks` | The N0–N3 level declared for each capability; `null` when undeclared, never guessed |
 | `POST` | `/api/agent/supervision/pause` `…/resume` | Stop and restart analysis |
 | `GET` | `/api/agent/kafka/topics` | Topics, with unmeasured values shown as unmeasured, never as zero |
 | `GET` | `/api/agent/kafka/topics/{topic}/lag` | The groups reading a topic, with the tool's own lag verdict |

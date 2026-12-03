@@ -143,10 +143,11 @@ qu'un cycle puisse partir sans qu'un humain clique :
 | `auto-adjust.min-samples` | `5` | Verdicts humains minimum avant de tirer une conclusion |
 | `auto-adjust.min-relevance` | `0.5` | En-deçà de ce taux d'approbation, le plancher est relevé |
 | `auto-adjust.increment` | `0.05` | Ce qui est ajouté à chaque relèvement, jamais au-delà de `1.0` |
-| `correlation.enabled` | `true` | Signale un incident corrélé quand plusieurs processus sont en anomalie au même cycle |
+| `correlation.enabled` | `true` | Signale un regroupement corrélé quand plusieurs processus sont en anomalie au même cycle |
 | `correlation.min-processes` | `3` | Nombre de processus distincts à partir duquel la concomitance est signalée — une heuristique grossière, pas un diagnostic |
 | `simulate-unbound-actions` | `false` | Une capacité sans outil MCP lié se résout en `SIMULATED` plutôt qu'en `FAILED` — ce que l'agent aurait fait, sans le faire, pour calibrer la confiance avant qu'un exécuteur réel n'existe |
 | `analysis-parallelism` | `2` | Un cycle analyse chaque processus dans son propre échange, au plus N à la fois : chacun a son propre plafond d'appels d'outils et son propre délai. Un échec isolé passe ce processus en `UNKNOWN` sans effacer les autres ; tous en échec font un cycle en échec. Baisser à `1` sur un tiers gratuit limité en requêtes par minute |
+| `actions.<CAPACITÉ>.risk` | *(non déclaré)* | Niveau N0–N3 de l'action liée. Ne fait que restreindre : `N2` n'est jamais exécutée par l'agent seul, `N3` jamais par lui, même approuvée (décision `BLOCKED`). Non déclaré, la console dit « Niveau non déclaré » et n'en devine aucun — `GET /api/agent/supervision/risks` |
 | `two-phase-reasoning` | `false` | Sépare la collecte MCP (`DIAGNOSTIC`) de la synthèse structurée JSON sans outil routée vers `REASONING` (mode deux temps pour isoler le raisonnement du tool calling) |
 
 ### `kex.agent.supervision.processes[].thresholds`

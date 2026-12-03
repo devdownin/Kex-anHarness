@@ -195,7 +195,7 @@
     <!-- ══ Prévisions ══ -->
     <section class="view" id="view-forecasts" hidden>
       <header class="workspace-heading">
-        <div><h1>Prévisions des métriques</h1><p>Anticiper les évolutions à partir des résultats calculés par KafkaExplorer.</p></div>
+        <div><h1>Prévisions</h1><p>Anticiper les dépassements à partir des prévisions calculées par Kafka SQL Explorer, avec leur qualité mesurée.</p></div>
         <div class="panel-actions">
           <button type="button" class="ghost" id="check-forecast-readiness">Vérifier la préparation MCP</button>
           <button type="button" class="ghost" id="refresh-forecasts">Actualiser les résultats</button>
@@ -351,7 +351,7 @@
     <!-- ══ Agent ══ -->
     <section class="view" id="view-agent" hidden>
       <header class="workspace-heading">
-        <div><h1>Agent</h1><p>Comportement, autonomie et performances de l’agent, et ce qui l’encadre.</p></div>
+        <div><h1>Agent &amp; MCP</h1><p>Comportement, autonomie et échelle de risque N0–N3 de l’agent, ses performances et ce qui l’encadre.</p></div>
       </header>
       <nav class="local-nav" aria-label="Sections de l’agent">
         <button type="button" data-agent-tab="general" aria-pressed="true">Général</button>
@@ -531,7 +531,7 @@
     <!-- ══ Décisions ══ -->
     <section class="view" id="view-decisions" hidden>
       <header class="workspace-heading">
-        <div><h1>Décisions</h1><p>Ce que l’agent a proposé, exécuté ou soumis à validation, avec ses motifs.</p></div>
+        <div><h1>Décisions &amp; approbations</h1><p>Ce que l’agent a proposé, exécuté ou soumis à validation, avec ses motifs et son niveau de risque.</p></div>
         <div class="panel-actions">
           <button type="button" class="ghost" id="export-decisions">Exporter (CSV)</button>
           <button type="button" class="ghost" id="refresh-decisions">Actualiser</button>
@@ -557,7 +557,7 @@
     <!-- ══ Configuration ══ -->
     <section class="view" id="view-settings" hidden>
       <header class="workspace-heading">
-        <div><h1>Configuration</h1><p>Préférences de la console, modèle, seuils de détection et serveur MCP exposé.</p></div>
+        <div><h1>Paramètres</h1><p>Préférences de la console, modèle, seuils de détection et serveur MCP exposé.</p></div>
       </header>
       <nav class="local-nav" aria-label="Sections de la configuration">
         <button type="button" data-settings-target="settings-preferences">Apparence et usage</button>

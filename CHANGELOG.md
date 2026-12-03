@@ -6,6 +6,17 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Modifié
+- **Console, refonte, lot 4 : échelle de risque unique N0–N3, Agent & MCP, Décisions & approbations, Prévisions.**
+  - Les niveaux d'impact des outils MCP (Lecture, Écriture, Administration, Effet à vérifier) deviennent N0–N3 ; un outil sans annotation est « Non classé », sans niveau prêté. N1 ne se déduit jamais.
+  - La file d'approbation et la fiche d'une décision portent le niveau de la capacité ; N3 annonce, avant l'approbation, que le serveur bloquera l'exécution. Un niveau absent se dit « non déclaré », une échelle illisible « non lue ».
+  - La matrice d'autonomie (Agent & MCP) gagne une colonne Risque, l'autonomie effective en tient compte, et une légende de l'échelle.
+  - Titres de vue alignés sur la navigation : Agent & MCP, Décisions & approbations, Paramètres, Prévisions.
+  - Tests : `src/test/browser/risk.mjs`, `src/test/frontend/risk-scale.mjs`.
+
+### Ajouté
+- `kex.agent.supervision.actions.<CAPACITÉ>.risk` (N0–N3) et `GET /api/agent/supervision/risks`. Le niveau ne fait que restreindre : une action N2 n'est jamais exécutée par l'agent seul, une action N3 est bloquée (`BLOCKED`) même approuvée.
+
+### Modifié
 - **Console, refonte, lot 3 : Incidents & anomalies, Investigations.**
   - Les alertes deviennent un onglet d'Incidents & anomalies (`#/alerts` reste servie et désigne Incidents dans la navigation) ; le décompte des anomalies passe sur l'entrée Incidents. Les filtres de contexte se placent sous les onglets.
   - Plusieurs processus touchés au même cycle se nomment **Regroupement corrélé** (bandeau, file et fiche du cockpit) ; une alerte d'un regroupement y renvoie depuis l'onglet Alertes.

@@ -2954,3 +2954,16 @@ table.grid th button.sort { min-height: 32px; display: inline-flex; align-items:
   box-shadow: var(--highlight), 0 0 0 1px var(--hairline), 0 2px 8px rgb(20 30 50 / 6%); }
 .incident-kind { font-size: 11px; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-3); }
 .correlated-link { font-size: 12px; }
+
+/* ── Échelle de risque N0–N3 (lot 4) : un seul référentiel ── */
+.risk-tag { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 11px;
+  font-weight: 650; border: 1px solid currentColor; white-space: nowrap; }
+.risk-tag[data-risk="N0"] { color: var(--risk-n0); }
+.risk-tag[data-risk="N1"] { color: var(--risk-n1); }
+.risk-tag[data-risk="N2"] { color: var(--risk-n2); }
+.risk-tag[data-risk="N3"] { color: var(--risk-n3); }
+.risk-tag[data-risk="none"] { color: var(--ink-3); border-style: dashed; }
+.decision-risk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; }
+.decision-risk .label { color: var(--ink-3); font-size: 12px; }
+.risk-scale { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.risk-scale li { display: grid; grid-template-columns: minmax(150px, auto) 1fr; gap: 10px; align-items: baseline; }

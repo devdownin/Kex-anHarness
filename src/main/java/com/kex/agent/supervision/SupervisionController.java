@@ -4,8 +4,10 @@ package com.kex.agent.supervision;
 
 import java.security.Principal;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
+import com.kex.agent.investigation.RiskLevel;
 import jakarta.validation.Valid;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
@@ -171,6 +173,12 @@ class SupervisionController {
     @GetMapping("/policy")
     SupervisionPolicy policy() {
         return supervision.policy();
+    }
+
+    /** Le niveau N0–N3 déclaré pour chaque capacité ; {@code null} : non déclaré, jamais deviné. */
+    @GetMapping("/risks")
+    Map<Capability, RiskLevel> risks() {
+        return supervision.risks();
     }
 
     @PutMapping("/policy")

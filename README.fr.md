@@ -147,8 +147,8 @@ en page d'accueil. Dans l'ordre de la navigation :
 | **Incidents & anomalies** | Deux onglets. *Incidents* : symptômes, preuves, décisions et chronologie sur un seul écran ; des processus touchés au même cycle forment un *Regroupement corrélé*, jamais un incident établi. *Alertes* : regroupées, dédupliquées, liées à un processus, à une recommandation et à leur regroupement |
 | **Investigations** | Hypothèses avec le score calculé par le harnais face au seuil de confiance, ce qui retient chacune sous ce seuil, chaque preuve citée comptée ou écartée avec son motif, les appels d'outils et les incidents clos qui ressemblent — sur activation |
 | **Prévisions** | Les prévisions TimesFM lues dans Kafka SQL Explorer, avec leur qualité mesurée |
-| **Agent & MCP** | Mode, autonomie et planchers par capacité, performances, notifications, gouvernance, automatisations |
-| **Décisions & approbations** | Chaque décision, ses observations, sa confiance, et ce qu'elle a réellement fait |
+| **Agent & MCP** | Mode, autonomie et planchers par capacité avec le niveau de risque N0–N3 déclaré et l'autonomie qu'il laisse réellement, performances, notifications, gouvernance, automatisations |
+| **Décisions & approbations** | Chaque décision, ses observations, sa confiance, son niveau de risque N0–N3, et ce qu'elle a réellement fait |
 | **Tâches** | Plans durables : proposition, approbation, exécution, réussite mesurée — sur activation |
 | **Conversation** | Le chat, en flux, avec les outils qu'il a exécutés et la route de modèle retenue |
 | **Activité** | Alertes, décisions, actions et changements d'état réunis dans un seul fil |
@@ -333,6 +333,7 @@ signalé en panne par l'agent. Le détail est dans [`docs/MCP.md`](docs/MCP.md#s
 | `GET` | `/api/agent/supervision/decisions` | Chaque décision, ses observations et son résultat |
 | `POST` | `/api/agent/supervision/decisions/{id}/approve` `…/reject` | Valider ou refuser une action en attente |
 | `GET` `PUT` | `/api/agent/supervision/policy` | Mode, autonomie et plancher de confiance par capacité, seuils — versionnés |
+| `GET` | `/api/agent/supervision/risks` | Le niveau N0–N3 déclaré pour chaque capacité ; `null` quand il ne l'est pas, jamais deviné |
 | `POST` | `/api/agent/supervision/pause` `…/resume` | Suspendre et reprendre les analyses |
 | `GET` | `/api/agent/kafka/topics` | Topics, avec les mesures absentes rendues absentes, jamais à zéro |
 | `GET` | `/api/agent/kafka/topics/{topic}/lag` | Les groupes qui lisent un topic, avec le verdict de retard de l'outil |

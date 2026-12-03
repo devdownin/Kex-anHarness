@@ -5,6 +5,7 @@ package com.kex.agent.supervision;
 import java.util.List;
 import java.util.Map;
 
+import com.kex.agent.investigation.RiskLevel;
 import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -18,14 +19,23 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *                  défaut : rien de ce que le modèle écrit n'atteint l'outil. Un argument fixe ou
  *                  {@code processId}/{@code decisionId} l'emporte toujours sur une proposition. Une
  *                  décision qui en porte n'est jamais exécutée sans validation humaine.
+ * @param risk niveau de l'action sur l'échelle N0–N3, déclaré par l'exploitant ; {@code null} quand il
+ *                  ne l'a pas déclaré — la console dit alors « non déclaré », sans en deviner un. Il ne
+ *                  fait que restreindre : N2 n'est jamais exécutée par l'agent seul, N3 jamais par lui.
  */
 public record ActionBinding(String connection, String tool, @DefaultValue Map<String, Object> arguments,
-                            VerificationBinding verification, @DefaultValue List<String> allowedArguments) {
+                            VerificationBinding verification, @DefaultValue List<String> allowedArguments,
+                            RiskLevel risk) {
 
     @ConstructorBinding
     public ActionBinding {
         arguments = arguments == null ? Map.of() : Map.copyOf(arguments);
         allowedArguments = allowedArguments == null ? List.of() : List.copyOf(allowedArguments);
+    }
+
+    public ActionBinding(String connection, String tool, Map<String, Object> arguments,
+                         VerificationBinding verification, List<String> allowedArguments) {
+        this(connection, tool, arguments, verification, allowedArguments, null);
     }
 
     public ActionBinding(String connection, String tool, Map<String, Object> arguments,

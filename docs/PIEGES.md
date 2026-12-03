@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 31
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 32
 - [Tests](#tests) — 13
 - [CI, image et publication](#ci-image-et-publication) — 8
 - [Protocole A2A](#protocole-a2a) — 19
@@ -786,6 +786,13 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   probable » pour plusieurs processus en anomalie au même cycle, alors que `CorrelatedIncident` ne
   repose que sur la simultanéité. Le libellé est « Regroupement corrélé » partout où ce regroupement
   s'affiche (`console.mjs`, `incidents.mjs`) ; le nom du type Java, lui, est resté.
+
+- **Un outil non classé n'a pas de niveau, même par prudence.** En passant à l'échelle N0–N3, prêter
+  N3 aux outils sans annotation (« comme le harnais pour un outil inconnu ») leur imposait une
+  confirmation que « Effet à vérifier » n'exigeait pas : la boîte modale restée ouverte a bloqué neuf
+  vérifications de `console.mjs` à la suite. Un outil non classé est signalé « Non classé », sans
+  niveau ni confirmation (`risk-scale.mjs`) ; la prudence du harnais vaut pour ce que l'agent exécute,
+  pas pour ce qu'un humain appelle en le voyant.
 
 ## Tests
 
