@@ -16,6 +16,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 - **Documentation de la refonte** : site GitHub Pages (écrans renommés, cartes « One risk scale, N0–N3 », « Correlated, not concluded », « Written for the supervisor »), page Docker Hub (section *The Control Center, supervision first*, annoncée pour les images publiées après 0.60.0, échelle N0–N3), guide pédagogique régénéré (vocabulaire N0–N3 et regroupement corrélé, cinquième règle de l'arbre de décision, `actions.<CAPACITÉ>.risk`, noms de vues).
 
 ### Corrigé
+- Sur téléphone (390 px), le titre d'une carte de décision tombait à quelques dizaines de pixels, recouvert par l'étiquette d'état. Contrôle des vues à 390 et 768 px : pas d'autre débordement.
 - La file d'incidents cassait nature et décomptes presque mot par mot depuis l'étiquette « Regroupement corrélé » (lot 3).
 - La situation opérationnelle doublait le point final d'une analyse déjà ponctuée.
 

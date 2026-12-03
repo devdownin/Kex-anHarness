@@ -1223,7 +1223,10 @@ table.grid tr.clickable:hover td:last-child { border-top-right-radius: var(--rad
 .card[data-state="OK"] { --card-tone: var(--ok); }
 .card[data-state="PENDING"] { --card-tone: var(--pending); background: color-mix(in srgb, var(--pending-soft) 45%, var(--material-base)); }
 .card header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.card header h3 { margin: 0; font-size: 14px; flex: 1; min-width: 0; }
+/* Une base de 12rem : sur téléphone, case, heure et étiquette d'état prenaient toute la ligne, le
+   titre tombait à quelques dizaines de pixels, cassé mot par mot et recouvert par l'étiquette. Avec
+   une base, c'est l'étiquette qui passe à la ligne, pas le titre. */
+.card header h3 { margin: 0; font-size: 14px; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .card header .time { font: 12px var(--mono); color: var(--ink-3); }
 .card p { margin: 0; }
 .card > button { align-self: flex-start; }

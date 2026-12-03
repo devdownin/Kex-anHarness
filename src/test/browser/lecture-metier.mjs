@@ -41,8 +41,8 @@ const decision = { id: 'D-1', cycleId: 'c42', anomalyId: 'a-orders', processId: 
   confidence: 0.88, status: 'PENDING_APPROVAL', result: null, policyVersion: 'v1', correlationId: 'x', resolvedBy: null,
   decidedAt: now, resolvedAt: null, expiresAt: null, actionArguments: { consumerGroup: 'order-processor-group' } };
 
-async function open(view, { urgent = true } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+async function open(view, { urgent = true, width = 1440 } = {}) {
+  const context = await browser.newContext({ viewport: { width, height: 900 } });
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   await throttle(context, page);
@@ -104,6 +104,17 @@ await check('une décision se tranche sans JSON, avec sa cible exacte et sa cons
   const consequence = await drawer.locator('.decision-consequence > p').first().innerText();
   assert.match(consequence, /« Redémarrer order-processor » sur Order Integration/);
   assert.doesNotMatch(consequence, /MCP/);
+  await context.close();
+});
+
+await check('sur téléphone, le titre d’une décision garde sa ligne et l’étiquette d’état ne le recouvre pas', async () => {
+  const { context, page } = await open('decisions', { width: 390 });
+  const head = page.locator('#view-decisions .decision-card > header').first();
+  await head.waitFor();
+  const [title, tag] = await Promise.all([head.locator('h3').boundingBox(), head.locator('.state-tag').boundingBox()]);
+  assert.ok(title.width >= 180, `titre sur ${Math.round(title.width)} px : cassé mot par mot`);
+  const overlap = title.x < tag.x + tag.width && tag.x < title.x + title.width && title.y < tag.y + tag.height && tag.y < title.y + title.height;
+  assert.ok(!overlap, 'l’étiquette d’état recouvre le titre');
   await context.close();
 });
 

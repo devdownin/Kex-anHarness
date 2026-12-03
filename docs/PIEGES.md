@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 37
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 38
 - [Tests](#tests) — 15
 - [CI, image et publication](#ci-image-et-publication) — 9
 - [Protocole A2A](#protocole-a2a) — 19
@@ -820,6 +820,11 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
 
 - **Une phrase composée autour d'un texte du modèle ne re-ponctue pas.** « … : ${analysis}. »
   donnait « orders.. » dès que l'analyse finissait sa phrase. Le point n'est ajouté que s'il manque.
+
+- **`flex: 1; min-width: 0` sur un titre de carte le laisse rétrécir à rien.** À 390 px, case,
+  heure et étiquette d'état gardaient la ligne : le titre d'une décision tombait à 36 px, cassé mot
+  par mot et recouvert par l'étiquette. Une base (`flex: 1 1 12rem`) fait passer l'étiquette à la
+  ligne, pas le titre. Rien ne débordait de la page : seul un test à largeur de téléphone le voit.
 
 ## Tests
 
