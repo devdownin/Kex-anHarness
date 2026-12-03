@@ -11,7 +11,7 @@ param(
     [ValidateSet('anthropic', 'openai', 'local')]
     [string]$Provider = $(if ($env:KEX_AGENT_LLM_PROVIDER) { $env:KEX_AGENT_LLM_PROVIDER } else { 'anthropic' }),
 
-    [ValidateSet('agent', 'reasoner', 'bench')]
+    [ValidateSet('agent', 'reasoner', 'bench', 'bench-single')]
     [string]$Suite = $(if ($env:KEX_EVAL_SUITE) { $env:KEX_EVAL_SUITE } else { 'agent' }),
 
     [string]$BaseUrl = $env:KEX_EVAL_BASE_URL,
@@ -38,9 +38,9 @@ if ($Provider -eq 'local' -and [string]::IsNullOrWhiteSpace($BaseUrl)) {
     throw 'Set -BaseUrl (or KEX_EVAL_BASE_URL) for a local OpenAI-compatible evaluation.'
 }
 
-$testClass = switch ($Suite) { 'reasoner' { 'ReasonerEvalTest' } 'bench' { 'BaselineInvestigationEvalTest' } default { 'AgentReliabilityEvalTest' } }
+$testClass = switch ($Suite) { 'reasoner' { 'ReasonerEvalTest' } 'bench' { 'BaselineInvestigationEvalTest' } 'bench-single' { 'SingleAgentInvestigationEvalTest' } default { 'AgentReliabilityEvalTest' } }
 if ([string]::IsNullOrWhiteSpace($ReportPath)) {
-    $ReportPath = switch ($Suite) { 'reasoner' { 'target/agent-evals/reasoner-candidate.json' } 'bench' { 'target/agent-evals/bench-baseline.json' } default { 'target/agent-evals/candidate.json' } }
+    $ReportPath = switch ($Suite) { 'reasoner' { 'target/agent-evals/reasoner-candidate.json' } 'bench' { 'target/agent-evals/bench-baseline.json' } 'bench-single' { 'target/agent-evals/bench-single-agent.json' } default { 'target/agent-evals/candidate.json' } }
 }
 
 $env:KEX_RUN_AGENT_EVALS = 'true'

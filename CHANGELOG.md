@@ -6,6 +6,11 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Évolution 3, Phase 1c : boucle d'investigation agent unique.** Toujours opt-in.
+  - `InvestigationRunner` : le modèle pose les hypothèses, collecte avec les seuls outils de lecture de `kex.agent.investigation.read-only-tools`, puis révise en citant les preuves numérotées par le harnais. Le moteur note et décide : diagnostic, nouveau tour (`max-rounds`) ou escalade.
+  - Le score, les preuves absentes du registre et le niveau de risque écrits par le modèle ne sont pas crus ; le niveau d'une action vient de `action-risks` (N3 par défaut).
+  - `POST /api/agent/investigations/{id}/run` lance la boucle hors de la requête (202).
+  - Suite `bench-single` : la variante A du banc, notée sur le checkpoint.
 - **Évolution 3, Phase 1b : persistance partagée, API et vue Investigations.** Toujours opt-in.
   - Migration `V16` : checkpoints en base sous `shared-memory` ; une seule investigation ouverte par alerte, même ouverte au même instant par deux répliques.
   - API `/api/agent/investigations` (rôles `OPERATOR` et `ADMIN`) : liste, fiche, ouverture, annulation et escalade avec motif et acteur dans la piste. Un autre locataire lit 404.

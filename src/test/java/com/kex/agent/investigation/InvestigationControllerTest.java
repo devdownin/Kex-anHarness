@@ -11,6 +11,7 @@ import java.util.Set;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
@@ -22,8 +23,56 @@ class InvestigationControllerTest {
     @TempDir Path directory;
 
     InvestigationController controller() {
-        return new InvestigationController(new InvestigationEngine(new FileInvestigationRepository(new ObjectMapper(), directory),
-                new HypothesisEngine(0.85), tenant -> InvestigationBudget.DEFAULT, Set.of(), Clock.systemUTC()));
+        return controller(null);
+    }
+
+    InvestigationController controller(InvestigationRunner runner) {
+        engine = new InvestigationEngine(new FileInvestigationRepository(new ObjectMapper(), directory),
+                new HypothesisEngine(0.85), tenant -> InvestigationBudget.DEFAULT, Set.of(), Clock.systemUTC());
+        @SuppressWarnings("unchecked")
+        ObjectProvider<InvestigationRunner> provider = org.mockito.Mockito.mock(ObjectProvider.class);
+        org.mockito.Mockito.when(provider.getIfAvailable()).thenReturn(runner);
+        return new InvestigationController(engine, provider, Runnable::run);
+    }
+
+    InvestigationEngine engine;
+
+    @Test
+    void lancer_la_boucle_repond_202_et_la_mene_hors_de_la_requete() {
+        java.util.List<String> asked = new java.util.ArrayList<>();
+        var controller = controller(null);
+        var runner = new InvestigationRunner(engine, (owner, conversation, prompt, tools) -> {
+            asked.add(owner);
+            return new InvestigationRunner.Answer("{}", java.util.List.of(), 0);
+        }, new ToolNaming(Set.of(), SreToolMapping.KAFKA_EXPLORER), Set.of(), Map.of(), 1, Clock.systemUTC());
+        @SuppressWarnings("unchecked")
+        ObjectProvider<InvestigationRunner> provider = org.mockito.Mockito.mock(ObjectProvider.class);
+        org.mockito.Mockito.when(provider.getIfAvailable()).thenReturn(runner);
+        controller = new InvestigationController(engine, provider, Runnable::run);
+        Principal alice = operator("alice");
+        String id = controller.open(alice, new InvestigationController.OpenRequest("alertmanager", "Lag", Map.of(), Map.of()))
+                .getBody().investigation().id();
+
+        var accepted = controller.run(alice, id);
+
+        assertThat(accepted.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+        assertThat(accepted.getBody().state()).isEqualTo(InvestigationState.INGESTED);
+        String tenant = com.kex.agent.config.ActorIdentity.tenantOf(alice);
+        assertThat(asked).isNotEmpty().containsOnly(tenant);
+        assertThat(engine.resume(tenant, id).orElseThrow().state()).isEqualTo(InvestigationState.ESCALATED);
+        assertThatThrownBy(() -> new InvestigationController(engine, provider, Runnable::run).run(alice, id))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("ESCALATED");
+    }
+
+    @Test
+    void sans_boucle_configuree_le_lancement_est_refuse() {
+        var controller = controller(null);
+        Principal alice = operator("alice");
+        String id = controller.open(alice, new InvestigationController.OpenRequest("alertmanager", "Lag", Map.of(), Map.of()))
+                .getBody().investigation().id();
+        assertThatThrownBy(() -> controller.run(alice, id)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Aucune boucle");
+        assertThatThrownBy(() -> controller(null).run(alice, "absente")).isInstanceOf(IllegalStateException.class);
     }
 
     static Principal operator(String name) {

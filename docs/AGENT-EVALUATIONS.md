@@ -77,6 +77,19 @@ citer ses preuves et la forme JSON attendue. Ce message passe le même contrôle
 fixture. La réponse est notée sur les trois variantes. Le test n'échoue que s'il n'a pas pu noter
 chaque essai : un score bas est un résultat, pas un échec.
 
+La variante A (agent unique, Phase 1c) est la suite `bench-single` :
+
+```bash
+KEX_EVAL_SUITE=bench-single KEX_EVAL_REPETITIONS=10 bash scripts/evals-run.sh "$MODEL" target/agent-evals/bench-single-agent.json
+```
+
+`SingleAgentInvestigationEvalTest` mène chaque essai par `InvestigationRunner` : même serveur MCP,
+même fixture, même grille. La grille lit le checkpoint, pas la réponse : la cause racine est
+l'hypothèse que le moteur a diagnostiquée, avec les seules citations qu'il a comptées. Le champ
+`answer` du rapport garde le chemin d'états, les hypothèses notées et les preuves. `KEX_EVAL_ROUNDS`
+(3 par défaut) borne les tours de collecte. Un essai coûte au moins trois requêtes au modèle, plus
+une par appel d'outil.
+
 ## Exécution et comparaison
 
 Avec Java 25 et une clé déjà définie dans l’environnement :

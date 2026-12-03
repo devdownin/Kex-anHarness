@@ -6,9 +6,15 @@ import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.kex.agent.config.ActorIdentity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -35,10 +41,21 @@ import org.springframework.web.bind.annotation.RestController;
 @ConditionalOnProperty(prefix = "kex.agent.investigation", name = "enabled", havingValue = "true")
 class InvestigationController {
 
-    private final InvestigationEngine engine;
+    private static final Logger log = LoggerFactory.getLogger(InvestigationController.class);
 
-    InvestigationController(InvestigationEngine engine) {
+    private final InvestigationEngine engine;
+    private final ObjectProvider<InvestigationRunner> runner;
+    private final Executor executor;
+
+    @Autowired
+    InvestigationController(InvestigationEngine engine, ObjectProvider<InvestigationRunner> runner) {
+        this(engine, runner, Executors.newVirtualThreadPerTaskExecutor());
+    }
+
+    InvestigationController(InvestigationEngine engine, ObjectProvider<InvestigationRunner> runner, Executor executor) {
         this.engine = engine;
+        this.runner = runner;
+        this.executor = executor;
     }
 
     /** Ligne de liste : de quoi trier et choisir sans charger les preuves. */
@@ -84,6 +101,32 @@ class InvestigationController {
     @PostMapping("/{id}/escalate")
     Investigation escalate(Principal principal, @PathVariable String id, @RequestBody Reason reason) {
         return engine.escalate(ActorIdentity.tenantOf(principal), id, operatorReason(principal, "Escaladée", reason));
+    }
+
+    /**
+     * Lance la boucle sur une investigation reçue ou triée, sans attendre son issue : une
+     * investigation dure des minutes, la console relit son état. 202 dit « accepté », pas « réussi » ;
+     * une boucle qui échoue laisse l'investigation là où elle s'est arrêtée, que l'opérateur escalade.
+     */
+    @PostMapping("/{id}/run")
+    ResponseEntity<Investigation> run(Principal principal, @PathVariable String id) {
+        String tenant = ActorIdentity.tenantOf(principal);
+        InvestigationRunner loop = runner.getIfAvailable();
+        if (loop == null) throw new IllegalStateException("Aucune boucle d'investigation n'est configurée");
+        Investigation investigation = engine.resume(tenant, id)
+                .orElseThrow(() -> new IllegalArgumentException("Investigation introuvable : " + id));
+        if (investigation.state() != InvestigationState.INGESTED && investigation.state() != InvestigationState.TRIAGED) {
+            throw new IllegalStateException("Une exécution part d'une investigation reçue ou triée, pas " + investigation.state());
+        }
+        executor.execute(() -> {
+            try {
+                loop.run(tenant, id);
+            }
+            catch (RuntimeException ex) {
+                log.warn("Investigation {} interrompue : {}", id, ex.getMessage());
+            }
+        });
+        return ResponseEntity.accepted().body(investigation);
     }
 
     /** Le motif est exigé, et l'acteur inscrit dans l'événement : la piste dit qui, pas seulement quoi. */
