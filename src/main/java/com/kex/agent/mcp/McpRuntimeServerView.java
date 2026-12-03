@@ -21,5 +21,6 @@ public record McpRuntimeServerView(
         Set<String> allowedTools,
         Map<String, String> capabilityMappings,
         boolean hasBearerToken,
-        Instant secretRotatedAt) {
+        Instant secretRotatedAt,
+        String protocol) {
 }

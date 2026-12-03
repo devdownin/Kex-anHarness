@@ -195,6 +195,7 @@ function card(server) {
   if (managed) {
     const flags = el('div', 'server-flags');
     flags.append(el('span', 'badge', managed.transport));
+    if (managed.protocol === 'MODERN') flags.append(el('span', 'badge', 'MCP 2026-07-28'));
     if (managed.hasBearerToken) flags.append(el('span', 'badge', 'Bearer chiffré'));
     if (managed.allowedTools?.length) flags.append(el('span', 'badge', `${managed.allowedTools.length} permission(s)`));
     const mappings = Object.keys(managed.capabilityMappings || {}).length;
@@ -1319,6 +1320,7 @@ function formRegistration() {
     url: transport === 'HTTP' ? $('#mcp-url').value.trim() : null,
     endpoint: transport === 'HTTP' ? ($('#mcp-endpoint').value.trim() || '/mcp') : null,
     bearerToken: $('#mcp-token').value || null,
+    protocol: transport === 'HTTP' ? $('#mcp-protocol').value : 'LEGACY',
     headers: transport === 'HTTP' ? parseObject('#mcp-headers', 'Les en-têtes') : {},
     command: transport === 'STDIO' ? $('#mcp-command').value.trim() : null,
     args: transport === 'STDIO' ? $('#mcp-args').value.split('\n').map((value) => value.trim()).filter(Boolean) : [],
@@ -1376,6 +1378,7 @@ function openEditor(server = null) {
     $('#mcp-transport').value = server.transport;
     $('#mcp-url').value = server.url || '';
     $('#mcp-endpoint').value = server.endpoint || '/mcp';
+    $('#mcp-protocol').value = server.protocol || 'LEGACY';
     $('#mcp-command').value = server.command || '';
     $('#mcp-args').value = (server.args || []).join('\n');
     $('#mcp-enabled').checked = server.enabled;

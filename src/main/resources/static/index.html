@@ -1029,6 +1029,8 @@
         <input id="mcp-url" type="url" maxlength="2048" placeholder="https://mcp.example.net">
         <label for="mcp-endpoint">Endpoint</label>
         <input id="mcp-endpoint" maxlength="256" value="/mcp" placeholder="/mcp">
+        <label for="mcp-protocol">Protocole MCP</label>
+        <select id="mcp-protocol"><option value="LEGACY">2025-11-25 (session)</option><option value="MODERN">2026-07-28 (sans session)</option></select>
         <label for="mcp-token">Bearer facultatif</label>
         <input id="mcp-token" type="password" maxlength="4096" autocomplete="new-password" placeholder="Secret chiffré au repos">
         <label for="mcp-headers">En-têtes HTTP (JSON)</label>

@@ -31,6 +31,7 @@ final class ModernFakeMcpServer implements AutoCloseable {
     static final String TOKEN = "modern-token";
 
     final AtomicInteger calls = new AtomicInteger();
+    final java.util.List<String> traceparents = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final Tomcat tomcat = new Tomcat();
     private final int port;
 
@@ -88,6 +89,8 @@ final class ModernFakeMcpServer implements AutoCloseable {
         filter.setFilterName("bearer");
         filter.setFilter((Filter) (request, response, chain) -> {
             var http = (jakarta.servlet.http.HttpServletRequest) request;
+            String traceparent = http.getHeader("traceparent");
+            if (traceparent != null) traceparents.add(traceparent);
             if (!("Bearer " + TOKEN).equals(http.getHeader("Authorization"))) {
                 ((jakarta.servlet.http.HttpServletResponse) response).sendError(401);
                 return;

@@ -820,7 +820,67 @@ public class McpToolCatalog implements AutoCloseable {
         }
     }
 
+    /** L'enregistrement d'une connexion ajoutée à chaud, pour qui doit la joindre autrement que par le catalogue. */
+    public Optional<McpServerRegistration> registration(String connection) {
+        return Optional.ofNullable(definitions.get(connection));
+    }
+
+    /**
+     * Où lire {@code skills/list} sur un serveur ajouté à chaud et parlant 2026-07-28 : son URL et ses
+     * en-têtes sont ceux de son enregistrement (le bearer devient {@code Authorization}), pas ceux d'une
+     * propriété Spring AI. Vide pour tout autre serveur.
+     */
+    public Optional<McpSkillsExtensionClient.Target> skillsTarget(String connection) {
+        return registration(connection)
+                .filter(registration -> "MODERN".equals(registration.protocol()) && registration.url() != null)
+                .map(registration -> {
+                    String endpoint = StringUtils.hasText(registration.endpoint()) ? registration.endpoint().trim() : "/mcp";
+                    Map<String, String> headers = new LinkedHashMap<>(registration.headers());
+                    if (StringUtils.hasText(registration.bearerToken())) {
+                        headers.put("Authorization", "Bearer " + registration.bearerToken());
+                    }
+                    return new McpSkillsExtensionClient.Target(
+                            URI.create(registration.url().replaceAll("/+$", "") + endpoint), headers);
+                });
+    }
+
+    private McpModernTraceContext modernTrace;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void modernTrace(McpModernTraceContext modernTrace) {
+        this.modernTrace = modernTrace;
+    }
+
+    private McpCatalogClient modernClient(McpServerRegistration registration) {
+        URI base = validatedBaseUrl(registration.url());
+        String endpoint = StringUtils.hasText(registration.endpoint()) ? registration.endpoint().trim() : "/mcp";
+        if (!endpoint.startsWith("/") || endpoint.contains("?") || endpoint.contains("#")) {
+            throw new IllegalArgumentException("L'endpoint MCP doit être un chemin absolu sans query ni fragment");
+        }
+        validateHeaders(registration.headers());
+        var transport = io.modelcontextprotocol.modern.client.transport.HttpClientMcpTransport
+                .builder(URI.create(base.toString().replaceAll("/+$", "") + endpoint))
+                .connectTimeout(properties.requestTimeout())
+                .requestCustomizer(io.modelcontextprotocol.modern.client.transport.McpHttpRequestCustomizer.fromSync(
+                        (request, headers, context) -> {
+                            registration.headers().forEach(headers::set);
+                            if (StringUtils.hasText(registration.bearerToken())) {
+                                headers.set("Authorization", "Bearer " + registration.bearerToken());
+                            }
+                            McpModernTraceContext.headersOf(context).forEach(headers::set);
+                        }))
+                .build();
+        var builder = io.modelcontextprotocol.modern.client.McpClient.sync(transport)
+                .clientInfo(io.modelcontextprotocol.modern.McpSchema.Implementation
+                        .builder("kex-agent - " + registration.connection(), "runtime").build())
+                .callTimeout(properties.requestTimeout());
+        if (modernTrace != null) builder.transportContextProvider(modernTrace::capture);
+        var client = builder.build();
+        return ModernCatalogClient.direct(registration.connection(), client);
+    }
+
     private McpCatalogClient createClient(McpServerRegistration registration) {
+        if ("MODERN".equals(registration.protocol())) return modernClient(registration);
         IsolatedStdioCommand process = isolated(registration)
                 ? new IsolatedStdioCommand(properties.isolation(), registration.command(), registration.args(),
                         registration.environment()) : null;
@@ -905,6 +965,12 @@ public class McpToolCatalog implements AutoCloseable {
         if (!Set.of("HTTP", "STDIO").contains(transport)) {
             throw new IllegalArgumentException("Transport MCP inconnu : " + transport);
         }
+        if (!Set.of("LEGACY", "MODERN").contains(source.protocol())) {
+            throw new IllegalArgumentException("Protocole MCP inconnu : LEGACY (2025-11-25) ou MODERN (2026-07-28)");
+        }
+        if ("STDIO".equals(transport) && "MODERN".equals(source.protocol())) {
+            throw new IllegalArgumentException("MCP 2026-07-28 ne se parle qu'en HTTP : un processus stdio reste en LEGACY");
+        }
         if ("HTTP".equals(transport)) validatedBaseUrl(source.url());
         if ("STDIO".equals(transport) && !StringUtils.hasText(source.command())) {
             throw new IllegalArgumentException("La commande STDIO est obligatoire");
@@ -926,14 +992,15 @@ public class McpToolCatalog implements AutoCloseable {
         return new McpServerRegistration(connection, transport, trimToNull(source.url()),
                 StringUtils.hasText(source.endpoint()) ? source.endpoint().trim() : "/mcp",
                 source.bearerToken(), source.headers(), trimToNull(source.command()), source.args(),
-                source.environment(), source.enabled(), source.allowedTools(), source.capabilityMappings());
+                source.environment(), source.enabled(), source.allowedTools(), source.capabilityMappings(),
+                source.protocol());
     }
 
     private McpServerRegistration copyWith(McpServerRegistration source, boolean enabled, String bearer,
                                            Map<String, String> headers, Map<String, String> environment) {
         return new McpServerRegistration(source.connection(), source.transport(), source.url(), source.endpoint(),
                 bearer, headers, source.command(), source.args(), environment, enabled,
-                source.allowedTools(), source.capabilityMappings());
+                source.allowedTools(), source.capabilityMappings(), source.protocol());
     }
 
     /** L'UI ne relit jamais un secret : un champ laissé vide lors d'une édition conserve l'ancien. */
@@ -966,7 +1033,7 @@ public class McpToolCatalog implements AutoCloseable {
                 registration.endpoint(), registration.command(), registration.args(), registration.headers().keySet(),
                 registration.environment().keySet(), registration.enabled(), registration.allowedTools(),
                 registration.capabilityMappings(), StringUtils.hasText(registration.bearerToken()),
-                secretRotations.get(connection));
+                secretRotations.get(connection), registration.protocol());
     }
 
     private List<String> conflictsFor(String connection) {

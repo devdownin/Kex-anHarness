@@ -6,6 +6,10 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Serveurs MCP ajoutés à chaud en 2026-07-28.** L'enregistrement porte un `protocol` (`LEGACY` par défaut, y compris pour les enregistrements déjà persistés ; `MODERN` en HTTP seulement), choisi dans la console, visible par un badge. Un serveur ajouté ainsi est joint avec son jeton et ses en-têtes, et ses compétences s'importent par `skills/list` s'il déclare l'extension.
+- **La trace de l'appelant part vers les serveurs 2026-07-28** (`traceparent`), capturée sur le fil de l'appelant : le client 2026 construit sa requête sur un fil réactif où il n'y a pas de span courant, et le serveur ouvrait une trace détachée.
+
+### Ajouté
 - **Extension Skills (SEP-2640) côté client.** Sur une connexion 2026-07-28 dont `server/discover` déclare `io.modelcontextprotocol/skills`, l'import des compétences lit `skills/list` (`McpSkillsExtensionClient`, même jeton que la connexion) au lieu de la ressource `kex://skills` ; le titre d'une compétence importée porte son serveur d'origine.
 
 ### Corrigé

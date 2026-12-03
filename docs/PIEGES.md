@@ -13,7 +13,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 12
 - [Modèle et conversation](#modèle-et-conversation) — 25
-- [Serveurs MCP](#serveurs-mcp) — 13
+- [Serveurs MCP](#serveurs-mcp) — 15
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
@@ -400,6 +400,17 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   d'annotation ne change rien, le défaut de la spécification (`readOnlyHint=false`) retirerait sinon
   la lecture à tous les serveurs qui n'en envoient pas ; et une déclaration de lecture n'accorde rien
   sans règle (`DeclaredToolHintsTest`).
+
+- **Un customizer de requête 2026-07-28 ne voit pas le span de l'appelant.** Le client 2026 construit sa
+  requête sur un fil du pool réactif (`loomBoundedElastic-N`, mesuré) : `tracer.currentSpan()` y rend
+  `null`, et le serveur ouvrait une trace détachée sans que rien ne le dise. La trace se capture sur le fil
+  de l'appelant (`McpModernTraceContext`, branché par `transportContextProvider`) et voyage dans le
+  `McpTransportContext` ; le test qui l'a trouvée lit le `traceparent` reçu par un vrai serveur
+  (`ModernMcpConnectionIntegrationTest`). Même piège pour tout état attaché au fil.
+
+- **Un champ ajouté à un enregistrement persisté se relit sans lui.** `protocol` est absent des
+  enregistrements chiffrés écrits avant lui : `McpServerRegistration` le ramène à `LEGACY` plutôt que de
+  refuser de lire un serveur qui fonctionnait (`McpServerRegistrationProtocolTest`).
 
 - **Passer une connexion en MCP 2026-07-28 ne doit pas renommer ses outils.** Le générateur de noms
   moderne de Spring AI préfixe la connexion (`kafka_explorer_kex_list_topics`) quand celui de 2025

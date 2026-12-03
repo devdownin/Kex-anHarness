@@ -502,7 +502,18 @@ Rien d'autre ne change pour l'exploitant, et c'est voulu :
 - **les annotations déclarées restreignent toujours** : un outil que le serveur déclare mutant
   n'est pas une lecture, quelle que soit l'époque.
 
-Limite : les serveurs ajoutés à chaud depuis la console restent en 2025.
+Les serveurs **ajoutés à chaud** depuis la console (ou par `POST /api/agent/mcp/servers`) choisissent
+leur protocole de la même façon : champ `protocol` de l'enregistrement, `LEGACY` par défaut — y compris
+pour un enregistrement persisté avant l'existence du champ — ou `MODERN`, réservé au transport HTTP (un
+processus stdio reste en 2025). La console montre un badge « MCP 2026-07-28 » et la version réellement
+négociée. Kex y joint le serveur avec le jeton et les en-têtes de l'enregistrement, et, s'il déclare
+l'extension Skills, importe ses compétences par `skills/list` à la même adresse.
+
+**La trace de l'appelant suit.** Le contexte de trace courant part vers un serveur 2026-07-28 comme
+vers un serveur 2025 (en-tête `traceparent`), mais pas par le même chemin : le client 2026 construit sa
+requête sur un fil du pool réactif, où il n'y a pas de span courant, et un customizer qui l'y cherche ne
+trouve rien. `McpModernTraceContext` le capture sur le fil de l'appelant et le dépose dans le
+`McpTransportContext` du SDK, que le customizer de requête relit.
 
 ## Exposer Kex comme serveur MCP
 

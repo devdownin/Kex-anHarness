@@ -107,4 +107,43 @@ class ModernMcpConnectionIntegrationTest {
         assertThat(catalog.declaresExtension("kafka-explorer", McpSkillsExtensionClient.EXTENSION)).isTrue();
         assertThat(catalog.declaresExtension("kafka-explorer", "io.example/absente")).isFalse();
     }
+
+    @Autowired
+    io.micrometer.tracing.Tracer tracer;
+
+    @Test
+    void un_serveur_ajoute_a_chaud_en_modern_est_joint_avec_son_jeton_et_declare_l_extension() {
+        var info = catalog.register(new McpServerRegistration("ajoute", "HTTP", "http://127.0.0.1:" + SERVER.port(), "/mcp",
+                ModernFakeMcpServer.TOKEN, Map.of(), null, java.util.List.of(), Map.of(), true, java.util.Set.of(),
+                Map.of(), "MODERN"));
+        try {
+            assertThat(info.protocolVersion()).isEqualTo("2026-07-28");
+            assertThat(info.serverName()).isEqualTo("modern-fake");
+            assertThat(catalog.call("ajoute", "kex_list_topics", Map.of()).error()).isFalse();
+            assertThat(catalog.declaresExtension("ajoute", McpSkillsExtensionClient.EXTENSION)).isTrue();
+            assertThat(catalog.registration("ajoute")).get().extracting(McpServerRegistration::protocol).isEqualTo("MODERN");
+            // Son URL et son jeton sont ceux de l'enregistrement : c'est ce qu'importer ses compétences utilisera.
+            var target = catalog.skillsTarget("ajoute");
+            assertThat(target).get().satisfies(found -> {
+                assertThat(found.endpoint().toString()).isEqualTo("http://127.0.0.1:" + SERVER.port() + "/mcp");
+                assertThat(found.headers()).containsEntry("Authorization", "Bearer " + ModernFakeMcpServer.TOKEN);
+            });
+        }
+        finally {
+            catalog.unregister("ajoute");
+        }
+    }
+
+    @Test
+    void le_contexte_de_trace_courant_part_vers_le_serveur_2026() {
+        var span = tracer.nextSpan().name("appel-modern").start();
+        try (var ignored = tracer.withSpan(span)) {
+            catalog.call("kafka-explorer", "kex_list_topics", Map.of());
+        }
+        finally {
+            span.end();
+        }
+
+        assertThat(SERVER.traceparents).isNotEmpty();
+    }
 }
