@@ -189,6 +189,9 @@ const RUNNABLE = new Set(['INGESTED', 'TRIAGED']);
 function actions(investigation) {
   const bar = el('div', 'panel-actions');
   if (RUNNABLE.has(investigation.state)) bar.append(runAction(investigation));
+  if (investigation.state === 'CONFIRMING') {
+    bar.append(verdictAction(investigation, true), verdictAction(investigation, false));
+  }
   if (investigation.state === 'INGESTED') bar.append(action(investigation, 'cancel', 'Annuler', 'Annulée avant le triage'));
   if (ESCALATABLE.has(investigation.state)) bar.append(action(investigation, 'escalate', 'Escalader', 'Passer la main à un humain'));
   return bar;
@@ -226,6 +229,28 @@ function runAction(investigation) {
     if (!confirmed) return;
     await api(`${BASE}/${encodeURIComponent(investigation.id)}/run`, { method: 'POST' });
     toast('Investigation lancée : la fiche se met à jour à chaque checkpoint.');
+    await view();
+  }));
+  return button;
+}
+
+// Confirmée, l'investigation est close et entre en mémoire épisodique ; infirmée, elle est escaladée.
+function verdictAction(investigation, confirmed) {
+  const label = confirmed ? 'Confirmer' : 'Infirmer';
+  const button = el('button', confirmed ? 'primary' : 'ghost danger', label);
+  button.type = 'button';
+  button.setAttribute('aria-label', `${label} : ${investigation.id}`);
+  button.addEventListener('click', () => busy(button, async () => {
+    const answer = await confirmAction({
+      title: confirmed ? 'Confirmer le diagnostic' : 'Infirmer le diagnostic', accept: label,
+      reasonLabel: confirmed ? 'Ce qui le confirme' : 'Ce qui le contredit', reasonRequired: true,
+      lines: [['Investigation', investigation.id], ['Diagnostic', investigation.diagnosis ?? '—'],
+        ['Suite', confirmed ? 'close, retenue en mémoire épisodique' : 'escaladée à un humain']],
+    });
+    if (!answer.confirmed || !answer.reason) return;
+    await api(`${BASE}/${encodeURIComponent(investigation.id)}/confirm`,
+      { method: 'POST', body: { confirmed, reason: answer.reason } });
+    toast(confirmed ? 'Diagnostic confirmé : investigation close.' : 'Diagnostic infirmé : investigation escaladée.');
     await view();
   }));
   return button;

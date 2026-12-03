@@ -94,6 +94,18 @@ try {
   await page.getByText('Investigation lancée').waitFor();
   assert.deepEqual(posts.map((post) => post.url), [`/api/agent/investigations/${investigation.id}/run`]);
 
+  posts.length = 0;
+  investigation.state = 'CONFIRMING'; summary.state = 'CONFIRMING'; investigation.diagnosis = 'HYP-DB';
+  await page.reload();
+  await page.getByRole('button', { name: `Ouvrir la fiche ${investigation.id}` }).click();
+  await page.getByRole('button', { name: `Infirmer : ${investigation.id}` }).waitFor();
+  await page.getByRole('button', { name: `Confirmer : ${investigation.id}` }).click();
+  await page.locator('#confirm-reason').fill('lag résorbé');
+  await page.locator('#confirm-accept').click();
+  await page.getByText('Diagnostic confirmé').waitFor();
+  assert.deepEqual(posts, [{ url: `/api/agent/investigations/${investigation.id}/confirm`,
+    body: { confirmed: true, reason: 'lag résorbé' } }]);
+
   disabled = true;
   const off = await browser.newPage();
   await off.goto(`http://127.0.0.1:${server.address().port}`);

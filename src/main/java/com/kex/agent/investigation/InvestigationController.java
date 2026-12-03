@@ -76,6 +76,8 @@ class InvestigationController {
 
     record Reason(String reason) {}
 
+    record Confirmation(boolean confirmed, String reason, @JsonProperty("runbook_id") String runbookId) {}
+
     @GetMapping
     List<Summary> list(Principal principal) {
         return engine.list(ActorIdentity.tenantOf(principal)).stream().map(Summary::of).toList();
@@ -127,6 +129,19 @@ class InvestigationController {
             }
         });
         return ResponseEntity.accepted().body(investigation);
+    }
+
+    /**
+     * Verdict humain sur un diagnostic en {@code CONFIRMING} : confirmé, l'investigation est close et
+     * entre en mémoire épisodique ; infirmé, elle est escaladée. L'acteur est inscrit dans la piste.
+     */
+    @PostMapping("/{id}/confirm")
+    Investigation confirm(Principal principal, @PathVariable String id, @RequestBody Confirmation confirmation) {
+        if (confirmation == null) throw new IllegalArgumentException("Un verdict est requis");
+        String reason = operatorReason(principal, confirmation.confirmed() ? "Confirmée" : "Infirmée",
+                new Reason(confirmation.reason()));
+        return engine.confirm(ActorIdentity.tenantOf(principal), id, confirmation.confirmed(), reason,
+                confirmation.runbookId());
     }
 
     /** Le motif est exigé, et l'acteur inscrit dans l'événement : la piste dit qui, pas seulement quoi. */

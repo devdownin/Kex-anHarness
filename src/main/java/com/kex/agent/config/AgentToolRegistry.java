@@ -28,6 +28,7 @@ public class AgentToolRegistry {
     private final ToolInvocationPolicy policy;
     private final ObjectProvider<ConnectionTrackingToolNames> toolNames;
     private final com.kex.agent.tools.ToolReadCache cache;
+    private ObjectProvider<com.kex.agent.investigation.InvestigationMemoryTools> investigationMemory;
 
     public AgentToolRegistry(ObjectProvider<ToolCallbackProvider> providers, ObjectProvider<MemoryTools> memory,
                              CircuitBreakerRegistry circuitBreakers, ToolInvocationPolicy policy) {
@@ -45,6 +46,12 @@ public class AgentToolRegistry {
         this.circuitBreakers = circuitBreakers;
         this.policy = policy;
         this.toolNames = toolNames;
+    }
+
+    /** Outils de mémoire d'investigation, présents seulement quand le moteur est allumé. */
+    @Autowired(required = false)
+    public void setInvestigationMemory(ObjectProvider<com.kex.agent.investigation.InvestigationMemoryTools> tools) {
+        this.investigationMemory = tools;
     }
 
     /**
@@ -67,6 +74,11 @@ public class AgentToolRegistry {
         // Les outils mémoire disposent déjà de leur collecteur interne, d'où recordCalls=false.
         memory.stream().forEach(tools -> result.addAll(List.of(new RecordingToolCallbackProvider(
                 ToolCallbackProvider.from(ToolCallbacks.from(tools)), circuitBreakers.circuitBreaker("local-tool"), policy, false).getToolCallbacks())));
+        if (investigationMemory != null) {
+            investigationMemory.stream().forEach(tools -> result.addAll(List.of(new RecordingToolCallbackProvider(
+                    ToolCallbackProvider.from(ToolCallbacks.from(tools)), circuitBreakers.circuitBreaker("local-tool"), policy, false)
+                    .getToolCallbacks())));
+        }
         return result.stream().filter(tool -> !policy.isDenied(tool.getToolDefinition().name()))
                 .toArray(ToolCallback[]::new);
     }
