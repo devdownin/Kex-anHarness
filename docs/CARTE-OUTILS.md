@@ -21,6 +21,7 @@ flowchart TB
 
     subgraph F1["1. Outils locaux (interne · disjoncteur local-tool)"]
         mem["Mémoire : remember_fact · recall_facts"]
+        inv["Investigations (opt-in) : memory_search_similar_incidents<br/>memory_get_validated_runbook · memory_get_topology"]
         har["Harnais (opt-in) : read_tool_result · discover_tools<br/>invoke_discovered_tool · delegate_diagnostic"]
     end
 

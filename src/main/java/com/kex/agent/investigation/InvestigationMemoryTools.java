@@ -27,14 +27,18 @@ public class InvestigationMemoryTools {
 
     public static final String SEARCH = "memory_search_similar_incidents";
     public static final String RUNBOOK = "memory_get_validated_runbook";
+    public static final String TOPOLOGY = "memory_get_topology";
 
     private final EpisodicMemory episodic;
     private final ProceduralMemory procedural;
+    private final SemanticMemory semantic;
     private final Clock clock;
 
-    public InvestigationMemoryTools(EpisodicMemory episodic, ProceduralMemory procedural, Clock clock) {
+    public InvestigationMemoryTools(EpisodicMemory episodic, ProceduralMemory procedural, SemanticMemory semantic,
+                                    Clock clock) {
         this.episodic = episodic;
         this.procedural = procedural;
+        this.semantic = semantic;
         this.clock = clock;
     }
 
@@ -92,13 +96,44 @@ public class InvestigationMemoryTools {
                 }).orElseGet(() -> envelope("NOT_FOUND", Map.of("runbook_id", runbookId == null ? "" : runbookId))));
     }
 
+    @Tool(name = TOPOLOGY, description = "Topologie d'un topic ou d'un service : partitions, producteurs, "
+            + "groupes de consommateurs et leur verdict de lag, services consommateurs et leurs dépendances aval. "
+            + "Chaque élément dit s'il est déclaré, observé sur le broker, ou les deux ; ce qui n'a pas pu être "
+            + "observé est nommé, jamais compté comme zéro.")
+    public Map<String, Object> getTopology(
+            @ToolParam(required = false, description = "Cluster Kafka, à titre indicatif") String cluster,
+            @ToolParam(required = false, description = "Topic dont on veut les producteurs et consommateurs") String topic,
+            @ToolParam(required = false, description = "Service dont on veut les dépendances directes") String service,
+            ToolContext toolContext) {
+        TaskToolPolicy.check(TOPOLOGY, toolContext);
+        return ToolCallRecorder.timed(toolContext, TOPOLOGY, () -> {
+            Map<String, Object> data = new LinkedHashMap<>();
+            if (cluster != null && !cluster.isBlank()) data.put("cluster", cluster.strip());
+            if (topic != null && !topic.isBlank()) data.putAll(semantic.topic(topic.strip()));
+            if (service != null && !service.isBlank()) {
+                Map<String, Object> view = semantic.service(service.strip());
+                data.put("service_view", view == null ? Map.of("service", service.strip(), "origin", "non déclaré") : view);
+            }
+            if (topic == null && service == null) return envelope("NOT_FOUND", data, "kex-semantic-memory", false);
+            return envelope("SUCCESS", data, "kex-semantic-memory", false);
+        });
+    }
+
     private Map<String, Object> envelope(String status, Map<String, Object> data) {
+        return envelope(status, data, "kex-memory", true);
+    }
+
+    /**
+     * La topologie n'est pas documentaire : elle vient de sources déterministes (déclaration de
+     * l'exploitant, broker). Un souvenir ou un runbook, si.
+     */
+    private Map<String, Object> envelope(String status, Map<String, Object> data, String source, boolean documentary) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("status", status);
-        result.put("provenance", Map.of("source", "kex-memory", "executed_at", clock.instant().toString(),
-                "risk_level", "N0", "documentary", true));
+        result.put("provenance", Map.of("source", source, "executed_at", clock.instant().toString(),
+                "risk_level", "N0", "documentary", documentary));
         result.put("coverage", Map.of("stop_reason", "EXHAUSTED"));
-        result.put("note", "Mémoire : oriente la collecte, ne prouve pas l'incident en cours.");
+        if (documentary) result.put("note", "Mémoire : oriente la collecte, ne prouve pas l'incident en cours.");
         result.put("data", data);
         return result;
     }

@@ -107,6 +107,23 @@ Moteur d'investigation à checkpoints ([feuille de route](EVOLUTION-3-AIOPS-ROAD
 | `max-rounds` | `3` | Tours collecte-évaluation avant escalade. Au moins `1` |
 | `memory.store-path` | `.kex/incidents` | Mémoire épisodique : un fichier par incident clos, sur une instance unique. Sous `shared-memory`, en base (migration `V17`) |
 | `memory.retention` | `365d` | Au-delà, un incident n'est plus rendu, puis il est purgé à l'écriture suivante |
+| `topology.services.<service>.*` | *(vide)* | Mémoire sémantique déclarée : `owner`, `produces`, `consumes`, `consumer-groups`, `depends-on`. Kafka ne tient aucun registre de producteurs ni de dépendances aval : ils ne viennent que d'ici |
+| `topology.connection` | `kafka-explorer` | Connexion MCP de Kafka SQL Explorer, lue par `memory_get_topology` (`kex_describe_topic`, `kex_consumer_lag`), seulement si la politique les déclare en lecture seule |
+| `topology.observe` | `true` | `false` : topologie déclarée seule, sans appel au broker |
+| `topology.correlation` | `true` | Une alerte voisine d'une investigation ouverte devient un signal de celle-ci (ADR-08) |
+| `topology.correlation-window` | `15m` | Fenêtre de ce rattachement, depuis l'ouverture de l'investigation |
+| `topology.correlation-keys` | `consumer_group`, `database`, `deployment`, `service`, `topic` | Labels qui désignent un nœud. Un label d'environnement (`env=prod`) n'y est pas : il rattacherait toutes les alertes de production à la première ouverte |
+
+```yaml
+kex.agent.investigation.topology.services:
+  order-api-gateway:
+    produces: [orders-events]
+  order-processor-service:
+    owner: team-orders
+    consumes: [orders-events]
+    consumer-groups: [cg-order-processor]
+    depends-on: [pg-orders-prod, redis-orders-cache]
+```
 
 ### `kex.agent.supervision.*` (nouveautés)
 

@@ -21,6 +21,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param actionRisks niveau des outils d'action qu'une proposition peut nommer ; un outil absent est N3
  * @param maxRounds tours de collecte avant escalade
  * @param memory mémoire épisodique : emplacement et rétention
+ * @param topology mémoire sémantique déclarée, son observation et la corrélation d'alertes
  */
 @ConfigurationProperties("kex.agent.investigation")
 public record InvestigationProperties(@DefaultValue("false") boolean enabled,
@@ -35,7 +36,35 @@ public record InvestigationProperties(@DefaultValue("false") boolean enabled,
                                       List<String> readOnlyTools,
                                       Map<String, RiskLevel> actionRisks,
                                       @DefaultValue("3") int maxRounds,
-                                      Memory memory) {
+                                      Memory memory,
+                                      Topology topology) {
+
+    /**
+     * @param services services déclarés : topics produits et consommés, groupes, dépendances
+     * @param connection connexion MCP de Kafka SQL Explorer, pour observer partitions et groupes
+     * @param observe {@code false} : la topologie déclarée seule, sans appel au broker
+     * @param correlationWindow une alerte voisine reçue dans cette fenêtre devient un signal
+     * @param correlationKeys labels qui désignent un nœud de la topologie
+     */
+    public record Topology(Map<String, TopologyGraph.Service> services, String connection, Boolean observe,
+                           Boolean correlation, Duration correlationWindow, List<String> correlationKeys) {
+        public Topology {
+            services = services == null ? Map.of() : Map.copyOf(services);
+            connection = connection == null || connection.isBlank() ? "kafka-explorer" : connection;
+            observe = observe == null || observe;
+            correlation = correlation == null || correlation;
+            correlationWindow = correlationWindow == null ? Duration.ofMinutes(15) : correlationWindow;
+            correlationKeys = correlationKeys == null || correlationKeys.isEmpty()
+                    ? List.copyOf(new java.util.TreeSet<>(AlertCorrelator.DEFAULT_KEYS)) : List.copyOf(correlationKeys);
+            if (correlationWindow.isNegative() || correlationWindow.isZero()) {
+                throw new IllegalArgumentException("kex.agent.investigation.topology.correlation-window doit être positive");
+            }
+        }
+
+        public TopologyGraph graph() {
+            return new TopologyGraph(services);
+        }
+    }
 
     /**
      * @param storePath un fichier par incident sur une instance unique ; en base sous {@code shared-memory}
@@ -62,6 +91,7 @@ public record InvestigationProperties(@DefaultValue("false") boolean enabled,
         readOnlyTools = readOnlyTools == null ? List.of() : List.copyOf(readOnlyTools);
         actionRisks = actionRisks == null ? Map.of() : Map.copyOf(actionRisks);
         memory = memory == null ? new Memory(null, null) : memory;
+        topology = topology == null ? new Topology(null, null, null, null, null, null) : topology;
         if (maxRounds < 1) throw new IllegalArgumentException("kex.agent.investigation.max-rounds doit valoir au moins 1");
     }
 

@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.agent.AgentAnswer;
 import com.kex.agent.agent.AgentService;
 import com.kex.agent.agent.AgentUsage;
+import com.kex.agent.mcp.McpToolCatalog;
 import com.kex.agent.skills.SkillsService;
 import com.kex.agent.tools.ToolOutputScrubber;
 import org.springframework.beans.factory.ObjectProvider;
@@ -69,9 +70,24 @@ class InvestigationConfiguration {
         });
     }
 
+    /**
+     * Topologie déclarée, observée à travers le catalogue MCP quand il existe : sans serveur
+     * Kafka SQL Explorer connecté, la vue dit qu'elle n'a rien observé plutôt que de se taire.
+     */
     @Bean
-    InvestigationMemoryTools investigationMemoryTools(EpisodicMemory episodic, ProceduralMemory procedural) {
-        return new InvestigationMemoryTools(episodic, procedural, Clock.systemUTC());
+    SemanticMemory semanticMemory(InvestigationProperties properties, ObjectProvider<McpToolCatalog> catalog) {
+        var topology = properties.topology();
+        McpToolCatalog tools = catalog.getIfAvailable();
+        TopologyObserver observer = !topology.observe() ? TopologyObserver.DISABLED
+                : tools == null ? topic -> TopologyObserver.Observed.none("aucun catalogue MCP : rien n'est observé")
+                : new McpTopologyObserver(tools, topology.connection());
+        return new SemanticMemory(topology.graph(), observer);
+    }
+
+    @Bean
+    InvestigationMemoryTools investigationMemoryTools(EpisodicMemory episodic, ProceduralMemory procedural,
+                                                      SemanticMemory semantic) {
+        return new InvestigationMemoryTools(episodic, procedural, semantic, Clock.systemUTC());
     }
 
     @Bean
@@ -81,11 +97,17 @@ class InvestigationConfiguration {
 
     @Bean
     InvestigationEngine investigationEngine(InvestigationRepository repository, HypothesisEngine hypotheses,
-                                            InvestigationProperties properties, EpisodicMemory episodic) {
+                                            InvestigationProperties properties, EpisodicMemory episodic,
+                                            SemanticMemory semantic) {
         InvestigationEngine engine = new InvestigationEngine(repository, hypotheses, properties::budgetFor,
                 Set.copyOf(properties.documentaryTools()), Clock.systemUTC());
         // Une investigation close, et seulement close, entre en mémoire épisodique (ADR-04).
         engine.onClosed((investigation, runbookId, resolution) -> episodic.capture(investigation, runbookId, resolution));
+        var topology = properties.topology();
+        if (topology.correlation()) {
+            engine.correlator(new AlertCorrelator(semantic.graph(), topology.correlationWindow(),
+                    Set.copyOf(topology.correlationKeys())));
+        }
         return engine;
     }
 

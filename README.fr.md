@@ -544,3 +544,14 @@ Voir [l'architecture et la roadmap A2A](docs/A2A-ROADMAP.md), [la configuration 
 - **Supervision en 2 temps (`kex.agent.supervision.two-phase-reasoning`)** — sépare optionnellement la collecte d'outils MCP (`DIAGNOSTIC`) de la synthèse JSON pure (`REASONING`), tout en conservant chaque anomalie ancrée aux appels d'outils de phase 1 pour les endpoints sans appel d'outil.
 - **Assistant Flink SQL gouverné** — `POST /api/agent/kafka/sql/assist` (et le volet dédié dans **Intégrations → Cluster Kafka**) génère des requêtes Flink SQL sous le profil `SQL` puis exécute une boucle déterministe bornée de validation MCP en lecture seule (`VALIDATE`/`EXPLAIN`), sans jamais rien exécuter automatiquement.
 - **Banc d'évaluation local compatible OpenAI** — `scripts/evals-run.sh` / `scripts/evals-run.ps1`, latences `p50`/`p95` et suite `kex-reasoner-v1` ; voir [la feuille de route du routage de modèles](docs/MODEL-ROUTING-ROADMAP.md) et [les évaluations d'agent](docs/AGENT-EVALUATIONS.md).
+
+## Investigations à états (Évolution 3)
+
+Optionnel (`kex.agent.investigation.enabled=false` par défaut), un moteur d'investigation à checkpoints transforme une alerte en diagnostic gouverné :
+
+- **Machine à états explicite** — `OPEN → HYPOTHESES → COLLECTING → EVALUATING → DIAGNOSED → CONFIRMING → VERIFYING → CLOSED`, `ESCALATED` en sortie ; checkpoints sur fichier ou PostgreSQL (`V16`), bornés par un budget d'investigation.
+- **Confiance calculée** — le score se compte sur les appels d'outils cités que le harnais a réellement observés, jamais déclaré par le modèle ; une action N2/N3 attend toujours un humain (`POST /api/agent/investigations/{id}/confirm`).
+- **Trois compartiments de mémoire** — épisodique (incidents clos, nettoyés, `V17`), procédurale (runbooks approuvés) et sémantique (topologie déclarée confrontée au cluster), servis par les outils locaux `memory_search_similar_incidents`, `memory_get_validated_runbook` et `memory_get_topology`.
+- **Corrélation d'alertes** — une seconde alerte sur le même nœud ou un voisin, dans la fenêtre, se rattache à l'investigation ouverte au lieu d'en ouvrir une autre.
+
+Voir [la feuille de route Évolution 3](docs/EVOLUTION-3-AIOPS-ROADMAP.md) et [la configuration](docs/CONFIGURATION.md#kexagentinvestigation-évolution-3-phase-1).

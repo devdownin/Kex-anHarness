@@ -57,7 +57,27 @@ public final class InvestigationEngine {
     }
 
     /** Résultat d'une ingestion : l'investigation ouverte, nouvelle ou déjà là (ADR-08). */
-    public record Ingestion(Investigation investigation, boolean duplicate) {}
+    /**
+     * @param duplicate même clé de déduplication qu'une investigation ouverte
+     * @param correlated rattachée comme signal à une investigation voisine (ADR-08), avec la raison
+     */
+    public record Ingestion(Investigation investigation, boolean duplicate, String correlated) {
+        public Ingestion(Investigation investigation, boolean duplicate) {
+            this(investigation, duplicate, null);
+        }
+
+        /** Aucune investigation nouvelle : l'alerte est un doublon ou un signal. */
+        public boolean attached() {
+            return duplicate || correlated != null;
+        }
+    }
+
+    private volatile AlertCorrelator correlator;
+
+    /** Corrélation topologique et temporelle à l'ingestion ; sans elle, seule la clé de déduplication rapproche. */
+    public void correlator(AlertCorrelator correlator) {
+        this.correlator = correlator;
+    }
 
     /** Résultat d'une évaluation : le checkpoint et la note de chaque hypothèse. */
     public record Evaluation(Investigation investigation, List<HypothesisEngine.Assessment> assessments) {}
@@ -84,6 +104,15 @@ public final class InvestigationEngine {
         Optional<Investigation> open = repository.findOpen(key);
         if (open.isPresent()) return new Ingestion(open.get(), true);
         Instant now = clock.instant();
+        AlertCorrelator active = correlator;
+        if (active != null) {
+            var match = active.correlate(scope, now, repository.list(tenant));
+            if (match.isPresent()) {
+                Investigation target = match.get().investigation();
+                Investigation.Signal signal = new Investigation.Signal(alertName, source, scope, now, match.get().reason());
+                return new Ingestion(save(target.withSignal(signal, now)), false, match.get().reason());
+            }
+        }
         String id = "INV-" + ID_TIME.format(now) + "-" + HexFormat.of().formatHex(bytes(3));
         // Le nom et la source restent lisibles dans le checkpoint, sans relire la clé de déduplication.
         Map<String, Object> received = new java.util.LinkedHashMap<>(alert == null ? Map.of() : alert);

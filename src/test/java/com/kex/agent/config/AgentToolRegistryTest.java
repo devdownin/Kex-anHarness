@@ -76,7 +76,8 @@ class AgentToolRegistryTest {
         assertThat(registry.callbacks()).isEmpty();
         registry.setInvestigationMemory(investigation);
         assertThat(registry.callbacks()).extracting(callback -> callback.getToolDefinition().name())
-                .containsExactlyInAnyOrder("memory_search_similar_incidents", "memory_get_validated_runbook");
+                .containsExactlyInAnyOrder("memory_search_similar_incidents", "memory_get_validated_runbook",
+                        "memory_get_topology");
     }
 
     private ToolInvocationPolicy policy(Map<String, ToolControlProperties.Rule> rules) {

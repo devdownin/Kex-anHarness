@@ -92,7 +92,7 @@ class InvestigationController {
     ResponseEntity<InvestigationEngine.Ingestion> open(Principal principal, @RequestBody OpenRequest request) {
         var ingestion = engine.ingest(ActorIdentity.tenantOf(principal), request.source(), request.alertName(),
                 request.scope(), request.alert());
-        return ResponseEntity.status(ingestion.duplicate() ? HttpStatus.OK : HttpStatus.CREATED).body(ingestion);
+        return ResponseEntity.status(ingestion.attached() ? HttpStatus.OK : HttpStatus.CREATED).body(ingestion);
     }
 
     @PostMapping("/{id}/cancel")
