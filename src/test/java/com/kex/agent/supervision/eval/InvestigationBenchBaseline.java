@@ -178,10 +178,25 @@ public final class InvestigationBenchBaseline {
         return null;
     }
 
-    /** Une ligne du rapport : la note d'un essai et ce qu'il a coûté. */
+    /** Longueur gardée de la réponse : assez pour relire ce qui a été conclu, pas une transcription. */
+    static final int ANSWER_EXCERPT = 4000;
+
+    /**
+     * Une ligne du rapport : la note d'un essai, ce qu'il a coûté et la réponse du modèle, tronquée.
+     * Sans elle, un 0 ne dit pas si l'investigation était fausse ou si le format n'était pas suivi —
+     * ce que la première mesure réelle n'a pas permis de trancher.
+     */
     public record Trial(String variant, int repetition, int score, int interimScore, boolean eliminated,
                         List<String> failures, int toolCalls, Long durationMillis, Integer inputTokens,
-                        Integer outputTokens, String error) {
+                        Integer outputTokens, String error, String answer) {
+        public Trial {
+            answer = excerpt(answer);
+        }
+    }
+
+    static String excerpt(String answer) {
+        if (answer == null || answer.length() <= ANSWER_EXCERPT) return answer;
+        return answer.substring(0, ANSWER_EXCERPT) + "… [" + (answer.length() - ANSWER_EXCERPT) + " caractères coupés]";
     }
 
     /** Par variante : combien d'essais passent chaque grille, et l'intervalle de Wilson de la grille complète. */

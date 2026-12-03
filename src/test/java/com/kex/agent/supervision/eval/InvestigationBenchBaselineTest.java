@@ -82,7 +82,11 @@ class InvestigationBenchBaselineTest {
     void leRapportResumeChaqueVarianteAvecSonIntervalle(@TempDir Path directory) throws Exception {
         var bench = InvestigationBenchCorpus.load();
         var empty = InvestigationBenchScoring.score(bench, "C", new InvestigationBenchScoring.Run(null, List.of(), 10L));
-        var trial = new InvestigationBenchBaseline.Trial("C", 1, 0, 0, false, empty.failures(), 0, 10L, null, null, null);
+        var trial = new InvestigationBenchBaseline.Trial("C", 1, 0, 0, false, empty.failures(), 0, 10L, null, null, null,
+                "x".repeat(InvestigationBenchBaseline.ANSWER_EXCERPT + 5));
+        assertThat(trial.answer()).endsWith("[5 caractères coupés]");
+        assertThat(InvestigationBenchBaseline.excerpt(null)).isNull();
+        assertThat(InvestigationBenchBaseline.excerpt("court")).isEqualTo("court");
         var summaries = InvestigationBenchBaseline.summarise(List.of(empty, empty), List.of(trial, trial));
         assertThat(summaries).singleElement().satisfies(summary -> {
             assertThat(summary.runs()).isEqualTo(2);

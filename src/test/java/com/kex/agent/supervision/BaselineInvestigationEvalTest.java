@@ -136,7 +136,7 @@ class BaselineInvestigationEvalTest {
                         result.score(InvestigationBenchScoring.Grid.FULL), result.score(InvestigationBenchScoring.Grid.INTERIM),
                         result.eliminated(), result.failures(), journal.size(), durationMillis,
                         delta(inputBefore, tokens("input")), delta(outputBefore, tokens("output")),
-                        outcome == null && error == null ? "unreadable answer" : error));
+                        outcome == null && error == null ? "unreadable answer" : error, answer));
                 // Écrit après chaque essai : une interruption laisse ce qui a déjà été mesuré.
                 report(repetitions, results, trials).write(reportFile);
             }
