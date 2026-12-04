@@ -943,6 +943,22 @@ public class SupervisionService {
                   homogènes. Utilise ses variations et ses drops comme corrélations, pas comme preuve
                   de perte de messages ; le lag historique, la latence et les erreurs applicatives
                   restent non mesurés par cet outil.
+                - `kex_catch_up_estimate` pour dire si un retard sera résorbé avant une échéance métier :
+                  suis son `verdict` ; NOT_ESTIMABLE au premier appel est normal (aucun relevé antérieur),
+                  ce n'est ni un rattrapage ni un blocage. L'instant estimé suppose des débits constants :
+                  c'est une projection, pas une promesse ;
+                - `kex_pending_business_keys` pour compter les objets métier qui attendent (commandes,
+                  clients), avec le `keyField` du hint seulement. Quand `exhaustive` vaut false, écris
+                  « au moins N » et n'extrapole jamais ;
+                - `kex_cluster_health` quand plusieurs processus se dégradent au même cycle : écarte ou
+                  établis d'abord la cause commune. UNKNOWN n'est pas HEALTHY ;
+                - `kex_recent_changes` pour ce qui a changé avant le symptôme. Un changement observé est
+                  une corrélation dans le temps, pas une cause ; avant `observedSince`, « aucun
+                  changement » ne prouve rien ;
+                - `kex_consumer_progress` pour savoir si un groupe a repris depuis un instant : un
+                  `advanced` non mesuré n'est pas false.
+                N'appelle jamais `kex_dlq_replay` : rejouer une DLQ est la capacité REPLAY_MESSAGES,
+                qui passe par une simulation et une validation humaine. Recommande-la, ne l'exécute pas.
 
                 Pour anticiper un risque, les outils TimesFM en lecture seule sont disponibles
                 seulement si KafkaExplorer les annonce : kex_list_forecastable_metrics,
@@ -1043,6 +1059,12 @@ public class SupervisionService {
             // Ce que le modèle a écrit n'atteint jamais un outil sans qu'un humain l'ait lu.
             autonomy = Autonomy.SUPERVISED;
         }
+        ActionBinding binding = properties.actions().get(capability);
+        boolean simulated = isSimulated(binding);
+        if (simulated && autonomy == Autonomy.AUTOMATIC) {
+            // Simuler d'abord ne vaut que si quelqu'un lit la simulation avant l'écriture.
+            autonomy = Autonomy.SUPERVISED;
+        }
 
         Decision decision = new Decision(UUID.randomUUID().toString(), cycleId, anomaly.id(),
                 anomaly.processId(), anomaly.processName(), capability,
@@ -1056,6 +1078,11 @@ public class SupervisionService {
             decision = decision.resolvedAs(DecisionStatus.BLOCKED,
                     "Capacité %s interdite par la politique : recommandation seule".formatted(capability),
                     AGENT, at);
+        }
+        else if (simulated) {
+            ActionSimulator.Outcome outcome = ActionSimulator.simulate(decision, binding, at, toolCatalog);
+            decision = outcome.simulation() != null ? decision.withSimulation(outcome.simulation())
+                    : decision.resolvedAs(DecisionStatus.BLOCKED, outcome.failure(), AGENT, clock.instant());
         }
         else if (autonomy == Autonomy.AUTOMATIC && anomaly.confidence() >= floor) {
             decision = execute(decision, AGENT);
@@ -1300,12 +1327,26 @@ public class SupervisionService {
             return decision.resolvedAs(DecisionStatus.FAILED,
                     "Aucun outil MCP lié à la capacité " + decision.capability(), actor, at);
         }
-        // Ce que le modèle a proposé passe d'abord : un argument fixe de la liaison, puis l'identité de la
-        // décision, l'emportent toujours dessus.
+        if (isSimulated(binding) && decision.simulation() == null) {
+            // La liaison a pris une simulation après la décision : rien de ce que l'humain a lu ne
+            // décrit ce qui partirait.
+            return decision.resolvedAs(DecisionStatus.BLOCKED,
+                    "Aucune simulation approuvée pour cette décision : l'action se redemande", actor, at);
+        }
+        // Ce que le modèle a proposé passe d'abord : un argument fixe de la liaison, puis ce que la
+        // simulation a rendu, puis l'identité de la décision, l'emportent toujours dessus.
         Map<String, Object> arguments = new HashMap<>(decision.actionArguments());
         arguments.putAll(binding.arguments());
+        if (decision.simulation() != null) {
+            arguments.putAll(decision.simulation().carried());
+        }
+        if (binding.simulation() != null && StringUtils.hasText(binding.simulation().decisionIdArgument())) {
+            arguments.put(binding.simulation().decisionIdArgument(), decision.id());
+        }
         arguments.put("processId", decision.processId());
         arguments.put("decisionId", decision.id());
+        ActionVerification.readBeforeAction(decision, binding, at, toolCatalog)
+                .ifPresent(reason -> log.info("Décision {} : {}", decision.id(), reason));
         try {
             McpToolResult result = toolCatalog.callGoverned(binding.connection(), binding.tool(), arguments);
             String output = String.join("\n", result.content());
@@ -1320,6 +1361,11 @@ public class SupervisionService {
             log.warn("Exécution de la décision {} en échec", decision.id(), ex);
             return decision.resolvedAs(DecisionStatus.FAILED, ex.getMessage(), actor, at);
         }
+    }
+
+    private static boolean isSimulated(ActionBinding binding) {
+        return binding != null && binding.simulation() != null && StringUtils.hasText(binding.connection())
+                && StringUtils.hasText(binding.tool());
     }
 
     private static String action(Capability capability, Anomaly anomaly) {

@@ -46,4 +46,33 @@ class KafkaOperationalPlaybooksTest {
         assertThat(KafkaOperationalPlaybooks.forRequest("retard ".repeat(5000))).isEmpty();
         assertThat(KafkaOperationalPlaybooks.forRequest("lettre ".repeat(5000))).isEmpty();
     }
+
+    @Test
+    void rejouer_une_dlq_passe_par_la_capacite_simulee_jamais_par_l_outil_direct() {
+        String procedure = KafkaOperationalPlaybooks.forRequest("Peut-on rejouer la DLQ orders.dlq ?");
+        assertThat(procedure).contains("ne jamais appeler kex_dlq_replay", "REPLAY_MESSAGES", "dryRun",
+                "planDigest", "kex_dlq_diagnosis", "kex_consumer_progress");
+    }
+
+    @Test
+    void un_retard_face_a_une_echeance_s_estime_et_se_compte_en_objets_metier() {
+        String procedure = KafkaOperationalPlaybooks.forRequest(
+                "Le retard sera-t-il rattrapé avant l'échéance de 10 h, et combien de commandes attendent ?");
+        assertThat(procedure).contains("kex_catch_up_estimate", "NOT_ESTIMABLE", "kex_pending_business_keys",
+                "moins N", "keyField", "pas une promesse");
+    }
+
+    @Test
+    void plusieurs_processus_degrades_font_d_abord_ecarter_le_cluster_puis_lire_les_changements() {
+        String procedure = KafkaOperationalPlaybooks.forRequest(
+                "Plusieurs processus sont en retard : cause commune ? Qu'est-ce qui a changé ?");
+        assertThat(procedure).contains("kex_cluster_health", "UNKNOWN n'est pas HEALTHY", "kex_recent_changes",
+                "observedSince", "corrélation");
+    }
+
+    @Test
+    void la_reprise_apres_un_redemarrage_se_mesure_sans_lire_l_absence_comme_un_echec() {
+        String procedure = KafkaOperationalPlaybooks.forRequest("Le consumer a-t-il repris la consommation après le redémarrage ?");
+        assertThat(procedure).contains("kex_consumer_progress", "non mesuré", "idle");
+    }
 }

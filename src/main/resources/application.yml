@@ -212,6 +212,12 @@ kex:
           denied: ${KEX_SPECTRA_ASK_DENIED:true}
         spectra_status:
           denied: ${KEX_SPECTRA_STATUS_DENIED:true}
+        # Kafka SQL Explorer : kex_dlq_replay republie une DLQ sur son topic source — le premier outil
+        # d'écriture de l'Explorer, servi seulement quand il tourne hors lecture seule. Retiré au
+        # modèle, il reste à la capacité REPLAY_MESSAGES une fois liée, simulée et approuvée (voir
+        # supervision.actions). Inerte tant que l'Explorer ne le sert pas.
+        kex_dlq_replay:
+          governed-only: true
       # Cache partagé des lectures d'outils que le modèle fait (ToolReadCache). Éteint : il n'a pas
       # encore été mesuré ici (docs/AGENT-EVALUATIONS.md). Seuls les outils nommés sous ttl sont servis,
       # avec leur âge dans la balise tool_result. 0s déclare une lecture jamais gardée ; un outil
@@ -337,6 +343,9 @@ kex:
         #   # Le hint donne les arguments structurés attendus par les outils opérationnels
         #   # KafkaExplorer ; l'agent ne déduit pas des topics depuis le seul nom du processus.
         #   hint: topics [integration.received, integration.validated], consumer group integration-consumer
+        #   # Clé métier pour kex_pending_business_keys (« 312 commandes » plutôt que « 18 400 messages ») ;
+        #   # sans elle, l'outil compte les clés Kafka, et l'agent ne devine pas un champ.
+        #   #   , business key $.orderId
         #   # Pour une DLQ, préciser aussi le topic source afin que kex_dlq_diagnosis
         #   # mesure la part DLQ/source sans deviner l'appariement.
         #   # kex_compare_windows compare deux fenêtres d'activité consécutives ; les valeurs
@@ -362,13 +371,38 @@ kex:
       confidence-thresholds: {}
         # RESTART_CONSUMER: 0.95
       # Sans outil lié, une capacité reste recommandable mais inexécutable — et le dit.
-      # Le serveur MCP de Kafka SQL Explorer n'expose que des outils de lecture : aucune capacité
-      # n'y a de contrepartie, et devant lui l'agent observe sans agir. Lier une action suppose un
-      # autre serveur MCP (ordonnanceur, runbook, ITSM).
+      # Kafka SQL Explorer n'offre qu'une action, kex_dlq_replay (hors lecture seule) ; relancer un
+      # consommateur suppose un autre serveur MCP (ordonnanceur, runbook, ITSM), que l'Explorer sait
+      # en revanche vérifier. Voir docs/ACTION-VERIFICATION.md.
       actions: {}
         # RESTART_CONSUMER:
         #   connection: mon-ordonnanceur
         #   tool: restart_consumer_group
+        #   verification:                    # exige tools.rules.kex_consumer_progress.read-only: true
+        #     connection: kafka-explorer
+        #     tool: kex_consumer_progress
+        #     arguments: { topic: orders, groupId: orders-consumer }
+        #     action-started-argument: since # l'instant de l'action, inconnu d'avance
+        #     read-before-action: true       # relevé de référence juste avant l'action
+        #     result-pointer: /data/advanced/value
+        #     expected-value: true
+        #     measured-pointer: /data/advanced/measured
+        #     observed-at-pointer: /coverage/windowEnd
+        #     settle: 30s
+        # REPLAY_MESSAGES:
+        #   connection: kafka-explorer
+        #   tool: kex_dlq_replay
+        #   risk: N2
+        #   arguments: { queueTopic: orders.dlq, targetTopic: orders, maxRecords: 100, dryRun: false }
+        #   simulation:                      # rien n'est écrit ; l'humain approuve ce qu'elle rend
+        #     arguments: { dryRun: true }
+        #     carry: { planDigest: /data/planDigest }
+        #     show:
+        #       recordsSelected: /data/recordsSelected
+        #       firstOffset: /data/firstOffset
+        #       lastOffset: /data/lastOffset
+        #       explanation: /data/explanation
+        #     decision-id-argument: idempotencyKey
       # Un échange par processus, au plus N à la fois : chacun a son propre plafond d'appels
       # d'outils et son propre délai. Un tiers gratuit limité en requêtes par minute se règle ici.
       analysis-parallelism: ${KEX_AGENT_SUPERVISION_ANALYSIS_PARALLELISM:2}

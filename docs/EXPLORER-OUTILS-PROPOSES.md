@@ -5,7 +5,13 @@ Ce que l'agent demande à Kafka SQL Explorer et que son catalogue ne sert pas en
 `kex_consumer_lag_trend`, `kex_topic_activity`, `kex_diagnose_consumer`, `kex_dlq_review`,
 `kex_compare_process_state` et `kex_produce_message`. Aucun ne répond aux six besoins ci-dessous.
 
-Ce document est une **proposition de contrat**, pas une implémentation : l'Explorer reste maître de
+**État (4 décembre 2026)** : les six outils sont servis par l'Explorer (sa PR 751) et branchés dans
+l'agent — voir [MCP.md](MCP.md#revues-opérationnelles-kafka) et
+[ACTION-VERIFICATION.md](ACTION-VERIFICATION.md). Les noms de champs ci-dessous sont ceux de la
+proposition ; là où l'Explorer a choisi autrement, l'agent lit les siens (`partition` requis pour une
+DLQ à plusieurs partitions, `planDigest` exigé à l'appel réel, `verdict` de `kex_consumer_progress`).
+
+Ce document était une **proposition de contrat**, pas une implémentation : l'Explorer reste maître de
 ses noms et de ses champs. Il dit ce dont l'agent a besoin, pourquoi, et comment chaque réponse doit
 pouvoir dire « non mesuré » sans inventer de chiffre.
 

@@ -28,6 +28,14 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * l'action : sans fenêtre, une action réussie se lisait {@code VERIFICATION_FAILED}. Seule une
  * contradiction est relue — une preuve absente ou incomplète ne s'améliore pas en attendant. Bornée
  * à {@link #MAX_SETTLE} : la vérification tient la requête d'approbation ouverte.
+ *
+ * <p>{@code actionStartedArgument} nomme l'argument qui reçoit l'instant de l'action, en ISO-8601 :
+ * c'est le {@code since} de {@code kex_consumer_progress}, une valeur que ni l'exploitant ni le modèle
+ * ne peuvent connaître d'avance. {@code readBeforeAction} appelle le vérificateur une fois juste avant
+ * l'action, sans rien en conclure : un serveur qui mesure une progression entre deux de ses relevés
+ * (Kafka ne garde pas l'historique des offsets commités) a besoin d'un relevé de référence de quelques
+ * secondes, et le dernier cycle de supervision peut dater de bien plus. Ce relevé n'est jamais une
+ * preuve : seul celui d'après l'action en est une.
  */
 public record VerificationBinding(String connection, String tool,
                                   @DefaultValue Map<String, Object> arguments,
@@ -36,7 +44,9 @@ public record VerificationBinding(String connection, String tool,
                                   @DefaultValue("5m") Duration maxAge,
                                   @DefaultValue Map<String, String> argumentsFromAction,
                                   String expectedFromActionPointer,
-                                  @DefaultValue("0s") Duration settle) {
+                                  @DefaultValue("0s") Duration settle,
+                                  String actionStartedArgument,
+                                  @DefaultValue("false") boolean readBeforeAction) {
 
     public static final Duration MAX_SETTLE = Duration.ofSeconds(60);
 
@@ -50,6 +60,16 @@ public record VerificationBinding(String connection, String tool,
         arguments = arguments == null ? Map.of() : Map.copyOf(arguments);
         maxAge = maxAge == null ? Duration.ofMinutes(5) : maxAge;
         argumentsFromAction = argumentsFromAction == null ? Map.of() : Map.copyOf(argumentsFromAction);
+        actionStartedArgument = actionStartedArgument == null || actionStartedArgument.isBlank()
+                ? null : actionStartedArgument;
+    }
+
+    public VerificationBinding(String connection, String tool, Map<String, Object> arguments,
+                               String resultPointer, Object expectedValue, String measuredPointer,
+                               String observedAtPointer, Duration maxAge, Map<String, String> argumentsFromAction,
+                               String expectedFromActionPointer, Duration settle) {
+        this(connection, tool, arguments, resultPointer, expectedValue, measuredPointer, observedAtPointer,
+                maxAge, argumentsFromAction, expectedFromActionPointer, settle, null, false);
     }
 
     public VerificationBinding(String connection, String tool, Map<String, Object> arguments,

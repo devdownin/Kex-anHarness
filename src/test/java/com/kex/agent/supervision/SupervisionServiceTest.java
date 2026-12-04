@@ -1551,6 +1551,228 @@ class SupervisionServiceTest {
         assertThatThrownBy(() -> service.processHistory("inexistant")).isInstanceOf(UnknownProcessException.class);
     }
 
+    /* ── Simulation préalable : le rejeu de DLQ de Kafka SQL Explorer ───── */
+
+    /** Réponse de {@code kex_dlq_replay} telle que l'Explorer la sérialise : enveloppe et valeurs mesurées. */
+    private static Map<String, Object> replayAnswer(boolean dryRun) {
+        Map<String, Object> data = new java.util.LinkedHashMap<>();
+        data.put("queueTopic", "orders.dlq");
+        data.put("targetTopic", "orders");
+        data.put("partition", 0);
+        data.put("dryRun", dryRun);
+        data.put("recordsSelected", 12);
+        data.put("recordsPublished", dryRun ? Map.of("value", 0, "measured", true) : Map.of("value", 12, "measured", true));
+        data.put("skippedAlreadyReplayed", 0);
+        data.put("firstOffset", Map.of("value", 40, "measured", true));
+        data.put("lastOffset", Map.of("value", 51, "measured", true));
+        data.put("planDigest", "sha256:abc");
+        data.put("explanation", "12 records would be republished");
+        return Map.of("data", data, "coverage", Map.of("stopReason", "EXHAUSTED", "topicsNotReached", List.of()),
+                "warnings", List.of(), "truncated", false);
+    }
+
+    private static ActionBinding replayBinding(RiskLevel risk) {
+        ActionSimulation simulation = new ActionSimulation(Map.of("dryRun", true),
+                Map.of("planDigest", "/data/planDigest"),
+                Map.of("recordsSelected", "/data/recordsSelected", "firstOffset", "/data/firstOffset",
+                        "inconnu", "/data/absent"),
+                "idempotencyKey");
+        return new ActionBinding("kafka-explorer", "kex_dlq_replay",
+                Map.of("queueTopic", "orders.dlq", "targetTopic", "orders", "maxRecords", 100, "dryRun", false),
+                null, List.of("fromOffset", "dryRun"), risk, simulation);
+    }
+
+    private SupervisionService replayService(Autonomy autonomy, ActionBinding binding) {
+        when(toolCatalog.callGoverned(eq("kafka-explorer"), eq("kex_dlq_replay"), any())).thenAnswer(call -> {
+            Map<?, ?> arguments = call.getArgument(2);
+            boolean dryRun = Boolean.TRUE.equals(arguments.get("dryRun"));
+            return new McpToolResult("kafka-explorer", "kex_dlq_replay", false, List.of(), replayAnswer(dryRun));
+        });
+        return service(properties(ExecutionMode.AUTOMATIC, List.of(ORDERS),
+                Map.of(Capability.REPLAY_MESSAGES, autonomy), Map.of(Capability.REPLAY_MESSAGES, binding)));
+    }
+
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    private List<Map<String, Object>> replayCalls(int expected) {
+        ArgumentCaptor<Map<String, Object>> sent = (ArgumentCaptor) ArgumentCaptor.forClass(Map.class);
+        verify(toolCatalog, org.mockito.Mockito.times(expected))
+                .callGoverned(eq("kafka-explorer"), eq("kex_dlq_replay"), sent.capture());
+        return sent.getAllValues();
+    }
+
+    @Test
+    void un_rejeu_de_dlq_est_simule_a_la_decision_et_attend_un_humain_meme_en_autonomie_automatique() {
+        analysisReturns(anomalyPayload("REPLAY_MESSAGES", 0.99));
+        SupervisionService service = replayService(Autonomy.AUTOMATIC, replayBinding(null));
+
+        service.runCycle("test");
+
+        assertThat(service.decisions()).singleElement().satisfies(decision -> {
+            assertThat(decision.status()).isEqualTo(DecisionStatus.PENDING_APPROVAL);
+            assertThat(decision.simulation()).isNotNull();
+            assertThat(decision.simulation().carried()).containsEntry("planDigest", "sha256:abc");
+            // Une valeur mesurée s'affiche par sa valeur, un pointeur vide se dit absent.
+            assertThat(decision.simulation().shown()).containsEntry("recordsSelected", 12L)
+                    .containsEntry("firstOffset", 40L).containsEntry("inconnu", "absent");
+            assertThat(decision.simulation().arguments()).containsEntry("dryRun", true)
+                    .containsEntry("queueTopic", "orders.dlq").containsEntry("targetTopic", "orders");
+        });
+        assertThat(replayCalls(1).getFirst()).containsEntry("dryRun", true);
+    }
+
+    @Test
+    void l_appel_reel_porte_l_empreinte_de_la_simulation_et_la_decision_comme_cle_d_idempotence() {
+        analysisReturns(anomalyPayload("REPLAY_MESSAGES", 0.99));
+        SupervisionService service = replayService(Autonomy.SUPERVISED, replayBinding(RiskLevel.N2));
+        service.runCycle("test");
+        String id = service.decisions().getFirst().id();
+
+        Decision executed = service.approve(id, "opérateur");
+
+        assertThat(executed.status()).isEqualTo(DecisionStatus.EXECUTED_UNVERIFIED);
+        List<Map<String, Object>> calls = replayCalls(2);
+        assertThat(calls.get(1)).containsEntry("dryRun", false).containsEntry("planDigest", "sha256:abc")
+                .containsEntry("idempotencyKey", id).containsEntry("maxRecords", 100)
+                .containsEntry("targetTopic", "orders");
+    }
+
+    @Test
+    void un_argument_propose_par_le_modele_ne_retire_pas_le_dry_run_de_la_simulation() {
+        Map<String, Object> payload = new java.util.HashMap<>(anomalyPayload("REPLAY_MESSAGES", 0.99));
+        @SuppressWarnings("unchecked")
+        Map<String, Object> anomaly = new java.util.HashMap<>(((List<Map<String, Object>>) payload.get("anomalies")).get(0));
+        anomaly.put("actionArguments", Map.of("dryRun", false, "fromOffset", 40));
+        payload.put("anomalies", List.of(anomaly));
+        analysisReturns(payload);
+        SupervisionService service = replayService(Autonomy.SUPERVISED, replayBinding(null));
+
+        service.runCycle("test");
+
+        assertThat(replayCalls(1).getFirst()).containsEntry("dryRun", true).containsEntry("fromOffset", 40);
+    }
+
+    @Test
+    void une_simulation_refusee_bloque_la_decision_sans_rien_proposer_a_approuver() {
+        analysisReturns(anomalyPayload("REPLAY_MESSAGES", 0.99));
+        when(toolCatalog.callGoverned(eq("kafka-explorer"), eq("kex_dlq_replay"), any())).thenReturn(
+                new McpToolResult("kafka-explorer", "kex_dlq_replay", true,
+                        List.of("POLICY_DENIED: orders is not the declared source"), null));
+        SupervisionService service = service(properties(ExecutionMode.AUTOMATIC, List.of(ORDERS),
+                Map.of(Capability.REPLAY_MESSAGES, Autonomy.SUPERVISED),
+                Map.of(Capability.REPLAY_MESSAGES, replayBinding(null))));
+
+        service.runCycle("test");
+
+        assertThat(service.decisions()).singleElement().satisfies(decision -> {
+            assertThat(decision.status()).isEqualTo(DecisionStatus.BLOCKED);
+            assertThat(decision.result()).contains("Simulation en échec", "POLICY_DENIED");
+            assertThat(decision.simulation()).isNull();
+        });
+        assertThat(service.pending()).isEmpty();
+    }
+
+    @Test
+    void une_simulation_sans_empreinte_ne_peut_pas_etre_approuvee() {
+        analysisReturns(anomalyPayload("REPLAY_MESSAGES", 0.99));
+        when(toolCatalog.callGoverned(eq("kafka-explorer"), eq("kex_dlq_replay"), any())).thenReturn(
+                new McpToolResult("kafka-explorer", "kex_dlq_replay", false, List.of(),
+                        Map.of("data", Map.of("recordsSelected", 3))));
+        SupervisionService service = service(properties(ExecutionMode.AUTOMATIC, List.of(ORDERS),
+                Map.of(Capability.REPLAY_MESSAGES, Autonomy.SUPERVISED),
+                Map.of(Capability.REPLAY_MESSAGES, replayBinding(null))));
+
+        service.runCycle("test");
+
+        assertThat(service.decisions().getFirst().status()).isEqualTo(DecisionStatus.BLOCKED);
+        assertThat(service.decisions().getFirst().result()).contains("/data/planDigest");
+    }
+
+    @Test
+    void une_simulation_interdite_par_la_politique_n_est_pas_appelee() {
+        analysisReturns(anomalyPayload("REPLAY_MESSAGES", 0.99));
+        SupervisionService service = replayService(Autonomy.FORBIDDEN, replayBinding(null));
+
+        service.runCycle("test");
+
+        assertThat(service.decisions().getFirst().status()).isEqualTo(DecisionStatus.BLOCKED);
+        verify(toolCatalog, never()).callGoverned(anyString(), anyString(), any());
+    }
+
+    @Test
+    void une_simulation_sans_argument_qui_la_distingue_de_l_appel_reel_est_refusee() {
+        assertThatThrownBy(() -> new ActionSimulation(Map.of(), Map.of(), Map.of(), null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("appel réel");
+        assertThatThrownBy(() -> new ActionSimulation(Map.of("dryRun", true), Map.of("planDigest", "data"), Map.of(), null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    /* ── Vérification par kex_consumer_progress ─────────────────────────── */
+
+    @Test
+    void la_reprise_d_un_consommateur_se_verifie_depuis_l_instant_de_l_action_apres_un_releve_de_reference() {
+        analysisReturns(anomalyPayload("RESTART_CONSUMER", 0.96));
+        when(toolCatalog.callGoverned(eq("ops"), eq("restart"), any())).thenReturn(
+                new McpToolResult("ops", "restart", false, List.of("acceptée"), null));
+        when(toolCatalog.isReadOnly("kafka-explorer", "kex_consumer_progress")).thenReturn(true);
+        when(toolCatalog.isToolAllowed("kafka-explorer", "kex_consumer_progress")).thenReturn(true);
+        int[] reads = { 0 };
+        when(toolCatalog.call(eq("kafka-explorer"), eq("kex_consumer_progress"), any())).thenAnswer(call -> {
+            boolean after = ++reads[0] > 1;
+            Map<String, Object> data = new java.util.LinkedHashMap<>();
+            data.put("advanced", after ? Map.of("value", true, "measured", true)
+                    : Map.of("measured", false, "reason", "no reference reading"));
+            data.put("verdict", after ? "PROGRESSING" : "UNKNOWN");
+            Map<String, Object> coverage = new java.util.LinkedHashMap<>();
+            coverage.put("stopReason", "EXHAUSTED");
+            coverage.put("topicsNotReached", List.of());
+            coverage.put("windowEnd", clock.instant().toString());
+            return new McpToolResult("kafka-explorer", "kex_consumer_progress", false, List.of(),
+                    Map.of("data", data, "coverage", coverage));
+        });
+        VerificationBinding verifier = new VerificationBinding("kafka-explorer", "kex_consumer_progress",
+                Map.of("topic", "orders", "groupId", "orders-consumer"), "/data/advanced/value", true,
+                "/data/advanced/measured", "/coverage/windowEnd", Duration.ofMinutes(5), Map.of(), null,
+                Duration.ZERO, "since", true);
+        SupervisionService service = service(properties(ExecutionMode.AUTOMATIC, List.of(ORDERS),
+                Map.of(Capability.RESTART_CONSUMER, Autonomy.AUTOMATIC),
+                Map.of(Capability.RESTART_CONSUMER, new ActionBinding("ops", "restart", Map.of(), verifier))));
+
+        service.runCycle("test");
+
+        assertThat(service.decisions()).singleElement().satisfies(decision -> {
+            assertThat(decision.status()).isEqualTo(DecisionStatus.VERIFIED);
+            assertThat(decision.result()).contains("/data/advanced/value");
+        });
+        @SuppressWarnings({ "unchecked", "rawtypes" })
+        ArgumentCaptor<Map<String, Object>> sent = (ArgumentCaptor) ArgumentCaptor.forClass(Map.class);
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(toolCatalog);
+        order.verify(toolCatalog).call(eq("kafka-explorer"), eq("kex_consumer_progress"), sent.capture());
+        order.verify(toolCatalog).callGoverned(eq("ops"), eq("restart"), any());
+        order.verify(toolCatalog).call(eq("kafka-explorer"), eq("kex_consumer_progress"), sent.capture());
+        assertThat(sent.getAllValues()).allSatisfy(arguments -> assertThat(arguments)
+                .containsEntry("topic", "orders").containsEntry("since", clock.instant().toString()));
+    }
+
+    @Test
+    void un_releve_de_reference_impossible_n_empeche_pas_l_action_et_la_preuve_reste_non_mesuree() {
+        analysisReturns(anomalyPayload("RESTART_CONSUMER", 0.96));
+        when(toolCatalog.callGoverned(eq("ops"), eq("restart"), any())).thenReturn(
+                new McpToolResult("ops", "restart", false, List.of("acceptée"), null));
+        // Vérificateur non déclaré en lecture seule : ni relevé avant, ni preuve après.
+        VerificationBinding verifier = new VerificationBinding("kafka-explorer", "kex_consumer_progress",
+                Map.of(), "/data/advanced/value", true, "/data/advanced/measured", "/coverage/windowEnd",
+                Duration.ofMinutes(5), Map.of(), null, Duration.ZERO, "since", true);
+        SupervisionService service = service(properties(ExecutionMode.AUTOMATIC, List.of(ORDERS),
+                Map.of(Capability.RESTART_CONSUMER, Autonomy.AUTOMATIC),
+                Map.of(Capability.RESTART_CONSUMER, new ActionBinding("ops", "restart", Map.of(), verifier))));
+
+        service.runCycle("test");
+
+        assertThat(service.decisions().getFirst().status()).isEqualTo(DecisionStatus.VERIFICATION_UNKNOWN);
+        verify(toolCatalog, org.mockito.Mockito.times(1)).callGoverned(eq("ops"), eq("restart"), any());
+        verify(toolCatalog, never()).call(eq("kafka-explorer"), eq("kex_consumer_progress"), any());
+    }
+
     /* ── Outillage ─────────────────────────────────────────────────────── */
 
     private SupervisionService service(SupervisionProperties properties) {

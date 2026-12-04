@@ -21,15 +21,22 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param risk niveau de l'action sur l'échelle N0–N3, déclaré par l'exploitant ; {@code null} quand il
  *                  ne l'a pas déclaré — la console dit alors « non déclaré », sans en deviner un. Il ne
  *                  fait que restreindre : N2 n'est jamais exécutée par l'agent seul, N3 jamais par lui.
+ * @param simulation appel préalable du même outil qui décrit l'action sans l'exécuter ; {@code null}
+ *                  quand l'outil n'en offre pas. Voir {@link ActionSimulation}.
  */
 public record ActionBinding(String connection, String tool, @DefaultValue Map<String, Object> arguments,
                             VerificationBinding verification, @DefaultValue List<String> allowedArguments,
-                            RiskLevel risk) {
+                            RiskLevel risk, ActionSimulation simulation) {
 
     @ConstructorBinding
     public ActionBinding {
         arguments = arguments == null ? Map.of() : Map.copyOf(arguments);
         allowedArguments = allowedArguments == null ? List.of() : List.copyOf(allowedArguments);
+    }
+
+    public ActionBinding(String connection, String tool, Map<String, Object> arguments,
+                         VerificationBinding verification, List<String> allowedArguments, RiskLevel risk) {
+        this(connection, tool, arguments, verification, allowedArguments, risk, null);
     }
 
     public ActionBinding(String connection, String tool, Map<String, Object> arguments,

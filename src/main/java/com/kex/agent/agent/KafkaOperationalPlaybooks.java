@@ -16,6 +16,30 @@ final class KafkaOperationalPlaybooks {
     private static final String[][] DLQ_PAIRS = {
             {"lettre", "morte"}, {"rejet", "message"}
     };
+    private static final String[][] REPLAY_PAIRS = {
+            {"rejou", "dlq"}, {"rejou", "dlt"}, {"rejou", "message"}, {"replay", "dlq"}, {"retrait", "dlq"},
+            {"republi", "message"}
+    };
+    private static final String[][] CATCH_UP_PAIRS = {
+            {"rattrap", "retard"}, {"retard", "rattrap"}, {"retard", "échéance"}, {"retard", "echeance"}, {"backlog", "deadline"},
+            {"résorb", "retard"}, {"resorb", "retard"}
+    };
+    private static final String[][] BUSINESS_PAIRS = {
+            {"combien", "commande"}, {"combien", "client"}, {"combien", "attente"}, {"impact", "métier"},
+            {"impact", "metier"}, {"objets", "métier"}, {"clés", "métier"}, {"cles", "metier"}
+    };
+    private static final String[][] CHANGE_PAIRS = {
+            {"qu'est-ce qui", "changé"}, {"quoi", "changé"}, {"what", "changed"}, {"changement", "récent"},
+            {"changements", "récents"}, {"depuis quand", "changé"}
+    };
+    private static final String[][] CLUSTER_PAIRS = {
+            {"santé", "cluster"}, {"sante", "cluster"}, {"cluster", "dégradé"}, {"cluster", "degrade"},
+            {"broker", "tombé"}, {"broker", "down"}, {"plusieurs", "processus"}, {"cause", "commune"}
+    };
+    private static final String[][] PROGRESS_PAIRS = {
+            {"repart", "consomm"}, {"repris", "consomm"}, {"redémarr", "consumer"}, {"redemarr", "consumer"},
+            {"relanc", "consomm"}, {"avance", "offset"}
+    };
 
     private KafkaOperationalPlaybooks() { }
 
@@ -36,7 +60,8 @@ final class KafkaOperationalPlaybooks {
         if (containsAny(text, "lag", "rebalanc") || containsAnyPair(text, LAG_PAIRS)) {
             guidance.append("""
                     Diagnostic du lag Kafka : utiliser kex_consumer_lag pour le détail des partitions,
-                    kex_diagnose_consumer pour l'état, puis kex_consumer_lag_trend pour comparer
+                    kex_diagnose_consumer pour l'état, kex_catch_up_estimate pour savoir si le retard
+                    se résorbe au rythme actuel, puis kex_consumer_lag_trend pour comparer
                     deux relevés espacés. Le premier relevé n'a pas de tendance ; un répertoire
                     d'historique partagé doit être configuré côté KafkaExplorer pour comparer entre
                     instances ou après redémarrage. Une tendance indisponible n'est pas stable.
@@ -53,6 +78,49 @@ final class KafkaOperationalPlaybooks {
                     pas l'absence de supervision. Une référence de connecteur, de surveillance ou
                     de runbook est déclarative, pas une preuve de fonctionnement. Vérifier leur état
                     dans les systèmes concernés avant de conclure. Ne pas retraiter automatiquement.
+                    """);
+        }
+        if (containsAnyPair(text, REPLAY_PAIRS)) {
+            guidance.append("""
+                    Rejeu de DLQ : ne jamais appeler kex_dlq_replay soi-même, même en simulation. Le
+                    rejeu est la capacité REPLAY_MESSAGES : l'agent la recommande avec la DLQ, son topic
+                    source déclaré (kex_dlq_review) et une plage bornée ; la supervision simule d'abord
+                    (dryRun, rien n'est écrit), un humain approuve la simulation affichée, et l'appel
+                    réel porte son planDigest et une clé d'idempotence. Avant de recommander, établir la
+                    cause des rejets avec kex_dlq_diagnosis : rejouer sans correctif renvoie les mêmes
+                    messages en DLQ. Un rejeu prouve un renvoi, pas un traitement : vérifier ensuite
+                    avec kex_consumer_progress sur le topic source.
+                    """);
+        }
+        if (containsAnyPair(text, CATCH_UP_PAIRS) || containsAnyPair(text, BUSINESS_PAIRS)) {
+            guidance.append("""
+                    Impact métier d'un retard : kex_catch_up_estimate dit si le retard se résorbe et
+                    quand, au rythme actuel ; suivre son verdict, et le premier appel rend souvent
+                    NOT_ESTIMABLE faute de relevé antérieur — rappeler après une minute plutôt que de
+                    calculer un débit soi-même. kex_pending_business_keys compte les objets métier en
+                    attente avec le keyField déclaré (jamais deviné) ; exhaustive=false se dit « au
+                    moins N », sans extrapolation. Distinguer le mesuré du déclaré : l'impact et
+                    l'échéance déclarés du processus restent des déclarations. Une estimation suppose
+                    des débits constants, ce n'est pas une promesse.
+                    """);
+        }
+        if (containsAnyPair(text, CLUSTER_PAIRS) || containsAnyPair(text, CHANGE_PAIRS)) {
+            guidance.append("""
+                    Cause commune et changements : kex_cluster_health d'abord quand plusieurs processus
+                    se dégradent ensemble — UNKNOWN n'est pas HEALTHY, et sans brokers-expected déclaré
+                    un broker absent ne se voit pas. kex_recent_changes ensuite sur les topics concernés :
+                    il ne rapporte que ce qu'il a observé entre deux de ses relevés ; avant observedSince,
+                    « aucun changement » ne prouve rien. Un changement daté juste avant le symptôme est
+                    une corrélation à vérifier, pas une cause établie.
+                    """);
+        }
+        if (containsAnyPair(text, PROGRESS_PAIRS)) {
+            guidance.append("""
+                    Reprise d'un consommateur : kex_consumer_progress avec l'instant de l'action en since.
+                    Il compare au dernier relevé que l'Explorer a pris avant since (quinze minutes au
+                    plus) : sans relevé, advanced est non mesuré, ce n'est pas un échec. Une partition
+                    idle n'avait rien à consommer, elle n'est pas bloquée. Un commit prouve que le groupe
+                    a avancé, pas que les messages ont été traités correctement en aval.
                     """);
         }
         if (containsAny(text, "timesfm", "prévision", "prevision", "forecast",
