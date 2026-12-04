@@ -15,6 +15,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
   - Fonctions éteintes (investigations, topologie) dites en mots d'exploitant, la propriété en cause repliée en « Détail technique ».
   - Vocabulaire : « Examiner », « Voir le regroupement », « Tout ce qui est à traiter » ; « attention » au lieu de « warn » ; impact « non estimé » sans décision.
   - Test : `src/test/browser/lecture-metier.mjs`.
+- **Outils proposés à Kafka SQL Explorer** (`docs/EXPLORER-OUTILS-PROPOSES.md`) : contrat de six outils dont l'agent a besoin — rattrapage avant échéance, clés métier en attente, progression d'un groupe pour vérifier une relance, santé du cluster, changements récents, relecture de DLQ encadrée —, chacun avec son cas « non mesuré ».
 - **Centre d'opérations : modules éteints repliés.** Un moteur désactivé (investigations automatiques) n'occupe plus un bloc entier : il rejoint une ligne « Non activé ici », la propriété en cause en « Détail technique ».
 - **Documentation de la refonte** : site GitHub Pages (écrans renommés, cartes « One risk scale, N0–N3 », « Correlated, not concluded », « Written for the supervisor »), page Docker Hub (section *The Control Center, supervision first*, annoncée pour les images publiées après 0.60.0, échelle N0–N3), guide pédagogique régénéré (vocabulaire N0–N3 et regroupement corrélé, cinquième règle de l'arbre de décision, `actions.<CAPACITÉ>.risk`, noms de vues).
 

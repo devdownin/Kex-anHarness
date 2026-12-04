@@ -19,6 +19,10 @@ le relevé sur une autre instance ou après redémarrage. Une DLQ est échantill
 sans retraitement automatique ; ses liens source, retry, surveillance et runbook
 sont déclarés par l'opérateur et doivent être vérifiés dans les systèmes concernés.
 
+Ce que l'agent attend encore de l'Explorer — estimation de rattrapage, clés métier en attente,
+progression d'un groupe, santé du cluster, changements récents, relecture de DLQ encadrée — est
+proposé dans [EXPLORER-OUTILS-PROPOSES.md](EXPLORER-OUTILS-PROPOSES.md).
+
 Ces procédures intégrées sont du code versionné. Les compétences créées ou importées
 par un utilisateur suivent toujours le circuit de proposition et de validation humaine.
 
