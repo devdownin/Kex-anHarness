@@ -25,6 +25,18 @@ class SreToolMappingTest {
     }
 
     @Test
+    void lesOutilsDImpactMetierServentChacunUnRoleEtLeRejeuAucun() {
+        var mapping = SreToolMapping.KAFKA_EXPLORER;
+        assertThat(mapping.toolsFor("kafka.estimate_catch_up")).containsExactly("kex_catch_up_estimate");
+        assertThat(mapping.toolsFor("kafka.count_pending_business_keys")).containsExactly("kex_pending_business_keys");
+        assertThat(mapping.toolsFor("kafka.verify_consumer_progress")).containsExactly("kex_consumer_progress");
+        assertThat(mapping.toolsFor("kafka.get_cluster_health")).containsExactly("kex_cluster_health");
+        assertThat(mapping.toolsFor("kafka.list_recent_changes")).containsExactly("kex_recent_changes");
+        // Un rôle sert la collecte : l'écriture ne passe que par une action approuvée.
+        assertThat(mapping.roleOf("kex_dlq_replay")).isEmpty();
+    }
+
+    @Test
     void unRoleSansOutilReelEstDeclareVideEtNonPromis() {
         Map<String, List<String>> table = new HashMap<>();
         table.put("kafka.reset_consumer_offset", null);

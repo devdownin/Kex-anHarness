@@ -5,6 +5,9 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- **Lot 6 : impact métier.** Par processus, `kex.agent.supervision.processes[].business` déclare une criticité (`CRITICAL` → `LOW`), une échéance du jour (`deadline`, `zone`) et un impact en une phrase. Les alertes, les symptômes d'un incident et la carte d'approbation l'affichent comme déclaré (« il reste 42 min », « passée depuis 1 h 15 », « Impact déclaré : … ») ; à gravité égale, le processus le plus critique passe devant, côté serveur pour les alertes comme côté console pour les incidents. Le modèle ne le reçoit pas. Servi dans `business` de la vue d'ensemble.
+
 ### Modifié
 - **Console, refonte, lot 5 : lecture métier.**
   - « Premiers pas » se replie sur une ligne tant qu'une anomalie ou une approbation attend : la situation n'est plus repoussée sous la ligne de flottaison.
@@ -12,9 +15,14 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
   - Fonctions éteintes (investigations, topologie) dites en mots d'exploitant, la propriété en cause repliée en « Détail technique ».
   - Vocabulaire : « Examiner », « Voir le regroupement », « Tout ce qui est à traiter » ; « attention » au lieu de « warn » ; impact « non estimé » sans décision.
   - Test : `src/test/browser/lecture-metier.mjs`.
+- **Outils proposés à Kafka SQL Explorer** (`docs/EXPLORER-OUTILS-PROPOSES.md`) : contrat de six outils dont l'agent a besoin — rattrapage avant échéance, clés métier en attente, progression d'un groupe pour vérifier une relance, santé du cluster, changements récents, relecture de DLQ encadrée —, chacun avec son cas « non mesuré ».
+- **Centre d'opérations : modules éteints repliés.** Un moteur désactivé (investigations automatiques) n'occupe plus un bloc entier : il rejoint une ligne « Non activé ici », la propriété en cause en « Détail technique ».
 - **Documentation de la refonte** : site GitHub Pages (écrans renommés, cartes « One risk scale, N0–N3 », « Correlated, not concluded », « Written for the supervisor »), page Docker Hub (section *The Control Center, supervision first*, annoncée pour les images publiées après 0.60.0, échelle N0–N3), guide pédagogique régénéré (vocabulaire N0–N3 et regroupement corrélé, cinquième règle de l'arbre de décision, `actions.<CAPACITÉ>.risk`, noms de vues).
 
 ### Corrigé
+- Sur téléphone (390 px), le titre d'une carte de décision tombait à quelques dizaines de pixels, recouvert par l'étiquette d'état. Contrôle des vues à 390 et 768 px : pas d'autre débordement.
+- Le formulaire d'ajout de serveur MCP n'envoyait jamais le protocole choisi : le titre de la page Serveur MCP portait le même `id` que le sélecteur, lu à sa place. Le choix « 2026-07-28 (sans session) » était ignoré.
+- Accessibilité d'Incidents et Décisions (arbre d'accessibilité) : la liste des décisions a son titre de niveau 2 pour les lecteurs d'écran, le décompte de la sélection groupée est annoncé.
 - La file d'incidents cassait nature et décomptes presque mot par mot depuis l'étiquette « Regroupement corrélé » (lot 3).
 - La situation opérationnelle doublait le point final d'une analyse déjà ponctuée.
 

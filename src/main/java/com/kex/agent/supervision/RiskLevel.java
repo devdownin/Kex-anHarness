@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Kex Agent AI Contributors
-package com.kex.agent.investigation;
+package com.kex.agent.supervision;
 
 /**
  * Niveau de risque d'une action ou d'un outil, matrice N0–N3 de {@code docs/EVOLUTION-3-AIOPS-ROADMAP.md}.

@@ -71,13 +71,18 @@ class SupervisionControllerTest {
     @Test
     void rend_la_vue_d_ensemble_en_une_requete() {
         given(supervision.overview()).willReturn(new Overview(status(AgentState.OPERATIONAL), 24, 23, 1, 0, 0,
-                3, 2, List.of(), List.of(), List.of(), null, List.of(), List.of()));
+                3, 2, List.of(), List.of(), List.of(), null, List.of(), List.of(),
+                List.of(new ProcessBusiness("orders", "Commandes", Criticality.CRITICAL, "Commandes non expédiées",
+                        "10:00", "Europe/Paris", java.time.Instant.parse("2026-12-03T09:00:00Z")))));
         given(supervision.alerts()).willReturn(List.of());
 
         assertThat(mvc.get().uri("/api/agent/supervision/overview"))
                 .hasStatusOk()
                 .bodyJson()
                 .extractingPath("$.processesMonitored").isEqualTo(24);
+        assertThat(mvc.get().uri("/api/agent/supervision/overview"))
+                .bodyJson()
+                .extractingPath("$.business[0].criticality").isEqualTo("CRITICAL");
     }
 
     @Test
@@ -333,9 +338,9 @@ class SupervisionControllerTest {
 
     @Test
     void un_niveau_de_risque_non_declare_se_serialise_nul_et_non_devine() {
-        java.util.Map<Capability, com.kex.agent.investigation.RiskLevel> risks = new java.util.EnumMap<>(Capability.class);
+        java.util.Map<Capability, RiskLevel> risks = new java.util.EnumMap<>(Capability.class);
         risks.put(Capability.NOTIFY, null);
-        risks.put(Capability.RESTART_CONSUMER, com.kex.agent.investigation.RiskLevel.N2);
+        risks.put(Capability.RESTART_CONSUMER, RiskLevel.N2);
         given(supervision.risks()).willReturn(risks);
 
         var body = mvc.get().uri("/api/agent/supervision/risks").assertThat().hasStatusOk().bodyJson();

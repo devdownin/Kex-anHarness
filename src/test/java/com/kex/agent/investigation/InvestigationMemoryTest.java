@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.agent.TaskToolPolicy;
 import com.kex.agent.memory.LearningEntry;
 import com.kex.agent.memory.MemoryIdentity;
+import com.kex.agent.supervision.RiskLevel;
 import com.kex.agent.supervision.StopReason;
 import com.kex.agent.testsupport.FlywayTestSchema;
 import org.h2.jdbcx.JdbcDataSource;

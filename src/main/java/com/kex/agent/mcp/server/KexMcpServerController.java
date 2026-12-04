@@ -87,14 +87,17 @@ public class KexMcpServerController {
             "confidenceThreshold", McpServerCatalog.numberSchema(),
             "stateReason", McpServerCatalog.schema("type", List.of("string", "null")),
             "circuitBreakers", McpServerCatalog.arraySchema(McpServerCatalog.objectSchema())));
-    private static final Map<String, Object> OVERVIEW_SCHEMA = McpServerCatalog.objectSchema(McpServerCatalog.schema(
+    // Schéma fermé : chaque composant ajouté à Overview doit y figurer, sinon un client MCP strict
+    // rejette toute la réponse — KexMcpServerControllerTest compare les deux.
+    static final Map<String, Object> OVERVIEW_SCHEMA = McpServerCatalog.objectSchema(McpServerCatalog.schema(
             "agent", STATUS_SCHEMA, "processesMonitored", McpServerCatalog.integerSchema(), "processesOk", McpServerCatalog.integerSchema(),
             "processesWarning", McpServerCatalog.integerSchema(), "processesError", McpServerCatalog.integerSchema(),
             "processesUnknown", McpServerCatalog.integerSchema(), "anomaliesDetected", McpServerCatalog.integerSchema(),
             "pendingApprovals", McpServerCatalog.integerSchema(), "processes", McpServerCatalog.arraySchema(McpServerCatalog.objectSchema()),
             "alerts", McpServerCatalog.arraySchema(McpServerCatalog.objectSchema()), "pending", McpServerCatalog.arraySchema(McpServerCatalog.objectSchema()),
             "lastCycle", McpServerCatalog.schema("type", List.of("object", "null")),
-            "maintenance", McpServerCatalog.arraySchema(McpServerCatalog.objectSchema()), "incidents", McpServerCatalog.arraySchema(McpServerCatalog.objectSchema())));
+            "maintenance", McpServerCatalog.arraySchema(McpServerCatalog.objectSchema()), "incidents", McpServerCatalog.arraySchema(McpServerCatalog.objectSchema()),
+            "business", McpServerCatalog.arraySchema(McpServerCatalog.objectSchema())));
     private static final Map<String, Object> ALERTS_SCHEMA = McpServerCatalog.objectSchema(Map.of(
             "alerts", McpServerCatalog.arraySchema(McpServerCatalog.objectSchema(Map.of(
                     "id", McpServerCatalog.stringSchema(), "processId", McpServerCatalog.stringSchema(), "title", McpServerCatalog.stringSchema(),

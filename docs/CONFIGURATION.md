@@ -148,6 +148,9 @@ qu'un cycle puisse partir sans qu'un humain clique :
 | `simulate-unbound-actions` | `false` | Une capacité sans outil MCP lié se résout en `SIMULATED` plutôt qu'en `FAILED` — ce que l'agent aurait fait, sans le faire, pour calibrer la confiance avant qu'un exécuteur réel n'existe |
 | `analysis-parallelism` | `2` | Un cycle analyse chaque processus dans son propre échange, au plus N à la fois : chacun a son propre plafond d'appels d'outils et son propre délai. Un échec isolé passe ce processus en `UNKNOWN` sans effacer les autres ; tous en échec font un cycle en échec. Baisser à `1` sur un tiers gratuit limité en requêtes par minute |
 | `actions.<CAPACITÉ>.risk` | *(non déclaré)* | Niveau N0–N3 de l'action liée. Ne fait que restreindre : `N2` n'est jamais exécutée par l'agent seul, `N3` jamais par lui, même approuvée (décision `BLOCKED`). Non déclaré, la console dit « Niveau non déclaré » et n'en devine aucun — `GET /api/agent/supervision/risks` |
+| `actions.<CAPACITÉ>.simulation` | *(aucune)* | Appel préalable du même outil qui décrit l'action sans l'exécuter (`arguments`, qui l'emportent sur tous les autres — `{dryRun: true}`), à la création de la décision. `carry` recopie des valeurs de sa réponse dans l'appel réel (`planDigest: /data/planDigest`), `show` en affiche à l'humain, `decision-id-argument` passe l'identifiant de la décision comme clé d'idempotence. Une décision simulée attend toujours un humain ; une simulation en échec la rend `BLOCKED` — [ACTION-VERIFICATION.md](ACTION-VERIFICATION.md) |
+| `actions.<CAPACITÉ>.verification.action-started-argument` | *(aucun)* | Argument du vérificateur qui reçoit l'instant de l'action en ISO-8601 (`since` pour `kex_consumer_progress`) |
+| `actions.<CAPACITÉ>.verification.read-before-action` | `false` | Appelle le vérificateur une fois juste avant l'action, sans rien en conclure : le relevé de référence d'un serveur qui mesure entre deux de ses relevés |
 | `two-phase-reasoning` | `false` | Sépare la collecte MCP (`DIAGNOSTIC`) de la synthèse structurée JSON sans outil routée vers `REASONING` (mode deux temps pour isoler le raisonnement du tool calling) |
 
 ### `kex.agent.supervision.processes[].thresholds`
@@ -176,6 +179,31 @@ kex.agent.supervision.processes[0].links[0].url: http://localhost:8080/topic/tol
 
 Seules les URL `http` et `https` absolues sont acceptées : l'agent refuse de démarrer sur une autre
 forme, dont un `javascript:` qui s'exécuterait au clic.
+
+### `kex.agent.supervision.processes[].business`
+
+Ce que le métier attend d'un processus, déclaré par l'exploitant. Rien n'est mesuré ici : la console
+l'affiche comme déclaré (« Impact déclaré », « Criticité »), à côté de ce que les outils ont mesuré,
+sur les alertes, les symptômes d'un incident et la carte d'approbation. Le modèle ne le reçoit pas :
+un processus déclaré critique ne doit pas durcir son diagnostic.
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `criticality` | *(non déclarée)* | `CRITICAL`, `HIGH`, `MEDIUM` ou `LOW`. À gravité égale, l'alerte du processus le plus critique passe devant ; une criticité non déclarée vient après les déclarées, jamais « basse » par défaut |
+| `deadline` | *(aucune)* | Heure `HH:mm` à laquelle le travail du jour doit être fait. La console affiche « il reste 42 min » ou « passée depuis 1 h 15 » — l'heure, pas le travail : l'agent ne sait pas si le lot a été livré |
+| `zone` | fuseau de la JVM | Fuseau de l'échéance, par exemple `Europe/Paris` |
+| `impact` | *(aucun)* | Ce qu'une panne signifie pour le métier, en une phrase (200 caractères au plus) |
+
+```yaml
+kex.agent.supervision.processes[0].business.criticality: CRITICAL
+kex.agent.supervision.processes[0].business.deadline: "10:00"
+kex.agent.supervision.processes[0].business.zone: Europe/Paris
+kex.agent.supervision.processes[0].business.impact: Commandes clients non expédiées
+```
+
+Une échéance ou un fuseau illisible empêche l'agent de démarrer plutôt que d'être ignoré. Servi
+dans `business` de `GET /api/agent/supervision/overview`, avec `deadlineAt`, l'échéance du jour en
+instant absolu. Les processus créés depuis la console n'en ont pas : il se déclare en configuration.
 
 ### Créer un processus depuis la conversation
 

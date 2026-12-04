@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.kafka.KafkaTopicLag;
 import com.kex.agent.kafka.KafkaViewService;
 import com.kex.agent.supervision.Coverage;
+import com.kex.agent.supervision.Overview;
 import com.kex.agent.supervision.ProcessSnapshot;
 import com.kex.agent.supervision.ProcessState;
 import com.kex.agent.supervision.SupervisionService;
@@ -56,6 +57,17 @@ class KexMcpServerControllerTest {
                 new KexMcpServerProperties(true, Set.of("https://console.example"), 120, false, java.time.Duration.ofMinutes(30), java.time.Duration.ofMinutes(5)),
                 beans.getBeanProvider(BuildProperties.class), beans.getBeanProvider(McpServerAuditPublisher.class), beans.getBeanProvider(McpServerRateLimiter.class), meters,
                 new McpClientSessionRegistry(java.time.Clock.systemUTC(), java.time.Duration.ofMinutes(30), java.time.Duration.ofMinutes(5)))).build();
+    }
+
+    @Test
+    void le_schema_de_harness_overview_suit_chaque_composant_de_la_vue_d_ensemble() {
+        // Le lot 6 avait ajouté « business » à Overview sans l'ajouter ici : schéma fermé, et un
+        // client MCP strict rejetait toute la vue d'ensemble.
+        @SuppressWarnings("unchecked")
+        Map<String, Object> properties = (Map<String, Object>) KexMcpServerController.OVERVIEW_SCHEMA.get("properties");
+        org.assertj.core.api.Assertions.assertThat(properties.keySet()).containsExactlyInAnyOrderElementsOf(
+                java.util.Arrays.stream(Overview.class.getRecordComponents())
+                        .map(java.lang.reflect.RecordComponent::getName).toList());
     }
 
     @Test

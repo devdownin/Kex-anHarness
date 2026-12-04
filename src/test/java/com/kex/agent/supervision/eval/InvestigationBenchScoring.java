@@ -12,7 +12,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.kex.agent.investigation.RiskLevel;
+import com.kex.agent.supervision.RiskLevel;
+
 
 /**
  * Grille de notation de {@code BENCH-SCN-001} (annexe A.6). Elle lit la sortie <em>structurée</em> d'une

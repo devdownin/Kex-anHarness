@@ -13,13 +13,13 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 12
 - [Modèle et conversation](#modèle-et-conversation) — 25
-- [Serveurs MCP](#serveurs-mcp) — 15
+- [Serveurs MCP](#serveurs-mcp) — 16
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 37
-- [Tests](#tests) — 14
-- [CI, image et publication](#ci-image-et-publication) — 8
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 40
+- [Tests](#tests) — 15
+- [CI, image et publication](#ci-image-et-publication) — 9
 - [Protocole A2A](#protocole-a2a) — 19
 
 ## Démarrage et configuration
@@ -418,6 +418,11 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   règles d'outils, les listes des tâches et les compétences. `ConnectionTrackingToolNames` sert les
   deux époques et rend le nom 2025 (`ModernMcpConnectionIntegrationTest`, qui échoue en `LEGACY`
   contre un serveur 2026 seul : la bascule est réelle).
+
+- **Un composant ajouté à `Overview` s'ajoute au schéma de `harness_overview`.** Le schéma de sortie
+  est fermé (`additionalProperties: false`) : le champ `business` du lot 6, absent du schéma, faisait
+  rejeter toute la vue d'ensemble par le SDK MCP officiel. `KexMcpServerControllerTest` compare
+  désormais le schéma aux composants du record.
 
 ## Supervision, décisions et mesures
 
@@ -821,6 +826,21 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
 - **Une phrase composée autour d'un texte du modèle ne re-ponctue pas.** « … : ${analysis}. »
   donnait « orders.. » dès que l'analyse finissait sa phrase. Le point n'est ajouté que s'il manque.
 
+- **`flex: 1; min-width: 0` sur un titre de carte le laisse rétrécir à rien.** À 390 px, case,
+  heure et étiquette d'état gardaient la ligne : le titre d'une décision tombait à 36 px, cassé mot
+  par mot et recouvert par l'étiquette. Une base (`flex: 1 1 12rem`) fait passer l'étiquette à la
+  ligne, pas le titre. Rien ne débordait de la page : seul un test à largeur de téléphone le voit.
+
+- **Un `id` est unique dans tout le document, pas seulement parmi les contrôles.** Le titre
+  « Protocole » de la page Serveur MCP portait `id="mcp-protocol"`, comme le sélecteur du
+  formulaire d'ajout, plus bas dans `index.html`. `$('#mcp-protocol').value` lisait le titre :
+  `undefined`, et « 2026-07-28 (sans session) » n'était jamais transmis. Le contrôle des doublons
+  de `ui-controls.mjs` ne regardait que les contrôles interactifs ; il regarde tout.
+
+- **Un titre visuellement inutile peut manquer au plan.** Décisions passait de `h1` aux `h3` des
+  cartes : un lecteur d'écran qui navigue par titres perd le niveau de la liste. Un `h2.sr-only`
+  le rend sans rien changer à l'écran.
+
 ## Tests
 
 Mockito, Playwright, scripts navigateur et leur indépendance.
@@ -914,6 +934,12 @@ Mockito, Playwright, scripts navigateur et leur indépendance.
   Les validations de chemins POSIX et la création de fichier privé gèrent désormais les deux systèmes
   sans assouplir la sécurité (`StdioIsolationPropertiesTest`, `StdioIsolationTest`, `DurableStorageLayoutTest`).
 
+- **Un type partagé posé dans le paquet de son premier utilisateur crée un cycle.** `RiskLevel`
+  vivait dans `investigation`, qui importait déjà `supervision` ; l'échelle N0–N3 l'a fait importer
+  par `supervision`, et le cycle est passé inaperçu faute de règle. `RiskLevel` vit désormais dans
+  `supervision`, et `PackageCycleTest` échoue dès qu'un nouveau cycle entre paquets de premier
+  niveau apparaît — les onze antérieurs y sont listés, à retirer à mesure qu'ils se rompent.
+
 ## CI, image et publication
 
 Workflows, cache, image Docker, scan, versions publiées.
@@ -972,6 +998,11 @@ Workflows, cache, image Docker, scan, versions publiées.
   `ci-secret` écrit en dur : `site/capture.mjs`, qui lit la variable, a produit des captures de la page
   de présentation pleines de « Jeton refusé ». L'agent prend maintenant la clé du job, et la capture
   refuse un écran qui montre un bloc en erreur.
+
+- **Un document régénéré peut doubler de poids sans changer d'un pixel.** Les schémas du guide,
+  capturés par Playwright en RVB plein, ont fait passer le `.docx` de 850 Ko à 1,28 Mo : l'ancienne
+  version avait été optimisée à la main, sans que l'étape soit écrite. `docs/guide/source/optimize.py`
+  les réduit à 256 couleurs (440 Ko) et la procédure de régénération le nomme.
 
 ## Protocole A2A
 

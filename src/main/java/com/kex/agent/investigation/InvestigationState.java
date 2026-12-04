@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import com.kex.agent.supervision.RiskLevel;
+
 /**
  * États d'une investigation et transitions permises, telles que les fixe le §5.2 de
  * {@code docs/EVOLUTION-3-AIOPS-ROADMAP.md}. La table est fermée : une transition absente est refusée,

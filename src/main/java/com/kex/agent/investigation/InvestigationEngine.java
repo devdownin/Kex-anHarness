@@ -18,6 +18,8 @@ import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.kex.agent.supervision.RiskLevel;
+
 /**
  * Machine à états d'une investigation (§5.2), à checkpoints : chaque transition est persistée avant
  * d'être rendue, si bien qu'un redémarrage reprend à la dernière transition écrite ({@link #resume}).

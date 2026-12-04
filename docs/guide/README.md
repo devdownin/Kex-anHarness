@@ -33,6 +33,7 @@ de `application.yml` change sans que `values.json` et le document suivent.
 Playwright et la bibliothèque `docx` sont hors du projet, comme pour les tests navigateur :
 
 ```bash
-node docs/guide/source/figs.cjs /tmp/guide            # rend les quatre schémas en PNG
+node docs/guide/source/figs.cjs /tmp/guide            # rend les sept schémas en PNG
+python3 docs/guide/source/optimize.py /tmp/guide       # palette de 256 couleurs (Pillow, facultatif)
 node docs/guide/source/build.cjs docs/guide/Kex-Agent-Guide-pedagogique.docx /tmp/guide
 ```

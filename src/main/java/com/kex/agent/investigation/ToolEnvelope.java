@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.kex.agent.supervision.RiskLevel;
 import com.kex.agent.supervision.StopReason;
 
 /**

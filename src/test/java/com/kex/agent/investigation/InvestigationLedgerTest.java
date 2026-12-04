@@ -12,6 +12,7 @@ import java.util.Set;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.config.ActorIdentity;
+import com.kex.agent.supervision.RiskLevel;
 import com.kex.agent.supervision.StopReason;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

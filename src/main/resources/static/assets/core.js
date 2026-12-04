@@ -261,6 +261,31 @@ export function unavailableFeature(message, detail, technical, action) {
   return node;
 }
 
+/* ── Modules non activés du Centre d'opérations ─────────────────────────
+   Un bloc entier pour dire « désactivé » repoussait la situation réelle : un module éteint se
+   replie en une ligne en bas de page, qui garde la propriété à portée. */
+
+const inactiveModules = new Map();
+
+/** @param technical {@code null} pour retirer le module de la ligne : il est de nouveau actif. */
+export function markInactive(key, label, technical) {
+  if (technical) inactiveModules.set(key, { label, technical });
+  else inactiveModules.delete(key);
+  const host = document.querySelector('#overview-inactive');
+  if (!host) return;
+  host.hidden = inactiveModules.size === 0;
+  const line = el('p', 'hint');
+  line.append(el('span', 'strong', 'Non activé ici : '),
+    [...inactiveModules.values()].map((module) => module.label).join(' · '), ' — ');
+  const link = el('a', null, 'Voir Système');
+  link.href = '#/system';
+  line.append(link);
+  const more = el('details', 'technical-detail');
+  more.append(el('summary', null, 'Détail technique'),
+    ...[...inactiveModules.values()].map((module) => el('p', 'hint', module.technical)));
+  host.replaceChildren(line, more);
+}
+
 /**
  * Désactive un bouton le temps de son action. Sans cela, un double-clic part deux fois : la seconde
  * requête se heurte au verrou d'idempotence (409) ou à une ressource déjà supprimée (404), et

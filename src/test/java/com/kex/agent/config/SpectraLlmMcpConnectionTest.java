@@ -95,4 +95,14 @@ class SpectraLlmMcpConnectionTest {
                 .singleElement()
                 .satisfies(token -> assertThat(token.urlPrefix()).isEmpty());
     }
+
+    @Test
+    void le_rejeu_de_dlq_de_l_explorer_est_retire_au_modele_et_laisse_aux_actions_approuvees() throws IOException {
+        ToolInvocationPolicy policy = policy(binder(Map.of()));
+
+        assertThat(policy.isDenied("kafka-explorer__kex_dlq_replay")).isTrue();
+        assertThat(policy.isGovernedOnly("kafka-explorer__kex_dlq_replay")).isTrue();
+        assertThat(policy.isReadOnly("kafka-explorer__kex_dlq_replay")).isFalse();
+        assertThat(policy.isDenied("kafka-explorer__kex_consumer_progress")).isFalse();
+    }
 }

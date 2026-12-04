@@ -8,7 +8,7 @@
 
 import {
   $, ago, api, busy, confirmAction, el, empty, errorState, featureApi, inOperatorPeriod, render, sortable, stamp,
-  stateTag, toast, unavailableFeature,
+  markInactive, stateTag, toast, unavailableFeature,
 } from './core.js';
 import { investigationCounts } from './investigation-summary.js';
 
@@ -44,9 +44,10 @@ const tag = (table, state) => stateTag(...(table[state] || ['UNKNOWN', state]));
 
 let selected = null;
 
+const INVESTIGATIONS_PROPERTY = 'kex.agent.investigation.enabled vaut false : aucune alerte n’ouvre d’investigation.';
 const investigationsOff = () => unavailableFeature('Investigations automatiques désactivées.',
   'Les alertes restent suivies dans Incidents & anomalies ; aucune enquête automatique ne les approfondit.',
-  'kex.agent.investigation.enabled vaut false : aucune alerte n’ouvre d’investigation.');
+  INVESTIGATIONS_PROPERTY);
 
 export async function view() {
   await list();
@@ -372,11 +373,16 @@ export async function dashboard() {
     host.replaceChildren(errorState(error, dashboard));
     return;
   }
-  // Une fonction éteinte n'est pas une panne : on dit quelle propriété la commande.
+  // Une fonction éteinte n'est pas une panne : son bloc se replie dans la ligne « Non activé ici »,
+  // qui garde la propriété en détail technique.
+  const panel = host.closest('[data-dashboard-block]');
+  panel?.classList.toggle('dashboard-inactive', Boolean(data.disabled));
   if (data.disabled) {
     host.replaceChildren(investigationsOff());
+    markInactive('investigations', 'Investigations automatiques', INVESTIGATIONS_PROPERTY);
     return;
   }
+  markInactive('investigations', null, null);
   const counts = investigationCounts(data.rows, (iso) => inOperatorPeriod(iso));
   if (!counts.states.length) {
     host.replaceChildren(empty('Aucune investigation.',

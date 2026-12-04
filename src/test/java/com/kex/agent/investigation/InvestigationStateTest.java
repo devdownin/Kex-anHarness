@@ -6,6 +6,7 @@ import java.util.ArrayDeque;
 import java.util.EnumSet;
 import java.util.Set;
 
+import com.kex.agent.supervision.RiskLevel;
 import org.junit.jupiter.api.Test;
 
 import static com.kex.agent.investigation.InvestigationState.*;

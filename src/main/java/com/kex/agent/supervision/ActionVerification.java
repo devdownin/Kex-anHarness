@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 import com.fasterxml.jackson.core.JsonPointer;
@@ -92,6 +93,9 @@ final class ActionVerification {
                 }
                 arguments.put(source.getKey(), produced.isNumber() ? produced.numberValue() : produced.asText());
             }
+            if (verifier.actionStartedArgument() != null) {
+                arguments.put(verifier.actionStartedArgument(), actionStarted.toString());
+            }
             arguments.put("processId", decision.processId());
             arguments.put("decisionId", decision.id());
             McpToolResult result = tools.call(verifier.connection(), verifier.tool(), arguments);
@@ -150,6 +154,42 @@ final class ActionVerification {
             // The action has already been accepted: verification errors must never mark it retryable.
             return unknown(decision, actor, clock, receipt,
                     "Vérification indéterminée : " + ex.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * Relevé de référence avant l'action ({@link VerificationBinding#readBeforeAction()}). Son résultat
+     * n'est pas lu : il ne prouve rien, il laisse au serveur de mesure un point de départ récent. Une
+     * panne ici n'empêche pas l'action — la vérification d'après dira alors « non mesuré », ce qui est
+     * exact. Seuls un vérificateur distinct, en lecture seule et autorisé sont appelés, comme après.
+     *
+     * @return le motif pour lequel aucun relevé n'a été pris, vide s'il l'a été
+     */
+    static Optional<String> readBeforeAction(Decision decision, ActionBinding action, Instant at,
+                                             McpToolCatalog tools) {
+        VerificationBinding verifier = action.verification();
+        if (verifier == null || !verifier.readBeforeAction()) {
+            return Optional.empty();
+        }
+        if (!StringUtils.hasText(verifier.connection()) || !StringUtils.hasText(verifier.tool())
+                || (verifier.connection().equals(action.connection()) && verifier.tool().equals(action.tool()))
+                || !tools.isReadOnly(verifier.connection(), verifier.tool())
+                || !tools.isToolAllowed(verifier.connection(), verifier.tool())) {
+            return Optional.of("Relevé de référence omis : vérificateur distinct en lecture seule non autorisé");
+        }
+        Map<String, Object> arguments = new HashMap<>(verifier.arguments());
+        if (verifier.actionStartedArgument() != null) {
+            arguments.put(verifier.actionStartedArgument(), at.toString());
+        }
+        arguments.put("processId", decision.processId());
+        arguments.put("decisionId", decision.id());
+        try {
+            McpToolResult result = tools.call(verifier.connection(), verifier.tool(), arguments);
+            return result == null || result.error()
+                    ? Optional.of("Relevé de référence en échec") : Optional.empty();
+        }
+        catch (RuntimeException ex) {
+            return Optional.of("Relevé de référence en échec : " + ex.getClass().getSimpleName());
         }
     }
 

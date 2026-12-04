@@ -1223,7 +1223,10 @@ table.grid tr.clickable:hover td:last-child { border-top-right-radius: var(--rad
 .card[data-state="OK"] { --card-tone: var(--ok); }
 .card[data-state="PENDING"] { --card-tone: var(--pending); background: color-mix(in srgb, var(--pending-soft) 45%, var(--material-base)); }
 .card header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.card header h3 { margin: 0; font-size: 14px; flex: 1; min-width: 0; }
+/* Une base de 12rem : sur téléphone, case, heure et étiquette d'état prenaient toute la ligne, le
+   titre tombait à quelques dizaines de pixels, cassé mot par mot et recouvert par l'étiquette. Avec
+   une base, c'est l'étiquette qui passe à la ligne, pas le titre. */
+.card header h3 { margin: 0; font-size: 14px; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .card header .time { font: 12px var(--mono); color: var(--ink-3); }
 .card p { margin: 0; }
 .card > button { align-self: flex-start; }
@@ -2985,3 +2988,25 @@ table.grid th button.sort { min-height: 32px; display: inline-flex; align-items:
 .onboarding[data-collapsed="true"] .onboarding-steps { display: none; }
 .onboarding[data-collapsed="true"] .panel-head { margin-bottom: 0; }
 .onboarding .panel-actions { display: flex; align-items: center; gap: 10px; }
+
+/* Un module éteint se replie dans la ligne « Non activé ici », toujours en dernier. */
+.dashboard-inactive { display: none !important; }
+.overview-inactive { order: 9999; padding: 0 4px; }
+.overview-inactive p { margin: 0; }
+
+/* Contexte métier déclaré (lot 6) : discret, distinct des mesures — « déclaré » est dans le texte. */
+.business-line { display: flex; flex-wrap: wrap; gap: 6px; }
+.incident-symptom .business-line { grid-column: 2 / -1; }
+.business-fact {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.business-criticality[data-tone="critical"] { border-color: var(--danger); color: var(--danger); font-weight: 700; }
+.business-criticality[data-tone="high"] { border-color: var(--warn); color: var(--warn); font-weight: 600; }
+.business-deadline[data-tone="passed"] { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
