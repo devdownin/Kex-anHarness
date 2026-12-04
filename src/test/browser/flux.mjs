@@ -84,7 +84,57 @@ await check('Flux & intégrations : le cluster Kafka vient avant les connexions 
   const { context, page } = await open('integrations');
   await page.locator('#view-integrations:not([hidden])').waitFor();
   assert.equal(await page.locator('#view-integrations h1').textContent(), 'Flux & intégrations');
-  assert.equal(await page.locator('#view-integrations > section.panel').first().getAttribute('id'), 'kafka-panel');
+  // La carte des flux puis le cluster : Kafka d'abord, les connexions MCP ensuite.
+  const panels = await page.$$eval('#view-integrations > section.panel', (nodes) => nodes.slice(0, 2).map((node) => node.id));
+  assert.deepEqual(panels, ['flow-map-panel', 'kafka-panel']);
+  await context.close();
+});
+
+await check('la carte des flux relie topics, groupes et services, chaque lien avec son origine', async () => {
+  const { context, page } = await open('integrations');
+  const map = page.locator('#flow-map .flow-map-svg');
+  await map.waitFor();
+  const edge = (from, to) => page.locator(`#flow-map .flow-edge[data-from="${from}"][data-to="${to}"]`);
+  // Déclaré (service order-processor, un seul groupe) et observé (kex_consumer_lag) : les deux.
+  assert.equal(await edge('topic:orders', 'group:order-processor-group').getAttribute('data-origin'), 'declared+observed');
+  assert.equal(await edge('topic:orders', 'group:adhoc-reader').getAttribute('data-origin'), 'observed');
+  assert.equal(await edge('producer:order-processor', 'topic:orders.validated').getAttribute('data-origin'), 'declared');
+  // Le verdict de l'outil se lit sur le groupe, en glyphe et en texte, pas en couleur seule.
+  const adhoc = page.locator('#flow-map .flow-node[data-id="group:adhoc-reader"]');
+  assert.equal(await adhoc.getAttribute('data-state'), 'UNKNOWN');
+  assert.match(await adhoc.getAttribute('aria-label'), /retard : Retard non mesuré/);
+  // Un clic surligne le rayon d'impact, en amont comme en aval.
+  await page.locator('#flow-map .flow-node[data-id="topic:orders"]').click();
+  assert.match(await map.getAttribute('class'), /has-selection/);
+  assert.match(await page.locator('#flow-map .flow-node[data-id="dependency:pg-orders"]').getAttribute('class'), /in-reach/);
+  assert.match(await page.locator('#flow-map .flow-map-status').innerText(), /topic orders : \d+ nœud\(s\) relié\(s\)/);
+  // Entrée ouvre le tiroir du topic.
+  await page.locator('#flow-map .flow-node[data-id="topic:orders"]').press('Enter');
+  await page.locator('#drawer-body .flow-chain').waitFor();
+  await context.close();
+});
+
+await check('le rattrapage projeté d’un groupe se lit contre une échéance, sans lecture avant l’ouverture', async () => {
+  const now = Date.now();
+  const calls = [];
+  const { context, page } = await open('integrations', { routes: {} });
+  await page.route('**/api/agent/kafka/topics/*/groups/*/catch-up', (route) => { calls.push('catch-up'); return route.fulfill({ json: {
+    tool: 'kex_catch_up_estimate', data: { backlogRecords: measured(5400), productionRate: measured(12.5), consumptionRate: measured(16),
+      estimatedCatchUpAt: measured(new Date(now + 1_500_000).toISOString()), verdict: 'CATCHING_UP', windowEnd: new Date(now).toISOString() },
+    coverage: { complete: true, stopReason: 'EXHAUSTED' }, warnings: [], truncated: false, unavailable: null } }); });
+  await page.route('**/api/agent/kafka/topics/*/groups/*/trend', (route) => { calls.push('trend'); return route.fulfill({ json: {
+    tool: 'kex_consumer_lag_trend', data: { currentLag: measured(5400), previousLag: measured(6100), measuredAtMs: now,
+      previousAtMs: measured(now - 600_000) }, coverage: { complete: true }, warnings: [], truncated: false, unavailable: null } }); });
+  await page.getByRole('button', { name: 'Flux du topic orders', exact: true }).click();
+  const drawer = page.locator('#drawer-body');
+  const panel = drawer.locator('details.catch-up').first();
+  await panel.waitFor();
+  assert.deepEqual(calls, [], 'chaque lecture est un appel MCP : rien avant l’ouverture');
+  await panel.locator('summary').click();
+  await panel.locator('.catch-up-chart').waitFor();
+  assert.equal(await panel.locator('.catch-up-chart .projection').count(), 1, 'la projection est dessinée en pointillé');
+  assert.equal(await panel.locator('.catch-up-chart .observed-point').count(), 2, 'deux relevés observés, aucun inventé');
+  assert.match(await panel.innerText(), /Rattrape/);
   await context.close();
 });
 

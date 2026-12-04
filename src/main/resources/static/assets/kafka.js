@@ -79,7 +79,7 @@ function coverageNote(coverage) {
 }
 
 export async function topics() {
-  await render($('#kafka-topics'), readTopics, (data) => {
+  await render($('#kafka-topics'), () => readTopics({ fresh: true }), (data) => {
     sqlAssist.setObservedTopics(data?.topics || []);
     observed = data?.topics || [];
     if (data.unavailable) return unavailable(data.unavailable);
@@ -206,8 +206,10 @@ function cachedLag(topic) {
 }
 
 let topicsRead = null;
-function readTopics() {
-  if (topicsRead && Date.now() - topicsRead.at < 5_000) return topicsRead.promise;
+// La liste des topics relit toujours le broker (un « Actualiser » explicite doit le toucher) ; la
+// carte des flux, chargée dans le même geste, réutilise cette lecture au lieu d'en faire une seconde.
+function readTopics({ fresh = false } = {}) {
+  if (!fresh && topicsRead && Date.now() - topicsRead.at < 5_000) return topicsRead.promise;
   const promise = api(`${BASE}/topics`);
   topicsRead = { at: Date.now(), promise };
   return promise;

@@ -11,6 +11,9 @@ import {
   markInactive, stateTag, toast, unavailableFeature,
 } from './core.js';
 import { investigationCounts } from './investigation-summary.js';
+import { evidenceMatrix, statePath } from './investigation-model.js';
+import { timeline } from './timeline.js';
+import { callStatusLabel, formatScore, stopReasonLabel } from './vocabulary.js';
 
 const BASE = '/api/agent/investigations';
 
@@ -139,6 +142,7 @@ function sheet(investigation, ledgerResult = { value: null }) {
   if (investigation.diagnosis) facts.append(el('span', 'strong', ` · diagnostic : ${investigation.diagnosis}`));
   if (ledger) facts.append(el('span', null, ` · seuil de confiance ${ledger.confidence_threshold.toFixed(2)}`));
   root.append(facts);
+  root.append(statePathView(statePath(investigation.events || [], investigation.state)));
   if (ledgerResult.error) {
     root.append(el('p', 'banner', `Registre des preuves illisible (${ledgerResult.error.message || 'erreur'}) : `
       + 'le sort de chaque preuve citée n’est pas affiché, les scores restent ceux du harnais.'));
@@ -147,6 +151,7 @@ function sheet(investigation, ledgerResult = { value: null }) {
   const entries = new Map((ledger?.hypotheses || []).map((entry) => [entry.hypothesis_id, entry]));
   root.append(el('h3', null, 'Hypothèses'));
   if (!investigation.hypotheses.length) root.append(empty('Aucune hypothèse posée.'));
+  else root.append(matrixView(evidenceMatrix(investigation.hypotheses, ledger)));
   investigation.hypotheses.forEach((hypothesis) =>
     root.append(hypothesisCard(hypothesis, entries.get(hypothesis.hypothesis_id), ledger?.confidence_threshold)));
 
@@ -170,15 +175,114 @@ function sheet(investigation, ledgerResult = { value: null }) {
     root.append(list);
   }
 
-  root.append(el('h3', null, 'Transitions'));
-  const events = el('ol');
-  investigation.events.forEach((event) => {
-    const item = el('li');
-    item.append(tag(STATES, event.to), el('span', 'muted', ` ${stamp(event.at)} `), el('span', null, event.reason ?? ''));
-    events.append(item);
-  });
-  root.append(events);
+  root.append(el('h3', null, 'Déroulé'));
+  root.append(timeline([
+    { label: 'Transitions', events: investigation.events.map((event) => ({ at: event.at,
+      label: (STATES[event.to] || [null, event.to])[1], state: (STATES[event.to] || ['UNKNOWN'])[0], detail: event.reason })) },
+    { label: 'Appels d’outils', events: investigation.observations.map((row) => ({ at: row.executed_at,
+      label: `${row.evidence_id} ${row.tool}`, state: row.documentary ? 'PENDING' : row.status === 'SUCCESS' ? 'OK' : 'ERROR',
+      detail: row.documentary ? 'document : oriente, ne prouve pas' : callStatusLabel(row.status) })) },
+    { label: 'Signaux rattachés', events: signals.map((signal) => ({ at: signal.received_at, label: signal.alert_name ?? '—',
+      state: 'WARNING', detail: signal.reason })) },
+  ], { note: 'Les appels d’outils sont ceux que le harnais a enregistrés ; un appel en échec reste sur la piste.' }));
   return root;
+}
+
+const STEP_MARKS = { done: '✓', current: '●', upcoming: '○', skipped: '–', exit: '✕' };
+const STEP_WORDS = { done: 'franchie', current: 'en cours', upcoming: 'à venir', skipped: 'non atteinte', exit: 'sortie' };
+
+/** Le parcours de la machine à états : franchi, en cours, à venir — et la sortie quand il y en a une. */
+function statePathView(steps) {
+  const list = el('ol', 'state-path');
+  list.setAttribute('aria-label', 'Parcours de l’investigation');
+  steps.forEach((step) => {
+    const item = el('li', 'state-step');
+    item.dataset.status = step.status;
+    const label = step.state === 'BRANCH' ? 'Suite selon l’action' : (STATES[step.state] || [null, step.state])[1];
+    item.append(el('span', 'state-step-mark', STEP_MARKS[step.status] || '•'), el('span', 'state-step-label', label));
+    if (step.visits > 1) item.append(el('span', 'state-step-visits', `×${step.visits}`));
+    const when = step.at ? `${stamp(step.at)}${step.reason ? ` — ${step.reason}` : ''}` : '';
+    item.title = `${label} : ${STEP_WORDS[step.status]}${when ? ` · ${when}` : ''}`
+      + (step.state === 'BRANCH' ? ' — confirmation humaine, approbation ou remédiation, décidée au diagnostic' : '');
+    if (step.status === 'current') item.setAttribute('aria-current', 'step');
+    list.append(item);
+  });
+  return list;
+}
+
+/** Jauge du score contre le seuil : le repère du seuil est toujours visible, même sans score. */
+function scoreGauge(score, threshold) {
+  const gauge = el('div', 'score-gauge');
+  gauge.setAttribute('role', 'img');
+  const shown = formatScore(score, threshold);
+  gauge.setAttribute('aria-label', shown === null ? 'score non calculé'
+    : `score ${shown}${threshold != null ? ` pour un seuil de ${threshold.toFixed(2)}` : ''}`);
+  const track = el('span', 'score-track');
+  if (score != null) {
+    const fill = el('span', 'score-fill');
+    fill.style.width = `${Math.max(0, Math.min(1, score)) * 100}%`;
+    if (threshold != null) fill.dataset.reached = String(score >= threshold);
+    track.append(fill);
+  }
+  if (threshold != null) {
+    const marker = el('span', 'score-threshold');
+    marker.style.left = `${Math.max(0, Math.min(1, threshold)) * 100}%`;
+    track.append(marker);
+  }
+  gauge.append(track, el('span', score == null ? 'score-value muted' : 'score-value mono', shown ?? 'non calculé'));
+  return gauge;
+}
+
+/**
+ * Hypothèses × preuves : qui s'appuie sur quoi, d'un regard. Un tableau ARIA en grille plutôt qu'un
+ * <table> : chaque cellule est un symbole doublé d'un texte accessible.
+ */
+function matrixView(matrix) {
+  const wrap = el('div', 'evidence-matrix-wrap scroll-x');
+  const grid = el('div', 'evidence-matrix');
+  grid.setAttribute('role', 'table');
+  grid.setAttribute('aria-label', 'Hypothèses et preuves citées');
+  grid.style.setProperty('--evidence-columns', String(matrix.columns.length));
+  const row = () => { const node = el('div', 'evidence-matrix-row'); node.setAttribute('role', 'row'); return node; };
+  const cell = (className, text, role = 'cell') => { const node = el('div', className, text); node.setAttribute('role', role); return node; };
+  const head = row();
+  head.append(cell('evidence-matrix-corner', 'Hypothèse', 'columnheader'));
+  matrix.columns.forEach((id) => head.append(cell('evidence-matrix-col mono', id, 'columnheader')));
+  head.append(cell('evidence-matrix-col', 'Score / seuil', 'columnheader'));
+  grid.append(head);
+  matrix.rows.forEach((line) => {
+    const node = row();
+    const title = cell('evidence-matrix-hyp', null, 'rowheader');
+    title.append(el('span', 'mono strong', line.id), tag(HYPOTHESIS_STATES, line.status));
+    title.title = line.statement || '';
+    node.append(title);
+    matrix.columns.forEach((id) => {
+      const entry = line.cells.get(id);
+      const box = cell('evidence-matrix-cell');
+      if (!entry) {
+        box.dataset.kind = 'none';
+        box.append(el('span', 'sr-only', 'non citée'));
+      } else {
+        box.dataset.kind = entry.role;
+        box.dataset.counted = entry.counted === null ? 'unarbitrated' : String(entry.counted);
+        const word = entry.role === 'against' ? 'contre' : 'pour';
+        const verdict = entry.counted === null ? 'non arbitrée (registre absent)' : entry.counted ? 'comptée' : `écartée : ${entry.reason}`;
+        box.append(el('span', 'evidence-matrix-mark', entry.role === 'against' ? '−' : '+'), el('span', 'sr-only', `${word}, ${verdict}`));
+        box.title = `${id}${entry.tool ? ` (${entry.tool})` : ''} — ${word}, ${verdict}`;
+      }
+      node.append(box);
+    });
+    const score = cell('evidence-matrix-score');
+    score.append(scoreGauge(line.score, matrix.threshold));
+    node.append(score);
+    grid.append(node);
+  });
+  wrap.append(grid);
+  const legend = el('p', 'hint evidence-matrix-legend',
+    '+ à l’appui · − contre · barrée : citée mais écartée par le harnais (motif au survol) · pointillée : non arbitrée.');
+  const figure = el('div', 'evidence-matrix-figure');
+  figure.append(wrap, legend);
+  return figure;
 }
 
 function hypothesisCard(hypothesis, entry, threshold) {
@@ -188,7 +292,7 @@ function hypothesisCard(hypothesis, entry, threshold) {
   head.append(el('span', 'mono strong', hypothesis.hypothesis_id), el('span', null, ' '), tag(HYPOTHESIS_STATES, hypothesis.status));
   const score = hypothesis.confidence_score;
   // Le score est celui du harnais ; absent, il n'a pas encore été calculé, ce qui n'est pas zéro.
-  head.append(el('span', 'muted', score == null ? ' · score non calculé' : ` · score calculé ${score.toFixed(2)}`));
+  head.append(el('span', 'muted', score == null ? ' · score non calculé' : ` · score calculé ${formatScore(score, threshold)}`));
   if (threshold != null) head.append(el('span', 'muted', ` · seuil ${threshold.toFixed(2)}`));
   card.append(head, el('p', null, hypothesis.statement));
   if (entry?.blockers?.length) {
@@ -245,10 +349,10 @@ function observations(rows, ledger) {
   const body = el('tbody');
   rows.forEach((row) => {
     const tr = el('tr');
-    const kind = row.documentary ? 'document (oriente, ne prouve pas)' : row.status;
+    const kind = row.documentary ? 'document (oriente, ne prouve pas)' : callStatusLabel(row.status);
     tr.append(el('td', 'mono', row.evidence_id), el('td', 'mono', row.tool), el('td', null, row.source),
       el('td', null, kind), el('td', null, row.measured ? 'oui' : 'non'),
-      el('td', null, row.stop_reason ?? 'non rendue'), el('td', null, stamp(row.executed_at)));
+      el('td', null, row.stop_reason ? stopReasonLabel(row.stop_reason) : 'non rendue'), el('td', null, stamp(row.executed_at)));
     if (ledger) {
       const cited = citations.get(row.evidence_id);
       tr.append(el('td', cited ? 'mono' : 'muted', cited ? cited.join(', ') : 'aucune hypothèse'));

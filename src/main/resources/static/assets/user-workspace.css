@@ -36,18 +36,18 @@
    règles. Les cibles de 44 px de cet espace restent intactes. */
 :root{
   --bg-deep:light-dark(#e9edf3,#080b10);
-  --halo-1:light-dark(rgb(150 182 255 / 16%),rgb(70 100 180 / 14%));
-  --halo-2:light-dark(rgb(206 182 255 / 11%),rgb(120 90 190 / 9%));
-  --material-base:light-dark(rgb(251 252 254 / 94%),rgb(19 24 35 / 92%));
-  --glass-regular-bg:light-dark(rgb(255 255 255 / 58%),rgb(24 28 37 / 60%));
-  --glass-thick-bg:light-dark(rgb(255 255 255 / 76%),rgb(26 31 41 / 80%));
-  --glass-border:light-dark(rgb(255 255 255 / 55%),rgb(255 255 255 / 8%));
+  --halo-1:light-dark(transparent,transparent);
+  --halo-2:light-dark(transparent,transparent);
+  --material-base:light-dark(#ffffff,#131823);
+  --glass-regular-bg:light-dark(#ffffff,#10141d);
+  --glass-thick-bg:light-dark(#ffffff,#161c28);
+  --glass-border:light-dark(#dbe1ea,#273042);
   --hairline:light-dark(rgb(20 30 50 / 8%),rgb(255 255 255 / 7%));
   --highlight:inset 0 1px 0 light-dark(rgb(255 255 255 / 70%),rgb(255 255 255 / 6%));
   --control-bg:light-dark(rgb(20 30 50 / 4.5%),rgb(255 255 255 / 6%));
   --control-bg-hover:light-dark(rgb(20 30 50 / 7.5%),rgb(255 255 255 / 10%));
   --field-bg:light-dark(rgb(20 30 50 / 3.5%),rgb(0 0 0 / 22%));
-  --nav-active-bg:light-dark(rgb(255 255 255 / 82%),rgb(255 255 255 / 9%));
+  --nav-active-bg:light-dark(#dcf2ee,rgb(255 255 255 / 9%));
   --scrim:light-dark(rgb(20 25 35 / 16%),rgb(0 0 0 / 38%));
   --depth-1:0 1px 2px rgb(20 30 50 / 4%),0 6px 20px rgb(20 30 50 / 5%);
   --depth-3:0 4px 12px rgb(20 30 50 / 6%),0 28px 80px rgb(20 30 50 / 16%);

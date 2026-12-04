@@ -105,3 +105,20 @@ export function measured(candidate) {
   }
   return { value: candidate.value, reason: null };
 }
+
+/** Nature d'un changement relevé par {@code kex_recent_changes}. */
+export const CHANGE_KINDS = {
+  TOPIC_CREATED: 'topic créé',
+  TOPIC_DELETED: 'topic supprimé',
+  PARTITIONS_CHANGED: 'partitions modifiées',
+  CONFIG_CHANGED: 'configuration modifiée',
+  GROUP_APPEARED: 'groupe apparu',
+  GROUP_DISAPPEARED: 'groupe disparu',
+  OFFSETS_MOVED_BACK: 'offsets reculés (réinitialisation)',
+  MEMBERS_JOINED: 'membres arrivés',
+  MEMBERS_LEFT: 'membres partis',
+};
+
+export function changeKindLabel(kind) {
+  return CHANGE_KINDS[kind] || kind || 'changement';
+}
