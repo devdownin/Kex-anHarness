@@ -6,6 +6,8 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Les six outils d'impact de Kafka SQL Explorer branchés** (Explorer PR 751) : `kex_catch_up_estimate`, `kex_pending_business_keys` et `kex_consumer_progress` dans les playbooks et la vérification indépendante des actions, `kex_cluster_health` et `kex_recent_changes` dans le diagnostic, `kex_dlq_replay` derrière la capacité `REPLAY_MESSAGES` seulement (`governed-only` : simulation affichée, validation humaine, `planDigest` et clé d'idempotence). Contrat vivant dans `KafkaExplorerImpactContractTest`. Voir `docs/ACTION-VERIFICATION.md`.
+- **Doc : Explorer en OAuth 2.1** (`docs/MCP.md`) : jeton par `client-credentials` (`scope: mcp.read`), audience à régler côté fournisseur, lecture seule donc pas de relecture de DLQ.
 - **Lot 6 : impact métier.** Par processus, `kex.agent.supervision.processes[].business` déclare une criticité (`CRITICAL` → `LOW`), une échéance du jour (`deadline`, `zone`) et un impact en une phrase. Les alertes, les symptômes d'un incident et la carte d'approbation l'affichent comme déclaré (« il reste 42 min », « passée depuis 1 h 15 », « Impact déclaré : … ») ; à gravité égale, le processus le plus critique passe devant, côté serveur pour les alertes comme côté console pour les incidents. Le modèle ne le reçoit pas. Servi dans `business` de la vue d'ensemble.
 
 ### Modifié

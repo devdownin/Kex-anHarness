@@ -598,8 +598,8 @@ kex.mcp.bearer-tokens[0]:
 ```
 
 Le filtrage par préfixe évite qu'un jeton parte vers un serveur MCP autre que le sien. Un préfixe
-sans jeton (le défaut pour Kafka SQL Explorer, qui ne demande aucune authentification) est ignoré en
-silence. Un jeton déclaré sans préfixe, en revanche, ne s'appliquera jamais à aucune requête et est
+sans jeton est ignoré en silence — mais Kafka SQL Explorer, lui, en exige un dès que son serveur MCP est
+actif (503 sans jeton configuré chez lui, 401 sans jeton reçu). Un jeton déclaré sans préfixe, en revanche, ne s'appliquera jamais à aucune requête et est
 ignoré avec un avertissement au démarrage (`WARN McpBearerTokenCustomizer`) — sans lui, cette
 entrée-là se découvrait par le 401 du serveur distant, sans qu'aucun journal ne rapproche l'un de
 l'autre.

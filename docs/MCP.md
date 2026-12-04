@@ -143,6 +143,14 @@ kex:
 C'est délibéré : un customizer s'applique à toutes les connexions HTTP, et sans ce filtre le jeton
 d'un serveur partirait aussi vers les autres.
 
+**Explorer en OAuth 2.1** (`explorer.mcp.auth-mode=oauth2`, Explorer PR 754) : il n'accepte plus le
+jeton statique, seulement un JWT de votre fournisseur d'identité portant le scope `mcp.read` et l'audience
+`explorer.mcp.oauth.resource-uri`. L'entrée prend alors `client-credentials` (`scope: mcp.read`) au lieu de
+`token`. L'agent n'envoie pas le paramètre `resource` (RFC 8707) : l'audience se règle côté fournisseur
+(mapper d'audience Keycloak) ou par `explorer.mcp.oauth.audience`. Sous OAuth l'Explorer reste en lecture
+seule, donc `kex_dlq_replay` — et la capacité `REPLAY_MESSAGES` — n'y est pas servi. Suite prévue : le
+paramètre `resource` dans `ClientCredentialsTokenSource`, et un essai de bout en bout contre un Explorer OAuth.
+
 Un serveur qui n'attend pas de porteur nomme son en-tête avec `header` ; le jeton y part tel quel :
 
 ```yaml

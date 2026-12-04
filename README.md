@@ -71,9 +71,11 @@ and event evidence into toll-station anomaly reports, preserving its existing so
 verifying propagation. It requires an explicit station mapping and authorized write tools.
 
 It ships wired to [Kafka SQL Explorer](https://github.com/devdownin/Kafkaexplorer), whose MCP server
-exposes 21 read-only tools over Kafka: topic listing, Flink SQL, schema inference, cross-topic key
+exposes some forty-five tools over Kafka: topic listing, Flink SQL, schema inference, cross-topic key
 tracing, cluster audits, process health, topic activity, consumer diagnosis, flow health,
-before/after verification and incident evidence. The model chooses the appropriate tool; the MCP server enforces the
+before/after verification, incident evidence, catch-up estimates, pending business keys, consumer
+progress, cluster health and recent changes. They are read-only by default; the few write tools, such
+as the approval-gated DLQ replay, exist only once an operator lifts read-only. The model chooses the appropriate tool; the MCP server enforces the
 operational guardrails. One `docker compose up` and you are asking questions of your broker in
 plain language — while retaining an audit trail of what the agent actually did.
 
@@ -213,6 +215,8 @@ With Kafka SQL Explorer connected, the model has real verbs instead of vague rec
 | *"Which consumer groups are behind?"* | `kex_diagnose_consumer` / `kex_consumer_lag` | A measured verdict plus lag and backlog age |
 | *"Has orders fallen behind since the last check?"* | `kex_consumer_lag_trend` | Change and rates from two complete readings; an unavailable baseline is reported as unmeasured |
 | *"Does orders meet our prod topic rules?"* | `kex_topic_policy_review` | Each configured threshold checked against observed configuration, or `NOT_CONFIGURED` |
+| *"Will billing catch up before 18:00?"* | `kex_catch_up_estimate`, `kex_pending_business_keys` | Projected catch-up instant at measured rates, and how many business keys wait — or why there is no estimate |
+| *"Is the cluster itself at fault? What changed?"* | `kex_cluster_health`, `kex_recent_changes` | Offline / under-replicated partitions and missing brokers; config, partition, offset-reset and membership changes since the last reading |
 | *"How do we handle orders.dlq?"* | `kex_dlq_review` | Bounded Kafka evidence alongside declared source, retries, monitoring and replay runbook |
 | *"Is this integration process healthy?"* | `kex_process_health`, then `kex_incident_evidence` if needed | Process status with evidence and coverage |
 | *"Where does this flow lose events?"* | `kex_flow_health` | The largest measured stage-to-stage drop, without claiming causality |

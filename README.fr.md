@@ -71,9 +71,12 @@ L'[intégration optionnelle mcpautoroute](docs/AUTOROUTES.md) permet de déclare
 et en vérifiant leur propagation. Elle exige une gare identifiée et des outils d'écriture autorisés.
 
 Il est livré branché sur [Kafka SQL Explorer](https://github.com/devdownin/Kafkaexplorer), dont le
-serveur MCP expose 21 outils en lecture sur Kafka : liste des topics, SQL Flink, inférence de schéma,
+serveur MCP expose environ quarante-cinq outils sur Kafka : liste des topics, SQL Flink, inférence de schéma,
 traçage d'une clé à travers les topics, audits de cluster, santé des processus, activité des topics,
-diagnostic des consumers, santé des flux, vérification avant/après et preuves d'incident. Le modèle
+diagnostic des consumers, santé des flux, vérification avant/après, preuves d'incident, estimation du
+rattrapage, clés métier en attente, progression d'un groupe, santé du cluster et changements récents.
+Ils sont en lecture seule par défaut ; les rares outils d'écriture, comme la relecture de DLQ sous
+approbation, n'existent qu'une fois la lecture seule levée par un exploitant. Le modèle
 choisit l'outil adapté ; le serveur MCP applique les garde-fous d'exploitation. Un
 `docker compose up` et vous interrogez votre broker en langage naturel — en gardant la piste d'audit
 de ce que l'agent a réellement fait.
@@ -219,6 +222,8 @@ Avec Kafka SQL Explorer branché, le modèle a de vrais verbes au lieu d'un vagu
 | *« Quels groupes sont en retard ? »* | `kex_consumer_lag` | Le retard en temps : l'âge du plus vieux message non lu |
 | *« Le retard d'orders augmente-t-il depuis le dernier relevé ? »* | `kex_consumer_lag_trend` | Évolution et débits entre deux relevés complets ; sans référence, une mesure indisponible |
 | *« Le topic orders respecte-t-il la politique prod ? »* | `kex_topic_policy_review` | Vérification des seuils configurés ou `NOT_CONFIGURED` |
+| *« billing aura-t-il rattrapé avant 18 h ? »* | `kex_catch_up_estimate`, `kex_pending_business_keys` | L'instant de rattrapage projeté aux débits mesurés, et combien de clés métier attendent — ou pourquoi il n'y a pas d'estimation |
+| *« Le cluster est-il en cause ? Qu'est-ce qui a changé ? »* | `kex_cluster_health`, `kex_recent_changes` | Partitions hors ligne ou sous-répliquées, brokers manquants ; changements de configuration, de partitions, d'offsets et de membres depuis le dernier relevé |
 | *« Comment traiter orders.dlq ? »* | `kex_dlq_review` | Mesures Kafka bornées et références déclarées vers source, reprises, surveillance et runbook |
 | *« Compte les commandes d'hier > 100 € »* | `kex_sql_query` | Le SQL Flink exécuté, et les lignes obtenues |
 
