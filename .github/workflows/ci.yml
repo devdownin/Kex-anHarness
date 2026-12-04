@@ -580,10 +580,12 @@ jobs:
           KAFKA_EXPLORER_MCP_URL: http://localhost:8080
           KAFKA_EXPLORER_MCP_TOKEN: contract-token
         run: |
-          ./mvnw -B --no-transfer-progress -Dtest=KafkaExplorerLiveContractTest \
+          ./mvnw -B --no-transfer-progress -Dtest='KafkaExplorerLiveContractTest,KafkaExplorerImpactContractTest' \
             -Dsurefire.failIfNoSpecifiedTests=false test
 
-      # Un test qui se saute passe au vert : la sortie le dit, ce pas l'interdit.
+      # Un test qui se saute passe au vert : la sortie le dit, ce pas l'interdit. Le contrat des outils
+      # d'impact (KafkaExplorerImpactContractTest) peut, lui, sauter tant que l'image épinglée ne les
+      # sert pas : il n'est pas compté ici.
       - name: The contract must have run, not been skipped
         run: |
           set -euo pipefail
