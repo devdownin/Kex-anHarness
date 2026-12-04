@@ -19,9 +19,23 @@ le relevé sur une autre instance ou après redémarrage. Une DLQ est échantill
 sans retraitement automatique ; ses liens source, retry, surveillance et runbook
 sont déclarés par l'opérateur et doivent être vérifiés dans les systèmes concernés.
 
-Ce que l'agent attend encore de l'Explorer — estimation de rattrapage, clés métier en attente,
-progression d'un groupe, santé du cluster, changements récents, relecture de DLQ encadrée — est
-proposé dans [EXPLORER-OUTILS-PROPOSES.md](EXPLORER-OUTILS-PROPOSES.md).
+Les six outils que l'agent avait demandés à l'Explorer
+([EXPLORER-OUTILS-PROPOSES.md](EXPLORER-OUTILS-PROPOSES.md)) sont branchés :
+
+| Outil | Où l'agent s'en sert |
+|---|---|
+| `kex_catch_up_estimate` | Cycle de supervision et procédure « impact métier » : le retard se résorbe-t-il avant l'échéance déclarée ? Son `verdict` fait foi ; `NOT_ESTIMABLE` au premier appel est attendu |
+| `kex_pending_business_keys` | Même procédure : « au moins N commandes » quand `exhaustive` vaut `false`, avec la clé métier du hint du processus, jamais devinée |
+| `kex_consumer_progress` | Vérificateur de `RESTART_CONSUMER` : relevé de référence avant l'action, preuve après ([ACTION-VERIFICATION.md](ACTION-VERIFICATION.md)) |
+| `kex_cluster_health` | Plusieurs processus dégradés au même cycle : la cause commune à écarter d'abord. `UNKNOWN` n'est pas `HEALTHY` |
+| `kex_recent_changes` | « Qu'est-ce qui a changé ? » : une corrélation dans le temps, rien avant `observedSince` |
+| `kex_dlq_replay` | Jamais par le modèle (`governed-only` par défaut) : seule la capacité `REPLAY_MESSAGES`, simulée puis approuvée, l'appelle |
+
+Les quatre premiers et le cinquième ont un rôle dans la table SRE de l'investigation
+(`kafka.estimate_catch_up`, `kafka.count_pending_business_keys`, `kafka.verify_consumer_progress`,
+`kafka.get_cluster_health`, `kafka.list_recent_changes`) ; le rejeu n'en a pas, une écriture ne
+servant pas la collecte. Le contrat vivant (`KafkaExplorerLiveContractTest`) vérifie la forme des
+champs que l'agent lit dès que l'image de l'Explorer les sert, et saute avant.
 
 Ces procédures intégrées sont du code versionné. Les compétences créées ou importées
 par un utilisateur suivent toujours le circuit de proposition et de validation humaine.

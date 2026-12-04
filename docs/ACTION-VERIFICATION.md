@@ -92,6 +92,63 @@ Les tests de supervision couvrent : confirmation après appel, postcondition fau
 ./mvnw -Dtest=SupervisionServiceTest,SupervisionCycleIntegrationTest,ActionBindingTest test
 ```
 
+## Kafka SQL Explorer : progression d'un groupe et rejeu de DLQ
+
+`kex_consumer_progress` est le vérificateur naturel de `RESTART_CONSUMER` : les offsets commités
+ont-ils avancé depuis l'action ? Kafka ne garde pas l'historique des commits, l'Explorer compare donc
+au dernier de ses propres relevés pris avant `since` (quinze minutes au plus). Deux réglages le
+rendent utilisable sans rien supposer du dernier cycle :
+
+```yaml
+kex.agent.tools.rules:
+  kex_consumer_progress: { read-only: true }   # le droit de vérifier reste une décision locale
+kex.agent.supervision.actions:
+  RESTART_CONSUMER:
+    connection: mon-ordonnanceur
+    tool: restart_consumer_group
+    verification:
+      connection: kafka-explorer
+      tool: kex_consumer_progress
+      arguments: { topic: orders, groupId: orders-consumer }
+      action-started-argument: since   # l'instant de l'action, inconnu d'avance
+      read-before-action: true         # relevé de référence de quelques secondes
+      result-pointer: /data/advanced/value
+      expected-value: true
+      measured-pointer: /data/advanced/measured
+      observed-at-pointer: /coverage/windowEnd
+      settle: 30s                      # le groupe peut mettre quelques secondes à recommiter
+```
+
+`advanced` non mesuré (aucun relevé de référence, une partition incomparable) donne
+`VERIFICATION_UNKNOWN`, jamais `VERIFICATION_FAILED`. Le relevé d'avant n'est jamais une preuve : un
+vérificateur non autorisé ou en panne à ce moment n'empêche pas l'action, et la preuve d'après dit
+alors « non mesuré ».
+
+`kex_dlq_replay` est le seul outil d'écriture de l'Explorer. L'agent le déclare `governed-only` par
+défaut : le modèle ne le voit pas, seule une action liée et approuvée l'appelle. La liaison simule
+d'abord :
+
+```yaml
+kex.agent.supervision.actions:
+  REPLAY_MESSAGES:
+    connection: kafka-explorer
+    tool: kex_dlq_replay
+    risk: N2
+    arguments: { queueTopic: orders.dlq, targetTopic: orders, maxRecords: 100, dryRun: false }
+    simulation:
+      arguments: { dryRun: true }            # l'emporte sur tout argument, proposé ou fixe
+      carry: { planDigest: /data/planDigest } # recopié dans l'appel réel
+      show: { recordsSelected: /data/recordsSelected, firstOffset: /data/firstOffset, lastOffset: /data/lastOffset }
+      decision-id-argument: idempotencyKey   # une seconde exécution ne republie rien
+```
+
+La simulation part à la création de la décision. L'humain lit, clé → valeur, la cible complète et ce
+que l'outil dit qu'il ferait ; à la validation, l'appel réel porte l'empreinte du plan, et l'Explorer
+refuse si la plage a changé entre-temps. Une décision simulée n'est jamais exécutée sans humain, même
+en autonomie `AUTOMATIC`. Une simulation refusée ou sans empreinte rend la décision `BLOCKED` : il n'y
+a rien à approuver. Un rejeu prouve un renvoi, pas un traitement — `kex_consumer_progress` sur le topic
+source peut servir de vérificateur.
+
 ## Arguments proposés et preuve dynamique
 
 Une capacité comme `DECLARE_ANOMALY` agit sur une cible que seul le modèle connaît (la gare). La liaison

@@ -1381,6 +1381,21 @@ function actionParameters(decision) {
   return list;
 }
 
+/**
+ * Ce qu'une simulation préalable a rendu : la cible complète (arguments fixes de la liaison compris)
+ * et ce que l'outil dit qu'il ferait. C'est cela que l'humain approuve, pas le libellé du modèle.
+ */
+function simulationParameters(decision) {
+  const simulation = decision.simulation;
+  if (!simulation) return null;
+  const list = el('dl', 'action-parameters');
+  const entries = [...Object.entries(simulation.shown || {}), ...Object.entries(simulation.arguments || {})];
+  for (const [key, value] of entries) {
+    list.append(el('dt', null, key), el('dd', 'mono', typeof value === 'string' ? value : JSON.stringify(value)));
+  }
+  return list;
+}
+
 function approvalCard(decision) {
   const card = el('article', 'card approval');
   card.append(el('h3', null, 'Action requise'));
@@ -1393,6 +1408,8 @@ function approvalCard(decision) {
   card.append(definition('Impact estimé', el('span', null, decision.estimatedImpact || '—')));
   const parameters = actionParameters(decision);
   if (parameters) card.append(definition('Paramètres', parameters));
+  const simulation = simulationParameters(decision);
+  if (simulation) card.append(definition('Simulation (rien écrit)', simulation));
   card.append(confidenceBar(decision.confidence, decision.observations?.length));
   card.append(decisionActions(decision));
   return card;

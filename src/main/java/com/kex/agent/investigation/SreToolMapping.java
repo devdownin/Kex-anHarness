@@ -18,11 +18,17 @@ public final class SreToolMapping {
     /**
      * Table de départ pour Kafka SQL Explorer, celle du §5.5. Kafka ne tient pas de registre des
      * producteurs : la topologie vient de la mémoire sémantique, l'Explorer n'en fournit que les
-     * consommateurs et les métadonnées du topic.
+     * consommateurs et les métadonnées du topic. {@code kex_dlq_replay} n'y figure pas : un rôle sert la
+     * collecte, et l'écriture ne passe que par une action de supervision approuvée.
      */
     public static final SreToolMapping KAFKA_EXPLORER = new SreToolMapping(Map.of(
             "kafka.get_consumer_lag", List.of("kex_consumer_lag", "kex_consumer_lag_trend"),
             "kafka.inspect_consumer_group", List.of("kex_diagnose_consumer"),
+            "kafka.estimate_catch_up", List.of("kex_catch_up_estimate"),
+            "kafka.count_pending_business_keys", List.of("kex_pending_business_keys"),
+            "kafka.verify_consumer_progress", List.of("kex_consumer_progress"),
+            "kafka.get_cluster_health", List.of("kex_cluster_health"),
+            "kafka.list_recent_changes", List.of("kex_recent_changes"),
             "memory.get_topology", List.of("kex_describe_topic", "kex_consumer_lag")));
 
     private final Map<String, List<String>> tools;
