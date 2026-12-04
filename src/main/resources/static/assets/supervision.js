@@ -3,6 +3,7 @@
 
 // Les vues de supervision : observer → comprendre → décider → agir → vérifier.
 
+import { stopReasonLabel } from './vocabulary.js';
 import {
   $, ago, api, busy, circuitBreakersValue, clockTime, confirmAction, cycleAction, definition, dismissDrawer,
   downloadCsv, drawerOpen, duration, el, empty, errorState, frag, freshnessTag, inOperatorPeriod, loading,
@@ -58,15 +59,6 @@ const AUTONOMY = {
   AUTOMATIC: 'Automatique',
   SUPERVISED: 'Validation humaine',
   FORBIDDEN: 'Interdit',
-};
-
-const STOP_REASONS = {
-  TIME_BUDGET: 'budget de temps épuisé',
-  TOPIC_LIMIT: 'plafond de topics atteint',
-  RECORD_LIMIT: 'plafond d’enregistrements atteint',
-  CANCELLED: 'relevé annulé',
-  PARTIAL_FAILURE: 'une source a échoué',
-  NOT_REPORTED: 'aucune enveloppe de couverture rendue',
 };
 
 const DECISION_LABELS = {
@@ -1052,7 +1044,7 @@ function coverageTag(coverage) {
 }
 
 function coverageReason(coverage) {
-  const reason = STOP_REASONS[coverage.stopReason] || coverage.stopReason;
+  const reason = stopReasonLabel(coverage.stopReason);
   const missed = coverage.notReached?.length
     ? ` — non lu : ${coverage.notReached.join(', ')}`
     : '';

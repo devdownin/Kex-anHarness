@@ -66,29 +66,32 @@
       <a class="nav-item nav-primary" href="#/decisions" data-view="decisions" aria-label="Décisions &amp; approbations">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 4 20 12 12 20 4 12Z"/></svg>
         <span class="nav-label-long">Décisions &amp; approbations</span><span class="nav-label-short" aria-hidden="true">Décisions</span> <span class="badge" id="nav-pending" hidden>0</span></a>
-      <a class="nav-item" href="#/tasks" data-view="tasks" aria-label="Tâches">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="m8.5 12 2.4 2.4 4.8-4.8"/></svg>
-        Tâches</a>
-      <a class="nav-item" href="#/chat" data-view="chat" aria-label="Conversation">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 5.5h15v11h-9.2L6 20v-3.5H4.5Z"/></svg>
-        Conversation</a>
-      <a class="nav-item" href="#/activity" data-view="activity" aria-label="Activité">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 12h3l2-5 4 10 2-5h3"/><circle cx="12" cy="12" r="9"/></svg>
-        Activité</a>
-      <a class="nav-item" href="#/knowledge" data-view="knowledge" aria-label="Connaissance">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 5h6v14H5zM13 5h6v14h-6z"/><path d="M8 8h1M16 8h1"/></svg>
-        Connaissance</a>
-      <a class="nav-item" href="#/system" data-view="system" aria-label="Système">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3"/></svg>
-        Système</a>
-      <a class="nav-item" href="#/audit" data-view="audit" aria-label="Audit">
-        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="4" width="14" height="16" rx="1.5"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
-        Audit</a>
       <a class="nav-item" href="#/settings" data-view="settings" aria-label="Paramètres">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 5v2.2M12 16.8V19M5 12h2.2M16.8 12H19"/></svg>
         Paramètres</a>
-      <!-- Mobile seulement : dix-sept entrées défilaient dans la barre basse, la plupart hors de vue.
-           Cinq entrées de pilotage restent, le reste s'ouvre ici. -->
+      <!-- Neuf entrées de pilotage sur desktop ; le journal et les outils (tâches, conversation,
+           activité, connaissance, système, audit) restent servis et s'ouvrent sous « Plus », comme
+           dans la barre basse mobile. Dix-sept entrées à plat noyaient les trois espaces qui comptent. -->
+      <a class="nav-item nav-secondary" href="#/tasks" data-view="tasks" aria-label="Tâches">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="m8.5 12 2.4 2.4 4.8-4.8"/></svg>
+        Tâches</a>
+      <a class="nav-item nav-secondary" href="#/chat" data-view="chat" aria-label="Conversation">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 5.5h15v11h-9.2L6 20v-3.5H4.5Z"/></svg>
+        Conversation</a>
+      <a class="nav-item nav-secondary" href="#/activity" data-view="activity" aria-label="Activité">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 12h3l2-5 4 10 2-5h3"/><circle cx="12" cy="12" r="9"/></svg>
+        Activité</a>
+      <a class="nav-item nav-secondary" href="#/knowledge" data-view="knowledge" aria-label="Connaissance">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 5h6v14H5zM13 5h6v14h-6z"/><path d="M8 8h1M16 8h1"/></svg>
+        Connaissance</a>
+      <a class="nav-item nav-secondary" href="#/system" data-view="system" aria-label="Système">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3"/></svg>
+        Système</a>
+      <a class="nav-item nav-secondary" href="#/audit" data-view="audit" aria-label="Audit">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="5" y="4" width="14" height="16" rx="1.5"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+        Audit</a>
+      <!-- « Plus » ouvre les entrées hors pilotage : sur mobile la barre basse n'en garde que cinq,
+           sur desktop le rail en garde neuf. -->
       <button type="button" class="nav-item nav-more" id="nav-more" aria-label="Plus de sections" title="Plus de sections" aria-expanded="false" aria-controls="rail-nav">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/></svg>
         Plus</button>
@@ -242,8 +245,17 @@
         <!-- Pas de second « État global » ici : la pastille de l'en-tête le porte déjà sur chaque
              écran, et trois occurrences du même « EN ATTENTE D'ANALYSE » diluaient la seule phrase
              qui compte sur cet écran, la mise en route. -->
+        <!-- Santé du cluster Kafka (kex_cluster_health), relayée telle quelle. -->
+        <div class="hero-cluster" id="overview-cluster" aria-live="polite"></div>
       </section>
       <div class="kpis" id="kpis" data-dashboard-block="kpis"></div>
+      <section class="panel" data-dashboard-block="flows" aria-labelledby="overview-flows-title">
+        <div class="panel-head">
+          <div><span class="panel-kicker">Supervision</span><h2 id="overview-flows-title">Carte des flux</h2></div>
+          <a class="ghost" href="#/integrations" aria-label="Ouvrir la carte des flux complète">Carte complète</a>
+        </div>
+        <div id="overview-flow-map" aria-live="polite"></div>
+      </section>
       <section class="panel" data-dashboard-block="investigations" aria-labelledby="overview-investigations-title">
         <div class="panel-head">
           <div><span class="panel-kicker">Synthèse</span><h2 id="overview-investigations-title">Investigations</h2></div>
@@ -755,11 +767,19 @@
         <div class="panel-actions"><button type="button" class="ghost" id="refresh-tools"
                 aria-label="Actualiser les intégrations" title="Actualiser les intégrations">Actualiser</button></div>
       </header>
+      <section class="panel" id="flow-map-panel" aria-labelledby="flow-map-title">
+        <div class="panel-head"><div><span class="panel-kicker">Flux</span><h2 id="flow-map-title">Carte des flux Kafka</h2></div></div>
+        <p class="hint">Producteurs, topics, groupes consommateurs, services aval et leurs dépendances. Le trait d’un
+          lien dit son origine — déclaré, observé ou les deux ; la pastille d’un groupe reprend le verdict de retard de
+          l’outil. Un clic surligne le rayon d’impact d’un nœud, un double clic ouvre son détail.</p>
+        <div id="flow-map"></div>
+      </section>
       <section class="panel" id="kafka-panel">
         <div class="panel-head"><div><span class="panel-kicker">Flux</span><h2>Cluster Kafka</h2></div></div>
         <p class="hint">Relevé par les outils du serveur MCP, jamais recalculé ici : les verdicts de
           retard sont ceux que l'outil rend, et une mesure absente s'affiche « non mesurée », pas zéro.
           « Flux » ouvre la chaîne d’un topic : producteurs, topic, groupes, services aval.</p>
+        <div id="kafka-cluster"></div>
         <div id="kafka-topics"></div>
       </section>
       <section class="panel mcp-cockpit-panel">

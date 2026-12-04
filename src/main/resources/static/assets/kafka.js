@@ -4,10 +4,14 @@
 // Vue technique du cluster : topics, puis les groupes qui les lisent et leur retard. Second
 // niveau délibérément — le tableau de bord métier n'a pas à en être saturé.
 
+import { clusterVerdict, coverageSentence, measured as measuredValue } from './vocabulary.js';
 import { $, ago, api, el, empty, errorState, freshnessTag, openDrawer, registerDrawer, render, setDrawerParam, sortable, stateTag } from './core.js';
 import * as sqlAssist from './kafka-sql-assist.js';
 import { readingFacts, topicMissing } from './kafka-reading.js';
 import * as topology from './topology.js';
+import { buildFlowGraph } from './flow-graph.js';
+import { flowMap } from './flow-map.js';
+import { catchUpPanel } from './catch-up.js';
 
 export const sqlPanel = sqlAssist.panel;
 
@@ -69,18 +73,13 @@ function unavailable(reason) {
 }
 
 function coverageNote(coverage) {
-  if (!coverage || coverage.complete) return null;
-  if (coverage.stopReason === 'NOT_REPORTED') {
-    return el('p', 'hint', 'Cet outil ne rend pas d’enveloppe de couverture : on ne sait pas si le '
-      + 'relevé est allé au bout.');
-  }
-  const missed = coverage.notReached?.length ? ` — non lu : ${coverage.notReached.join(', ')}` : '';
-  return el('p', 'banner', `Relevé partiel (${coverage.stopReason})${missed}. Ce qui manque n’est `
-    + 'pas « rien » : il n’a simplement pas été regardé.');
+  const sentence = coverageSentence(coverage);
+  if (!sentence) return null;
+  return el('p', sentence.tone === 'unknown' ? 'hint' : 'banner', sentence.text);
 }
 
 export async function topics() {
-  await render($('#kafka-topics'), () => api(`${BASE}/topics`), (data) => {
+  await render($('#kafka-topics'), readTopics, (data) => {
     sqlAssist.setObservedTopics(data?.topics || []);
     observed = data?.topics || [];
     if (data.unavailable) return unavailable(data.unavailable);
@@ -138,12 +137,135 @@ export async function topics() {
   });
 }
 
+/* ── Santé du cluster ───────────────────────────────────────────────── */
+
+const PARTITION_ISSUES = [
+  ['offlinePartitions', 'Partitions hors ligne'],
+  ['underReplicatedPartitions', 'Sous-répliquées'],
+  ['partitionsBelowMinIsr', 'Sous le min ISR'],
+];
+
+function clusterFigure(label, candidate, issue = null) {
+  const value = measuredValue(candidate);
+  const item = el('div', 'cluster-figure');
+  const number = el('strong', value.value === null ? 'unmeasured' : 'mono', value.value === null ? 'non mesuré' : value.value);
+  if (value.value === null) number.title = value.reason;
+  else if (issue?.topics?.length) {
+    number.title = `Topics : ${issue.topics.join(', ')}${issue.topicsTruncated ? '…' : ''}`;
+  }
+  if (value.value > 0 && issue) item.dataset.state = 'ERROR';
+  item.append(number, el('span', 'label', label));
+  return item;
+}
+
+/** Bandeau compact : brokers et partitions à problème, tels que `kex_cluster_health` les rend. */
+export async function clusterHealthBand(selector) {
+  const host = $(selector);
+  if (!host) return;
+  await render(host, () => api(`${BASE}/cluster`), (reading) => {
+    const band = el('div', 'cluster-band');
+    if (reading.unavailable) {
+      band.dataset.state = 'UNKNOWN';
+      band.append(stateTag('UNKNOWN', 'Santé du cluster non lue'), el('span', 'hint', reading.unavailable));
+      return band;
+    }
+    const data = reading.data || {};
+    const [state, label] = clusterVerdict(data.verdict);
+    band.dataset.state = state;
+    const head = el('div', 'cluster-band-head');
+    head.append(stateTag(state, label));
+    if (data.explanation) head.append(el('span', 'hint', data.explanation));
+    band.append(head);
+    const figures = el('div', 'cluster-figures');
+    const online = clusterFigure('Brokers en ligne', data.brokersOnline);
+    const expected = measuredValue(data.brokersExpected);
+    if (expected.value !== null) online.querySelector('.label').textContent = `Brokers en ligne sur ${expected.value}`;
+    figures.append(online);
+    PARTITION_ISSUES.forEach(([key, text]) => figures.append(clusterFigure(text, data[key]?.partitions, data[key])));
+    band.append(figures);
+    const note = coverageNote(reading.coverage);
+    if (note && reading.coverage?.stopReason !== 'NOT_REPORTED') band.append(note);
+    return band;
+  });
+}
+
+/* ── Carte des flux ────────────────────────────────────────────────── */
+
+// Une lecture de lag est un appel MCP par topic : la carte en fait au plus douze, et les garde une
+// minute, pour qu'un sondage toutes les quinze secondes ne devienne pas douze appels de plus.
+const MAX_LAG_READS = 12;
+const LAG_TTL_MS = 60_000;
+const lagCache = new Map();
+
+function cachedLag(topic) {
+  const hit = lagCache.get(topic);
+  if (hit && Date.now() - hit.at < LAG_TTL_MS) return hit.promise;
+  const promise = api(`${BASE}/topics/${encodeURIComponent(topic)}/lag`).catch(() => null);
+  lagCache.set(topic, { at: Date.now(), promise });
+  return promise;
+}
+
+let topicsRead = null;
+function readTopics() {
+  if (topicsRead && Date.now() - topicsRead.at < 5_000) return topicsRead.promise;
+  const promise = api(`${BASE}/topics`);
+  topicsRead = { at: Date.now(), promise };
+  return promise;
+}
+
+async function loadFlowGraph() {
+  const settle = (promise) => promise.then((value) => ({ value }), (error) => ({ error }));
+  const [topo, listed] = await Promise.all([settle(topology.load()), settle(readTopics())]);
+  const declared = topo.value && !topo.value.disabled ? topo.value : null;
+  const topics = listed.value && !listed.value.unavailable ? listed.value.topics : null;
+  // Les topics déclarés d'abord, puis ceux que le broker montre hors des topics internes : c'est
+  // l'ordre dans lequel une lecture de lag a le plus de chances de relier quelque chose.
+  const candidates = [...new Set([
+    ...(declared?.topics || []),
+    ...(topics || []).map((topic) => topic.name).filter((name) => !name.startsWith('internal.') && !name.startsWith('_')),
+  ])];
+  const read = topics ? candidates.slice(0, MAX_LAG_READS) : [];
+  const lags = Object.fromEntries(await Promise.all(read.map(async (topic) => [topic, await cachedLag(topic)])));
+  return {
+    graph: buildFlowGraph({ topology: declared, observed: topics, lags }),
+    declared: Boolean(declared), topologyError: topo.error, topicsError: listed.error,
+    topicsUnavailable: listed.value?.unavailable, read: read.length, candidates: candidates.length,
+  };
+}
+
+/** La carte des flux dans l'hôte donné ; {@code compact} pour le Centre d'opérations. */
+export async function flowMapView(selector, { compact = false } = {}) {
+  const host = $(selector);
+  if (!host) return;
+  await render(host, loadFlowGraph, (data) => {
+    if (!data.graph.edges.length) {
+      const reason = data.topicsUnavailable || data.topicsError?.message;
+      return empty('Aucun flux à dessiner.', reason
+        ? `Les topics n’ont pas pu être relevés : ${reason}.`
+        : data.declared ? 'La topologie déclarée ne relie aucun topic, et aucun groupe n’a été observé.'
+          : 'Aucune topologie déclarée (kex.agent.investigation.topology.services) et aucun groupe consommateur observé.');
+    }
+    const wrap = el('div', 'flow-map-panel');
+    const facts = [];
+    facts.push(data.declared ? 'topologie déclarée' : 'aucune topologie déclarée : seuls les liens observés sont dessinés');
+    if (data.read) facts.push(`retard lu sur ${data.read} topic(s)${data.candidates > data.read ? ` sur ${data.candidates}` : ''}`);
+    if (data.graph.unlinkedTopics.length) facts.push(`${data.graph.unlinkedTopics.length} topic(s) sans lien non dessiné(s)`);
+    wrap.append(el('p', 'hint', `${facts.join(' · ')}.`));
+    if (data.topologyError) wrap.append(el('p', 'banner', `Topologie illisible : ${data.topologyError.message}`));
+    wrap.append(flowMap(data.graph, { compact, onOpen: (node) => {
+      if (node.kind === 'topic') openTopic(node.name, true);
+      else if ((node.kind === 'consumer' || node.kind === 'producer') && data.declared) topology.openService(node.name, true);
+    } }));
+    return wrap;
+  });
+}
+
 /**
  * Le tiroir d'un topic se lit comme le flux : qui le produit, ce qu'il en est du topic, qui le lit
  * et avec quel retard, puis ce qui dépend de ces lecteurs. Quatre lectures indépendantes : l'échec
  * de l'une se dit à sa place sans emporter les autres.
  */
-async function openTopic(topic, updateUrl = false) {
+export async function openTopic(topic, updateUrl = false) {
   // L'adresse porte le topic ouvert : un lien partagé rouvre la même chaîne.
   if (updateUrl) setDrawerParam('topic', topic);
   openDrawer(topic, el('p', 'state loading', 'Relevé du flux…'));
@@ -359,6 +481,7 @@ function lagPanel(data, declaredConsumers = null) {
     if (group.partitionsWithoutCommit) {
       card.append(lagRow('Partitions sans commit', el('span', 'mono warn', group.partitionsWithoutCommit)));
     }
+    if (data.topic && group.groupId) card.append(catchUpPanel(data.topic, group.groupId));
     wrap.append(card);
   }
   return wrap;

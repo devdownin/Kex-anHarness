@@ -101,7 +101,7 @@ await check('le tiroir d’un topic se lit producteurs → topic → groupes →
   // L'activité ne montre que la ligne du topic ouvert, et une mesure absente n'est pas zéro.
   assert.match(text, /SILENT/);
   assert.doesNotMatch(text, /ACTIVE/, 'la ligne d’un autre topic ne doit pas être montrée');
-  assert.match(text, /Relevé partiel \(TIME_BUDGET\)/);
+  assert.match(text, /Relevé partiel : budget de temps épuisé/);
   assert.equal(await drawer.locator('.reading .unmeasured', { hasText: 'non mesuré' }).count(), 1);
   assert.equal(await drawer.locator('.reading .unmeasured', { hasText: 'non rendu' }).count(), 1);
   // Le service derrière un groupe n'est connu que déclaré ; un groupe observé seul reste anonyme.

@@ -19,9 +19,9 @@
      verre. Les halos du fond (body) donnent aux matériaux translucides de quoi se distinguer. */
   --bg: #f2f4f8;
   --bg-deep: #e9edf3;
-  --halo-1: rgb(150 182 255 / 16%);
-  --halo-2: rgb(206 182 255 / 11%);
-  --halo-3: rgb(22 125 115 / 7%);
+  --halo-1: transparent;
+  --halo-2: transparent;
+  --halo-3: transparent;
   --surface: #ffffff;
   --surface-2: #eef1f6;
   --line: #dbe1ea;
@@ -35,7 +35,7 @@
   --agent: var(--accent);
   --agent-soft: var(--accent-soft);
   --rail-bg: var(--glass-regular-bg);
-  --rail-surface: rgb(255 255 255 / 46%);
+  --rail-surface: var(--surface-2);
   --rail-ink: var(--ink);
   --rail-muted: var(--ink-2);
   /* Encre des étiquettes d'état sur leur fond pâle : 4,5:1 au moins (AA) — #15803d et #b45309
@@ -52,46 +52,46 @@
   /* ── Matériaux ──
      Quatre niveaux, un rôle chacun. Plus une surface est proche, plus elle est opaque, floue et
      ombrée : le flou n'est jamais le même partout, il dit à quelle distance se trouve le plan. */
-  --material-base: rgb(251 252 254 / 94%);
-  --glass-thin-bg: rgb(255 255 255 / 48%);
-  --glass-regular-bg: rgb(255 255 255 / 58%);
-  --glass-thick-bg: rgb(255 255 255 / 76%);
+  --material-base: #ffffff;
+  --glass-thin-bg: #ffffff;
+  --glass-regular-bg: #ffffff;
+  --glass-thick-bg: #ffffff;
   /* Un menu ouvert depuis une surface déjà floutée ne voit que cette surface : un backdrop-filter
      imbriqué ne floute pas la page. Les menus portent donc leur lisibilité par l'opacité seule. */
-  --glass-popover-bg: rgb(252 253 255 / 94%);
-  --glass-border: rgb(255 255 255 / 55%);
-  --glass-border-strong: rgb(255 255 255 / 70%);
+  --glass-popover-bg: #ffffff;
+  --glass-border: var(--line);
+  --glass-border-strong: var(--line);
   /* Un liseré blanc disparaît sur un fond presque blanc : le trait sombre très léger délimite,
      le liseré blanc éclaire. Les deux ensemble font le bord d'une surface physique. */
   --hairline: rgb(20 30 50 / 8%);
-  --highlight: inset 0 1px 0 rgb(255 255 255 / 70%);
-  --sheen: linear-gradient(180deg, rgb(255 255 255 / 38%), transparent 42%);
-  --blur-thin: 14px;
-  --blur-regular: 22px;
-  --blur-thick: 34px;
-  --saturate-thin: 150%;
-  --saturate-regular: 160%;
-  --saturate-thick: 175%;
+  --highlight: none;
+  --sheen: none;
+  --blur-thin: 0px;
+  --blur-regular: 0px;
+  --blur-thick: 0px;
+  --saturate-thin: 100%;
+  --saturate-regular: 100%;
+  --saturate-thick: 100%;
   --control-bg: rgb(20 30 50 / 4.5%);
   --control-bg-hover: rgb(20 30 50 / 7.5%);
   --field-bg: rgb(20 30 50 / 3.5%);
-  --nav-active-bg: rgb(255 255 255 / 82%);
+  --nav-active-bg: var(--accent-soft);
   --scrim: rgb(20 25 35 / 16%);
 
   /* ── Profondeur ── */
   --depth-0: none;
-  --depth-1: 0 1px 2px rgb(20 30 50 / 4%), 0 6px 20px rgb(20 30 50 / 5%);
-  --depth-2: 0 2px 6px rgb(20 30 50 / 4%), 0 12px 40px rgb(20 30 50 / 8%);
+  --depth-1: 0 1px 2px rgb(20 30 50 / 5%);
+  --depth-2: 0 2px 8px rgb(20 30 50 / 8%);
   --depth-3: 0 4px 12px rgb(20 30 50 / 6%), 0 28px 80px rgb(20 30 50 / 16%);
   --shadow: var(--depth-1);
   --shadow-hover: var(--depth-2);
 
   /* ── Formes ── */
-  --radius-control: 12px;
-  --radius-card: 18px;
-  --radius-panel: 22px;
-  --radius-popover: 16px;
-  --radius-modal: 28px;
+  --radius-control: 8px;
+  --radius-card: 10px;
+  --radius-panel: 12px;
+  --radius-popover: 10px;
+  --radius-modal: 14px;
   --radius: var(--radius-panel);
   --radius-sm: var(--radius-control);
 
@@ -116,7 +116,7 @@
 
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --sans: "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --rail: 220px;
+  --rail: 244px;
   --rail-collapsed: 64px;
   --context-panel: 380px;
 
@@ -146,9 +146,9 @@
     color-scheme: dark;
     --bg: #0b0f16;
     --bg-deep: #080b10;
-    --halo-1: rgb(70 100 180 / 14%);
-    --halo-2: rgb(120 90 190 / 9%);
-    --halo-3: rgb(112 201 188 / 6%);
+    --halo-1: transparent;
+    --halo-2: transparent;
+    --halo-3: transparent;
     --surface: #131823;
     --surface-2: #19202c;
     --line: #273042;
@@ -173,26 +173,26 @@
     --danger-soft: #2e1616;
     --pending: #c4b5fd;
     --pending-soft: #211a34;
-    --material-base: rgb(19 24 35 / 92%);
-    --glass-thin-bg: rgb(28 33 43 / 46%);
-    --glass-regular-bg: rgb(24 28 37 / 60%);
-    --glass-thick-bg: rgb(26 31 41 / 80%);
-    --glass-popover-bg: rgb(26 31 41 / 95%);
-    --glass-border: rgb(255 255 255 / 8%);
-    --glass-border-strong: rgb(255 255 255 / 12%);
+    --material-base: #131823;
+    --glass-thin-bg: #10141d;
+    --glass-regular-bg: #10141d;
+    --glass-thick-bg: #161c28;
+    --glass-popover-bg: #161c28;
+    --glass-border: var(--line);
+    --glass-border-strong: var(--line);
     --hairline: rgb(255 255 255 / 7%);
-    --highlight: inset 0 1px 0 rgb(255 255 255 / 6%);
-    --sheen: linear-gradient(180deg, rgb(255 255 255 / 4%), transparent 40%);
-    --saturate-thin: 140%;
-    --saturate-regular: 145%;
-    --saturate-thick: 150%;
+    --highlight: none;
+    --sheen: none;
+    --saturate-thin: 100%;
+    --saturate-regular: 100%;
+    --saturate-thick: 100%;
     --control-bg: rgb(255 255 255 / 6%);
     --control-bg-hover: rgb(255 255 255 / 10%);
     --field-bg: rgb(0 0 0 / 22%);
     --nav-active-bg: rgb(255 255 255 / 9%);
     --scrim: rgb(0 0 0 / 38%);
-    --depth-1: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 22%);
-    --depth-2: 0 2px 6px rgb(0 0 0 / 30%), 0 16px 44px rgb(0 0 0 / 30%);
+    --depth-1: 0 1px 2px rgb(0 0 0 / 30%);
+    --depth-2: 0 2px 8px rgb(0 0 0 / 36%);
     --depth-3: 0 6px 16px rgb(0 0 0 / 34%), 0 28px 80px rgb(0 0 0 / 46%);
     --shadow: var(--depth-1);
     --shadow-hover: var(--depth-2);
@@ -203,9 +203,9 @@
   color-scheme: dark;
   --bg: #0b0f16;
   --bg-deep: #080b10;
-  --halo-1: rgb(70 100 180 / 14%);
-  --halo-2: rgb(120 90 190 / 9%);
-  --halo-3: rgb(112 201 188 / 6%);
+  --halo-1: transparent;
+  --halo-2: transparent;
+  --halo-3: transparent;
   --surface: #131823;
   --surface-2: #19202c;
   --line: #273042;
@@ -230,26 +230,26 @@
   --danger-soft: #2e1616;
   --pending: #c4b5fd;
   --pending-soft: #211a34;
-  --material-base: rgb(19 24 35 / 92%);
-  --glass-thin-bg: rgb(28 33 43 / 46%);
-  --glass-regular-bg: rgb(24 28 37 / 60%);
-  --glass-thick-bg: rgb(26 31 41 / 80%);
-  --glass-popover-bg: rgb(26 31 41 / 95%);
-  --glass-border: rgb(255 255 255 / 8%);
-  --glass-border-strong: rgb(255 255 255 / 12%);
+  --material-base: #131823;
+  --glass-thin-bg: #10141d;
+  --glass-regular-bg: #10141d;
+  --glass-thick-bg: #161c28;
+  --glass-popover-bg: #161c28;
+  --glass-border: var(--line);
+  --glass-border-strong: var(--line);
   --hairline: rgb(255 255 255 / 7%);
-  --highlight: inset 0 1px 0 rgb(255 255 255 / 6%);
-  --sheen: linear-gradient(180deg, rgb(255 255 255 / 4%), transparent 40%);
-  --saturate-thin: 140%;
-  --saturate-regular: 145%;
-  --saturate-thick: 150%;
+  --highlight: none;
+  --sheen: none;
+  --saturate-thin: 100%;
+  --saturate-regular: 100%;
+  --saturate-thick: 100%;
   --control-bg: rgb(255 255 255 / 6%);
   --control-bg-hover: rgb(255 255 255 / 10%);
   --field-bg: rgb(0 0 0 / 22%);
   --nav-active-bg: rgb(255 255 255 / 9%);
   --scrim: rgb(0 0 0 / 38%);
-  --depth-1: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 22%);
-  --depth-2: 0 2px 6px rgb(0 0 0 / 30%), 0 16px 44px rgb(0 0 0 / 30%);
+  --depth-1: 0 1px 2px rgb(0 0 0 / 30%);
+  --depth-2: 0 2px 8px rgb(0 0 0 / 36%);
   --depth-3: 0 6px 16px rgb(0 0 0 / 34%), 0 28px 80px rgb(0 0 0 / 46%);
   --shadow: var(--depth-1);
   --shadow-hover: var(--depth-2);
@@ -568,7 +568,7 @@ main {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 20px 12px;
+  padding: 20px 24px;
   padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
 }
 main:focus { outline: none; }
@@ -3010,3 +3010,118 @@ table.grid th button.sort { min-height: 32px; display: inline-flex; align-items:
 .business-criticality[data-tone="critical"] { border-color: var(--danger); color: var(--danger); font-weight: 700; }
 .business-criticality[data-tone="high"] { border-color: var(--warn); color: var(--warn); font-weight: 600; }
 .business-deadline[data-tone="passed"] { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+
+/* ── Sobriété (audit UI de décembre 2026) ─────────────────────────────
+   Les tokens de verre sont devenus opaques et les halos transparents (voir :root) : le prompt de
+   refonte proscrivait le glassmorphism, et des surfaces floutées sur un fond à halos faisaient
+   lire la console comme une vitrine plutôt que comme un outil d'exploitation. La profondeur vient
+   désormais d'un trait, pas d'un flou. Sur desktop, le rail et la barre sont collés aux bords :
+   des plans flottants à 24 px de rayon prenaient de la place sans rien dire. */
+body { background: var(--bg); }
+.overview-hero::before, .overview-hero::after { content: none; }
+.overview-hero {
+  min-height: 0;
+  padding: 18px 22px;
+  border-radius: var(--radius-panel);
+  background: var(--material-base);
+  box-shadow: 0 0 0 1px var(--hairline), var(--depth-1);
+}
+.overview-hero h1 { margin: 4px 0 4px; font-size: var(--text-title); letter-spacing: -.01em; }
+.kpi[data-state] { background: var(--material-base); }
+
+@media (min-width: 861px) {
+  .shell { padding: 0; gap: 0; }
+  .rail {
+    margin: 0;
+    border: 0;
+    border-right: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .topbar {
+    margin-top: 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+    padding-block: 8px;
+  }
+  :root[data-scrolled="true"] .topbar { box-shadow: var(--depth-1); }
+  .nav-item { padding-block: 7px; font-weight: 550; }
+  .nav-item[aria-current="page"] { box-shadow: inset 3px 0 0 var(--accent); }
+  /* « Plus » existe aussi sur desktop : les entrées secondaires vont dessous, l'entrée courante
+     reste toujours visible. */
+  .rail nav .nav-more { display: flex; order: 1; margin-top: 4px; }
+  .rail nav .nav-secondary { order: 2; }
+  .rail nav:not(.expanded) .nav-secondary:not([aria-current="page"]) { display: none; }
+}
+
+/* ── Vues graphiques (audit UI) ───────────────────────────────────────
+   Une teinte par état, toujours doublée d'un glyphe ou d'un texte ; les traits disent l'origine. */
+.overview-hero { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 14px; }
+.hero-cluster:empty { display: none; }
+.hero-cluster { border-top: 1px solid var(--line-soft); padding-top: 12px; }
+
+.cluster-band { display: flex; flex-direction: column; gap: 10px; }
+.cluster-band-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
+.cluster-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.cluster-figure { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: var(--radius-control); background: var(--surface-2); }
+.cluster-figure strong { font-size: 18px; line-height: 1.2; }
+.cluster-figure .label { font-size: var(--text-caption); color: var(--ink-2); }
+.cluster-figure[data-state="ERROR"] { border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); }
+.cluster-figure[data-state="ERROR"] strong { color: var(--danger); }
+.cluster-figure .unmeasured, .unmeasured { color: var(--ink-3); font-style: italic; font-weight: 500; text-decoration: underline dotted; text-underline-offset: 3px; }
+#kafka-cluster:not(:empty) { margin-bottom: 12px; }
+
+.flow-map { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.flow-map-scroll { overflow-x: auto; padding-bottom: 4px; }
+.flow-map-svg { display: block; font-family: var(--sans); }
+.flow-col-label { fill: var(--ink-3); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.flow-edge { fill: none; stroke: var(--ink-3); stroke-width: 1.4; opacity: .75; }
+.flow-edge[data-origin="declared"] { stroke-dasharray: 6 4; }
+.flow-edge[data-origin="observed"] { stroke-dasharray: 1.5 3.5; stroke-linecap: round; stroke-width: 1.8; }
+.flow-edge[data-state="WARNING"] { stroke: var(--warn); opacity: 1; }
+.flow-edge[data-state="ERROR"] { stroke: var(--danger); opacity: 1; stroke-width: 2; }
+.flow-node { cursor: pointer; outline: none; }
+.flow-node-box { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.flow-node[data-kind="topic"] .flow-node-box { fill: var(--surface-2); }
+.flow-node[data-kind="dependency"] .flow-node-box { stroke-dasharray: 3 3; }
+.flow-node[data-origin="observed"] .flow-node-box { stroke-dasharray: 1.5 3; }
+.flow-node[data-dead-letter="true"] .flow-node-box { stroke: var(--warn); }
+.flow-node-label { fill: var(--ink); font-size: 12px; font-weight: 550; font-family: var(--mono); }
+.flow-node[data-kind="consumer"] .flow-node-label, .flow-node[data-kind="producer"] .flow-node-label { font-family: var(--sans); }
+.flow-node-mark { fill: var(--ink-2); font-size: 11px; font-weight: 700; }
+.flow-node-bar { fill: var(--ink-3); }
+.flow-node[data-state="OK"] .flow-node-bar, .flow-node[data-state="OK"] .flow-node-mark { fill: var(--ok); }
+.flow-node[data-state="WARNING"] .flow-node-bar, .flow-node[data-state="WARNING"] .flow-node-mark { fill: var(--warn); }
+.flow-node[data-state="ERROR"] .flow-node-bar, .flow-node[data-state="ERROR"] .flow-node-mark { fill: var(--danger); }
+.flow-node[data-state="ERROR"] .flow-node-box { stroke: var(--danger); }
+.flow-node:hover .flow-node-box { stroke: var(--accent); }
+.flow-node:focus-visible .flow-node-box { stroke: var(--accent); stroke-width: 2.5; }
+.flow-map-svg.has-selection .flow-node:not(.in-reach) { opacity: .28; }
+.flow-map-svg.has-selection .flow-edge:not(.in-reach) { opacity: .12; }
+.flow-map-svg .flow-edge.in-reach { opacity: 1; stroke-width: 2.2; }
+.flow-node.is-selected .flow-node-box { stroke: var(--accent); stroke-width: 2.5; }
+.flow-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; color: var(--ink-2); font-size: var(--text-caption); }
+.flow-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.flow-map-status { margin: 0; min-height: 1.5em; }
+.flow-map.compact .flow-node-label { font-size: 11px; }
+
+.catch-up { margin-top: 8px; border-top: 1px solid var(--line-soft); padding-top: 6px; }
+.catch-up > summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.catch-up-body { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+.catch-up-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.catch-up-deadline { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-caption); color: var(--ink-2); }
+.catch-up-chart { width: 100%; height: auto; max-height: 220px; font-family: var(--sans); }
+.catch-up-chart .axis { stroke: var(--line); }
+.catch-up-chart .tick { fill: var(--ink-3); font-size: 11px; }
+.catch-up-chart .observed { fill: none; stroke: var(--ink); stroke-width: 2; }
+.catch-up-chart .observed-point { fill: var(--ink); }
+.catch-up-chart .projection { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 5; }
+.catch-up-chart .projection-point { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
+.catch-up-chart .deadline { stroke: var(--danger); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.catch-up-chart .deadline-label { fill: var(--danger); }
+.catch-up-sentence { margin: 0; font-weight: 600; }
+.catch-up-sentence.state-ok { color: var(--ok); }
+.catch-up-sentence.state-error { color: var(--danger); }
+.catch-up-sentence.state-unknown { color: var(--ink-2); }

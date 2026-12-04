@@ -45,7 +45,7 @@ await check('la navigation se lit en trois groupes, supervision d’abord, sans 
   assert.deepEqual(sections, ['Supervision', 'Analyse & action', 'Système']);
   const first = await page.$$eval('.rail nav .nav-item[data-view]', (nodes) => nodes.slice(0, 3).map((node) => node.dataset.view));
   assert.deepEqual(first, ['overview', 'processes', 'integrations']);
-  assert.equal(await page.locator('.nav-item[data-view="chat"]').getAttribute('class'), 'nav-item',
+  assert.doesNotMatch(await page.locator('.nav-item[data-view="chat"]').getAttribute('class'), /nav-primary/,
     'la conversation ne doit pas être une entrée de pilotage');
   await context.close();
 });
