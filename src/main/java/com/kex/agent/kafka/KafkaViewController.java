@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Kex Agent AI Contributors
 package com.kex.agent.kafka;
 
+import java.util.List;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -43,5 +45,27 @@ class KafkaViewController {
     @GetMapping("/topics/{topic}/dlq")
     KafkaReading deadLetters(@PathVariable String topic, @RequestParam(required = false) String source) {
         return kafka.deadLetters(topic, source);
+    }
+
+    @GetMapping("/cluster")
+    KafkaReading cluster() {
+        return kafka.clusterHealth();
+    }
+
+    @GetMapping("/topics/{topic}/groups/{group}/catch-up")
+    KafkaReading catchUp(@PathVariable String topic, @PathVariable String group) {
+        return kafka.catchUp(topic, group);
+    }
+
+    @GetMapping("/topics/{topic}/groups/{group}/trend")
+    KafkaReading lagTrend(@PathVariable String topic, @PathVariable String group) {
+        return kafka.lagTrend(topic, group);
+    }
+
+    /** {@code topic} se répète : {@code ?topic=a&topic=b}. {@code since} est un instant ISO-8601. */
+    @GetMapping("/changes")
+    KafkaReading changes(@RequestParam(name = "topic", required = false) List<String> topics,
+                         @RequestParam(required = false) String since) {
+        return kafka.recentChanges(topics, since);
     }
 }

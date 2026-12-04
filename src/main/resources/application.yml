@@ -290,6 +290,11 @@ kex:
       # Lectures du tiroir d'un topic : relayées telles quelles, jamais recalculées.
       activity-tool: kex_topic_activity
       dlq-tool: kex_dlq_diagnosis
+      # Outils d'impact (Explorer PR 751) montrés à l'opérateur, pas seulement lus par l'agent.
+      cluster-health-tool: kex_cluster_health
+      catch-up-tool: kex_catch_up_estimate
+      lag-trend-tool: kex_consumer_lag_trend
+      changes-tool: kex_recent_changes
       max-topics: 200
     knowledge:
       # Éteinte : elle exige un modèle d'embeddings, donc une infrastructure que l'agent n'impose
