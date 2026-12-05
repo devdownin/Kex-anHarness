@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 40
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 44
 - [Tests](#tests) — 15
 - [CI, image et publication](#ci-image-et-publication) — 9
 - [Protocole A2A](#protocole-a2a) — 19
@@ -840,6 +840,24 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
 - **Un titre visuellement inutile peut manquer au plan.** Décisions passait de `h1` aux `h3` des
   cartes : un lecteur d'écran qui navigue par titres perd le niveau de la liste. Un `h2.sr-only`
   le rend sans rien changer à l'écran.
+
+- **Une couverture ne se lit pas sur son seul `stopReason`.** « Relevé partiel (EXHAUSTED) »
+  affichait le code brut et une contradiction : `EXHAUSTED` dit que tout a été lu, `complete=false`
+  dit le contraire. `vocabulary.js` traduit chaque raison et nomme ce cas « couverture
+  contradictoire » au lieu de choisir l'un des deux. Test : `src/test/frontend/vocabulary.mjs`.
+
+- **Un score sous son seuil ne s'affiche jamais égal au seuil.** `toFixed(2)` rendait 0.8499
+  « 0.85 » à côté d'un seuil de 0.85 et d'un verdict « non retenue ». `formatScore` tronque vers le
+  bas quand l'arrondi atteindrait le seuil. Test : `vocabulary.mjs`, `investigations.mjs`.
+
+- **Une mémoïsation partagée ne doit pas absorber un geste explicite.** La liste des topics et la
+  carte des flux lisent `/kafka/topics` dans le même chargement ; le cache de 5 s qui leur évite deux
+  lectures avalait aussi « Actualiser », qui ne touchait plus le broker. La liste relit toujours,
+  la carte réutilise sa lecture. Test : l'assistant Flink SQL de `console.mjs`.
+
+- **Le pointeur suspend le sondage de fond.** `paused()` gèle un tableau ou une carte des flux
+  survolé ; un test navigateur qui attend un sondage écarte d'abord la souris laissée par le geste
+  précédent, sinon un changement de mise en page suffit à le faire échouer.
 
 ## Tests
 

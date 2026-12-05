@@ -240,6 +240,51 @@ class KafkaViewServiceTest {
         assertThat(service().activity("t").unavailable()).contains("topic inconnu");
     }
 
+    @Test
+    void relaie_la_sante_du_cluster_sans_argument() {
+        Map<String, Object> data = Map.of("verdict", "HEALTHY", "brokersOnline", measured(3));
+        respondsWith(Map.of("data", data, "coverage", Map.of("complete", true)));
+
+        KafkaReading reading = service().clusterHealth();
+
+        assertThat(reading.tool()).isEqualTo("kex_cluster_health");
+        assertThat(reading.data()).isEqualTo(data);
+        verify(toolCatalog).call("kafka-explorer", "kex_cluster_health", Map.of());
+    }
+
+    @Test
+    void relaie_le_rattrapage_et_la_tendance_d_un_groupe_sur_un_topic() {
+        respondsWith(Map.of("data", Map.of("verdict", "CATCHING_UP")));
+
+        assertThat(service().catchUp("demo.orders", "billing").tool()).isEqualTo("kex_catch_up_estimate");
+        assertThat(service().lagTrend("demo.orders", "billing").tool()).isEqualTo("kex_consumer_lag_trend");
+        verify(toolCatalog).call("kafka-explorer", "kex_catch_up_estimate",
+                Map.of("topic", "demo.orders", "groupId", "billing"));
+        verify(toolCatalog).call("kafka-explorer", "kex_consumer_lag_trend",
+                Map.of("topic", "demo.orders", "groupId", "billing"));
+    }
+
+    @Test
+    void des_changements_sans_topic_surveille_ne_se_lisent_pas_et_le_disent() {
+        KafkaReading reading = service().recentChanges(List.of(" "), null);
+
+        assertThat(reading.data()).isNull();
+        assertThat(reading.unavailable()).contains("Aucun topic indiqué");
+        verify(toolCatalog, never()).call(anyString(), anyString(), any());
+    }
+
+    @Test
+    void lit_les_changements_des_topics_surveilles_depuis_un_instant() {
+        respondsWith(Map.of("data", Map.of("changes", List.of())));
+
+        service().recentChanges(List.of("demo.orders", "demo.orders", "demo.billing"), "2026-12-04T10:00:00Z");
+        service().recentChanges(List.of("demo.orders"), null);
+
+        verify(toolCatalog).call("kafka-explorer", "kex_recent_changes",
+                Map.of("topics", List.of("demo.orders", "demo.billing"), "since", "2026-12-04T10:00:00Z"));
+        verify(toolCatalog).call("kafka-explorer", "kex_recent_changes", Map.of("topics", List.of("demo.orders")));
+    }
+
     private KafkaViewService service() {
         return new KafkaViewService(toolCatalog,
                 new KafkaProperties("kafka-explorer", "kex_list_topics", "kex_consumer_lag", 200));

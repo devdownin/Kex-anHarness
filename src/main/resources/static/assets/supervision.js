@@ -3,6 +3,8 @@
 
 // Les vues de supervision : observer → comprendre → décider → agir → vérifier.
 
+import { changeKindLabel, coverageSentence, stopReasonLabel } from './vocabulary.js';
+import { timeline as correlatedTimeline } from './timeline.js';
 import {
   $, ago, api, busy, circuitBreakersValue, clockTime, confirmAction, cycleAction, definition, dismissDrawer,
   downloadCsv, drawerOpen, duration, el, empty, errorState, frag, freshnessTag, inOperatorPeriod, loading,
@@ -58,15 +60,6 @@ const AUTONOMY = {
   AUTOMATIC: 'Automatique',
   SUPERVISED: 'Validation humaine',
   FORBIDDEN: 'Interdit',
-};
-
-const STOP_REASONS = {
-  TIME_BUDGET: 'budget de temps épuisé',
-  TOPIC_LIMIT: 'plafond de topics atteint',
-  RECORD_LIMIT: 'plafond d’enregistrements atteint',
-  CANCELLED: 'relevé annulé',
-  PARTIAL_FAILURE: 'une source a échoué',
-  NOT_REPORTED: 'aucune enveloppe de couverture rendue',
 };
 
 const DECISION_LABELS = {
@@ -523,6 +516,7 @@ function incidentDetail(incident, data, decisionHistory) {
   detail.append(decisionsSection);
 
   const chronology = incidentSection('Chronologie', 'Du premier symptôme au dernier relevé connu.');
+  chronology.append(incidentLanes(incident, data.lastCycle, related));
   chronology.append(incidentTimeline(incident, data.lastCycle));
   detail.append(chronology);
   return detail;
@@ -659,6 +653,83 @@ function incidentDecision(decision) {
   open.addEventListener('click', () => openDecision(decision.id));
   card.append(open);
   return card;
+}
+
+/**
+ * Timeline corrélée de l'incident : symptômes, cycle de l'agent et décisions sur une même bande de
+ * temps. Les changements Kafka ne s'y ajoutent qu'à la demande, pour un topic choisi : un incident ne
+ * dit pas quels topics il touche, et en deviner un ferait lire une coïncidence comme une cause.
+ */
+function incidentLanes(incident, lastCycle, related) {
+  const host = el('div', 'incident-lanes');
+  const symptoms = incident.alerts.flatMap((alert) => [
+    { at: alert.firstSeenAt, label: alert.title, state: alert.severity === 'ERROR' ? 'ERROR' : 'WARNING',
+      detail: `${alert.processName} · premier relevé` },
+    ...(alert.lastSeenAt && alert.lastSeenAt !== alert.firstSeenAt
+      ? [{ at: alert.lastSeenAt, label: alert.title, state: alert.severity === 'ERROR' ? 'ERROR' : 'WARNING',
+        detail: `${alert.processName} · encore actif` }] : []),
+  ]);
+  const cycle = lastCycle && (!incident.cycleId || lastCycle.id === incident.cycleId)
+    ? (lastCycle.events || []).map((event) => ({ at: event.at, label: event.label, state: 'RUNNING', detail: event.detail }))
+    : [];
+  const decisions = related.slice(0, 12).map((decision) => ({ at: decision.decidedAt, label: decision.action,
+    state: DECISION_STATES[decision.status] || 'UNKNOWN', detail: `${decision.processName} · ${DECISION_LABELS[decision.status] || decision.status}` }));
+  const lanes = [
+    { label: 'Symptômes', events: symptoms },
+    { label: 'Cycle de l’agent', events: cycle },
+    { label: 'Décisions', events: decisions },
+  ];
+  const drawn = el('div');
+  const draw = (extra = null, note = null) => drawn.replaceChildren(correlatedTimeline(extra ? [...lanes, extra] : lanes, {
+    note: note || 'Les changements Kafka (configuration, partitions, offsets, membres) s’ajoutent pour un topic choisi ci-dessous.',
+  }));
+  draw();
+  host.append(drawn);
+
+  const form = el('form', 'incident-changes');
+  const select = document.createElement('select');
+  select.setAttribute('aria-label', 'Topic dont lire les changements Kafka');
+  select.append(new Option('Choisir un topic…', ''));
+  let listed = false;
+  select.addEventListener('focus', async () => {
+    if (listed) return;
+    listed = true;
+    try {
+      const reading = await api('/api/agent/kafka/topics');
+      (reading.topics || []).forEach((topic) => select.append(new Option(topic.name, topic.name)));
+    } catch {
+      listed = false;
+    }
+  });
+  const submit = el('button', 'ghost compact', 'Lire les changements Kafka');
+  submit.type = 'submit';
+  const since = incident.alerts.map((alert) => alert.firstSeenAt).filter(Boolean).sort()[0] || incident.detectedAt;
+  form.append(select, submit);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!select.value) return;
+    await busy(submit, async () => {
+      // Une heure avant le premier symptôme : un changement qui le précède de peu est celui qu'on cherche.
+      const from = since ? new Date(Date.parse(since) - 3_600_000).toISOString() : '';
+      const reading = await api(`/api/agent/kafka/changes?topic=${encodeURIComponent(select.value)}${from ? `&since=${encodeURIComponent(from)}` : ''}`);
+      if (reading.unavailable) {
+        draw(null, `Changements Kafka indisponibles : ${reading.unavailable}`);
+        return;
+      }
+      const changes = (reading.data?.changes || []).map((change) => ({
+        at: change.observedBy, state: ['OFFSETS_MOVED_BACK', 'TOPIC_DELETED', 'GROUP_DISAPPEARED', 'MEMBERS_LEFT'].includes(change.kind) ? 'WARNING' : 'PENDING',
+        label: `${changeKindLabel(change.kind)}${change.subject && change.subject !== change.topic ? ` · ${change.subject}` : ''}`,
+        detail: `${change.before ?? '∅'} → ${change.after ?? '∅'}, observé entre ${stamp(change.observedAfter)} et ${stamp(change.observedBy)}`,
+      }));
+      const coverage = coverageSentence(reading.coverage);
+      const note = changes.length
+        ? 'Un changement est daté par l’intervalle entre deux relevés de l’Explorer, pas à l’instant où il s’est produit : une corrélation, pas une cause.'
+        : 'Aucun changement relevé sur ce topic dans la fenêtre.';
+      draw({ label: `Changements Kafka (${select.value})`, events: changes }, coverage ? `${note} ${coverage.text}` : note);
+    });
+  });
+  host.append(form);
+  return host;
 }
 
 function incidentTimeline(incident, lastCycle) {
@@ -1052,7 +1123,7 @@ function coverageTag(coverage) {
 }
 
 function coverageReason(coverage) {
-  const reason = STOP_REASONS[coverage.stopReason] || coverage.stopReason;
+  const reason = stopReasonLabel(coverage.stopReason);
   const missed = coverage.notReached?.length
     ? ` — non lu : ${coverage.notReached.join(', ')}`
     : '';

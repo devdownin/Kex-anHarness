@@ -719,6 +719,9 @@ await check('un tableau déjà rendu ne clignote pas au sondage de fond', async 
   // `spring.ai.mcp.client.enabled=false`, sans serveur MCP à lister.
   await page.goto(`${BASE}/#/processes`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#processes-table table.grid tbody tr');
+  // Le pointeur reste où l'a laissé le geste précédent : posé sur le tableau, il suspend le sondage
+  // de fond par conception (paused()). On l'écarte pour simuler une lecture passive.
+  await page.mouse.move(0, 0);
   const widthBefore = await page.$eval('#processes-table', (node) => node.getBoundingClientRect().width);
 
   await page.evaluate(() => {

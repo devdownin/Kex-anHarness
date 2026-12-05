@@ -22,6 +22,10 @@ import org.springframework.validation.annotation.Validated;
  *                        se déclare {@code UNAVAILABLE} sans jamais affirmer qu'une requête est valide
  * @param activityTool    outil qui distingue activité, silence et mesure incomplète d'un topic
  * @param dlqTool         outil qui mesure une file d'erreurs contre son topic source
+ * @param clusterHealthTool outil qui rend brokers et partitions hors ligne ou sous-répliquées
+ * @param catchUpTool     outil qui projette l'instant de rattrapage d'un groupe aux débits mesurés
+ * @param lagTrendTool    outil qui compare le lag d'un groupe à son relevé complet précédent
+ * @param changesTool     outil qui liste les changements Kafka observés sur des topics depuis un instant
  */
 @ConfigurationProperties("kex.agent.kafka")
 @Validated
@@ -40,7 +44,15 @@ public record KafkaProperties(
 
         @DefaultValue("kex_topic_activity") String activityTool,
 
-        @DefaultValue("kex_dlq_diagnosis") String dlqTool) {
+        @DefaultValue("kex_dlq_diagnosis") String dlqTool,
+
+        @DefaultValue("kex_cluster_health") String clusterHealthTool,
+
+        @DefaultValue("kex_catch_up_estimate") String catchUpTool,
+
+        @DefaultValue("kex_consumer_lag_trend") String lagTrendTool,
+
+        @DefaultValue("kex_recent_changes") String changesTool) {
 
     @ConstructorBinding
     public KafkaProperties {
@@ -52,5 +64,11 @@ public record KafkaProperties(
 
     public KafkaProperties(String connection, String topicsTool, String lagTool, int maxTopics, String sqlValidateTool) {
         this(connection, topicsTool, lagTool, maxTopics, sqlValidateTool, "kex_topic_activity", "kex_dlq_diagnosis");
+    }
+
+    public KafkaProperties(String connection, String topicsTool, String lagTool, int maxTopics, String sqlValidateTool,
+                           String activityTool, String dlqTool) {
+        this(connection, topicsTool, lagTool, maxTopics, sqlValidateTool, activityTool, dlqTool,
+                "kex_cluster_health", "kex_catch_up_estimate", "kex_consumer_lag_trend", "kex_recent_changes");
     }
 }

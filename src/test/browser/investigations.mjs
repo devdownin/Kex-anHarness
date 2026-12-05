@@ -83,7 +83,7 @@ try {
   const sheet = page.locator('#investigation-detail');
   await sheet.getByText('Verrou exclusif sur orders_audit_log').waitFor();
   const text = await sheet.innerText();
-  assert.match(text, /score calculé 0\.85/, 'le score affiché est celui du harnais');
+  assert.match(text, /score calculé 0\.849/, "le score affiché est celui du harnais, jamais arrondi jusqu’au seuil");
   assert.match(text, /score non calculé/, 'un score absent n’est pas un zéro');
   assert.match(text, /document \(oriente, ne prouve pas\)/);
   assert.match(text, /\[bloquant\] lire pg_locks/);

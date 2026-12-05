@@ -81,4 +81,26 @@ class KafkaViewControllerTest {
         mvc.get().uri("/api/agent/kafka/topics/demo.dlt/dlq?source=demo.orders").assertThat().hasStatusOk().bodyJson()
                 .extractingPath("$.unavailable").isEqualTo("injoignable");
     }
+
+    @Test
+    void relaie_sante_du_cluster_rattrapage_tendance_et_changements() {
+        given(kafka.clusterHealth()).willReturn(new KafkaReading("kex_cluster_health",
+                java.util.Map.of("verdict", "HEALTHY"), Coverage.notReported(), List.of(), false, null));
+        given(kafka.catchUp("demo.orders", "billing.v2")).willReturn(new KafkaReading("kex_catch_up_estimate",
+                java.util.Map.of("verdict", "NO_ESTIMATE"), Coverage.notReported(), List.of(), false, null));
+        given(kafka.lagTrend("demo.orders", "billing.v2")).willReturn(
+                KafkaReading.unavailable("kex_consumer_lag_trend", "premier relevé"));
+        given(kafka.recentChanges(List.of("demo.orders", "demo.billing"), "2026-12-04T10:00:00Z")).willReturn(
+                new KafkaReading("kex_recent_changes", java.util.Map.of("changes", List.of()),
+                        Coverage.notReported(), List.of(), false, null));
+
+        mvc.get().uri("/api/agent/kafka/cluster").assertThat().hasStatusOk().bodyJson()
+                .extractingPath("$.data.verdict").isEqualTo("HEALTHY");
+        mvc.get().uri("/api/agent/kafka/topics/demo.orders/groups/billing.v2/catch-up").assertThat().hasStatusOk()
+                .bodyJson().extractingPath("$.data.verdict").isEqualTo("NO_ESTIMATE");
+        mvc.get().uri("/api/agent/kafka/topics/demo.orders/groups/billing.v2/trend").assertThat().hasStatusOk()
+                .bodyJson().extractingPath("$.unavailable").isEqualTo("premier relevé");
+        mvc.get().uri("/api/agent/kafka/changes?topic=demo.orders&topic=demo.billing&since=2026-12-04T10:00:00Z")
+                .assertThat().hasStatusOk().bodyJson().extractingPath("$.tool").isEqualTo("kex_recent_changes");
+    }
 }

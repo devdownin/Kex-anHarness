@@ -109,6 +109,43 @@ public class KafkaViewService {
         return reading(properties.dlqTool(), Map.of("queueTopic", queueTopic, "sourceTopic", sourceTopic));
     }
 
+    /** Santé du cluster : brokers, partitions hors ligne, sous-répliquées ou sous le min ISR, verdict de l'outil. */
+    public KafkaReading clusterHealth() {
+        return reading(properties.clusterHealthTool(), Map.of());
+    }
+
+    /**
+     * Rattrapage projeté d'un groupe sur un topic. L'outil rend « pas d'estimation » avec sa raison
+     * quand la consommation ne dépasse pas la production : l'écran le dit, il n'invente pas d'heure.
+     */
+    public KafkaReading catchUp(String topic, String groupId) {
+        return reading(properties.catchUpTool(), Map.of("topic", topic, "groupId", groupId));
+    }
+
+    /** Lag courant contre le relevé complet précédent : deux points, pas une série. */
+    public KafkaReading lagTrend(String topic, String groupId) {
+        return reading(properties.lagTrendTool(), Map.of("topic", topic, "groupId", groupId));
+    }
+
+    /**
+     * Changements Kafka (configuration, partitions, offsets, membres) observés sur des topics depuis
+     * un instant. Sans topic, rien n'est surveillé : la lecture le dit au lieu de rendre « aucun changement ».
+     */
+    public KafkaReading recentChanges(List<String> topics, String since) {
+        List<String> watched = topics == null ? List.of()
+                : topics.stream().filter(StringUtils::hasText).distinct().toList();
+        if (watched.isEmpty()) {
+            return KafkaReading.unavailable(properties.changesTool(),
+                    "Aucun topic indiqué : un changement ne se lit que sur les topics surveillés");
+        }
+        Map<String, Object> arguments = new java.util.LinkedHashMap<>();
+        arguments.put("topics", watched);
+        if (StringUtils.hasText(since)) {
+            arguments.put("since", since);
+        }
+        return reading(properties.changesTool(), arguments);
+    }
+
     private KafkaReading reading(String tool, Map<String, Object> arguments) {
         if (!StringUtils.hasText(properties.connection())) {
             return KafkaReading.unavailable(tool, "Aucune connexion MCP configurée (kex.agent.kafka.connection)");

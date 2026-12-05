@@ -16,6 +16,7 @@ import * as channels from './channels.js';
 import * as chat from './chat.js';
 import * as forecasts from './forecasts.js';
 import * as investigations from './investigations.js';
+import * as kafka from './kafka.js';
 import * as llm from './llm.js';
 import * as mcpServer from './mcp-server.js';
 import * as skills from './skills.js';
@@ -34,7 +35,8 @@ const VIEWS = {
   tasks: { title: 'Tâches', load: () => Promise.all([tasks.view(), a2a.delegations()]) },
   investigations: { title: 'Investigations', load: investigations.view },
   forecasts: { title: 'Prévisions', load: forecasts.view },
-  overview: { title: 'Centre d’opérations', load: () => Promise.all([supervision.overview(), investigations.dashboard()]),
+  overview: { title: 'Centre d’opérations', load: () => Promise.all([supervision.overview(), investigations.dashboard(),
+    kafka.flowMapView('#overview-flow-map', { compact: true }), kafka.clusterHealthBand('#overview-cluster')]),
     scoped: true },
   // Devenue le bloc Triage du Centre d'opérations : la route reste servie pour les liens existants,
   // et la navigation désigne le Centre d'opérations comme entrée courante.
@@ -502,12 +504,12 @@ function badge(selector, count) {
 /* ── Contexte opérateur et tableau de bord ───────────────────────────── */
 
 // Synthèse, puis triage, puis anticipation : l'ordre de lecture de la règle des trois secondes.
-const DASHBOARD_DEFAULT = ['onboarding', 'hero', 'kpis', 'incidents', 'investigations', 'brief', 'operations', 'forecasts',
+const DASHBOARD_DEFAULT = ['onboarding', 'hero', 'kpis', 'flows', 'incidents', 'investigations', 'brief', 'operations', 'forecasts',
   'visit', 'verification', 'comparison', 'timeline'];
 // Les blocs qui partagent une rangée dans la grille du grand écran (console.css, 1360 px et plus).
 const DASHBOARD_SHARED = new Set(['hero', 'kpis', 'investigations', 'brief', 'operations', 'timeline']);
 const DASHBOARD_LABELS = {
-  hero: 'Synthèse globale', kpis: 'Indicateurs clés', onboarding: 'Configuration restante',
+  hero: 'Synthèse globale', kpis: 'Indicateurs clés', flows: 'Carte des flux', onboarding: 'Configuration restante',
   forecasts: 'Risques à venir', investigations: 'Investigations',
   visit: 'Depuis ma dernière visite', incidents: 'Incidents', verification: 'Vérification après action',
   comparison: 'Comparaison de cycles', brief: 'Synthèse de l’agent',
@@ -1185,7 +1187,9 @@ function paused() {
   return document.hidden || drawerOpen() || !$('#context-chat').hidden
     || document.querySelector('dialog[open]') !== null
     // Une ligne ne se déplace pas sous le pointeur ni sous le focus clavier de qui la lit.
-    || document.querySelector('main table:hover, main table:focus-within') !== null;
+    || document.querySelector('main table:hover, main table:focus-within') !== null
+    // Une carte des flux redessinée sous le pointeur perdrait le rayon d'impact qu'on y lit.
+    || document.querySelector('main .flow-map:hover, main .flow-map:focus-within') !== null;
 }
 
 async function backgroundRefresh() {

@@ -223,7 +223,11 @@ try {
     const { context, page } = await open(desktop, 'overview', { colorScheme: 'dark' });
     await page.evaluate(() => document.querySelector('#credentials').showModal());
     const dialog = page.locator('#credentials');
-    assert.ok(parseFloat(await style(dialog, 'borderTopLeftRadius')) >= 24, 'dialogue peu arrondi');
+    // Le plan le plus proche reste le plus arrondi, sans valeur figée : la passe de sobriété a
+    // réduit toute l'échelle des rayons, et c'est l'ordre entre plans qui porte le sens.
+    const panelRadius = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--radius-panel')));
+    const dialogRadius = parseFloat(await style(dialog, 'borderTopLeftRadius'));
+    assert.ok(dialogRadius > panelRadius, `dialogue à ${dialogRadius}px, pas plus arrondi qu'un panneau (${panelRadius}px)`);
     assert.match(await style(dialog, 'backdropFilter'), /blur\(/);
     // Le voile assombrit sans effacer : l'écran recule, il ne disparaît pas.
     const scrim = await dialog.evaluate((node) => getComputedStyle(node, '::backdrop').backgroundColor);
