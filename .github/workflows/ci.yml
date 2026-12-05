@@ -285,6 +285,28 @@ jobs:
           KEX_SCREENSHOT_DIR: ${{ runner.temp }}/surfaces
         run: node src/test/browser/surfaces.mjs
 
+      # Les vues graphiques, elles, sont comparées : leur géométrie se calcule sur les données (simulées,
+      # horloge figée) et le texte est masqué avant la capture, donc la police du poste n'y entre pas.
+      # Un changement voulu se valide en reprenant les captures de l'artefact `visual-references`.
+      - name: Compare the graphical views to their references
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+          KEX_AGENT_URL: http://localhost:8081
+          KEX_AGENT_API_KEY: ci-secret
+          KEX_VISUAL_DIR: ${{ runner.temp }}/visual
+        run: |
+          node src/test/browser/visual-references.mjs
+          python3 scripts/compare-screenshots.py --all "$KEX_VISUAL_DIR" src/test/browser/references --threshold 0.01
+
+      - name: Upload the graphical views
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4
+        with:
+          name: visual-references
+          path: ${{ runner.temp }}/visual
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload the surface screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4
