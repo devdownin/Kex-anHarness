@@ -85,6 +85,15 @@ class Main(unittest.TestCase):
         self.assertEqual(1, compare.main([self.folder(overview=moved, integrations=base), same]))
         self.assertEqual(2, compare.main([self.folder(overview=base), same]))
 
+    def test_all_compares_every_reference_and_refuses_an_empty_folder(self):
+        base = png(10, 10, (0, 0, 0))
+        moved = png(10, 10, (0, 0, 0), block=(0, 0, 10, 5, (255, 255, 255)))
+        references = self.folder(**{"flow-map": base, "timeline": base})
+        self.assertEqual(0, compare.main(["--all", self.folder(**{"flow-map": base, "timeline": base}), references]))
+        self.assertEqual(1, compare.main(["--all", self.folder(**{"flow-map": base, "timeline": moved}), references]))
+        self.assertEqual(2, compare.main(["--all", self.folder(**{"flow-map": base}), references]))
+        self.assertEqual(2, compare.main(["--all", references, self.folder()]))
+
 
 if __name__ == "__main__":
     unittest.main()
