@@ -138,12 +138,14 @@ public class KafkaViewService {
             return KafkaReading.unavailable(properties.changesTool(),
                     "Aucun topic indiqué : un changement ne se lit que sur les topics surveillés");
         }
-        Map<String, Object> arguments = new java.util.LinkedHashMap<>();
-        arguments.put("topics", watched);
-        if (StringUtils.hasText(since)) {
-            arguments.put("since", since);
+        // `since` est obligatoire côté Explorer (relevé sur un serveur réel : l'appel sans lui est
+        // refusé à la validation d'entrée). Un défaut inventé ici déciderait à la place de
+        // l'opérateur de la fenêtre lue ; l'absence se dit plutôt qu'elle ne se comble.
+        if (!StringUtils.hasText(since)) {
+            return KafkaReading.unavailable(properties.changesTool(),
+                    "Aucun instant de départ : les changements se lisent depuis un instant donné (since, ISO-8601)");
         }
-        return reading(properties.changesTool(), arguments);
+        return reading(properties.changesTool(), Map.of("topics", watched, "since", since));
     }
 
     private KafkaReading reading(String tool, Map<String, Object> arguments) {
@@ -195,7 +197,7 @@ public class KafkaViewService {
         // Un outil sans enveloppe rend directement sa charge utile : on la prend telle quelle
         // plutôt que d'exiger une forme que seul Kafka SQL Explorer produit.
         Object data = payload.containsKey("data") ? payload.get("data") : payload;
-        return new Envelope(data, Coverage.from(payload.get("coverage")), warnings(payload.get("warnings")),
+        return new Envelope(data, Coverage.fromExplorer(payload.get("coverage")), warnings(payload.get("warnings")),
                 payload.get("truncated") instanceof Boolean flag && flag, null);
     }
 

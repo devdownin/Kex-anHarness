@@ -45,6 +45,23 @@ public record Coverage(boolean complete, StopReason stopReason, List<String> not
                 text(envelope.get("detail")));
     }
 
+    /**
+     * Lit l'enveloppe telle que Kafka SQL Explorer la sérialise. {@code complete} y est une méthode de
+     * son record {@code Coverage}, pas un composant : le drapeau n'est jamais sur le fil, et
+     * {@link #from} lisait donc chaque relevé réel comme incomplet — « couverture contradictoire »
+     * sur chaque liste de topics de la console. Ici, un drapeau absent se déduit de {@code EXHAUSTED}
+     * et d'une liste de non-lus vide ; un drapeau présent garde le dernier mot s'il vaut {@code false}.
+     * Réservé aux réponses d'outils : une enveloppe écrite par un modèle passe par {@link #from}.
+     */
+    public static Coverage fromExplorer(Object candidate) {
+        if (!(candidate instanceof Map<?, ?> envelope) || envelope.containsKey("complete")) {
+            return from(candidate);
+        }
+        StopReason stop = stopReason(text(envelope.get("stopReason")));
+        List<String> missed = notReached(envelope.get("topicsNotReached"), envelope.get("notReached"));
+        return new Coverage(stop == StopReason.EXHAUSTED && missed.isEmpty(), stop, missed, text(envelope.get("detail")));
+    }
+
     private static List<String> notReached(Object explorerField, Object ownField) {
         // `topicsNotReached` est le nom que portent les outils de Kafka SQL Explorer ; `notReached`
         // celui de notre schéma. Une seule lecture pour les deux, plutôt que deux parseurs.
