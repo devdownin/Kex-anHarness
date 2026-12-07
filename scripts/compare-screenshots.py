@@ -8,6 +8,11 @@ modifiés, et jamais sur la foi d'un octet.
 
     python3 scripts/compare-screenshots.py fresh site/img            # seuil par défaut : 3 %
     python3 scripts/compare-screenshots.py fresh site/img --threshold 0.05
+    python3 scripts/compare-screenshots.py --all fresh src/test/browser/references --threshold 0.01
+
+`--all` compare chaque PNG du dossier de référence au lieu des deux captures du site : c'est le
+mode des vues graphiques (`src/test/browser/visual-references.mjs`), où une référence ajoutée doit
+être comparée sans retoucher ce script.
 
 Code de sortie : 0 = rien à rafraîchir, 1 = au moins une capture a dérivé (ou changé de taille),
 2 = comparaison impossible (fichier absent, PNG que ce lecteur ne décode pas). Un « on n'a pas pu
@@ -108,9 +113,15 @@ def main(argv: list[str]) -> int:
     parser.add_argument("fresh", type=pathlib.Path)
     parser.add_argument("current", type=pathlib.Path)
     parser.add_argument("--threshold", type=float, default=0.03)
+    parser.add_argument("--all", action="store_true", help="comparer chaque PNG du dossier de référence")
     args = parser.parse_args(argv)
+    names = sorted(path.name for path in args.current.glob("*.png")) if args.all else SHOTS
+    if not names:
+        # Un dossier de référence vide ne prouve rien : ce n'est pas « aucune dérive ».
+        print(f"::error::aucune référence dans {args.current}")
+        return 2
     drifted = False
-    for name in SHOTS:
+    for name in names:
         try:
             share = changed_share((args.fresh / name).read_bytes(), (args.current / name).read_bytes())
         except (OSError, Undecodable, zlib.error) as error:

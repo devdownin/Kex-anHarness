@@ -21,6 +21,9 @@ docker compose -f compose/smoke.yml up -d --wait   # agent + serveur MCP factice
 PLAYWRIGHT_MODULE=/chemin/playwright/index.mjs node src/test/browser/console.mjs
 # La même, processeur ralenti ×8 : c'est ainsi qu'apparaissent les courses de test
 KEX_CPU_THROTTLE=8 PLAYWRIGHT_MODULE=/chemin/playwright/index.mjs node src/test/browser/console.mjs
+# Vues graphiques contre leurs références (texte masqué, horloge figée)
+KEX_VISUAL_DIR=/tmp/visual PLAYWRIGHT_MODULE=… node src/test/browser/visual-references.mjs
+python3 scripts/compare-screenshots.py --all /tmp/visual src/test/browser/references --threshold 0.01
 
 # Contrôles de la doc et des scripts (sans dépendance)
 python3 scripts/check-agents-md.py && python3 scripts/check-architecture-doc.py
