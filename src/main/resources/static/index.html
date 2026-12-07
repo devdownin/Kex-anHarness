@@ -851,6 +851,21 @@
       <header class="workspace-heading">
         <div><h1>Connaissance</h1><p>Mémoire, résumés durables et base de connaissance utilisés par l’agent.</p></div>
       </header>
+      <section class="panel" id="operational-memory-panel">
+        <div class="panel-head"><h2>Mémoire opérationnelle</h2></div>
+        <p class="hint">Runbooks, incidents clos et souvenirs, séparés selon qu’un opérateur les a
+          validés ou que l’agent les a seulement proposés. Chaque élément porte sa provenance et son
+          historique ; aucun ne prouve quoi que ce soit à lui seul.</p>
+        <div id="operational-memory"></div>
+      </section>
+
+      <section class="panel" id="similar-incidents-panel">
+        <div class="panel-head"><h2>Incidents similaires</h2></div>
+        <p class="hint">Les incidents clos qu’une investigation retrouverait pour une alerte donnée,
+          avec ce qui les rapproche.</p>
+        <div id="similar-incidents"></div>
+      </section>
+
       <section class="panel">
         <div class="panel-head"><h2>Mémoire long-terme</h2></div>
         <p class="hint">Les faits que l’agent a choisi de garder d’une conversation à l’autre : une

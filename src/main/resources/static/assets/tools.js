@@ -12,6 +12,7 @@ import * as a2a from './a2a.js';
 import * as kafka from './kafka.js';
 import * as knowledge from './knowledge.js';
 import * as memory from './memory.js';
+import * as operationalMemory from './operational-memory.js';
 import * as summaries from './summaries.js';
 import { redact } from './user-results.js';
 // UX MCP transversale (point d'entrée, wizard, fraîcheur et garde-fous d'exécution). Le garde-fou
@@ -1153,7 +1154,8 @@ export async function integrationsView() {
 }
 
 export async function knowledgeView() {
-  await Promise.all([knowledge.panel(), memory.list(), summaries.list()]);
+  operationalMemory.similarPanel();
+  await Promise.all([operationalMemory.view(), knowledge.panel(), memory.list(), summaries.list()]);
 }
 
 export async function systemView() {

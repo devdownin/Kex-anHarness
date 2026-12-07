@@ -70,7 +70,7 @@ class InvestigationControllerTest {
         var controller = controller(null);
         var memory = new EpisodicMemory(new FileIncidentStore(new ObjectMapper(), directory.resolve("inc")), null,
                 java.time.Duration.ofDays(30), Clock.systemUTC());
-        engine.onClosed((investigation, runbook, resolution) -> memory.capture(investigation, runbook, resolution));
+        engine.onClosed((investigation, runbook, resolution, actor) -> memory.capture(investigation, runbook, resolution, actor));
         Principal alice = operator("alice");
         String tenant = com.kex.agent.config.ActorIdentity.tenantOf(alice);
         String id = controller.open(alice, new InvestigationController.OpenRequest("alertmanager", "Lag", Map.of("topic", "t"),
@@ -87,6 +87,15 @@ class InvestigationControllerTest {
         var memoryController = new InvestigationMemoryController(memory);
         assertThat(memoryController.list(alice)).singleElement()
                 .extracting(IncidentRecord::runbookId).isEqualTo("RB-1");
+        // Le validateur est l'opérateur authentifié, retenu tel quel et non relu dans le motif.
+        assertThat(memoryController.list(alice).getFirst().validatedBy()).isEqualTo("alice");
+        assertThat(memoryController.similar(alice, "Lag", null, java.util.List.of("topic=t"), 5)).singleElement()
+                .satisfies(match -> assertThat(match.reasons()).contains("même alerte", "1 label(s) de périmètre en commun"));
+        assertThat(memoryController.similar(operator("bob"), "Lag", null, null, 5)).isEmpty();
+        assertThatThrownBy(() -> memoryController.similar(alice, null, null, java.util.List.of("topic"), 5))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("cle=valeur");
+        assertThatThrownBy(() -> memoryController.similar(alice, " ", " ", null, 5))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("requis");
         String incident = EpisodicMemory.incidentId(id);
         assertThatThrownBy(() -> memoryController.forget(alice, incident, new InvestigationController.Reason(" ")))
                 .isInstanceOf(IllegalArgumentException.class);

@@ -42,7 +42,7 @@ class InvestigationLedgerTest {
                 hypotheses, owner -> InvestigationBudget.DEFAULT, Set.of(), clock);
         memory = new EpisodicMemory(new FileIncidentStore(new ObjectMapper(), directory.resolve("inc")), null,
                 Duration.ofDays(30), clock);
-        engine.onClosed((investigation, runbook, resolution) -> memory.capture(investigation, runbook, resolution));
+        engine.onClosed((investigation, runbook, resolution, actor) -> memory.capture(investigation, runbook, resolution, actor));
         controller = new InvestigationLedgerController(engine, hypotheses, memory);
         tenant = ActorIdentity.tenantOf(alice);
     }

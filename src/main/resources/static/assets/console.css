@@ -3183,3 +3183,33 @@ body { background: var(--bg); }
 .timeline-list > summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-caption); }
 .incident-changes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 12px; }
 .incident-changes select { min-width: 220px; }
+
+/* ── Mémoire opérationnelle (P2) : validé par un opérateur / proposé par l'agent ──
+   Même convention que les preuves et les hypothèses : bordure pleine pour ce qu'un humain a
+   validé, pointillée pour ce qui n'est qu'une proposition. La pastille d'état et son libellé
+   portent le sens, la bordure ne fait que le redoubler. */
+.memory-summary { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.memory-count { display: inline-flex; gap: 6px; align-items: center; }
+.memory-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.memory-column h3 { margin: 0 0 4px; font-size: var(--text-title); }
+.memory-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.memory-item { padding: 10px 12px; border: 1px solid var(--line); border-left-width: 3px;
+  border-radius: var(--radius-sm); background: var(--surface); }
+.memory-item[data-validation="VALIDATED"] { border-left-color: var(--status-healthy); }
+.memory-item[data-validation="PENDING"],
+.memory-item[data-validation="AGENT_WRITTEN"] { border-style: dashed; border-left-style: dashed;
+  border-left-color: var(--evidence-documentary); }
+.memory-item[data-validation="REJECTED"],
+.memory-item[data-validation="RETIRED"] { border-left-color: var(--evidence-ignored); opacity: .85; }
+.memory-item header { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.memory-item p { margin: 6px 0 0; overflow-wrap: anywhere; }
+.memory-history { margin-top: 6px; }
+.memory-history summary { cursor: pointer; min-height: 24px; font-size: var(--text-caption); color: var(--ink-2); }
+.memory-steps { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--text-caption); }
+.memory-steps .chip.source { margin-left: 6px; }
+.memory-dismissed summary { cursor: pointer; min-height: 24px; }
+.source-unavailable { border: 1px dashed var(--line); border-radius: var(--radius-sm); padding: 8px 10px; }
+.similar-form { flex-wrap: wrap; gap: 8px; align-items: end; }
+.similar-form > button { align-self: end; }
+.similar-form .field { display: grid; gap: 2px; flex: 1 1 180px; font-size: var(--text-caption); color: var(--ink-2); }
+.similar-results { margin-top: 12px; }

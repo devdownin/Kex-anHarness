@@ -27,11 +27,24 @@ public class KnowledgeService {
     /** Trusted compatibility entry point for embedded code; HTTP always binds the authenticated owner. */
     public List<String> add(List<KnowledgeDocument> documents) { return add("kex-internal", documents); }
     public List<String> add(String owner, List<KnowledgeDocument> documents) {
+        return add(owner, null, documents);
+    }
+
+    /**
+     * @param actor opérateur authentifié qui verse le document. Écrit par le serveur, comme
+     *              {@code owner} : un {@code ingestedBy} fourni dans les métadonnées est écrasé, sans
+     *              quoi n'importe qui signerait du nom d'un autre. Un document versé n'est pas pour
+     *              autant vérifié : il dit qui l'a apporté et quand, pas que son contenu est juste.
+     */
+    public List<String> add(String owner, String actor, List<KnowledgeDocument> documents) {
         if (owner == null || owner.isBlank()) throw new IllegalArgumentException("Locataire requis");
         Instant now = clock.instant();
         List<Document> converted = documents.stream().map(document -> {
             Map<String, Object> metadata = new HashMap<>(document.metadata() == null ? Map.of() : document.metadata());
             metadata.put("owner", owner); // Ignore tenant claims in uploaded metadata.
+            metadata.remove("ingestedBy");
+            if (actor != null && !actor.isBlank()) metadata.put("ingestedBy", actor.strip());
+            metadata.put("ingestedAt", now.toString());
             metadata.putIfAbsent("environment", properties.environment());
             metadata.putIfAbsent("readRole", "TENANT");
             metadata.putIfAbsent("source", "ingestion");
