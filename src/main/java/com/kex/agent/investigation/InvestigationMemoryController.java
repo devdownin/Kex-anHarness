@@ -3,7 +3,9 @@
 package com.kex.agent.investigation;
 
 import java.security.Principal;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.kex.agent.config.ActorIdentity;
 import org.slf4j.Logger;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -40,6 +43,33 @@ class InvestigationMemoryController {
     @GetMapping
     List<IncidentRecord> list(Principal principal) {
         return memory.list(ActorIdentity.tenantOf(principal));
+    }
+
+    /**
+     * Incidents clos proches d'une description : même alerte, labels de périmètre en commun, mots
+     * partagés. La recherche que l'investigation fait elle-même, ouverte à l'opérateur pour qu'il voie
+     * ce que l'agent verrait — et pourquoi, chaque résultat portant ses raisons. Un label s'écrit
+     * {@code cle=valeur} ; un label sans {@code =} est refusé plutôt qu'ignoré, car l'ignorer
+     * élargirait la recherche sans le dire.
+     */
+    @GetMapping("/similar")
+    List<EpisodicMemory.Match> similar(Principal principal,
+                                       @RequestParam(name = "alert_name", required = false) String alertName,
+                                       @RequestParam(required = false) String query,
+                                       @RequestParam(name = "label", required = false) List<String> labels,
+                                       @RequestParam(defaultValue = "5") int limit) {
+        Map<String, String> scope = new LinkedHashMap<>();
+        for (String label : labels == null ? List.<String>of() : labels) {
+            int equals = label.indexOf('=');
+            if (equals <= 0 || equals == label.length() - 1) {
+                throw new IllegalArgumentException("Un label s'écrit cle=valeur : " + label);
+            }
+            scope.put(label.substring(0, equals).strip(), label.substring(equals + 1).strip());
+        }
+        boolean blank = (alertName == null || alertName.isBlank()) && (query == null || query.isBlank()) && scope.isEmpty();
+        if (blank) throw new IllegalArgumentException("Une alerte, un label ou un texte est requis");
+        return memory.search(ActorIdentity.tenantOf(principal), alertName == null ? null : alertName.strip(), scope,
+                query, limit);
     }
 
     /** Effacement immédiat, motivé et journalisé avec l'acteur ; le contenu effacé ne l'est pas. */

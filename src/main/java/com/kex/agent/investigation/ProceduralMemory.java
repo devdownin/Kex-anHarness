@@ -56,7 +56,7 @@ public final class ProceduralMemory {
                 .map(candidate -> candidate.runbook);
     }
 
-    static Runbook runbook(LearningEntry entry) {
+    public static Runbook runbook(LearningEntry entry) {
         Matcher matcher = RUNBOOK_ID.matcher(entry.title() == null ? "" : entry.title());
         String id = matcher.find() ? matcher.group(1).toUpperCase(Locale.ROOT) : entry.id();
         return new Runbook(id, entry.title(), entry.markdown(), entry.reviewedBy(), entry.reviewedAt(), entry.id());

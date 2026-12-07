@@ -141,7 +141,7 @@ class InvestigationController {
         String reason = operatorReason(principal, confirmation.confirmed() ? "Confirmée" : "Infirmée",
                 new Reason(confirmation.reason()));
         return engine.confirm(ActorIdentity.tenantOf(principal), id, confirmation.confirmed(), reason,
-                confirmation.runbookId());
+                confirmation.runbookId(), principal == null ? null : principal.getName());
     }
 
     /** Le motif est exigé, et l'acteur inscrit dans l'événement : la piste dit qui, pas seulement quoi. */

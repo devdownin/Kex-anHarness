@@ -103,7 +103,8 @@ class InvestigationConfiguration {
         InvestigationEngine engine = new InvestigationEngine(repository, hypotheses, properties::budgetFor,
                 Set.copyOf(properties.documentaryTools()), Clock.systemUTC());
         // Une investigation close, et seulement close, entre en mémoire épisodique (ADR-04).
-        engine.onClosed((investigation, runbookId, resolution) -> episodic.capture(investigation, runbookId, resolution));
+        engine.onClosed((investigation, runbookId, resolution, actor) ->
+                episodic.capture(investigation, runbookId, resolution, actor));
         var topology = properties.topology();
         if (topology.correlation()) {
             engine.correlator(new AlertCorrelator(semantic.graph(), topology.correlationWindow(),

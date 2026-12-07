@@ -50,7 +50,7 @@ class InvestigationMemoryTest {
         memory = new EpisodicMemory(new FileIncidentStore(new ObjectMapper(), directory.resolve("inc")), null,
                 Duration.ofDays(30), clock);
         runbooks = new ArrayList<>();
-        engine.onClosed((investigation, runbook, resolution) -> {
+        engine.onClosed((investigation, runbook, resolution, actor) -> {
             runbooks.add(runbook);
             memory.capture(investigation, runbook, resolution);
         });
@@ -119,7 +119,7 @@ class InvestigationMemoryTest {
 
     @Test
     void une_memoire_indisponible_ne_defait_pas_la_cloture() {
-        engine.onClosed((investigation, runbook, resolution) -> { throw new IllegalStateException("disque plein"); });
+        engine.onClosed((investigation, runbook, resolution, actor) -> { throw new IllegalStateException("disque plein"); });
         String id = confirming(TENANT, "alertmanager", "cause");
 
         assertThat(engine.confirm(TENANT, id, true, "ok", null).state()).isEqualTo(InvestigationState.CLOSED);
