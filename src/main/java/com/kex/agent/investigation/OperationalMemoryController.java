@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Kex Agent AI Contributors
-package com.kex.agent.memory;
+package com.kex.agent.investigation;
 
 import java.security.Principal;
 import java.time.Clock;
 import java.util.List;
 
 import com.kex.agent.config.ActorIdentity;
-import com.kex.agent.investigation.EpisodicMemory;
-import com.kex.agent.investigation.IncidentRecord;
+import com.kex.agent.memory.MemoryService;
 import com.kex.agent.skills.SkillsService;
 import com.kex.agent.supervision.SupervisionService;
 import org.springframework.beans.factory.ObjectProvider;
@@ -22,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
  * historique de validation ({@link OperationalMemory}). Lecture seule : approuver, rejeter ou effacer
  * restent les gestes de leurs écrans, avec leurs droits.
  *
- * <p>Même condition que {@link MemoryController} : sans mémoire, ni compétence ni souvenir n'existe.
+ * <p>Même condition que le contrôleur de la mémoire : sans mémoire, ni compétence ni souvenir n'existe.
  * La mémoire épisodique, elle, n'existe qu'avec les investigations, d'où le fournisseur facultatif.
  */
 @RestController

@@ -519,7 +519,7 @@ Revue, classement, rejeu, règles tirées des refus, charte.
   phrase. L'acteur authentifié est transmis jusqu'à `IncidentRecord.validatedBy` ; un incident plus
   ancien reste validé par construction, mais son validateur s'affiche « non enregistré ». De même,
   une compétence retirée ne garde dans sa fiche que celui qui l'a retirée : son approbateur ne vient
-  que de l'audit, et reste `null` hors de la fenêtre d'audit lue (`OperationalMemory`).
+  que de l'audit, et reste `null` hors de la fenêtre d'audit lue (`investigation.OperationalMemory`).
 
 - **L'empreinte d'un `SKILL.md` ne prouve pas que l'entrée le décrit.** L'import vérifiait que les
   octets reçus étaient ceux du manifeste, jamais que le nom et la description du catalogue étaient

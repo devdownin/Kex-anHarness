@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Kex Agent AI Contributors
-package com.kex.agent.memory;
+package com.kex.agent.investigation;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-import com.kex.agent.investigation.EpisodicMemory;
-import com.kex.agent.investigation.IncidentRecord;
+import com.kex.agent.memory.LearningEntry;
+import com.kex.agent.memory.MemoryService;
 import com.kex.agent.skills.SkillsService;
 import com.kex.agent.supervision.SupervisionService;
 import org.junit.jupiter.api.Test;
