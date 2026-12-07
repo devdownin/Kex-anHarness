@@ -52,8 +52,8 @@ export function draw(data) {
       'Approuvé ou confirmé par un humain nommé. Utilisable comme référence, toujours documentaire.',
       items.filter((item) => VALIDATION[item.validation]?.group === 'validated'),
       'Rien n’a encore été validé.'),
-    column('proposed', 'Proposé par l’agent, non validé',
-      'Ce que l’agent a écrit ou proposé sans revue humaine. À lire comme une hypothèse.',
+    column('proposed', 'Proposé, non validé',
+      'Ce que l’agent a écrit, ou ce qui attend encore une revue humaine. À lire comme une hypothèse.',
       items.filter((item) => VALIDATION[item.validation]?.group === 'proposed'),
       'Aucune proposition en attente.'));
   wrap.append(columns);

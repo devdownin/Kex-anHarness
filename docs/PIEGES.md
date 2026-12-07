@@ -15,7 +15,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Modèle et conversation](#modèle-et-conversation) — 25
 - [Serveurs MCP](#serveurs-mcp) — 16
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
-- [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
+- [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 3
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 44
 - [Tests](#tests) — 15
@@ -513,6 +513,13 @@ Cycle d'analyse, états, preuves, autonomie, verrous, vérification après actio
 ## Compétences et mémoire long terme
 
 Revue, classement, rejeu, règles tirées des refus, charte.
+
+- **Le nom d'un validateur ne se relit pas dans un motif libre.** L'incident retenu ne gardait que
+  la résolution « Confirmée par alice : … » : afficher qui avait validé aurait demandé de parser une
+  phrase. L'acteur authentifié est transmis jusqu'à `IncidentRecord.validatedBy` ; un incident plus
+  ancien reste validé par construction, mais son validateur s'affiche « non enregistré ». De même,
+  une compétence retirée ne garde dans sa fiche que celui qui l'a retirée : son approbateur ne vient
+  que de l'audit, et reste `null` hors de la fenêtre d'audit lue (`OperationalMemory`).
 
 - **L'empreinte d'un `SKILL.md` ne prouve pas que l'entrée le décrit.** L'import vérifiait que les
   octets reçus étaient ceux du manifeste, jamais que le nom et la description du catalogue étaient

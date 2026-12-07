@@ -182,6 +182,11 @@ Termes de la console de supervision :
   fenêtre, déjà cité). Ces motifs viennent du serveur (`/ledger`), lus par la même règle que le score.
 - **Mémoire liée** : les incidents clos proches, avec ce qui les rapproche. Ils orientent, ne prouvent
   rien et ne comptent pas dans le score.
+- **Mémoire opérationnelle** (Connaissance) : « Validé par un opérateur » et « Proposé, non
+  validé » ne se mélangent jamais. Validé veut dire approuvé ou confirmé par un humain nommé ;
+  un souvenir de `remember_fact` est « écrit par l’agent, jamais revu ». Un validateur que la source
+  ne garde pas est dit « non enregistré ». **Incidents similaires** y ouvre la recherche de la
+  mémoire épisodique à l’opérateur.
 
 ## Lecture métier
 

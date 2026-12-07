@@ -42,6 +42,19 @@ Exemple de métadonnées :
  "observedAt":"2026-10-04T06:00:00Z","validUntil":"2026-10-11T06:00:00Z"}
 ```
 
+Le serveur écrit aussi `ingestedBy` (l'opérateur authentifié qui verse le document) et `ingestedAt`.
+Comme `owner`, une valeur fournie dans les métadonnées est écrasée. La console l'affiche sous chaque
+passage : « versé par », ce qui n'est pas « vérifié ».
+
+## Mémoire opérationnelle
+
+`GET /api/agent/operational-memory` rend les runbooks (compétences), les incidents clos et les
+souvenirs du locataire, chacun avec son statut de validation (`VALIDATED`, `PENDING`,
+`AGENT_WRITTEN`, `REJECTED`, `RETIRED`), qui l'a proposé, qui l'a validé et son historique. L'historique
+vient de la fiche et des `audit_window` dernières entrées d'audit. Les documents de cette base n'y
+figurent pas : le magasin vectoriel ne s'énumère pas. `GET /api/agent/investigations/memory/incidents/similar`
+(`alert_name`, `label=cle=valeur` répétable, `query`, `limit`) rend les incidents clos proches.
+
 ## Et SpectraLLM ?
 
 [SpectraLLM](MCP.md#spectrallm) peut aussi servir de base documentaire, par ses outils MCP. Les deux
