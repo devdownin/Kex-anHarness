@@ -87,7 +87,8 @@ public class TopologyCrosscheckService {
                     + (surfaces != null && surfaces.has("error") ? " : " + surfaces.get("error").path("message").asText("") : ""));
             return result;
         }
-        KafkaTopics cluster = kafka.topics();
+        // Les files de rebut comprises : le code en nomme, et Explorer les écarte par défaut.
+        KafkaTopics cluster = kafka.topics(true);
         Map<String, Object> compared = compare(surfaces, cluster);
         compared.put("flows", flows(arguments, cluster));
         return compared;

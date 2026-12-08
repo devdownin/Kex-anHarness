@@ -45,10 +45,22 @@ public class KafkaViewService {
     }
 
     public KafkaTopics topics() {
+        return topics(false);
+    }
+
+    /**
+     * La liste des topics. Explorer écarte les files de rebut ({@code *.dlq}, {@code *.dlt}) sauf demande,
+     * et sa couverture « épuisée » ne vaut que pour ce qu'il a accepté de lister : qui compare cette liste
+     * à des noms venus d'ailleurs doit demander les files de rebut, ou il les dira absentes.
+     */
+    public KafkaTopics topics(boolean includeDeadLetters) {
         if (!StringUtils.hasText(properties.connection())) {
             return KafkaTopics.unavailable("Aucune connexion MCP configurée (kex.agent.kafka.connection)");
         }
-        Envelope envelope = call(properties.topicsTool(), Map.of("limit", properties.maxTopics()));
+        Map<String, Object> arguments = includeDeadLetters
+                ? Map.of("limit", properties.maxTopics(), "includeDeadLetters", true)
+                : Map.of("limit", properties.maxTopics());
+        Envelope envelope = call(properties.topicsTool(), arguments);
         if (envelope.failure() != null) {
             return KafkaTopics.unavailable(envelope.failure());
         }

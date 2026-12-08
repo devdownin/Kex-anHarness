@@ -175,7 +175,7 @@ public class TopologyCrosscheckServiceTest {
         given(tools.call(eq("myarchitec"), eq("kafka_flow_graph"), any())).willReturn(new McpToolResult(
                 "myarchitec", "kafka_flow_graph", false, List.of(),
                 JSON.convertValue(fixture("myarchitec/kafka_flow_graph_shop.json"), Map.class)));
-        given(kafka.topics()).willReturn(cluster(true, "orders.created"));
+        given(kafka.topics(true)).willReturn(cluster(true, "orders.created"));
         given(kafka.lag("orders.created")).willReturn(KafkaTopicLag.unavailable("orders.created", "hors ligne"));
 
         Map<String, Object> result = service.crosscheck("/target", "main");
