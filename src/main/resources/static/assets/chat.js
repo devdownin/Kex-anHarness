@@ -15,6 +15,7 @@ import { wireProcessWizard } from './process-creation.js';
 // que la norme retire et que Spring Framework 7.1 émet désormais.
 import { events as serverSentEvents } from './user-stream.js';
 import { copyText, renderMarkdown } from './markdown-view.js';
+import { renderSurfaceEvent } from './a2ui-renderer.js';
 
 const CONVERSATION_STORAGE = 'kex.agent.conversation';
 
@@ -606,6 +607,36 @@ function renderEvidence(turn, evidence) {
   turn.append(note);
 }
 
+// ── Vues A2UI ────────────────────────────────────────────────────────────
+//
+// Une vue arrive par l'événement `surface`, juste après l'outil dont elle met le résultat en forme
+// (kex.ui.a2ui.enabled côté serveur). Elle se place sous la bulle, dans l'ordre des outils, et
+// n'en remplace pas le texte : copie, mémoire et contrôle des chiffres portent toujours sur lui.
+
+/** Au-delà, la vue s'affiche mais n'est pas retenue dans la transcription locale (quota du navigateur). */
+const MAX_STORED_SURFACE_CHARACTERS = 200_000;
+
+function renderSurface(turn, surface) {
+  let box = turn.querySelector('.turn-surfaces');
+  if (!box) {
+    box = el('div', 'turn-surfaces');
+    turn.querySelector('.bubble').after(box);
+  }
+  const { node, errors } = renderSurfaceEvent(surface);
+  if (node) {
+    // Une vue en partie illisible le dit : un composant manquant ne doit pas passer pour une absence.
+    if (errors.length) node.append(el('p', 'hint', `Vue partielle : ${errors.length} élément(s) non affiché(s) — ${errors[0].message}.`));
+    box.append(node);
+  } else if (errors.length) {
+    box.append(el('p', 'hint', `Vue de ${surface?.tool || 'l’outil'} illisible : ${errors[0].message}.`));
+  }
+}
+
+function storableSurfaces(surfaces) {
+  if (!surfaces.length) return undefined;
+  return JSON.stringify(surfaces).length <= MAX_STORED_SURFACE_CHARACTERS ? surfaces : undefined;
+}
+
 function renderToolLog(calls) {
   $('#tool-log').replaceChildren(...calls.map((call) => {
     const line = el('li');
@@ -638,6 +669,7 @@ async function sendStreaming(message) {
   let ownConversationId = null;
   let accumulatedText = '';
   let sources = [];
+  const surfaces = [];
   let evidence = null;
   let finishReason = null;
   let usage = null;
@@ -697,6 +729,10 @@ async function sendStreaming(message) {
           runningTools.push(started);
           renderToolChips(turn, calls, runningTools);
         }
+      } else if (event.name === 'surface') {
+        const surface = JSON.parse(event.data);
+        surfaces.push(surface);
+        renderSurface(turn, surface);
       } else if (event.name === 'tool') {
         const call = JSON.parse(event.data);
         const index = runningTools.indexOf(call.tool);
@@ -741,6 +777,7 @@ async function sendStreaming(message) {
         text: accumulatedText,
         tools: calls,
         sources,
+        surfaces: storableSurfaces(surfaces),
         evidence,
         finishReason,
         usage,
@@ -798,6 +835,7 @@ function replay(id) {
         renderToolChips(turn, saved.tools);
         lastTools = saved.tools;
       }
+      if (Array.isArray(saved.surfaces)) saved.surfaces.forEach((surface) => renderSurface(turn, surface));
       if (saved.sources?.length) renderSources(turn, saved.sources);
       if (saved.finishReason) renderFinishReason(turn, saved.finishReason);
       if (saved.evidence) renderEvidence(turn, saved.evidence);

@@ -84,6 +84,15 @@ public class AgentService {
         this.harnessProperties = properties;
         this.maxTotalToolCalls = maxTotalToolCalls;
     }
+    private SurfaceComposer surfaces;
+    /** Vues A2UI des résultats d'outils : absentes tant que {@code kex.ui.a2ui.enabled} est faux. */
+    @Autowired
+    void surfaces(org.springframework.beans.factory.ObjectProvider<SurfaceComposer> provider) {
+        surfaces = provider.getIfAvailable();
+    }
+    void surfaces(SurfaceComposer composer) {
+        surfaces = composer;
+    }
     @Autowired
     void knowledge(org.springframework.beans.factory.ObjectProvider<com.kex.agent.knowledge.KnowledgeService> provider) {
         knowledge = provider.getIfAvailable();
@@ -195,7 +204,7 @@ public class AgentService {
             reminder = new com.kex.agent.harness.ToolBudgetReminder(
                     maxTotalToolCalls, harnessProperties.budgetReminder().triggerFraction());
         }
-        return new ToolCallRecorder(sink, reminder);
+        return new ToolCallRecorder(sink, reminder, surfaces);
     }
 
     private AgentAnswer ask(Conversation conversation, String message) {

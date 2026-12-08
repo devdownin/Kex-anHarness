@@ -100,7 +100,8 @@ class AgentController {
      * (sans quoi un client qui n'en fournit pas ne peut ni enchaîner ni purger), {@code token} le
      * contenu, {@code tool} l'outil qui vient de s'exécuter — sans quoi le flux reste muet pendant
      * son exécution —, {@code evidence} le constat sur les chiffres de la réponse (seulement s'il en a
-     * un, après le dernier jeton) et {@code error} un échec, une connexion coupée en silence étant
+     * un, après le dernier jeton), {@code surface} la vue A2UI d'un résultat d'outil (seulement si
+     * {@code kex.ui.a2ui.enabled}) et {@code error} un échec, une connexion coupée en silence étant
      * indiscernable d'une réponse complète.
      */
     @PostMapping(path = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -124,6 +125,7 @@ class AgentController {
             case AgentEvent.ToolCall call -> event("tool", serialize(call, "Outil non sérialisable"));
             case AgentEvent.Evidence evidence -> event("evidence", serialize(evidence.evidence(), "Constat non sérialisable"));
             case AgentEvent.Metadata metadata -> event("metadata", serialize(metadata, "Métadonnées non sérialisables"));
+            case AgentEvent.Surface surface -> event("surface", serialize(surface, "Vue A2UI non sérialisable"));
         };
     }
 

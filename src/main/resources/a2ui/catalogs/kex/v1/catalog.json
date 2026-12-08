@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/devdownin/Kex-anHarness/a2ui/catalogs/kex/v1/catalog.json",
+  "catalogId": "https://github.com/devdownin/Kex-anHarness/a2ui/catalogs/kex/v1/catalog.json",
+  "protocolVersion": "1.0",
+  "title": "Kex Agent Catalog",
+  "description": "Ce que le catalogue de base ne sait pas dire d'un résultat d'outil d'exploitation : une mesure absente, une couverture partielle, un verdict. Se combine au catalogue de base (Text, Row, Column, Card) dans une même surface.",
+  "instructions": "Ces composants sont produits par le code de Kex à partir des résultats d'outils, jamais par le modèle. Une mesure non mesurée s'affiche comme telle avec sa raison, jamais comme zéro. Une couverture partielle accompagne toujours le tableau qu'elle limite.",
+  "components": {
+    "Title": {
+      "type": "object",
+      "description": "Le titre d'une vue.",
+      "properties": {
+        "component": { "const": "Title" },
+        "text": { "$ref": "common_types.json#/$defs/DynamicString" }
+      },
+      "required": ["component", "text"]
+    },
+    "StatusBadge": {
+      "type": "object",
+      "description": "Un verdict rendu par l'outil, avec sa tonalité. Le mot reste celui de l'outil.",
+      "properties": {
+        "component": { "const": "StatusBadge" },
+        "text": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "tone": {
+          "description": "ok, info, warning, danger ou unknown ; toute autre valeur se lit unknown.",
+          "$ref": "common_types.json#/$defs/DynamicString"
+        }
+      },
+      "required": ["component", "text"]
+    },
+    "MeasuredValue": {
+      "type": "object",
+      "description": "Une mesure : {value, measured, reason}. Non mesurée, elle affiche « non mesuré » et la raison, jamais 0.",
+      "properties": {
+        "component": { "const": "MeasuredValue" },
+        "label": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "value": { "$ref": "common_types.json#/$defs/DataBinding" },
+        "unit": { "type": "string" },
+        "format": { "type": "string", "enum": ["number", "duration"], "default": "number" }
+      },
+      "required": ["component", "label", "value"]
+    },
+    "CoverageBanner": {
+      "type": "object",
+      "description": "Ce qui a été lu, ce qui ne l'a pas été et pourquoi la lecture s'est arrêtée. Un relevé partiel ne prouve pas une absence.",
+      "properties": {
+        "component": { "const": "CoverageBanner" },
+        "coverage": { "$ref": "common_types.json#/$defs/DataBinding" },
+        "warnings": { "$ref": "common_types.json#/$defs/DataBinding" },
+        "truncated": { "$ref": "common_types.json#/$defs/DynamicBoolean" }
+      },
+      "required": ["component", "coverage"]
+    },
+    "DataTable": {
+      "type": "object",
+      "description": "Un tableau triable. Une cellule « measured » suit la même règle que MeasuredValue.",
+      "properties": {
+        "component": { "const": "DataTable" },
+        "caption": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "rows": { "$ref": "common_types.json#/$defs/DataBinding" },
+        "note": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "columns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": { "type": "string" },
+              "label": { "type": "string" },
+              "kind": { "type": "string", "enum": ["text", "number", "measured", "badge"] },
+              "format": { "type": "string", "enum": ["number", "duration"] },
+              "toneKey": { "type": "string" }
+            },
+            "required": ["key", "label", "kind"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["component", "rows", "columns"]
+    }
+  },
+  "$defs": {
+    "anyComponent": {
+      "oneOf": [
+        { "$ref": "#/components/Title" },
+        { "$ref": "#/components/StatusBadge" },
+        { "$ref": "#/components/MeasuredValue" },
+        { "$ref": "#/components/CoverageBanner" },
+        { "$ref": "#/components/DataTable" }
+      ]
+    }
+  }
+}

@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 46
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 47
 - [Tests](#tests) — 15
 - [CI, image et publication](#ci-image-et-publication) — 9
 - [Protocole A2A](#protocole-a2a) — 19
@@ -870,6 +870,13 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
 - **La topologie est éteinte sur l'agent de la CI.** `topology.load()` rend `{ disabled: true }`
   dès que `whoami` la déclare éteinte, avant toute requête : simuler `/api/agent/topology` seul ne
   suffit pas, il faut aussi allumer `features.topology` dans `whoami`. Test : `incidents.mjs`.
+
+- **Une mesure absente se trie sans valeur, pas par son texte.** `sortable` (`core.js`) lisait le
+  texte d'une cellule sans `data-sort` : « non mesuré » n'est pas un nombre, la colonne entière
+  basculait en tri alphabétique et la mesure absente remontait en tête au tri décroissant — un
+  groupe illisible présenté comme le plus en retard. La vue Kafka (`measuredCell`) avait le même
+  motif. Une cellule qui porte `.unmeasured` sans `data-sort` vaut désormais « vide » et reste en
+  bas dans les deux sens. Test : `src/test/browser/a2ui.mjs`.
 
 ## Tests
 

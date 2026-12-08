@@ -1,0 +1,78 @@
+{
+  "data": {
+    "topic": "billing.events",
+    "groups": [
+      {
+        "groupId": "billing-audit",
+        "state": "STABLE",
+        "type": "CLASSIC",
+        "members": {"value": 2, "measured": true, "reason": null},
+        "assignedMembers": {"value": 2, "measured": true, "reason": null},
+        "recordLag": {"value": 0, "measured": true, "reason": null},
+        "lagMs": {"value": 0, "measured": true, "reason": null},
+        "partitionsWithoutCommit": 0,
+        "verdict": "CAUGHT_UP",
+        "explanation": "Committed at the end of every partition.",
+        "error": null,
+        "partitions": []
+      },
+      {
+        "groupId": "billing-consumer",
+        "state": "EMPTY",
+        "type": "CLASSIC",
+        "members": {"value": 0, "measured": true, "reason": null},
+        "assignedMembers": {"value": 0, "measured": true, "reason": null},
+        "recordLag": {"value": 40000, "measured": true, "reason": null},
+        "lagMs": {"value": null, "measured": false, "reason": "the record at the committed offset was removed by retention"},
+        "partitionsWithoutCommit": 0,
+        "verdict": "STALLED",
+        "explanation": "Records are waiting and no member is assigned: nothing will drain them.",
+        "error": null,
+        "partitions": [
+          {"partition": 0, "committedOffset": {"value": 1200, "measured": true, "reason": null}, "endOffset": 1300,
+           "recordLag": {"value": 100, "measured": true, "reason": null},
+           "lagMs": {"value": null, "measured": false, "reason": "record removed by retention"}, "assignedTo": null},
+          {"partition": 1, "committedOffset": {"value": null, "measured": false, "reason": "never committed"}, "endOffset": 500,
+           "recordLag": {"value": null, "measured": false, "reason": "never committed"},
+           "lagMs": {"value": null, "measured": false, "reason": "never committed"}, "assignedTo": null},
+          {"partition": 2, "committedOffset": {"value": 100, "measured": true, "reason": null}, "endOffset": 40000,
+           "recordLag": {"value": 39900, "measured": true, "reason": null},
+           "lagMs": {"value": 7200000, "measured": true, "reason": null}, "assignedTo": null}
+        ]
+      },
+      {
+        "groupId": "billing-replay",
+        "state": "UNKNOWN",
+        "type": null,
+        "members": {"value": null, "measured": false, "reason": "describe timed out"},
+        "assignedMembers": {"value": null, "measured": false, "reason": "describe timed out"},
+        "recordLag": {"value": null, "measured": false, "reason": "describe timed out"},
+        "lagMs": {"value": null, "measured": false, "reason": "describe timed out"},
+        "partitionsWithoutCommit": 0,
+        "verdict": "UNKNOWN",
+        "explanation": null,
+        "error": "TimeoutException: describeConsumerGroups",
+        "partitions": null
+      }
+    ],
+    "groupsExamined": 3,
+    "groupsEligible": 3,
+    "groupsInCluster": 12,
+    "worstVerdict": "STALLED"
+  },
+  "coverage": {
+    "topicsRequested": 1,
+    "topicsScanned": 1,
+    "topicsNotReached": [],
+    "recordsScanned": 0,
+    "elapsedMs": 412,
+    "stopReason": "TIME_BUDGET",
+    "windowStart": null,
+    "windowEnd": null,
+    "resumeToken": "opaque-token-not-for-display"
+  },
+  "warnings": [
+    {"severity": "WARN", "code": "GROUP_UNREADABLE", "message": "1 group could not be described in time."}
+  ],
+  "truncated": false
+}

@@ -1748,6 +1748,38 @@ table.grid tr.just-changed td, .compact-card.just-changed { animation: change-ar
   position: sticky; top: 0; z-index: 1; box-shadow: 0 1px 0 var(--line);
 }
 
+/* Une vue A2UI sous la réponse (a2ui-renderer.js) : à la largeur de la bulle, ses tableaux défilent
+   au lieu de l'élargir, et sa provenance se lit sous elle — elle vient d'un outil, pas du modèle. */
+.turn-surfaces { display: grid; gap: 8px; min-width: 0; max-width: 100%; }
+.turn-surfaces > .hint { margin: 0; }
+.a2ui-surface {
+  display: grid; gap: 10px; min-width: 0; max-width: 100%;
+  padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface);
+}
+.a2ui-column { display: grid; gap: 10px; min-width: 0; }
+.a2ui-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; min-width: 0; }
+.a2ui-row[data-align="center"] { align-items: center; }
+.a2ui-card { padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: var(--radius-sm); background: var(--surface-2); min-width: 0; }
+.a2ui-title { margin: 0; font-weight: 700; font-size: 14px; color: var(--ink); }
+.a2ui-text { margin: 0; overflow-wrap: anywhere; }
+.a2ui-text.hint { margin: 0; }
+.a2ui-measure { display: grid; gap: 2px; min-width: 12rem; }
+.a2ui-measure-label { font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; }
+.a2ui-measure-value { font-size: 18px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.a2ui-measure-value.unmeasured { font-size: 15px; font-weight: 400; }
+.a2ui-measure-reason { margin: 0; overflow-wrap: anywhere; }
+.a2ui-coverage .banner { margin: 0 0 6px; }
+.a2ui-coverage .hint:last-child, .a2ui-coverage .banner:last-child { margin-bottom: 0; }
+.a2ui-table { min-width: 0; }
+.a2ui-table table.grid caption, .a2ui-table > .a2ui-caption {
+  caption-side: top; text-align: left; margin: 0 0 6px; font-size: 12px; font-weight: 700; color: var(--ink-2);
+}
+.a2ui-table table.grid td { padding: 8px 10px; }
+/* Un nombre, une mesure absente ou un verdict ne se coupent pas : la colonne défile plutôt. */
+.a2ui-table td .mono, .a2ui-table td .unmeasured, .a2ui-table td .state-tag { white-space: nowrap; }
+.a2ui-table .hint { margin: 6px 0 0; }
+.a2ui-origin { margin: 0; font-size: 11px; color: var(--ink-3); }
+
 .inline-code {
   font-family: var(--mono);
   font-size: 12px;

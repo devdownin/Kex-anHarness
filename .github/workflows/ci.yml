@@ -244,9 +244,11 @@ jobs:
           node src/test/browser/incidents.mjs
           node src/test/browser/risk.mjs
           node src/test/browser/lecture-metier.mjs
+          node src/test/browser/a2ui.mjs
           node src/test/frontend/user-stream.mjs
           node src/test/frontend/markdown-table.mjs
           node src/test/frontend/markdown.mjs
+          node src/test/frontend/a2ui-model.mjs
           node src/test/frontend/user-experience.mjs
           node src/test/frontend/user-results.mjs
           node src/test/frontend/user-presentation.mjs

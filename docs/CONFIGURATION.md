@@ -616,6 +616,18 @@ prochaine ouverture de la vue technique, ou le prochain outil que le modèle cho
 Chaque réplique retente ses propres clients, sans verrou : contrairement au cycle de supervision, ce
 n'est pas une action partagée qui partirait en double.
 
+### `kex.ui.a2ui.*` — vues A2UI sous une réponse
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `enabled` | `false` (`KEX_UI_A2UI_ENABLED`) | Le chat en flux reçoit un événement `surface` après chaque outil qu'un présentateur connaît (aujourd'hui `kex_consumer_lag`), et la console le dessine sous la réponse. `false` : aucun événement, la réponse reste du texte seul |
+| `max-rows` | `50` | Lignes au plus par tableau (1 à 1000) ; la vue dit combien sont masquées |
+| `max-tables` | `5` | Tableaux de détail au plus par vue, un par groupe (0 à 50) |
+
+La vue est construite par du code à partir du résultat de l'outil ; le modèle n'en écrit aucune valeur,
+et le texte de la réponse reste entier à côté. Le chemin bloquant (`POST /api/agent/chat`) et le serveur
+A2A n'en portent pas encore — voir [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md).
+
 ### Spring AI
 
 | Propriété | Valeur ici | Rôle |

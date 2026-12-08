@@ -480,6 +480,9 @@ const ABSENT = '—';
 
 function key(cell) {
   if (!cell) return '';
+  // Une mesure absente (`.unmeasured`, sans `data-sort`) n'a pas de valeur : lue par son texte,
+  // « non mesuré » rendait la colonne alphabétique et la remontait en tête au tri décroissant.
+  if (cell.dataset.sort === undefined && cell.querySelector('.unmeasured')) return '';
   // L'espace fine insérée par toLocaleString casserait Number() : la clé brute existe pour ça.
   const raw = (cell.dataset.sort ?? cell.textContent).trim();
   return raw === ABSENT ? '' : raw;

@@ -199,6 +199,14 @@ kex:
           enabled: ${KEX_MCP_CATALOG_OFFICIAL_REGISTRY_ENABLED:true}
           base-url: ${KEX_MCP_CATALOG_OFFICIAL_REGISTRY_BASE_URL:https://registry.modelcontextprotocol.io}
 
+  # Vues A2UI 1.0 sous une réponse du chat, tirées des résultats d'outils par du code (paquet `ui`),
+  # jamais écrites par le modèle. Éteintes par défaut : la réponse reste du texte seul.
+  ui:
+    a2ui:
+      enabled: ${KEX_UI_A2UI_ENABLED:false}
+      max-rows: 50
+      max-tables: 5
+
   agent:
     tools:
       rules:

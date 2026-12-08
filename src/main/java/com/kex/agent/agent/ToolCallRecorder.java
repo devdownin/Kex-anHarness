@@ -25,17 +25,31 @@ public final class ToolCallRecorder {
      */
     public static final String CONTEXT_KEY = "kex.tool-recorder";
 
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(ToolCallRecorder.class);
+
     private final List<AgentEvent.ToolCall> calls = new CopyOnWriteArrayList<>();
     private final Sinks.Many<AgentEvent> sink;
     private final com.kex.agent.harness.ToolBudgetReminder reminder;
+    private final SurfaceComposer surfaces;
 
     public ToolCallRecorder(Sinks.Many<AgentEvent> sink) {
         this(sink, null);
     }
 
     public ToolCallRecorder(Sinks.Many<AgentEvent> sink, com.kex.agent.harness.ToolBudgetReminder reminder) {
+        this(sink, reminder, null);
+    }
+
+    /**
+     * @param surfaces met en forme le résultat d'un outil en vue A2UI ; {@code null} quand la
+     *                 fonction est éteinte. Sans flux ({@code sink} nul), aucune vue n'est composée :
+     *                 il n'y aurait personne pour la recevoir.
+     */
+    public ToolCallRecorder(Sinks.Many<AgentEvent> sink, com.kex.agent.harness.ToolBudgetReminder reminder,
+                            SurfaceComposer surfaces) {
         this.sink = sink;
         this.reminder = reminder;
+        this.surfaces = surfaces;
     }
 
     public ToolCallRecorder() {
@@ -60,6 +74,26 @@ public final class ToolCallRecorder {
         calls.add(call);
         if (sink != null) {
             sink.tryEmitNext(call);
+            if (!failed) {
+                surface(tool, result).ifPresent(sink::tryEmitNext);
+            }
+        }
+    }
+
+    /**
+     * Une vue qui échoue à se composer n'est qu'une vue en moins : la réponse texte reste entière, et
+     * l'échange ne doit pas tomber pour un défaut de mise en forme.
+     */
+    private java.util.Optional<AgentEvent.Surface> surface(String tool, Object result) {
+        if (surfaces == null || !(result instanceof String text)) {
+            return java.util.Optional.empty();
+        }
+        try {
+            return surfaces.compose(tool, text);
+        }
+        catch (RuntimeException ex) {
+            LOG.warn("Vue A2UI non composée pour {} : {}", tool, ex.toString());
+            return java.util.Optional.empty();
         }
     }
 

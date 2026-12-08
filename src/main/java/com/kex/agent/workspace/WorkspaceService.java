@@ -192,6 +192,8 @@ public class WorkspaceService {
                                         yield event("sources", json(sources));
                                     }
                                     case AgentEvent.Evidence verdict -> event("evidence", json(verdict.evidence()));
+                                    // Relayée telle quelle : l'espace utilisateur ne l'affiche pas encore.
+                                    case AgentEvent.Surface surface -> event("surface", json(surface));
                                     case AgentEvent.Metadata metadata -> {
                                         if (metadata.finishReason() != null)
                                             finishReason.set(metadata.finishReason());

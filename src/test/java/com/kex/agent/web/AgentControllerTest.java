@@ -400,6 +400,30 @@ class AgentControllerTest {
                 .isGreaterThan(events.indexOf(events.stream().filter(e -> e.startsWith("metadata=")).findFirst().orElseThrow()));
     }
 
+    @Test
+    void le_flux_relaie_la_vue_a2ui_juste_apres_l_outil_qu_elle_met_en_forme() throws Exception {
+        var surface = new AgentEvent.Surface("kex_consumer_lag", "kex_s1", List.of(java.util.Map.of("version", "1.0",
+                "createSurface", java.util.Map.of("surfaceId", "kex_s1"))));
+        given(agentService.stream("Anonyme", null, "lag")).willReturn(new AgentStream("conv-12",
+                Flux.just(new AgentEvent.ToolCall("kex_consumer_lag", 18, false), surface,
+                        new AgentEvent.Token("Le groupe est bloqué."))));
+
+        var response = mvc.post().uri("/api/agent/chat/stream")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"message":"lag"}""")
+                .exchange();
+
+        List<String> events = sseEvents(response.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+        String relayed = events.stream().filter(e -> e.startsWith("surface=")).findFirst().orElseThrow();
+        assertThat(relayed).contains("\"tool\":\"kex_consumer_lag\"").contains("\"surfaceId\":\"kex_s1\"")
+                .contains("\"version\":\"1.0\"");
+        // La vue suit l'outil et précède la fin : le texte, lui, reste entier à côté.
+        assertThat(events.indexOf(relayed)).isGreaterThan(events.indexOf(events.stream()
+                .filter(e -> e.startsWith("tool=")).findFirst().orElseThrow()));
+        assertThat(events).containsSubsequence("token=Le groupe est bloqué.", "done=response-complete");
+    }
+
     /** Découpe un corps SSE comme la norme : une seule espace retirée après {@code data:}. */
     private static List<String> sseEvents(String body) {
         List<String> events = new java.util.ArrayList<>();

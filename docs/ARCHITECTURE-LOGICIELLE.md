@@ -116,6 +116,7 @@ flowchart TB
     agent --> knowledge
     tools --> mcp
     kafka --> mcp
+    ui --> agent
     mcp --> isolation
     channels --> supervision
 ```
@@ -269,6 +270,21 @@ assistant Flink SQL gouverné (`KafkaSqlAssistController`, `KafkaSqlAssistServic
 `ForecastViewService`, `ForecastResourceService`, `ForecastReadinessService`,
 `ForecastAssociationService` (`File…`/`Jdbc…` repository).
 
+### 4.17 `ui` — vues A2UI des résultats d'outils
+
+Phase 1 de [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md), éteinte par défaut (`kex.ui.a2ui.enabled`). Un
+présentateur par outil met le résultat en forme en code ; le modèle n'écrit aucune valeur de la vue.
+
+| Rôle | Classes |
+|---|---|
+| Contrat (paquet `agent`) | `SurfaceComposer`, appelé par `ToolCallRecorder` juste après l'enregistrement d'un appel réussi ; l'événement `AgentEvent.Surface` part dans le flux SSE sous le nom `surface` |
+| Composition | `A2uiSurfaceComposer` (bean conditionnel), `A2uiProperties`, `A2ui` (version, catalogues, forme des messages) |
+| Présentateurs | `SurfacePresenter`, `ConsumerLagPresenter` (`kex_consumer_lag` de Kafka SQL Explorer) |
+| Console | `a2ui-model.js` (messages, liaisons, mesures, sans DOM), `a2ui-renderer.js` (rendu), branchés dans `chat.js` |
+
+Le catalogue de Kex (composants Title, StatusBadge, MeasuredValue, CoverageBanner et DataTable) est
+défini dans `src/main/resources/a2ui/catalogs/kex/v1/catalog.json`.
+
 ## 5. Surface HTTP
 
 Surface exposée sous le préfixe commun `/api/agent` :
@@ -395,6 +411,7 @@ sequenceDiagram
     CC-->>AC: Flux<AgentEvent>
     AC-->>C: SSE (data: …)
     AS->>AS: AnswerEvidence : les chiffres de la réponse<br/>sont-ils dans les résultats d'outils ?
+    AS-->>C: SSE surface (après l'outil, si kex.ui.a2ui.enabled et qu'un présentateur le connaît)
     AS-->>C: SSE evidence (seulement s'il y a quelque chose à dire)
     AS->>AS: usage, résumé long-terme UNVERIFIED
 ```
@@ -573,6 +590,7 @@ et `FlywayAutoConfiguration` sont exclus. Les tests de dépôt JDBC rejouent la 
 | `kex.mcp.server.enabled` | `false` | Kex exposé comme serveur MCP |
 | `kex.mcp.health-check.enabled` | `true` | Sondes périodiques des serveurs MCP |
 | `kex.models.enabled` | `false` | Routage multi-modèle |
+| `kex.ui.a2ui.enabled` | `false` | Vues A2UI des résultats d'outils sous une réponse du chat |
 
 Contrôles de cohérence au démarrage (avertissements, pas échecs) : `LlmProviderCheck`,
 `SupervisionScheduleConsistencyCheck`, `AutomationTimeoutConsistencyCheck`,
