@@ -456,7 +456,6 @@ async function sendContextual(question) {
     text: answer.content,
     tools: answer.tools,
     sources: answer.sources,
-    surfaces: storableSurfaces(surfaces),
     evidence: answer.evidence,
     finishReason: answer.finishReason,
     usage: answer.usage,
