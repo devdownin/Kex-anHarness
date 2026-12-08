@@ -98,6 +98,16 @@ public class ArchitectureMapPresenter implements SurfacePresenter {
         model.put("infrastructure", infrastructure);
         model.put("infrastructureNote", infrastructure.isEmpty() ? "Aucun broker ni base de données détecté dans le code." : "");
 
+        // Le graphe des flux Kafka n'existe que si le code échange par Kafka : absent, la table l'est aussi.
+        JsonNode kafkaFlow = result.path("kafka_flow");
+        boolean hasKafka = kafkaFlow.isObject() && kafkaFlow.path("services").isArray();
+        if (hasKafka) {
+            List<Map<String, Object>> kafka = KafkaFlowPresenter.services(kafkaFlow, max);
+            model.put("kafka", kafka);
+            model.put("kafkaNote", (KafkaFlowPresenter.coverage(kafkaFlow) + " " + hidden(kafkaFlow.get("services").size()
+                    - kafka.size(), "service", "services", false, "kex.ui.a2ui.max-rows")).strip());
+        }
+
         List<Map<String, Object>> flows = new ArrayList<>();
         result.path("critical_flows").forEach(flow -> {
             if (!flow.isObject() || flows.size() >= max) return;
@@ -123,8 +133,10 @@ public class ArchitectureMapPresenter implements SurfacePresenter {
                 + "n'est pas une connexion vérifiée.");
 
         List<Map<String, Object>> components = new ArrayList<>();
-        components.add(basic("root", "Column", "children", List.of("title", "source", "style", "detected", "layers",
-                "leaks", "interfaces", "infrastructure", "flows", "diagrams")));
+        List<String> children = new ArrayList<>(List.of("title", "source", "style", "detected", "layers",
+                "leaks", "interfaces", "infrastructure", "flows", "diagrams"));
+        if (hasKafka) children.add(children.indexOf("flows"), "kafka");
+        components.add(basic("root", "Column", "children", children));
         components.add(kex("title", "Title", "text", "Cartographie de l'application"));
         components.add(basic("source", "Text", "text", path("/source"), "variant", "caption"));
         components.add(basic("style", "Text", "text", path("/style")));
@@ -141,6 +153,10 @@ public class ArchitectureMapPresenter implements SurfacePresenter {
                 "rows", path("/infrastructure"), "note", path("/infrastructureNote"), "columns", List.of(
                         column("kind", "Nature", "text"), column("name", "Nom", "text"),
                         column("evidence", "Fichiers qui le citent", "number"), column("first", "Premier indice", "text"))));
+        if (hasKafka) {
+            components.add(kex("kafka", "DataTable", "caption", "Flux Kafka par service", "rows", path("/kafka"),
+                    "note", path("/kafkaNote"), "columns", KafkaFlowPresenter.serviceColumns()));
+        }
         components.add(kex("flows", "DataTable", "caption", "Flux critiques reconstitués", "rows", path("/flows"),
                 "note", path("/flowsNote"), "columns", List.of(column("entry", "Point d'entrée", "text"),
                         column("where", "Emplacement", "text"), column("participants", "Participants", "text"))));

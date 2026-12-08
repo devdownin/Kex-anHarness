@@ -35,7 +35,7 @@ class MyArchitecPresentersTest {
     static Stream<SurfacePresenter> presenters() {
         return Stream.of(new AuditQualityPresenter(), new AuditComparisonPresenter(), new AuditReportPresenter(LINKS),
                 new AuditBootstrapPresenter(LINKS), new DependencyGraphPresenter(), new DebtHotspotsPresenter(),
-                new ArchitectureMapPresenter(LINKS), new ReviewSheetPresenter(LINKS));
+                new ArchitectureMapPresenter(LINKS), new ReviewSheetPresenter(LINKS), new KafkaFlowPresenter(LINKS));
     }
 
     static JsonNode fixture(String tool) throws IOException {
@@ -247,6 +247,51 @@ class MyArchitecPresentersTest {
         A2uiConformance.check(presenter.present(fixture(presenter.tool()), LIMITS).orElseThrow().components());
     }
 
+    @Test
+    void les_flux_kafka_d_explorer_nomment_ses_topics_internes_et_sa_base() throws IOException {
+        JsonNode model = model(new KafkaFlowPresenter(LINKS), fixture("kafka_flow_graph"));
+
+        assertThat(model.get("verdict").asText()).isEqualTo("relevé partiel");
+        assertThat(model.get("services")).hasSize(1);
+        JsonNode explorer = model.get("services").get(0);
+        assertThat(explorer.get("produces").asText()).contains("internal.audit.history", "internal.mcp.audit");
+        assertThat(explorer.get("database").asText()).isEqualTo("JDBC (pilote PostgreSQL)");
+        assertThat(explorer.get("unresolved")).isEqualTo(JSON.readTree("{\"measured\":true,\"value\":13}"));
+        assertThat(model.get("unresolved")).hasSize(13);
+        assertThat(model.get("unresolved").findValuesAsText("reason")).contains("« topicName » non résolu");
+        assertThat(model.get("coverage").asText()).contains("ne prouve ni l'absence", "13 appel(s) Kafka sans nom");
+        assertThat(model.get("diagrams").findValuesAsText("file")).contains("evidence/diagrams/kafka-flow.png", "evidence/diagrams/kafka-flow.mmd");
+    }
+
+    @Test
+    void un_service_sans_indice_n_est_pas_sans_base_et_un_compte_absent_n_est_pas_zero() throws IOException {
+        ObjectNode shop = (ObjectNode) fixture("kafka_flow_graph_shop");
+        ((ObjectNode) shop.get("services").get(0)).remove("unresolved");
+        JsonNode model = model(new KafkaFlowPresenter(LINKS), shop);
+
+        Map<String, JsonNode> byName = new java.util.HashMap<>();
+        model.get("services").forEach(row -> byName.put(row.get("service").asText(), row));
+        assertThat(byName.get("notifier").get("database").asText()).isEqualTo("aucun accès lu");
+        assertThat(byName.get("orders").get("database").asText()).isEqualTo("PostgreSQL / JPA");
+        assertThat(byName.get("billing").get("consumes").asText()).isEqualTo("orders.created");
+        assertThat(model.get("services").get(0).get("unresolved").get("measured").asBoolean()).isFalse();
+        assertThat(model.get("topics").findValuesAsText("note")).anyMatch(note -> note.startsWith("seulement configuré"));
+    }
+
+    @Test
+    void la_cartographie_reprend_les_flux_kafka_quand_l_outil_les_rend() throws IOException {
+        ObjectNode map = (ObjectNode) fixture("architecture_map");
+        var presenter = new ArchitectureMapPresenter(LINKS);
+        assertThat(model(presenter, map).has("kafka")).isFalse();
+
+        map.set("kafka_flow", fixture("kafka_flow_graph_shop"));
+        var view = presenter.present(map, LIMITS).orElseThrow();
+        JsonNode model = JSON.valueToTree(view.dataModel());
+        assertThat(model.get("kafka")).hasSize(3);
+        assertThat(model.get("kafkaNote").asText()).contains("2 appel(s) Kafka sans nom");
+        assertThat(JSON.valueToTree(view.components()).findValuesAsText("id")).contains("kafka");
+    }
+
     /** Les vues que dessine {@code src/test/browser/a2ui.mjs}, figées ; {@code -Da2ui.regenerate=true} les réécrit. */
     @ParameterizedTest
     @MethodSource("presenters")
@@ -264,6 +309,6 @@ class MyArchitecPresentersTest {
     @Test
     void chaque_outil_n_a_qu_un_presentateur() {
         List<String> tools = presenters().map(SurfacePresenter::tool).toList();
-        assertThat(tools).doesNotHaveDuplicates().hasSize(8);
+        assertThat(tools).doesNotHaveDuplicates().hasSize(9);
     }
 }

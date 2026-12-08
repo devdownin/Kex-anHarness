@@ -213,7 +213,7 @@ try {
     withAudit = true;
     await page.reload(); await page.locator('#audit-panel').waitFor();
     assert.deepEqual(await page.locator('#audit-starters .action-card strong').allInnerTexts(),
-      ['Auditer une application', 'Cartographier l’architecture', 'Comparer deux audits']);
+      ['Auditer une application', 'Cartographier l’architecture', 'Cartographier les flux Kafka', 'Comparer deux audits']);
     await page.locator('#audit-starters .action-card', { hasText: 'Auditer une application' }).click();
     assert.equal(await page.locator('#action-subject-label').innerText(), 'Dépôt à auditer (chemin ou URL Git)');
     await page.locator('#action-subject').fill('/target'); await page.locator('#prepare').click();

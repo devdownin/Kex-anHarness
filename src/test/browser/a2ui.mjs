@@ -428,7 +428,7 @@ await check('les décisions en attente : affirmations marquées, un lien vers la
 
 await check('les vues MyArchitec : non vérifiable à part, couverture non mesurée, livrables dans un nouvel onglet', async () => {
   const tools = ['validate_audit_results', 'compare_audits', 'generate_audit_report', 'bootstrap_audit', 'dependency_graph',
-    'analyze_debt_hotspots', 'architecture_map', 'export_review_sheet'];
+    'analyze_debt_hotspots', 'architecture_map', 'export_review_sheet', 'kafka_flow_graph'];
   const events = [['conversation', 'conv-myarchitec']];
   for (const [index, tool] of tools.entries()) {
     const audit = JSON.parse(await readFile(new URL(`../resources/a2ui/myarchitec/${tool}.view.json`, import.meta.url), 'utf8'));
@@ -461,6 +461,11 @@ await check('les vues MyArchitec : non vérifiable à part, couverture non mesur
       const review = views.nth(7);
       assert.equal(await review.locator('a.a2ui-external').getAttribute('href'), 'http://localhost:8090/reports/human-review.yml');
       assert.equal(await review.locator('button.a2ui-action').count(), 0);
+      // Les flux Kafka : un service sans indice n'est pas « sans base », et le relevé partiel se dit.
+      const kafka = await views.nth(8).innerText();
+      assert.match(kafka, /JDBC \(pilote PostgreSQL\)/);
+      assert.match(kafka, /relevé partiel/i);
+      assert.match(kafka, /internal\.audit\.history/);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(overflow <= 1, `${viewport.width} px : la page déborde de ${overflow} px`);
       assert.deepEqual(pageErrors, []);

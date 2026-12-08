@@ -17,7 +17,7 @@ assert.deepEqual(auditSkills([other, audit]), { audit, specs: null });
 assert.deepEqual(auditStarters([]), [], 'sans MyArchitec, pas d’encart');
 assert.deepEqual(auditStarters(null), []);
 assert.deepEqual(auditStarters([lookalike]), [], 'le nom doit ouvrir le titre');
-assert.deepEqual(auditStarters([audit]).map((s) => s.starterKey), ['audit-readonly', 'architecture-map', 'audit-compare']);
+assert.deepEqual(auditStarters([audit]).map((s) => s.starterKey), ['audit-readonly', 'architecture-map', 'kafka-flow', 'audit-compare']);
 assert.deepEqual(auditStarters([audit, specs]).map((s) => s.starterKey).at(-1), 'spec-discovery');
 assert.deepEqual(auditStarters([specs]).map((s) => s.starterKey), ['spec-discovery']);
 for (const starter of auditStarters([audit, specs])) {

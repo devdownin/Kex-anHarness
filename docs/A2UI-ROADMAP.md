@@ -157,7 +157,8 @@ mettent en forme, chacun reconnu au nom de l'outil :
 | `bootstrap_audit` | `AuditBootstrapPresenter` | Faire passer des constats candidats pour des constats : les limites de la collecte viennent d'abord |
 | `dependency_graph` | `DependencyGraphPresenter` | Lire un graphe absent comme « zéro cycle » |
 | `analyze_debt_hotspots` | `DebtHotspotsPresenter` | Afficher 0 % de couverture quand aucun rapport n'a été lu |
-| `architecture_map` | `ArchitectureMapPresenter` | Présenter un broker cité dans la configuration comme une connexion vérifiée |
+| `architecture_map` | `ArchitectureMapPresenter` | Présenter un broker cité dans la configuration comme une connexion vérifiée ; la table « Flux Kafka par service » n'apparaît que si l'outil rend `kafka_flow` |
+| `kafka_flow_graph` | `KafkaFlowPresenter` | Dire « sans base » d'un service où rien n'a été lu (« aucun accès lu »), taire les appels sans nom de topic, ou compter un compte absent comme zéro |
 
 - **Livrables.** Les outils rendent des chemins de leur propre système de fichiers (`/audit-output/…`).
   `AuditReportLinks` les traduit en liens vers la route `/reports/` que MyArchitec publie avec
@@ -174,8 +175,8 @@ mettent en forme, chacun reconnu au nom de l'outil :
   Sans l'une ni l'autre, ou pour un chemin hors du dossier publié ou qui remonte, le fichier est nommé
   sans lien et la vue dit pourquoi. La cellule `link` n'ouvre qu'une adresse http ou https, ou le
   chemin du relais, dans un nouvel onglet sans `opener` ; le navigateur revérifie (`externalHref`).
-- **Boutons.** `compare_audits`, `dependency_graph`, `analyze_debt_hotspots` et `architecture_map`
-  proposent `refresh`, filtré comme les autres par l'annotation en lecture seule que déclare le serveur.
+- **Boutons.** `compare_audits`, `dependency_graph`, `analyze_debt_hotspots`, `architecture_map` et
+  `kafka_flow_graph` proposent `refresh`, filtré comme les autres par l'annotation en lecture seule que déclare le serveur.
   Les outils qui écrivent (`validate_audit_results` avec `rewrite_summary`, `generate_audit_report`,
   `bootstrap_audit`) n'en proposent aucun.
 - **Espace utilisateur.** Quand une compétence MyArchitec approuvée est disponible

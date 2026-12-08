@@ -30,6 +30,9 @@ const STARTERS = [
   { key: 'architecture-map', skill: 'audit', title: 'Cartographier l’architecture', description: 'Couches, dépendances, cycles et points chauds de dette.',
     subjectLabel: 'Dépôt à cartographier (chemin ou URL Git)', subjectPlaceholder: 'Exemple : /target',
     prompt: `Cartographie le dépôt indiqué : architecture_map, dependency_graph puis analyze_debt_hotspots. Distingue ce qui est détecté dans le code de ce qui est vérifié. ${SAFETY}` },
+  { key: 'kafka-flow', skill: 'audit', title: 'Cartographier les flux Kafka', description: 'Qui produit et qui consomme chaque topic, et quels services ont une base.',
+    subjectLabel: 'Dépôt à analyser (chemin ou URL Git)', subjectPlaceholder: 'Exemple : /target',
+    prompt: `Trace les flux Kafka du dépôt indiqué avec kafka_flow_graph : pour chaque service, les topics produits et consommés et l’accès à une base de données. Cite les appels dont le topic n’a pas pu être lu ; un service sans indice n’est pas « sans base ». ${SAFETY}` },
   { key: 'audit-compare', skill: 'audit', title: 'Comparer deux audits', description: 'Ce qui est apparu, résolu ou a régressé depuis le dernier audit.',
     subjectLabel: 'Les deux audits (audit-results.json de référence, puis actuel)', subjectPlaceholder: 'Exemple : /audit-output/v1/audit-results.json et /audit-output/v2/audit-results.json',
     prompt: `Compare les deux audits indiqués avec compare_audits. Commence par les constats nouveaux et les exigences régressées ; si les audits ne sont pas comparables, dis pourquoi avant tout chiffre. ${SAFETY}` },
@@ -55,7 +58,7 @@ export function auditStarter(title) {
 // Les étapes d'un audit, reconnues aux outils de MyArchitec appelés pendant la demande.
 const PHASES = [
   { label: 'Collecte du dépôt', tools: ['bootstrap_audit', 'repository_inventory', 'bootstrap_spec_workspace'] },
-  { label: 'Analyse de l’architecture', tools: ['architecture_map', 'dependency_graph', 'analyze_debt_hotspots', 'scan_heuristics', 'analyze_ast', 'discover_topology', 'extract_spec_surfaces'] },
+  { label: 'Analyse de l’architecture', tools: ['architecture_map', 'dependency_graph', 'analyze_debt_hotspots', 'scan_heuristics', 'analyze_ast', 'discover_topology', 'extract_spec_surfaces', 'kafka_flow_graph'] },
   { label: 'Contrôle qualité', tools: ['validate_audit_results', 'validate_and_render_specs'] },
   { label: 'Livrables', tools: ['generate_audit_report', 'generate_spec_report', 'build_project_dossier', 'export_spec_artifacts'] },
 ];
