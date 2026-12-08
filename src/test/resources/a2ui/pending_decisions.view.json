@@ -1,0 +1,374 @@
+{
+  "dataModel" : {
+    "summary" : "3 décisions attendent une validation humaine. Elles se tranchent dans la Control Center, pas ici.",
+    "decisions" : [ {
+      "id" : "dec-7f3a",
+      "processName" : "Order Integration",
+      "capability" : "RESTART_CONSUMER",
+      "action" : "Action proposée : Redémarrer le consommateur billing-consumer",
+      "impact" : "Impact estimé : Interruption de quelques secondes de la facturation",
+      "confidence" : {
+        "measured" : true,
+        "value" : 72
+      },
+      "expiresAt" : {
+        "measured" : true,
+        "value" : 1765191600000
+      },
+      "observations" : [ {
+        "label" : "Retard",
+        "value" : "40 000 messages",
+        "source" : "kex_consumer_lag"
+      }, {
+        "label" : "Membres actifs",
+        "value" : "0",
+        "source" : "kex_diagnose_consumer"
+      }, {
+        "label" : "Cause probable",
+        "value" : "rééquilibrage bloqué",
+        "source" : "affirmation, aucun outil cité"
+      } ],
+      "observationsNote" : "",
+      "call" : "Appel : kex_restart_consumer sur la connexion explorer · niveau N1.",
+      "highlights" : [ ],
+      "highlightsNote" : "",
+      "arguments" : [ {
+        "key" : "groupId",
+        "origin" : "proposé par le modèle",
+        "value" : "billing-consumer"
+      }, {
+        "key" : "topic",
+        "origin" : "proposé par le modèle",
+        "value" : "orders.created"
+      }, {
+        "key" : "dryRun",
+        "origin" : "fixé par la liaison",
+        "value" : "false"
+      }, {
+        "key" : "processId",
+        "origin" : "identité de la décision",
+        "value" : "order-integration"
+      }, {
+        "key" : "decisionId",
+        "origin" : "identité de la décision",
+        "value" : "dec-7f3a"
+      } ],
+      "argumentsNote" : "",
+      "simulation" : [ {
+        "key" : "partitions",
+        "value" : "6"
+      }, {
+        "key" : "membres",
+        "value" : "0"
+      } ],
+      "simulationNote" : ""
+    }, {
+      "id" : "dec-9b21",
+      "processName" : "Customer Import",
+      "capability" : "NOTIFY",
+      "action" : "Action proposée : Prévenir l'équipe Clients",
+      "impact" : "Impact estimé : Aucun effet sur le système",
+      "confidence" : {
+        "measured" : true,
+        "value" : 90
+      },
+      "expiresAt" : {
+        "reason" : "aucune expiration rendue par l'outil",
+        "measured" : false
+      },
+      "observations" : [ ],
+      "observationsNote" : "Aucune observation jointe à la décision.",
+      "call" : "Aucun outil MCP lié à cette capacité : seuls les arguments proposés sont connus.",
+      "highlights" : [ ],
+      "highlightsNote" : "",
+      "arguments" : [ ],
+      "argumentsNote" : "Aucun argument : l'action n'en demande pas.",
+      "simulation" : [ ],
+      "simulationNote" : "Aucune simulation prévue pour cette action."
+    }, {
+      "id" : "dec-c410",
+      "processName" : "Audit d'architecture",
+      "capability" : "MODIFY_CONFIGURATION",
+      "action" : "Action proposée : Lancer l'analyse statique de MyArchitec sur Kafka SQL Explorer",
+      "impact" : "Impact estimé : Lecture du dépôt et exécution d'analyseurs dans un espace isolé",
+      "confidence" : {
+        "measured" : true,
+        "value" : 80
+      },
+      "expiresAt" : {
+        "measured" : true,
+        "value" : 1765195800000
+      },
+      "observations" : [ {
+        "label" : "Secret potentiel",
+        "value" : "F-AUTO-004 (high)",
+        "source" : "validate_audit_results"
+      } ],
+      "observationsNote" : "",
+      "call" : "Appel : run_static_analysis sur la connexion myarchitec — outil réservé aux actions approuvées · niveau N2.",
+      "highlights" : [ {
+        "tone" : "info",
+        "label" : "Dépôt analysé",
+        "value" : "/target"
+      }, {
+        "tone" : "warning",
+        "label" : "Commit",
+        "value" : "non figé : l'état du dépôt au moment de l'exécution"
+      }, {
+        "tone" : "info",
+        "label" : "Sorties écrites dans",
+        "value" : "/audit-output"
+      }, {
+        "tone" : "info",
+        "label" : "Analyseurs exécutés",
+        "value" : "gitleaks, semgrep"
+      }, {
+        "tone" : "info",
+        "label" : "Délai",
+        "value" : "défaut de MyArchitec : 180 s"
+      }, {
+        "tone" : "info",
+        "label" : "Espace de travail",
+        "value" : "isolé, selon la description de l'outil — Kex ne le vérifie pas"
+      } ],
+      "highlightsNote" : "",
+      "arguments" : [ {
+        "key" : "tools",
+        "origin" : "proposé par le modèle",
+        "value" : "[\"gitleaks\",\"semgrep\"]"
+      }, {
+        "key" : "source_path",
+        "origin" : "fixé par la liaison",
+        "value" : "/target"
+      }, {
+        "key" : "output_dir",
+        "origin" : "fixé par la liaison",
+        "value" : "/audit-output"
+      }, {
+        "key" : "processId",
+        "origin" : "identité de la décision",
+        "value" : "architecture"
+      }, {
+        "key" : "decisionId",
+        "origin" : "identité de la décision",
+        "value" : "dec-c410"
+      } ],
+      "argumentsNote" : "",
+      "simulation" : [ ],
+      "simulationNote" : "Aucune simulation prévue pour cette action."
+    } ],
+    "note" : ""
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "summary", "list", "note" ]
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Décisions en attente"
+  }, {
+    "id" : "summary",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/summary"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "list",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : {
+      "componentId" : "card",
+      "path" : "/decisions"
+    }
+  }, {
+    "id" : "note",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/note"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "card",
+    "component" : "Card",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "child" : "body"
+  }, {
+    "id" : "body",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "head", "action", "impact", "measures", "observations", "call", "highlights", "arguments", "simulation", "open" ]
+  }, {
+    "id" : "head",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "process", "capability" ],
+    "align" : "center"
+  }, {
+    "id" : "process",
+    "component" : "Title",
+    "text" : {
+      "@path" : "processName"
+    }
+  }, {
+    "id" : "capability",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "capability"
+    },
+    "tone" : "warning"
+  }, {
+    "id" : "action",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "action"
+    }
+  }, {
+    "id" : "impact",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "impact"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "measures",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "confidence", "expires" ]
+  }, {
+    "id" : "confidence",
+    "component" : "MeasuredValue",
+    "label" : "Confiance du modèle",
+    "value" : {
+      "@path" : "confidence"
+    },
+    "unit" : "%"
+  }, {
+    "id" : "expires",
+    "component" : "MeasuredValue",
+    "label" : "Expire le",
+    "value" : {
+      "@path" : "expiresAt"
+    },
+    "format" : "timestamp"
+  }, {
+    "id" : "observations",
+    "component" : "DataTable",
+    "caption" : "Observations",
+    "rows" : {
+      "@path" : "observations"
+    },
+    "note" : {
+      "@path" : "observationsNote"
+    },
+    "columns" : [ {
+      "key" : "label",
+      "kind" : "text",
+      "label" : "Observation"
+    }, {
+      "key" : "value",
+      "kind" : "text",
+      "label" : "Valeur"
+    }, {
+      "key" : "source",
+      "kind" : "text",
+      "label" : "Source"
+    } ]
+  }, {
+    "id" : "call",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "call"
+    }
+  }, {
+    "id" : "highlights",
+    "component" : "DataTable",
+    "caption" : "Ce que l'appel engage",
+    "rows" : {
+      "@path" : "highlights"
+    },
+    "note" : {
+      "@path" : "highlightsNote"
+    },
+    "columns" : [ {
+      "key" : "label",
+      "kind" : "text",
+      "label" : "Point"
+    }, {
+      "key" : "value",
+      "toneKey" : "tone",
+      "kind" : "badge",
+      "label" : "Valeur"
+    } ]
+  }, {
+    "id" : "arguments",
+    "component" : "DataTable",
+    "caption" : "Arguments qui partiront, que l'humain approuve",
+    "rows" : {
+      "@path" : "arguments"
+    },
+    "note" : {
+      "@path" : "argumentsNote"
+    },
+    "columns" : [ {
+      "key" : "key",
+      "kind" : "text",
+      "label" : "Argument"
+    }, {
+      "key" : "value",
+      "kind" : "text",
+      "label" : "Valeur"
+    }, {
+      "key" : "origin",
+      "kind" : "text",
+      "label" : "Origine"
+    } ]
+  }, {
+    "id" : "simulation",
+    "component" : "DataTable",
+    "caption" : "Simulation",
+    "rows" : {
+      "@path" : "simulation"
+    },
+    "note" : {
+      "@path" : "simulationNote"
+    },
+    "columns" : [ {
+      "key" : "key",
+      "kind" : "text",
+      "label" : "Mesure"
+    }, {
+      "key" : "value",
+      "kind" : "text",
+      "label" : "Valeur"
+    } ]
+  }, {
+    "id" : "open",
+    "component" : "Button",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "child" : "open_label",
+    "variant" : "borderless",
+    "action" : {
+      "event" : {
+        "context" : {
+          "decisionId" : {
+            "@path" : "id"
+          }
+        },
+        "name" : "open_decision"
+      }
+    }
+  }, {
+    "id" : "open_label",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : "Examiner dans la Control Center"
+  } ]
+}

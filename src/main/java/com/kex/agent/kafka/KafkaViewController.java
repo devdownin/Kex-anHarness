@@ -68,4 +68,12 @@ class KafkaViewController {
                          @RequestParam(required = false) String since) {
         return kafka.recentChanges(topics, since);
     }
+
+    /** {@code service} se répète ; {@code since} et {@code until} sont des instants ISO-8601. */
+    @GetMapping("/deployments")
+    KafkaReading deployments(@RequestParam(required = false) String since,
+                             @RequestParam(required = false) String until,
+                             @RequestParam(name = "service", required = false) List<String> services) {
+        return kafka.deployments(since, until, services);
+    }
 }

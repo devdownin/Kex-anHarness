@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Kex Agent AI Contributors
+package com.kex.agent.ui;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Les vues des outils MyArchitec. Les jeux de test sont de vrais résultats de ses outils, lancés sur
+ * le dépôt de Kafka SQL Explorer puis réduits ; seuls les chemins ont été ramenés à ceux de l'image
+ * ({@code /audit-output}, {@code /target}).
+ */
+class MyArchitecPresentersTest {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final A2uiProperties LIMITS = new A2uiProperties(true, 50, 5, Duration.ofMinutes(30));
+    private static final AuditReportLinks LINKS =
+            new AuditReportLinks(new AuditReportProperties("http://localhost:8090/reports/", "/audit-output"));
+
+    static Stream<SurfacePresenter> presenters() {
+        return Stream.of(new AuditQualityPresenter(), new AuditComparisonPresenter(), new AuditReportPresenter(LINKS),
+                new AuditBootstrapPresenter(LINKS), new DependencyGraphPresenter(), new DebtHotspotsPresenter(),
+                new ArchitectureMapPresenter(LINKS), new ReviewSheetPresenter(LINKS), new KafkaFlowPresenter(LINKS));
+    }
+
+    static JsonNode fixture(String tool) throws IOException {
+        try (InputStream in = MyArchitecPresentersTest.class.getResourceAsStream("/a2ui/myarchitec/" + tool + ".json")) {
+            return JSON.readTree(in);
+        }
+    }
+
+    private static JsonNode model(SurfacePresenter presenter, JsonNode result) {
+        return JSON.valueToTree(presenter.present(result, LIMITS).orElseThrow().dataModel());
+    }
+
+    @Test
+    void la_synthese_garde_le_non_verifiable_a_part_et_dit_le_score_indicatif() throws IOException {
+        JsonNode model = model(new AuditQualityPresenter(), fixture("validate_audit_results"));
+
+        assertThat(model.get("scoreLabel").asText()).isEqualTo("Maturité (indicative)");
+        assertThat(model.get("score")).isEqualTo(JSON.readTree("{\"measured\":true,\"value\":50.0}"));
+        assertThat(model.get("notVerifiable")).isEqualTo(JSON.readTree("{\"measured\":true,\"value\":82.9}"));
+        assertThat(model.get("compliance").get(3).get("status").asText()).startsWith("Non vérifiable");
+        assertThat(model.get("compliance").get(3).get("count").get("value").asInt()).isEqualTo(29);
+        assertThat(model.get("complianceNote").asText()).isEqualTo(
+                "6 exigence(s) évaluable(s) sur 35 : le score ne porte que sur celles-là.");
+        // Les réserves de l'outil passent avant les chiffres : « score non significatif ».
+        assertThat(model.get("reserves").asText()).contains("score de maturité non significatif");
+        assertThat(model.get("severities").get(1)).isEqualTo(JSON.readTree(
+                "{\"severity\":\"high\",\"tone\":\"danger\",\"count\":{\"measured\":true,\"value\":2}}"));
+        assertThat(model.get("errorsNote").asText()).startsWith("Aucune erreur bloquante");
+    }
+
+    @Test
+    void une_synthese_sans_compte_ne_devient_pas_zero() throws IOException {
+        ObjectNode result = (ObjectNode) fixture("validate_audit_results");
+        ObjectNode summary = (ObjectNode) result.get("recalculated_summary");
+        ((ObjectNode) summary.get("findings_by_severity")).remove("critical");
+        summary.remove("not_verifiable_rate");
+        ((ObjectNode) summary.get("overall_maturity")).remove("is_indicative");
+        result.put("valid", false);
+        result.putArray("errors").add("STD-004 : preuve introuvable");
+
+        JsonNode model = model(new AuditQualityPresenter(), result);
+        assertThat(model.get("severities").get(0).get("count").get("measured").asBoolean()).isFalse();
+        assertThat(model.get("notVerifiable").get("measured").asBoolean()).isFalse();
+        // Sans le drapeau, le score est dit indicatif : le doute ne profite pas au chiffre.
+        assertThat(model.get("scoreLabel").asText()).isEqualTo("Maturité (indicative)");
+        assertThat(model.get("verdictTone").asText()).isEqualTo("danger");
+        assertThat(model.get("errors").get(0).get("message").asText()).isEqualTo("STD-004 : preuve introuvable");
+    }
+
+    @Test
+    void la_comparaison_liste_les_nouveaux_constats_d_abord_et_garde_les_ecarts_de_l_outil() throws IOException {
+        JsonNode model = model(new AuditComparisonPresenter(), fixture("compare_audits"));
+
+        JsonNode findings = model.get("findings");
+        assertThat(findings.get(0).get("state").asText()).isEqualTo("Nouveau");
+        assertThat(findings.get(0).get("id").asText()).isEqualTo("F-AUTO-009");
+        assertThat(findings.get(0).get("severityTone").asText()).isEqualTo("danger");
+        assertThat(findings.get(findings.size() - 1).get("state").asText()).isEqualTo("Résolu");
+        assertThat(model.get("findingsSummary").asText())
+                .isEqualTo("Constats — Nouveau : 1 · Persistant : 7 · Dérogé ou contesté : 0 · Résolu : 1.");
+        assertThat(model.get("scoreDelta")).isEqualTo(JSON.readTree("{\"measured\":true,\"value\":0.0}"));
+        assertThat(model.get("versions").asText()).isEqualTo(
+                "De l'audit du 2026-12-08 (commit c3e3d4ba06e9) à l'audit du 2026-12-15 (commit 9b1e0c7d2a4f).");
+        assertThat(model.get("requirements").get(0)).isEqualTo(JSON.readTree(
+                "{\"change\":\"Régressée\",\"id\":\"STD-005\",\"before\":\"partially_compliant\",\"after\":\"non_compliant\"}"));
+        assertThat(model.get("requirementsNote").asText()).startsWith("33 exigence(s) inchangée(s)");
+    }
+
+    @Test
+    void deux_audits_non_comparables_le_disent_avec_les_raisons_de_l_outil() throws IOException {
+        ObjectNode result = (ObjectNode) fixture("compare_audits");
+        result.put("comparable", false);
+        result.putArray("comparability_warnings").add("référentiels différents (v1.1 / v1.2)");
+
+        JsonNode model = model(new AuditComparisonPresenter(), result);
+        assertThat(model.get("comparable").asText()).isEqualTo("NON comparables");
+        assertThat(model.get("comparableTone").asText()).isEqualTo("danger");
+        assertThat(model.get("reserves").asText())
+                .isEqualTo("Pourquoi ces audits ne se comparent pas : référentiels différents (v1.1 / v1.2).");
+    }
+
+    @Test
+    void les_livrables_s_ouvrent_par_la_route_reports_portail_en_tete() throws IOException {
+        JsonNode model = model(new AuditReportPresenter(LINKS), fixture("generate_audit_report"));
+
+        assertThat(model.get("files").get(0)).isEqualTo(JSON.readTree("{\"label\":\"Portail de l'audit (HTML)\","
+                + "\"file\":\"audit-dashboard.html\",\"href\":\"http://localhost:8090/reports/audit-dashboard.html\","
+                + "\"access\":\"ouvrir\"}"));
+        assertThat(model.get("files").get(1).get("label").asText()).isEqualTo("Rapport Word");
+        assertThat(model.get("charts").get(0).get("href").asText())
+                .isEqualTo("http://localhost:8090/reports/evidence/charts/maturity-gauge.png");
+        assertThat(model.get("qa").asText()).isEqualTo("QA conforme");
+    }
+
+    @Test
+    void sans_adresse_configuree_un_livrable_est_nomme_sans_lien() throws IOException {
+        AuditReportLinks none = new AuditReportLinks(new AuditReportProperties("", "/audit-output"));
+        JsonNode model = model(new AuditReportPresenter(none), fixture("generate_audit_report"));
+
+        assertThat(model.get("files").get(0).get("href").isNull()).isTrue();
+        assertThat(model.get("files").get(0).get("access").asText()).startsWith("lien non configuré");
+        assertThat(model.get("access").asText()).contains("kex.ui.a2ui.audit-reports.upstream-url");
+    }
+
+    @Test
+    void le_pre_audit_dit_ses_limites_avant_les_tableaux_et_ne_mesure_pas_une_couverture_absente() throws IOException {
+        JsonNode model = model(new AuditBootstrapPresenter(LINKS), fixture("bootstrap_audit"));
+
+        assertThat(model.get("reserves").asText()).startsWith("Limites de la collecte : Contrôles dynamiques")
+                .contains("Clone Git superficiel");
+        assertThat(model.get("candidates")).isEqualTo(JSON.readTree("{\"measured\":true,\"value\":8}"));
+        JsonNode hotspot = model.get("hotspots").get(0);
+        assertThat(hotspot.get("path").asText()).endsWith("FlinkSqlService.java");
+        assertThat(hotspot.get("coverage").get("measured").asBoolean()).isFalse();
+        JsonNode cycle = model.get("cycles").get(0);
+        assertThat(cycle.get("root").asText()).isEqualTo("com.compagnonsdudev.kafkasqlexplorer");
+        assertThat(cycle.get("members").asText()).startsWith("(racine) · config · domain");
+        assertThat(model.get("files").get(0).get("href").asText())
+                .isEqualTo("http://localhost:8090/reports/audit-results.json");
+    }
+
+    @Test
+    void le_graphe_de_dependances_compte_ses_cycles_et_dit_un_graphe_absent() throws IOException {
+        DependencyGraphPresenter presenter = new DependencyGraphPresenter();
+        JsonNode model = model(presenter, fixture("dependency_graph"));
+
+        assertThat(model.get("verdict").asText()).isEqualTo("1 cycle");
+        assertThat(model.get("graphs").get(1).get("edges").get("value").asInt()).isEqualTo(82);
+        assertThat(model.get("hubs").get(1)).isEqualTo(JSON.readTree("{\"graph\":\"Paquets\",\"node\":\"com.compagnonsdudev.kafkasqlexplorer.mcp\",\"fanIn\":9,\"fanOut\":12,\"instability\":0.571}"));
+
+        ObjectNode partial = (ObjectNode) fixture("dependency_graph");
+        partial.remove("module_graph");
+        JsonNode missing = model(presenter, partial).get("graphs").get(0);
+        assertThat(missing.get("cycles").get("measured").asBoolean()).isFalse();
+    }
+
+    @Test
+    void les_points_chauds_disent_la_couverture_non_mesuree_et_le_couplage() throws IOException {
+        JsonNode model = model(new DebtHotspotsPresenter(), fixture("analyze_debt_hotspots"));
+
+        assertThat(model.get("coverage")).isEqualTo(JSON.readTree("{\"measured\":false,"
+                + "\"reason\":\"aucun rapport de couverture (JaCoCo, Cobertura) trouvé dans le dépôt\"}"));
+        assertThat(model.get("scored").get("value").asInt()).isEqualTo(582);
+        assertThat(model.get("hotspots")).hasSize(8);
+        assertThat(model.get("couplings").get(0).get("scope").asText()).isEqualTo("même paquet");
+    }
+
+    @Test
+    void la_cartographie_resume_les_interfaces_et_ouvre_les_diagrammes() throws IOException {
+        JsonNode model = model(new ArchitectureMapPresenter(LINKS), fixture("architecture_map"));
+
+        assertThat(model.get("style").asText()).isEqualTo("Style observé : Service/application web en couches.");
+        assertThat(model.get("infrastructure").get(0).get("name").asText()).isEqualTo("Kafka");
+        assertThat(model.get("interfaces").findValuesAsText("kind")).contains("Contrôleur REST", "Producteur Kafka");
+        assertThat(model.get("leaksNote").asText()).startsWith("Aucune fuite");
+        assertThat(model.get("diagrams").get(0).get("href").asText())
+                .isEqualTo("http://localhost:8090/reports/evidence/diagrams/context.mmd");
+        assertThat(model.get("flows").get(0).get("where").asText()).endsWith("AssistantController.java:39");
+    }
+
+    @Test
+    void la_fiche_de_revue_s_ouvre_d_un_lien_et_ne_se_tranche_pas_ici() throws IOException {
+        ReviewSheetPresenter presenter = new ReviewSheetPresenter(LINKS);
+        JsonNode model = model(presenter, fixture("export_review_sheet"));
+
+        assertThat(model.get("findings")).isEqualTo(JSON.readTree("{\"measured\":true,\"value\":8}"));
+        assertThat(model.get("files").get(0).get("href").asText())
+                .isEqualTo("http://localhost:8090/reports/human-review.yml");
+        assertThat(model.get("how").asText()).contains("apply_human_review").contains("un humain l'approuve");
+        // Aucun bouton : ni valider, ni contester, ni réexporter (l'export écraserait une revue en cours).
+        assertThat(presenter.present(fixture("export_review_sheet"), LIMITS).orElseThrow().components())
+                .noneMatch(component -> "Button".equals(component.get("component")));
+        assertThat(presenter.actions(ReviewSheetPresenter.TOOL, null, Map.of("source_path", "/target"))).isEmpty();
+    }
+
+    @Test
+    void en_mode_relais_la_vue_dit_que_le_lien_passe_par_kex_et_expire() throws IOException {
+        AuditReportProperties relay = new AuditReportProperties("", "/audit-output", "http://myarchitec:8090/reports/",
+                "jeton", java.time.Duration.ofMinutes(30), "cle", null, null);
+        JsonNode model = model(new ReviewSheetPresenter(new AuditReportLinks(relay)), fixture("export_review_sheet"));
+
+        assertThat(model.get("access").asText()).contains("passent par Kex").contains("30 min");
+        assertThat(model.get("files").get(0).get("href").asText()).startsWith(AuditReportLinks.RELAY_PATH);
+    }
+
+    @Test
+    void seules_les_vues_en_lecture_proposent_de_rafraichir() throws IOException {
+        Map<String, Object> arguments = Map.of("source_path", "/target");
+        assertThat(new AuditQualityPresenter().actions("validate_audit_results", null, arguments)).isEmpty();
+        assertThat(new AuditReportPresenter(LINKS).actions("generate_audit_report", null, arguments)).isEmpty();
+        assertThat(new AuditBootstrapPresenter(LINKS).actions("bootstrap_audit", null, arguments)).isEmpty();
+        assertThat(new DependencyGraphPresenter().actions("dependency_graph", null, arguments))
+                .extracting(SurfaceAction::name).containsExactly(SurfaceAction.REFRESH);
+        assertThat(new DependencyGraphPresenter().actions("dependency_graph", null, null)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @MethodSource("presenters")
+    void une_erreur_de_l_outil_ou_un_resultat_d_une_autre_forme_n_a_pas_de_vue(SurfacePresenter presenter)
+            throws IOException {
+        assertThat(presenter.present(JSON.readTree(
+                "{\"error\":{\"code\":\"SOURCE_NOT_FOUND\",\"message\":\"introuvable\",\"details\":{}}}"), LIMITS)).isEmpty();
+        assertThat(presenter.present(null, LIMITS)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @MethodSource("presenters")
+    void la_vue_respecte_le_protocole_et_les_catalogues(SurfacePresenter presenter) throws IOException {
+        A2uiConformance.check(presenter.present(fixture(presenter.tool()), LIMITS).orElseThrow().components());
+    }
+
+    @Test
+    void les_flux_kafka_d_explorer_nomment_ses_topics_internes_et_sa_base() throws IOException {
+        JsonNode model = model(new KafkaFlowPresenter(LINKS), fixture("kafka_flow_graph"));
+
+        assertThat(model.get("verdict").asText()).isEqualTo("relevé partiel");
+        assertThat(model.get("services")).hasSize(1);
+        JsonNode explorer = model.get("services").get(0);
+        assertThat(explorer.get("produces").asText()).contains("internal.audit.history", "internal.mcp.audit");
+        assertThat(explorer.get("database").asText()).isEqualTo("JDBC (pilote PostgreSQL)");
+        assertThat(explorer.get("unresolved")).isEqualTo(JSON.readTree("{\"measured\":true,\"value\":13}"));
+        assertThat(model.get("unresolved")).hasSize(13);
+        assertThat(model.get("unresolved").findValuesAsText("reason")).contains("« topicName » non résolu");
+        assertThat(model.get("coverage").asText()).contains("ne prouve ni l'absence", "13 appel(s) Kafka sans nom");
+        assertThat(model.get("diagrams").findValuesAsText("file")).contains("evidence/diagrams/kafka-flow.png", "evidence/diagrams/kafka-flow.mmd");
+    }
+
+    @Test
+    void un_service_sans_indice_n_est_pas_sans_base_et_un_compte_absent_n_est_pas_zero() throws IOException {
+        ObjectNode shop = (ObjectNode) fixture("kafka_flow_graph_shop");
+        ((ObjectNode) shop.get("services").get(0)).remove("unresolved");
+        JsonNode model = model(new KafkaFlowPresenter(LINKS), shop);
+
+        Map<String, JsonNode> byName = new java.util.HashMap<>();
+        model.get("services").forEach(row -> byName.put(row.get("service").asText(), row));
+        assertThat(byName.get("notifier").get("database").asText()).isEqualTo("aucun accès lu");
+        assertThat(byName.get("orders").get("database").asText()).isEqualTo("PostgreSQL / JPA");
+        assertThat(byName.get("billing").get("consumes").asText()).isEqualTo("orders.created");
+        assertThat(model.get("services").get(0).get("unresolved").get("measured").asBoolean()).isFalse();
+        assertThat(model.get("topics").findValuesAsText("note")).anyMatch(note -> note.startsWith("seulement configuré"));
+    }
+
+    @Test
+    void la_cartographie_reprend_les_flux_kafka_quand_l_outil_les_rend() throws IOException {
+        ObjectNode map = (ObjectNode) fixture("architecture_map");
+        var presenter = new ArchitectureMapPresenter(LINKS);
+        assertThat(model(presenter, map).has("kafka")).isFalse();
+
+        map.set("kafka_flow", fixture("kafka_flow_graph_shop"));
+        var view = presenter.present(map, LIMITS).orElseThrow();
+        JsonNode model = JSON.valueToTree(view.dataModel());
+        assertThat(model.get("kafka")).hasSize(3);
+        assertThat(model.get("kafkaNote").asText()).contains("2 appel(s) Kafka sans nom");
+        assertThat(JSON.valueToTree(view.components()).findValuesAsText("id")).contains("kafka");
+    }
+
+    /** Les vues que dessine {@code src/test/browser/a2ui.mjs}, figées ; {@code -Da2ui.regenerate=true} les réécrit. */
+    @ParameterizedTest
+    @MethodSource("presenters")
+    void la_vue_figee_pour_la_console_est_celle_que_le_presentateur_produit(SurfacePresenter presenter)
+            throws IOException {
+        var view = presenter.present(fixture(presenter.tool()), LIMITS).orElseThrow();
+        JsonNode actual = JSON.valueToTree(Map.of("components", view.components(), "dataModel", view.dataModel()));
+        Path file = Path.of("src/test/resources/a2ui/myarchitec/" + presenter.tool() + ".view.json");
+        if (Boolean.getBoolean("a2ui.regenerate")) {
+            Files.writeString(file, JSON.writerWithDefaultPrettyPrinter().writeValueAsString(actual) + "\n");
+        }
+        assertThat(JSON.readTree(Files.readString(file))).isEqualTo(actual);
+    }
+
+    @Test
+    void chaque_outil_n_a_qu_un_presentateur() {
+        List<String> tools = presenters().map(SurfacePresenter::tool).toList();
+        assertThat(tools).doesNotHaveDuplicates().hasSize(9);
+    }
+}

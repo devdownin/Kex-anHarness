@@ -1,0 +1,600 @@
+{
+  "source": {
+    "kind": "git_local",
+    "location": "/target",
+    "resolved_root": "/target",
+    "branch": "main",
+    "tag": null,
+    "commit": "c3e3d4ba06e955bb6cdf58e7b0cfb5ad814c28f2",
+    "directory_sha256": null,
+    "submodules": []
+  },
+  "granularity": "both",
+  "module_graph": {
+    "nodes": [
+      "kafka-sql-explorer"
+    ],
+    "edges": [],
+    "cycles": [],
+    "metrics": [
+      {
+        "node": "kafka-sql-explorer",
+        "fan_in": 0,
+        "fan_out": 0,
+        "instability": 0.0
+      }
+    ],
+    "top_hubs": [
+      {
+        "node": "kafka-sql-explorer",
+        "fan_in": 0,
+        "fan_out": 0,
+        "instability": 0.0
+      }
+    ]
+  },
+  "package_graph": {
+    "nodes": [
+      "com.compagnonsdudev.kafkasqlexplorer",
+      "com.compagnonsdudev.kafkasqlexplorer.config",
+      "com.compagnonsdudev.kafkasqlexplorer.domain",
+      "com.compagnonsdudev.kafkasqlexplorer.eval",
+      "com.compagnonsdudev.kafkasqlexplorer.eval.agent",
+      "com.compagnonsdudev.kafkasqlexplorer.forecast",
+      "com.compagnonsdudev.kafkasqlexplorer.mcp",
+      "com.compagnonsdudev.kafkasqlexplorer.mcp.console",
+      "com.compagnonsdudev.kafkasqlexplorer.mcp.contract",
+      "com.compagnonsdudev.kafkasqlexplorer.mcp.guard",
+      "com.compagnonsdudev.kafkasqlexplorer.mcp.modern",
+      "com.compagnonsdudev.kafkasqlexplorer.mcp.observability",
+      "com.compagnonsdudev.kafkasqlexplorer.mcp.prompts",
+      "com.compagnonsdudev.kafkasqlexplorer.mcp.resources",
+      "com.compagnonsdudev.kafkasqlexplorer.mcp.security",
+      "com.compagnonsdudev.kafkasqlexplorer.mcp.skills",
+      "com.compagnonsdudev.kafkasqlexplorer.mcp.tools",
+      "com.compagnonsdudev.kafkasqlexplorer.parser",
+      "com.compagnonsdudev.kafkasqlexplorer.service",
+      "com.compagnonsdudev.kafkasqlexplorer.util",
+      "com.compagnonsdudev.kafkasqlexplorer.web"
+    ],
+    "edges": [
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.config"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.config",
+        "to": "com.compagnonsdudev.kafkasqlexplorer"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.config",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.service"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.domain",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.service"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.domain",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.util"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.eval",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.config"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.eval",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.domain"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.eval",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.parser"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.eval",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.service"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.eval.agent",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.guard"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.forecast",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.config"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.forecast",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.domain"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.forecast",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.forecast",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.contract"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.forecast",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.guard"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.forecast",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.observability"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.forecast",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.tools"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.forecast",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.service"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.forecast",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.web"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp",
+        "to": "com.compagnonsdudev.kafkasqlexplorer"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.config"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.forecast"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.console"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.contract"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.guard"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.observability"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.prompts"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.resources"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.skills"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.tools"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.service"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.console",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.config"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.console",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.console",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.contract"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.console",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.guard"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.console",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.observability"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.console",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.tools"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.console",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.service"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.guard",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.guard",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.contract"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.guard",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.service"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.modern",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.modern",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.security"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.modern",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.skills"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.observability",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.config"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.observability",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.observability",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.contract"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.observability",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.guard"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.observability",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.security"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.observability",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.tools"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.resources",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.resources",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.guard"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.resources",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.observability"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.resources",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.security"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.resources",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.tools"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.security",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.security",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.guard"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.skills",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.skills",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.guard"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.tools",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.domain"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.tools",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.forecast"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.tools",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.tools",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.contract"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.tools",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.guard"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.tools",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.observability"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.tools",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.mcp.security"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.mcp.tools",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.service"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.parser",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.config"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.parser",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.domain"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.parser",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.service"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.parser",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.util"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.service",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.config"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.service",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.domain"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.service",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.forecast"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.service",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.parser"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.service",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.util"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.web",
+        "to": "com.compagnonsdudev.kafkasqlexplorer"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.web",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.config"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.web",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.domain"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.web",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.forecast"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.web",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.service"
+      },
+      {
+        "from": "com.compagnonsdudev.kafkasqlexplorer.web",
+        "to": "com.compagnonsdudev.kafkasqlexplorer.util"
+      }
+    ],
+    "cycles": [
+      [
+        "com.compagnonsdudev.kafkasqlexplorer",
+        "com.compagnonsdudev.kafkasqlexplorer.config",
+        "com.compagnonsdudev.kafkasqlexplorer.domain",
+        "com.compagnonsdudev.kafkasqlexplorer.forecast",
+        "com.compagnonsdudev.kafkasqlexplorer.mcp",
+        "com.compagnonsdudev.kafkasqlexplorer.mcp.console",
+        "com.compagnonsdudev.kafkasqlexplorer.mcp.guard",
+        "com.compagnonsdudev.kafkasqlexplorer.mcp.observability",
+        "com.compagnonsdudev.kafkasqlexplorer.mcp.resources",
+        "com.compagnonsdudev.kafkasqlexplorer.mcp.security",
+        "com.compagnonsdudev.kafkasqlexplorer.mcp.skills",
+        "com.compagnonsdudev.kafkasqlexplorer.mcp.tools",
+        "com.compagnonsdudev.kafkasqlexplorer.parser",
+        "com.compagnonsdudev.kafkasqlexplorer.service",
+        "com.compagnonsdudev.kafkasqlexplorer.web"
+      ]
+    ],
+    "metrics": [
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer",
+        "fan_in": 3,
+        "fan_out": 1,
+        "instability": 0.25
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.config",
+        "fan_in": 9,
+        "fan_out": 2,
+        "instability": 0.182
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.domain",
+        "fan_in": 6,
+        "fan_out": 2,
+        "instability": 0.25
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.eval",
+        "fan_in": 0,
+        "fan_out": 4,
+        "instability": 1.0
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.eval.agent",
+        "fan_in": 0,
+        "fan_out": 1,
+        "instability": 1.0
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.forecast",
+        "fan_in": 4,
+        "fan_out": 9,
+        "instability": 0.692
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.mcp",
+        "fan_in": 9,
+        "fan_out": 12,
+        "instability": 0.571
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.mcp.console",
+        "fan_in": 1,
+        "fan_out": 7,
+        "instability": 0.875
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.mcp.contract",
+        "fan_in": 6,
+        "fan_out": 0,
+        "instability": 0.0
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.mcp.guard",
+        "fan_in": 9,
+        "fan_out": 3,
+        "instability": 0.25
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.mcp.modern",
+        "fan_in": 0,
+        "fan_out": 3,
+        "instability": 1.0
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.mcp.observability",
+        "fan_in": 5,
+        "fan_out": 6,
+        "instability": 0.545
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.mcp.prompts",
+        "fan_in": 1,
+        "fan_out": 0,
+        "instability": 0.0
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.mcp.resources",
+        "fan_in": 1,
+        "fan_out": 5,
+        "instability": 0.833
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.mcp.security",
+        "fan_in": 4,
+        "fan_out": 2,
+        "instability": 0.333
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.mcp.skills",
+        "fan_in": 2,
+        "fan_out": 2,
+        "instability": 0.5
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.mcp.tools",
+        "fan_in": 5,
+        "fan_out": 8,
+        "instability": 0.615
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.parser",
+        "fan_in": 2,
+        "fan_out": 4,
+        "instability": 0.667
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.service",
+        "fan_in": 10,
+        "fan_out": 5,
+        "instability": 0.333
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.util",
+        "fan_in": 4,
+        "fan_out": 0,
+        "instability": 0.0
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.web",
+        "fan_in": 1,
+        "fan_out": 6,
+        "instability": 0.857
+      }
+    ],
+    "top_hubs": [
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.mcp",
+        "fan_in": 9,
+        "fan_out": 12,
+        "instability": 0.571
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.service",
+        "fan_in": 10,
+        "fan_out": 5,
+        "instability": 0.333
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.forecast",
+        "fan_in": 4,
+        "fan_out": 9,
+        "instability": 0.692
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.mcp.tools",
+        "fan_in": 5,
+        "fan_out": 8,
+        "instability": 0.615
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.mcp.guard",
+        "fan_in": 9,
+        "fan_out": 3,
+        "instability": 0.25
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.config",
+        "fan_in": 9,
+        "fan_out": 2,
+        "instability": 0.182
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.mcp.observability",
+        "fan_in": 5,
+        "fan_out": 6,
+        "instability": 0.545
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.domain",
+        "fan_in": 6,
+        "fan_out": 2,
+        "instability": 0.25
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.mcp.console",
+        "fan_in": 1,
+        "fan_out": 7,
+        "instability": 0.875
+      },
+      {
+        "node": "com.compagnonsdudev.kafkasqlexplorer.web",
+        "fan_in": 1,
+        "fan_out": 6,
+        "instability": 0.857
+      }
+    ]
+  }
+}

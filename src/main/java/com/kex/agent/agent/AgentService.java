@@ -84,6 +84,33 @@ public class AgentService {
         this.harnessProperties = properties;
         this.maxTotalToolCalls = maxTotalToolCalls;
     }
+    private org.springframework.beans.factory.ObjectProvider<com.kex.agent.supervision.SupervisionService> supervision;
+    /**
+     * Les décisions en attente, lisibles par l'agent pour qui peut déjà les lire dans la Control
+     * Center. Fournisseur paresseux : la supervision dépend elle-même de ce service.
+     */
+    @Autowired(required = false)
+    void supervision(org.springframework.beans.factory.ObjectProvider<com.kex.agent.supervision.SupervisionService> provider) {
+        supervision = provider;
+    }
+    private com.kex.agent.kafka.TopologyCrosscheckService topology;
+    /** Le croisement topologie déclarée / observée : offert seulement s'il est activé. */
+    @Autowired
+    void topology(org.springframework.beans.factory.ObjectProvider<com.kex.agent.kafka.TopologyCrosscheckService> provider) {
+        topology = provider.getIfAvailable();
+    }
+    void topology(com.kex.agent.kafka.TopologyCrosscheckService service) {
+        topology = service;
+    }
+    private SurfaceComposer surfaces;
+    /** Vues A2UI des résultats d'outils : absentes tant que {@code kex.ui.a2ui.enabled} est faux. */
+    @Autowired
+    void surfaces(org.springframework.beans.factory.ObjectProvider<SurfaceComposer> provider) {
+        surfaces = provider.getIfAvailable();
+    }
+    void surfaces(SurfaceComposer composer) {
+        surfaces = composer;
+    }
     @Autowired
     void knowledge(org.springframework.beans.factory.ObjectProvider<com.kex.agent.knowledge.KnowledgeService> provider) {
         knowledge = provider.getIfAvailable();
@@ -195,7 +222,7 @@ public class AgentService {
             reminder = new com.kex.agent.harness.ToolBudgetReminder(
                     maxTotalToolCalls, harnessProperties.budgetReminder().triggerFraction());
         }
-        return new ToolCallRecorder(sink, reminder);
+        return new ToolCallRecorder(sink, reminder, surfaces);
     }
 
     private AgentAnswer ask(Conversation conversation, String message) {
@@ -232,7 +259,7 @@ public class AgentService {
         }
         return new AgentAnswer(conversation.id(), content, recorder.calls(), usage, reason,
                 conversation.sources(), AnswerEvidence.check(content, message, recorder.calls(), conversation.sources()),
-                execution.routingDecision().get());
+                execution.routingDecision().get(), recorder.surfaces());
     }
 
     public AgentStructuredAnswer askStructured(String conversationId, String message,
@@ -439,6 +466,13 @@ public class AgentService {
         if (!durable.skills().isEmpty()) {
             tools.add(new SkillReaderTool(durable.skills(), id -> read(conversation, id)));
         }
+        com.kex.agent.supervision.PendingDecisionsTool decisions = decisionsTool(conversation);
+        if (decisions != null && readable) {
+            tools.add(decisions);
+        }
+        if (topology != null && topology.enabled() && readable && conversation.allowedTools() == null) {
+            tools.add(new com.kex.agent.kafka.TopologyCrosscheckTool(topology));
+        }
         if (harness != null && readable) {
             tools = new java.util.ArrayList<>(harness.prepare(tools, conversation.allowedTools(), context));
         }
@@ -554,6 +588,20 @@ public class AgentService {
             return new Conversation(id, memoryId, generated, owner, task, allowedTools, knowledgeAccess, evidence,
                     java.util.List.copyOf(skills), false, skillsRead);
         }
+    }
+
+    /**
+     * {@code pending_decisions}, pour une conversation libre d'un appelant qui lit déjà les décisions
+     * ({@code OPERATOR}, {@code ADMIN}). Les rôles sont ceux capturés à la frontière authentifiée ;
+     * sans authentification (cycle interne, flux détaché), l'outil n'est pas offert. Une tâche à
+     * allowlist ne le reçoit pas : sa liste d'outils est celle que le serveur a configurée.
+     */
+    private com.kex.agent.supervision.PendingDecisionsTool decisionsTool(Conversation conversation) {
+        if (supervision == null || conversation.allowedTools() != null) return null;
+        Set<String> roles = conversation.knowledgeAccess().roles();
+        if (!roles.contains("OPERATOR") && !roles.contains("ADMIN")) return null;
+        com.kex.agent.supervision.SupervisionService service = supervision.getIfAvailable();
+        return service == null ? null : new com.kex.agent.supervision.PendingDecisionsTool(service);
     }
 
     private static Conversation conversation(String owner, String conversationId) {

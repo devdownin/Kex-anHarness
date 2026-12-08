@@ -1,0 +1,141 @@
+{
+  "dataModel" : {
+    "qa" : "QA conforme",
+    "qaTone" : "ok",
+    "files" : [ {
+      "label" : "Portail de l'audit (HTML)",
+      "file" : "audit-dashboard.html",
+      "href" : "http://localhost:8090/reports/audit-dashboard.html",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Rapport Word",
+      "file" : "audit-architecture-kafkaexplorer-2026-12-08.docx",
+      "href" : "http://localhost:8090/reports/audit-architecture-kafkaexplorer-2026-12-08.docx",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Synthèse Markdown",
+      "file" : "architecture-overview.md",
+      "href" : "http://localhost:8090/reports/architecture-overview.md",
+      "access" : "ouvrir"
+    } ],
+    "filesNote" : "",
+    "charts" : [ {
+      "label" : "Jauge de maturité",
+      "file" : "evidence/charts/maturity-gauge.png",
+      "href" : "http://localhost:8090/reports/evidence/charts/maturity-gauge.png",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Constats par sévérité",
+      "file" : "evidence/charts/findings-severity.png",
+      "href" : "http://localhost:8090/reports/evidence/charts/findings-severity.png",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Maturité par domaine",
+      "file" : "evidence/charts/domain-maturity-radar.png",
+      "href" : "http://localhost:8090/reports/evidence/charts/domain-maturity-radar.png",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Conformité par domaine",
+      "file" : "evidence/charts/compliance-by-domain.png",
+      "href" : "http://localhost:8090/reports/evidence/charts/compliance-by-domain.png",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Points chauds de dette",
+      "file" : "evidence/charts/debt-hotspots.png",
+      "href" : "http://localhost:8090/reports/evidence/charts/debt-hotspots.png",
+      "access" : "ouvrir"
+    } ],
+    "chartsNote" : "",
+    "access" : "Les liens ouvrent la route /reports/ du serveur MyArchitec, dans un nouvel onglet.",
+    "reserves" : ""
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "access", "files", "charts", "reserves" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "qa" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Livrables de l'audit"
+  }, {
+    "id" : "qa",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/qa"
+    },
+    "tone" : {
+      "@path" : "/qaTone"
+    }
+  }, {
+    "id" : "access",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/access"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "files",
+    "component" : "DataTable",
+    "caption" : "Documents",
+    "rows" : {
+      "@path" : "/files"
+    },
+    "note" : {
+      "@path" : "/filesNote"
+    },
+    "columns" : [ {
+      "label" : "Livrable",
+      "key" : "label",
+      "hrefKey" : "href",
+      "kind" : "link"
+    }, {
+      "kind" : "text",
+      "label" : "Fichier",
+      "key" : "file"
+    }, {
+      "kind" : "text",
+      "label" : "Accès",
+      "key" : "access"
+    } ]
+  }, {
+    "id" : "charts",
+    "component" : "DataTable",
+    "caption" : "Graphiques",
+    "rows" : {
+      "@path" : "/charts"
+    },
+    "note" : {
+      "@path" : "/chartsNote"
+    },
+    "columns" : [ {
+      "label" : "Livrable",
+      "key" : "label",
+      "hrefKey" : "href",
+      "kind" : "link"
+    }, {
+      "kind" : "text",
+      "label" : "Fichier",
+      "key" : "file"
+    }, {
+      "kind" : "text",
+      "label" : "Accès",
+      "key" : "access"
+    } ]
+  }, {
+    "id" : "reserves",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/reserves"
+    },
+    "variant" : "caption"
+  } ]
+}

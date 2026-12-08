@@ -85,6 +85,46 @@ services:
     stop_grace_period: 35s
     restart: unless-stopped
 
+  myarchitec-mcp:
+    # Serveur MCP MyArchitec (devdownin/myarchitect) : audit d'architecture, spécifications et
+    # catalogue Agent Skills (kex://skills + skill://{name}/SKILL.md).
+    # Surcharger MYARCHITEC_BUILD_CONTEXT=../myarchitec pour un clone local, ou MYARCHITEC_IMAGE
+    # pour une image déjà publiée.
+    image: ${MYARCHITEC_IMAGE:-myarchitec:latest}
+    build:
+      context: ${MYARCHITEC_BUILD_CONTEXT:-https://github.com/devdownin/myarchitect.git#main}
+      dockerfile: Dockerfile
+    command:
+      - mcp
+      - --profile
+      - ${MYARCHITEC_PROFILE:-read-only}
+      - --transport
+      - streamable-http
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8090"
+      - --path
+      - /mcp
+      - --serve-reports
+      - /audit-output
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${MYARCHITEC_MCP_PORT:-8090}:8090"
+    environment:
+      MYARCHITEC_MCP_AUTH_TOKEN: ${MYARCHITEC_MCP_AUTH_TOKEN:-}
+    volumes:
+      - ${MYARCHITEC_AUDIT_TARGET:-.}:/target:ro
+      - ${MYARCHITEC_AUDIT_OUTPUT_DIR:-./audit-output}:/audit-output
+    tmpfs:
+      - /tmp
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8090/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
   agent:
     build: .
     ports:
@@ -94,6 +134,7 @@ services:
     # requête. Attendre la sonde de l'Explorer coûterait une minute pour rien.
     depends_on:
       - explorer
+      - myarchitec-mcp
     environment:
       # Un fournisseur ou l'autre, pas les deux : `anthropic` (défaut) lit ANTHROPIC_API_KEY,
       # `openai` bascule le client vers OpenRouter et lit OPENROUTER_API_KEY. Aucune des deux
@@ -109,6 +150,11 @@ services:
       # Le token doit être identique des deux côtés : c'est le même bearer.
       EXPLORER_MCP_AUTH_TOKEN: ${EXPLORER_MCP_AUTH_TOKEN:?requis, generer avec openssl rand -hex 32}
       KAFKA_EXPLORER_URL: http://explorer:8080
+      # MyArchitec MCP par défaut (audit d'architecture, spécifications et catalogue kex://skills).
+      MYARCHITEC_MCP_URL: http://myarchitec-mcp:8090
+      MYARCHITEC_MCP_AUTH_TOKEN: ${MYARCHITEC_MCP_AUTH_TOKEN:-}
+      KEX_GOVERN_MYARCHITEC_EXEC: ${KEX_GOVERN_MYARCHITEC_EXEC:-true}
+      KEX_GOVERN_MYARCHITEC_REVIEW: ${KEX_GOVERN_MYARCHITEC_REVIEW:-true}
     volumes:
       # Ce que l'agent retient hors base. Sous le profil `shared-memory` souvenirs et compétences
       # vivent en Postgres, mais les connexions MCP chiffrées restent ici quoi qu'il arrive :

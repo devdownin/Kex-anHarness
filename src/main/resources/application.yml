@@ -136,6 +136,13 @@ spring:
               # session, que l'Explorer sert à partir de sa version qui porte les deux protocoles.
               # LEGACY par défaut : un Explorer plus ancien ne répondrait pas à un client MODERN.
               protocol: ${KEX_MCP_KAFKA_EXPLORER_PROTOCOL:LEGACY}
+            # MyArchitec (devdownin/myarchitect) : serveur MCP d'audit d'architecture, AST,
+            # découverte de spécifications et catalogue Agent Skills (kex://skills).
+            # Initialisation paresseuse : inerte tant que le serveur n'est pas démarré.
+            myarchitec:
+              url: ${MYARCHITEC_MCP_URL:http://localhost:8090}
+              endpoint: /mcp
+              protocol: ${KEX_MCP_MYARCHITEC_PROTOCOL:LEGACY}
 
 kex:
   resilience:
@@ -156,6 +163,9 @@ kex:
     bearer-tokens:
       - url-prefix: ${KAFKA_EXPLORER_URL:http://localhost:8080}
         token: ${EXPLORER_MCP_AUTH_TOKEN:}
+      # MyArchitec MCP : jeton Bearer optionnel, limité au préfixe MYARCHITEC_MCP_URL.
+      - url-prefix: ${MYARCHITEC_MCP_URL:http://localhost:8090}
+        token: ${MYARCHITEC_MCP_AUTH_TOKEN:}
       # SpectraLLM (devdownin/SpectraLLM, 0.10.0+) : serveur MCP en lecture seule, qui lit sa clé
       # dans X-API-Key et non dans un porteur. Inerte tant que SPECTRALLM_URL est vide ; la
       # connexion elle-même s'ajoute avec compose/spectrallm.yml (voir docs/MCP.md).
@@ -199,6 +209,28 @@ kex:
           enabled: ${KEX_MCP_CATALOG_OFFICIAL_REGISTRY_ENABLED:true}
           base-url: ${KEX_MCP_CATALOG_OFFICIAL_REGISTRY_BASE_URL:https://registry.modelcontextprotocol.io}
 
+  # Vues A2UI 1.0 sous une réponse du chat, tirées des résultats d'outils par du code (paquet `ui`),
+  # jamais écrites par le modèle. Éteintes par défaut : la réponse reste du texte seul.
+  ui:
+    a2ui:
+      enabled: ${KEX_UI_A2UI_ENABLED:false}
+      max-rows: 50
+      max-tables: 5
+      # Durée de vie des boutons d'une vue (rafraîchir, poursuivre une trace), gardés en mémoire.
+      action-ttl: 30m
+      # Livrables d'un audit MyArchitec : l'adresse de sa route /reports/ (--serve-reports) telle que le
+      # navigateur la joint, et le dossier qu'elle publie. Vide : fichiers nommés sans lien.
+      audit-reports:
+        base-url: ${KEX_UI_A2UI_AUDIT_REPORTS_BASE_URL:}
+        output-root: ${KEX_UI_A2UI_AUDIT_REPORTS_OUTPUT_ROOT:/audit-output}
+        # Relais : Kex lit /reports/ avec le jeton de MyArchitec ; l'emporte sur base-url
+        upstream-url: ${KEX_UI_A2UI_AUDIT_REPORTS_UPSTREAM_URL:}
+        upstream-token: ${MYARCHITEC_MCP_AUTH_TOKEN:}
+        link-ttl: ${KEX_UI_A2UI_AUDIT_REPORTS_LINK_TTL:1h}
+        signing-key: ${KEX_UI_A2UI_AUDIT_REPORTS_SIGNING_KEY:}
+        max-bytes: ${KEX_UI_A2UI_AUDIT_REPORTS_MAX_BYTES:50MB}
+        timeout: ${KEX_UI_A2UI_AUDIT_REPORTS_TIMEOUT:30s}
+
   agent:
     tools:
       rules:
@@ -218,6 +250,13 @@ kex:
         # supervision.actions). Inerte tant que l'Explorer ne le sert pas.
         kex_dlq_replay:
           governed-only: true
+        # MyArchitec MCP : exécution isolée d'outils externes et revue humaine soumises à approbation.
+        run_static_analysis:
+          governed-only: ${KEX_GOVERN_MYARCHITEC_EXEC:true}
+        run_architecture_rules:
+          governed-only: ${KEX_GOVERN_MYARCHITEC_EXEC:true}
+        apply_human_review:
+          governed-only: ${KEX_GOVERN_MYARCHITEC_REVIEW:true}
       # Cache partagé des lectures d'outils que le modèle fait (ToolReadCache). Éteint : il n'a pas
       # encore été mesuré ici (docs/AGENT-EVALUATIONS.md). Seuls les outils nommés sous ttl sont servis,
       # avec leur âge dans la balise tool_result. 0s déclare une lecture jamais gardée ; un outil
@@ -295,7 +334,14 @@ kex:
       catch-up-tool: kex_catch_up_estimate
       lag-trend-tool: kex_consumer_lag_trend
       changes-tool: kex_recent_changes
+      deployments-tool: kex_deployment_events
       max-topics: 200
+      # Topics nommés dans le code d'un dépôt (lus par MyArchitec) contre topics du cluster :
+      # l'outil kafka_topology_crosscheck. Éteint sans serveur MyArchitec, où il ne ferait qu'échouer.
+      topology-crosscheck:
+        enabled: ${KEX_AGENT_KAFKA_TOPOLOGY_CROSSCHECK_ENABLED:false}
+        connection: myarchitec
+        tool: extract_spec_surfaces
     knowledge:
       # Éteinte : elle exige un modèle d'embeddings, donc une infrastructure que l'agent n'impose
       # pas pour démarrer. Voir docs/CONNAISSANCE.md pour l'allumer.

@@ -49,6 +49,7 @@ JDK 21 au minimum (la CI et l'image tournent en 21).
 | `execution/` | Tâches durables |
 | `memory/`, `skills/` | Mémoire long terme, compétences, charte |
 | `kafka/` | Vue technique du cluster : traduit les outils MCP d'Explorer, ne recalcule rien |
+| `ui/` | Vues A2UI 1.0 des résultats d'outils, construites en code, jamais par le modèle (opt-in) |
 | `resources/static/` | La Control Center et l'espace utilisateur, sans étape de build |
 
 ## Conventions
@@ -92,6 +93,7 @@ Chacune a coûté un défaut ; la raison est dans [`docs/PIEGES.md`](docs/PIEGES
 | Serveurs MCP | [`docs/MCP.md`](docs/MCP.md) |
 | Protocole A2A v1.0.1 | [`docs/A2A-ROADMAP.md`](docs/A2A-ROADMAP.md) |
 | Évolution 3 AIOps/SRE & benchmark `BENCH-SCN-001` | [`docs/EVOLUTION-3-AIOPS-ROADMAP.md`](docs/EVOLUTION-3-AIOPS-ROADMAP.md) |
+| Vues A2UI sous les réponses du chat | [`docs/A2UI-ROADMAP.md`](docs/A2UI-ROADMAP.md) |
 | Métriques, traces, audit | [`docs/OBSERVABILITE.md`](docs/OBSERVABILITE.md) |
 | Présentation sans prérequis | [`docs/guide/README.md`](docs/guide/README.md) |
 

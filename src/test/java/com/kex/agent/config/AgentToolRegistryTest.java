@@ -12,7 +12,11 @@ import com.kex.agent.memory.MemoryTools;
 import com.kex.agent.tools.ToolControlProperties;
 import com.kex.agent.tools.ToolInvocationPolicy;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.modelcontextprotocol.client.McpSyncClient;
+import io.modelcontextprotocol.spec.McpSchema;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
+import org.springframework.ai.mcp.ToolContextToMcpMetaConverter;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.ai.tool.definition.DefaultToolDefinition;
@@ -20,6 +24,7 @@ import org.springframework.beans.factory.ObjectProvider;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -78,6 +83,64 @@ class AgentToolRegistryTest {
         assertThat(registry.callbacks()).extracting(callback -> callback.getToolDefinition().name())
                 .containsExactlyInAnyOrder("memory_search_similar_incidents", "memory_get_validated_runbook",
                         "memory_get_topology");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void un_provider_en_echec_nempeche_pas_les_autres_de_fournir_leurs_outils() {
+        ToolCallbackProvider failing = mock(ToolCallbackProvider.class);
+        when(failing.getToolCallbacks()).thenThrow(new RuntimeException("connexion refusée"));
+        ToolCallback healthyTool = mock(ToolCallback.class);
+        when(healthyTool.getToolDefinition()).thenReturn(DefaultToolDefinition.builder()
+                .name("read_lag").description("read").inputSchema("{}").build());
+        ObjectProvider<ToolCallbackProvider> providers = mock(ObjectProvider.class);
+        when(providers.orderedStream()).thenAnswer(ignored -> Stream.of(failing, ToolCallbackProvider.from(healthyTool)));
+        ObjectProvider<MemoryTools> memory = mock(ObjectProvider.class);
+        when(memory.stream()).thenAnswer(ignored -> Stream.empty());
+
+        AgentToolRegistry registry = new AgentToolRegistry(providers, memory, CircuitBreakerRegistry.ofDefaults(),
+                policy(Map.of()));
+        assertThat(registry.callbacks()).extracting(callback -> callback.getToolDefinition().name())
+                .containsExactly("read_lag");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void un_client_mcp_injoignable_nisole_pas_les_autres_clients_mcp() {
+        SyncMcpToolCallbackProvider groupProvider = mock(SyncMcpToolCallbackProvider.class);
+        when(groupProvider.getToolCallbacks()).thenThrow(new RuntimeException("Client failed to initialize listing tools"));
+        ObjectProvider<ToolCallbackProvider> providers = mock(ObjectProvider.class);
+        when(providers.orderedStream()).thenAnswer(ignored -> Stream.of(groupProvider));
+        ObjectProvider<MemoryTools> memory = mock(ObjectProvider.class);
+        when(memory.stream()).thenAnswer(ignored -> Stream.empty());
+
+        McpSyncClient broken = mock(McpSyncClient.class);
+        when(broken.getClientInfo()).thenReturn(new McpSchema.Implementation("myarchitec", "1.0"));
+        when(broken.listTools()).thenThrow(new RuntimeException("connect refused"));
+
+        McpSyncClient healthy = mock(McpSyncClient.class);
+        when(healthy.getClientInfo()).thenReturn(new McpSchema.Implementation("kafka-explorer", "1.0"));
+        when(healthy.getServerInfo()).thenReturn(new McpSchema.Implementation("explorer", "1.0"));
+        when(healthy.getClientCapabilities()).thenReturn(McpSchema.ClientCapabilities.builder().build());
+        when(healthy.getServerCapabilities()).thenReturn(McpSchema.ServerCapabilities.builder().build());
+        McpSchema.Tool topicTool = McpSchema.Tool.builder()
+                .name("kex_list_topics")
+                .description("List topics")
+                .inputSchema(Map.of("type", "object"))
+                .build();
+        when(healthy.listTools()).thenReturn(new McpSchema.ListToolsResult(List.of(topicTool), null));
+
+        ObjectProvider<List<McpSyncClient>> clientsProvider = mock(ObjectProvider.class);
+        when(clientsProvider.getIfAvailable(any())).thenReturn(List.of(broken, healthy));
+        ObjectProvider<ToolContextToMcpMetaConverter> converterProvider = mock(ObjectProvider.class);
+        when(converterProvider.getIfAvailable()).thenReturn(null);
+
+        AgentToolRegistry registry = new AgentToolRegistry(providers, memory, CircuitBreakerRegistry.ofDefaults(),
+                policy(Map.of()));
+        registry.setMcpSyncFallback(clientsProvider, null, null, converterProvider);
+
+        assertThat(registry.callbacks()).extracting(callback -> callback.getToolDefinition().name())
+                .contains("kex_list_topics");
     }
 
     private ToolInvocationPolicy policy(Map<String, ToolControlProperties.Rule> rules) {

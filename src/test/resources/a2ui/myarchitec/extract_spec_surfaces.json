@@ -1,0 +1,514 @@
+{
+  "topology": "monorepo",
+  "source": {
+    "kind": "git_local",
+    "location": "/target",
+    "resolved_root": "/target",
+    "branch": "ccr-da4c24aa-k4ukmh",
+    "tag": null,
+    "commit": "c3e3d4ba06e955bb6cdf58e7b0cfb5ad814c28f2",
+    "directory_sha256": null,
+    "submodules": []
+  },
+  "files_scanned": 1194,
+  "counts": {
+    "endpoints": 312,
+    "data_models": 196,
+    "messaging_and_events": 41,
+    "scheduled_and_async_jobs": 1,
+    "config_properties": 31,
+    "security_boundaries": 2,
+    "business_rules_hints": 131
+  },
+  "truncated": {
+    "endpoints": true,
+    "data_models": false,
+    "messaging_and_events": false,
+    "scheduled_and_async_jobs": false,
+    "config_properties": false,
+    "security_boundaries": false,
+    "business_rules_hints": false
+  },
+  "surfaces": {
+    "messaging_and_events": [
+      {
+        "kind": "kafka_topic_config",
+        "symbol": "explorer.audit-history-topic",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/config/ExplorerConfig.java",
+        "start_line": 205,
+        "end_line": 205,
+        "details": {
+          "property": "explorer.audit-history-topic",
+          "topic": "internal.audit.history",
+          "source": "java_default"
+        }
+      },
+      {
+        "kind": "kafka_topic_config",
+        "symbol": "explorer.metrics-config-topic",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/config/ExplorerConfig.java",
+        "start_line": 212,
+        "end_line": 212,
+        "details": {
+          "property": "explorer.metrics-config-topic",
+          "topic": "internal.metrics.config",
+          "source": "java_default"
+        }
+      },
+      {
+        "kind": "kafka_topic_config",
+        "symbol": "explorer.field-mapping-topic",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/config/ExplorerConfig.java",
+        "start_line": 220,
+        "end_line": 220,
+        "details": {
+          "property": "explorer.field-mapping-topic",
+          "topic": "internal.field.mappings",
+          "source": "java_default"
+        }
+      },
+      {
+        "kind": "kafka_topic_config",
+        "symbol": "explorer.mcp.audit-topic",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/McpProperties.java",
+        "start_line": 63,
+        "end_line": 63,
+        "details": {
+          "property": "explorer.mcp.audit-topic",
+          "topic": "internal.mcp.audit",
+          "source": "java_default"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "McpAuditReplayService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/console/McpAuditReplayService.java",
+        "start_line": 193,
+        "end_line": 193,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_consumer",
+        "symbol": "McpAuditReplayService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/console/McpAuditReplayService.java",
+        "start_line": 114,
+        "end_line": 114,
+        "details": {
+          "call": "consumer.assign",
+          "topic_expression": "properties.getAuditTopic()",
+          "property_hint": "audit-topic",
+          "variable": "topic",
+          "topic": "internal.mcp.audit",
+          "resolved_via": "src/main/resources/application.yml:446 explorer.mcp.audit-topic"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "KafkaMcpAuditSink",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/observability/KafkaMcpAuditSink.java",
+        "start_line": 141,
+        "end_line": 141,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_producer",
+        "symbol": "KafkaMcpAuditSink",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/observability/KafkaMcpAuditSink.java",
+        "start_line": 98,
+        "end_line": 98,
+        "details": {
+          "call": "ProducerRecord",
+          "topic_expression": "properties.getAuditTopic()",
+          "property_hint": "audit-topic",
+          "topic": "internal.mcp.audit",
+          "resolved_via": "src/main/resources/application.yml:446 explorer.mcp.audit-topic"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "AuditHistoryService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/AuditHistoryService.java",
+        "start_line": 188,
+        "end_line": 188,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_consumer",
+        "symbol": "AuditHistoryService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/AuditHistoryService.java",
+        "start_line": 144,
+        "end_line": 144,
+        "details": {
+          "call": "consumer.assign",
+          "topic_expression": "explorerConfig.getAuditHistoryTopic()",
+          "property_hint": "audit-history-topic",
+          "variable": "topic",
+          "topic": "internal.audit.history",
+          "resolved_via": "src/main/resources/application.yml:138 explorer.audit-history-topic"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "AuditService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/AuditService.java",
+        "start_line": 1075,
+        "end_line": 1075,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_producer",
+        "symbol": "AuditService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/AuditService.java",
+        "start_line": 1056,
+        "end_line": 1056,
+        "details": {
+          "call": "ProducerRecord",
+          "topic_expression": "explorerConfig.getAuditHistoryTopic()",
+          "property_hint": "audit-history-topic",
+          "topic": "internal.audit.history",
+          "resolved_via": "src/main/resources/application.yml:138 explorer.audit-history-topic"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "FieldMappingStore",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/FieldMappingStore.java",
+        "start_line": 229,
+        "end_line": 229,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_producer",
+        "symbol": "FieldMappingStore",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/FieldMappingStore.java",
+        "start_line": 177,
+        "end_line": 177,
+        "details": {
+          "call": "ProducerRecord",
+          "topic_expression": "explorerConfig.getFieldMappingTopic()",
+          "property_hint": "field-mapping-topic",
+          "topic": "internal.field.mappings",
+          "resolved_via": "src/main/resources/application.yml:147 explorer.field-mapping-topic"
+        }
+      },
+      {
+        "kind": "kafka_producer",
+        "symbol": "FieldMappingStore",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/FieldMappingStore.java",
+        "start_line": 198,
+        "end_line": 198,
+        "details": {
+          "call": "ProducerRecord",
+          "topic_expression": "explorerConfig.getFieldMappingTopic()",
+          "property_hint": "field-mapping-topic",
+          "topic": "internal.field.mappings",
+          "resolved_via": "src/main/resources/application.yml:147 explorer.field-mapping-topic"
+        }
+      },
+      {
+        "kind": "kafka_consumer",
+        "symbol": "FieldMappingStore",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/FieldMappingStore.java",
+        "start_line": 290,
+        "end_line": 290,
+        "details": {
+          "call": "consumer.assign",
+          "topic_expression": "explorerConfig.getFieldMappingTopic()",
+          "property_hint": "field-mapping-topic",
+          "variable": "topic",
+          "topic": "internal.field.mappings",
+          "resolved_via": "src/main/resources/application.yml:147 explorer.field-mapping-topic"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "KafkaAdminService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
+        "start_line": 511,
+        "end_line": 511,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_producer",
+        "symbol": "KafkaAdminService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
+        "start_line": 2558,
+        "end_line": 2558,
+        "details": {
+          "call": "ProducerRecord",
+          "topic_expression": "topicName"
+        }
+      },
+      {
+        "kind": "kafka_consumer",
+        "symbol": "KafkaAdminService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
+        "start_line": 1013,
+        "end_line": 1013,
+        "details": {
+          "call": "consumer.assign",
+          "topic_expression": "partitions"
+        }
+      },
+      {
+        "kind": "kafka_consumer",
+        "symbol": "KafkaAdminService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
+        "start_line": 1637,
+        "end_line": 1637,
+        "details": {
+          "call": "consumer.assign",
+          "topic_expression": "nonEmpty"
+        }
+      },
+      {
+        "kind": "kafka_consumer",
+        "symbol": "KafkaAdminService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
+        "start_line": 2259,
+        "end_line": 2259,
+        "details": {
+          "call": "consumer.assign",
+          "topic_expression": "candidates"
+        }
+      },
+      {
+        "kind": "kafka_consumer",
+        "symbol": "KafkaAdminService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
+        "start_line": 2274,
+        "end_line": 2274,
+        "details": {
+          "call": "consumer.assign",
+          "topic_expression": "candidates"
+        }
+      },
+      {
+        "kind": "kafka_consumer",
+        "symbol": "KafkaAdminService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
+        "start_line": 2420,
+        "end_line": 2420,
+        "details": {
+          "call": "consumer.assign",
+          "topic_expression": "partitions"
+        }
+      },
+      {
+        "kind": "kafka_consumer",
+        "symbol": "KafkaAdminService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
+        "start_line": 2464,
+        "end_line": 2464,
+        "details": {
+          "call": "consumer.assign",
+          "topic_expression": "starts.keySet()"
+        }
+      },
+      {
+        "kind": "kafka_consumer",
+        "symbol": "KafkaAdminService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
+        "start_line": 2500,
+        "end_line": 2500,
+        "details": {
+          "call": "consumer.assign",
+          "topic_expression": "tp"
+        }
+      },
+      {
+        "kind": "kafka_consumer",
+        "symbol": "KafkaAdminService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
+        "start_line": 2647,
+        "end_line": 2647,
+        "details": {
+          "call": "consumer.assign",
+          "topic_expression": "partitions"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "KafkaConsumerPool",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaConsumerPool.java",
+        "start_line": 82,
+        "end_line": 82,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "KafkaLiveConsumer",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaLiveConsumer.java",
+        "start_line": 418,
+        "end_line": 418,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_consumer",
+        "symbol": "KafkaLiveConsumer",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaLiveConsumer.java",
+        "start_line": 150,
+        "end_line": 150,
+        "details": {
+          "call": "consumer.subscribe",
+          "topic_expression": "session.topics"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "KafkaSnapshotReader",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaSnapshotReader.java",
+        "start_line": 546,
+        "end_line": 546,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_consumer",
+        "symbol": "KafkaSnapshotReader",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaSnapshotReader.java",
+        "start_line": 205,
+        "end_line": 205,
+        "details": {
+          "call": "consumer.assign",
+          "topic_expression": "topic"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "MetricService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/MetricService.java",
+        "start_line": 3155,
+        "end_line": 3155,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_producer",
+        "symbol": "MetricService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/MetricService.java",
+        "start_line": 3106,
+        "end_line": 3106,
+        "details": {
+          "call": "ProducerRecord",
+          "topic_expression": "explorerConfig.getMetricsConfigTopic()",
+          "property_hint": "metrics-config-topic",
+          "topic": "internal.metrics.config",
+          "resolved_via": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/config/ExplorerConfig.java:212 explorer.metrics-config-topic"
+        }
+      },
+      {
+        "kind": "kafka_producer",
+        "symbol": "MetricService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/MetricService.java",
+        "start_line": 3123,
+        "end_line": 3123,
+        "details": {
+          "call": "ProducerRecord",
+          "topic_expression": "explorerConfig.getMetricsConfigTopic()",
+          "property_hint": "metrics-config-topic",
+          "topic": "internal.metrics.config",
+          "resolved_via": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/config/ExplorerConfig.java:212 explorer.metrics-config-topic"
+        }
+      },
+      {
+        "kind": "kafka_consumer",
+        "symbol": "MetricService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/MetricService.java",
+        "start_line": 3231,
+        "end_line": 3231,
+        "details": {
+          "call": "consumer.assign",
+          "topic_expression": "explorerConfig.getMetricsConfigTopic()",
+          "property_hint": "metrics-config-topic",
+          "variable": "topic",
+          "topic": "internal.metrics.config",
+          "resolved_via": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/config/ExplorerConfig.java:212 explorer.metrics-config-topic"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "TopicSearchService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/TopicSearchService.java",
+        "start_line": 309,
+        "end_line": 309,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_consumer",
+        "symbol": "TopicSearchService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/TopicSearchService.java",
+        "start_line": 95,
+        "end_line": 95,
+        "details": {
+          "call": "consumer.assign",
+          "topic_expression": "partitions"
+        }
+      },
+      {
+        "kind": "kafka_consumer",
+        "symbol": "TopicSearchService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/TopicSearchService.java",
+        "start_line": 210,
+        "end_line": 210,
+        "details": {
+          "call": "consumer.assign",
+          "topic_expression": "topic"
+        }
+      },
+      {
+        "kind": "kafka_topic_config",
+        "symbol": "explorer.audit-history-topic",
+        "path": "src/main/resources/application.yml",
+        "start_line": 138,
+        "end_line": 138,
+        "details": {
+          "property": "explorer.audit-history-topic",
+          "topic": "internal.audit.history"
+        }
+      },
+      {
+        "kind": "kafka_topic_config",
+        "symbol": "explorer.field-mapping-topic",
+        "path": "src/main/resources/application.yml",
+        "start_line": 147,
+        "end_line": 147,
+        "details": {
+          "property": "explorer.field-mapping-topic",
+          "topic": "internal.field.mappings"
+        }
+      },
+      {
+        "kind": "kafka_topic_config",
+        "symbol": "explorer.mcp.audit-topic",
+        "path": "src/main/resources/application.yml",
+        "start_line": 446,
+        "end_line": 446,
+        "details": {
+          "property": "explorer.mcp.audit-topic",
+          "topic": "internal.mcp.audit"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,526 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Kex Agent AI Contributors
+
+// Les vues A2UI de kex_consumer_lag, kex_trace_key, kex_dlq_diagnosis, pending_decisions, kafka_topology_crosscheck et des outils MyArchitec, dessinées par la vraie console à partir des
+// vues que le serveur produit (src/test/resources/a2ui/*.view.json, gardées à jour par les tests des
+// présentateurs). Le flux du chat et la route des actions sont simulés : ce qui se vérifie ici est le
+// rendu et le cycle d'un bouton.
+//
+//   PLAYWRIGHT_MODULE=… node src/test/browser/a2ui.mjs
+//   KEX_SCREENSHOT_DIR=/tmp/captures …   capture la réponse, en clair et sur téléphone
+import assert from 'node:assert/strict';
+import { mkdir, readFile } from 'node:fs/promises';
+
+const playwright = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright');
+const BASE = process.env.KEX_AGENT_URL ?? 'http://localhost:8081';
+const TOKEN = process.env.KEX_AGENT_API_KEY ?? 'ci-secret';
+const SHOTS = process.env.KEX_SCREENSHOT_DIR;
+if (SHOTS) await mkdir(SHOTS, { recursive: true });
+
+const view = JSON.parse(await readFile(new URL('../resources/a2ui/kex_consumer_lag.view.json', import.meta.url), 'utf8'));
+const KEX_CATALOG = 'https://github.com/devdownin/Kex-anHarness/a2ui/catalogs/kex/v1/catalog.json';
+const surface = (surfaceId, override = {}) => ({
+  tool: 'kex_consumer_lag', surfaceId,
+  messages: [{ version: '1.0', createSurface: { surfaceId, catalogId: KEX_CATALOG, ...view, ...override } }],
+});
+
+const traceView = JSON.parse(await readFile(new URL('../resources/a2ui/kex_trace_key.view.json', import.meta.url), 'utf8'));
+const BASIC_CATALOG = 'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json';
+
+/** Le pied que A2uiSurfaceComposer ajoute : l'heure du relevé, puis les boutons offerts. */
+function withFooter(base, observedAt, actions) {
+  const components = base.components.map((component) => (component.id === 'root'
+    ? { ...component, children: [...component.children, 'footer'] } : component));
+  components.push({ id: 'observed', component: 'Freshness', at: { '@path': '/observedAt' } });
+  for (const [name, label] of actions) {
+    components.push({ id: `action_${name}`, component: 'Button', '@catalogId': BASIC_CATALOG, child: `action_${name}_label`,
+      variant: 'borderless', action: { event: { name, context: {} } } });
+    components.push({ id: `action_${name}_label`, component: 'Text', '@catalogId': BASIC_CATALOG, text: label });
+  }
+  components.push({ id: 'footer', component: 'Row', '@catalogId': BASIC_CATALOG, align: 'center',
+    children: ['observed', ...actions.map(([name]) => `action_${name}`)] });
+  return { components, dataModel: { ...base.dataModel, observedAt } };
+}
+
+const traceSurface = (surfaceId, observedAt, actions = [['refresh', 'Relancer la trace'], ['resume', 'Poursuivre la trace']]) => ({
+  tool: 'kex_trace_key', surfaceId,
+  messages: [{ version: '1.0', createSurface: { surfaceId, catalogId: KEX_CATALOG, ...withFooter(traceView, observedAt, actions) } }],
+});
+
+const dlqView = JSON.parse(await readFile(new URL('../resources/a2ui/kex_dlq_diagnosis.view.json', import.meta.url), 'utf8'));
+const dlqSurface = (surfaceId, dataModel = {}) => ({
+  tool: 'kex_dlq_diagnosis', surfaceId,
+  messages: [{ version: '1.0', createSurface: { surfaceId, catalogId: KEX_CATALOG,
+    ...withFooter({ ...dlqView, dataModel: { ...dlqView.dataModel, ...dataModel } }, '2026-12-08T10:15:30Z', [['refresh', 'Rafraîchir']]) } }],
+});
+
+const sse = (events) => events.map(([name, data]) =>
+  `event:${name}\ndata:${typeof data === 'string' ? data : JSON.stringify(data)}\n\n`).join('');
+
+const browser = await playwright.chromium.launch();
+const failures = [];
+
+async function check(name, run) {
+  try {
+    await Promise.race([run(), new Promise((_, reject) => setTimeout(() => reject(new Error('délai de 60 s dépassé')), 60000))]);
+    console.log(`  ✓ ${name}`);
+  } catch (error) {
+    failures.push(name);
+    console.log(`  ✗ ${name}\n      ${error.message.split('\n').slice(0, 6).join('\n      ')}`);
+  }
+}
+
+async function chat(viewport, events, prepare) {
+  const context = await browser.newContext({ viewport });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await page.addInitScript((token) => sessionStorage.setItem('kex.agent.api-key', token), TOKEN);
+  await page.route('**/api/agent/chat/stream', (route) => route.fulfill({
+    status: 200, headers: { 'Content-Type': 'text/event-stream' }, body: sse(events),
+  }));
+  if (prepare) await prepare(page);
+  await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
+  await page.locator('#credentials').evaluate((dialog) => { if (dialog.open) dialog.close(); });
+  await page.waitForSelector('#view-chat:not([hidden])');
+  if (!(await page.isChecked('#stream-mode'))) await page.check('#stream-mode');
+  await page.fill('#prompt', 'Pourquoi billing-consumer prend-il du retard ?');
+  await page.click('#send');
+  await page.waitForSelector('#transcript .turn.agent .bubble:not(.caret)');
+  return { context, page, pageErrors };
+}
+
+const answer = 'Le groupe **billing-consumer** est à l’arrêt : 40 000 messages attendent et aucun membre n’est assigné.';
+const streamed = [
+  ['conversation', 'conv-a2ui'],
+  ['tool-start', { tool: 'kex_consumer_lag' }],
+  ['tool', { tool: 'kex_consumer_lag', durationMillis: 412, failed: false }],
+  ['surface', surface('kex_vue1')],
+  ['token', answer],
+  ['done', 'response-complete'],
+];
+
+await check('la vue se dessine sous la réponse, le texte reste entier', async () => {
+  const { context, page, pageErrors } = await chat({ width: 1440, height: 900 }, streamed);
+  try {
+    const turn = page.locator('#transcript .turn.agent').last();
+    await turn.locator('.a2ui-surface').waitFor();
+    assert.match(await turn.locator('.bubble').innerText(), /billing-consumer/);
+    // La vue suit la bulle et précède les pastilles d'outils.
+    const order = await turn.evaluate((node) => [...node.children].map((child) => child.className));
+    assert.ok(order.indexOf('turn-surfaces') === order.findIndex((name) => name.includes('bubble')) + 1, order.join(' | '));
+
+    const view = turn.locator('.a2ui-surface');
+    assert.equal(await view.locator('[role="heading"]').innerText(), 'Retard des consommateurs');
+    assert.match(await view.innerText(), /billing\.events/);
+    assert.match(await view.locator('.a2ui-badge').first().innerText(), /STALLED/);
+    assert.match(await view.innerText(), /3 groupes examinés sur 3 lisant ce topic \(12 dans le cluster\)/);
+    assert.match(await view.locator('.a2ui-origin').innerText(), /aucune valeur n’y est écrite par le modèle/);
+    assert.deepEqual(pageErrors, []);
+  } finally { await context.close(); }
+});
+
+await check('une mesure absente se lit « non mesuré » avec sa raison, jamais 0', async () => {
+  const { context, page } = await chat({ width: 1440, height: 900 }, streamed);
+  try {
+    const groups = page.locator('.a2ui-surface table').first();
+    await groups.waitFor();
+    const firstRow = groups.locator('tbody tr').first();
+    const cells = await firstRow.locator('td').allInnerTexts();
+    assert.equal(cells[0], 'billing-consumer', 'le groupe à l’arrêt vient en premier');
+    assert.match(cells[4], /^40\s000$/);
+    assert.equal(cells[5], 'non mesuré');
+    assert.match(await firstRow.locator('td').nth(5).locator('.unmeasured').getAttribute('title'), /retention/);
+    // Le groupe illisible : tout est « non mesuré », rien n'est zéro.
+    const unknown = await groups.locator('tbody tr').nth(1).locator('td').allInnerTexts();
+    assert.equal(unknown[0], 'billing-replay');
+    assert.deepEqual([unknown[3], unknown[4], unknown[5]], ['non mesuré', 'non mesuré', 'non mesuré']);
+    assert.match(unknown[7], /Lecture impossible : TimeoutException/);
+  } finally { await context.close(); }
+});
+
+await check('la couverture partielle et l’avertissement accompagnent le tableau', async () => {
+  const { context, page } = await chat({ width: 1440, height: 900 }, streamed);
+  try {
+    const coverage = page.locator('.a2ui-coverage');
+    await coverage.waitFor();
+    assert.match(await coverage.innerText(), /Relevé partiel/);
+    assert.match(await coverage.innerText(), /could not be described in time/);
+  } finally { await context.close(); }
+});
+
+await check('le tri garde les mesures absentes en bas, dans les deux sens', async () => {
+  const { context, page } = await chat({ width: 1440, height: 900 }, streamed);
+  try {
+    const partitions = page.locator('.a2ui-card table');
+    await partitions.waitFor();
+    assert.match(await partitions.locator('caption').innerText(), /Partitions de billing-consumer/);
+    const sortButton = partitions.locator('thead th').nth(3).locator('button.sort');
+    const lagColumn = async () => (await partitions.locator('tbody tr td:nth-child(4)').allInnerTexts()).map((t) => t.replace(/\s/g, ''));
+    await sortButton.click();
+    assert.deepEqual(await lagColumn(), ['100', '39900', 'nonmesuré'], 'croissant');
+    await sortButton.click();
+    assert.deepEqual(await lagColumn(), ['39900', '100', 'nonmesuré'], 'décroissant');
+  } finally { await context.close(); }
+});
+
+await check('la vue est rejouée depuis la transcription locale', async () => {
+  const { context, page } = await chat({ width: 1440, height: 900 }, streamed);
+  try {
+    await page.locator('.a2ui-surface').waitFor();
+    // La reprise passe par l'historique : seule la transcription du navigateur la porte.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('#credentials').evaluate((dialog) => { if (dialog.open) dialog.close(); });
+    await page.click('#open-history');
+    await page.click('#drawer-body .card button.primary');
+    await page.locator('#transcript .a2ui-surface').waitFor();
+    assert.match(await page.locator('#transcript .a2ui-surface').innerText(), /billing-consumer/);
+  } finally { await context.close(); }
+});
+
+await check('une vue hors catalogue n’est pas dessinée et le dit', async () => {
+  const hostile = surface('kex_vue2', { components: [
+    { id: 'root', component: 'Column', '@catalogId': BASIC_CATALOG, children: ['x', 'y', 'z', 'w'] },
+    { id: 'x', component: 'Button', '@catalogId': BASIC_CATALOG, child: 'y',
+      action: { functionCall: { '@call': 'openUrl', args: { url: 'https://example.invalid' } } } },
+    { id: 'y', component: 'Title', text: '<img src=x onerror=alert(1)>' },
+    { id: 'z', component: 'Button', '@catalogId': BASIC_CATALOG, child: 'y', action: { event: { name: 'delete_topic' } } },
+    { id: 'w', component: 'TextField', '@catalogId': BASIC_CATALOG, label: 'Topic à supprimer' },
+  ] });
+  const { context, page, pageErrors } = await chat({ width: 1440, height: 900 },
+    [['conversation', 'conv-a2ui-2'], ['surface', hostile], ['token', 'Réponse.'], ['done', 'response-complete']]);
+  try {
+    const turn = page.locator('#transcript .turn.agent').last();
+    await turn.locator('.a2ui-surface').waitFor();
+    assert.equal(await turn.locator('.a2ui-surface button').count(), 0, 'ni fonction, ni événement hors liste blanche');
+    assert.equal(await turn.locator('.a2ui-surface input').count(), 0, 'aucune saisie');
+    assert.equal(await turn.locator('.a2ui-surface img').count(), 0, 'le texte n’est jamais du HTML');
+    assert.match(await turn.locator('[role="heading"]').innerText(), /<img src=x/);
+    assert.match(await turn.locator('.turn-surfaces').innerText(), /Vue partielle : 3 élément\(s\) non affiché\(s\) — Action non prise en charge : x/);
+    assert.deepEqual(pageErrors, []);
+  } finally { await context.close(); }
+});
+
+const traced = [
+  ['conversation', 'conv-a2ui-trace'],
+  ['tool-start', { tool: 'kex_trace_key' }],
+  ['tool', { tool: 'kex_trace_key', durationMillis: 10012, failed: false }],
+  ['surface', traceSurface('kex_trace1', '2026-12-08T10:15:30Z')],
+  ['token', 'ORD-1042 a atteint orders.shipped ; le paiement a pris le plus de temps.'],
+  ['done', 'response-complete'],
+];
+
+await check('la trace se lit en chronologie, sans latence inventée', async () => {
+  const { context, page, pageErrors } = await chat({ width: 1440, height: 900 }, traced);
+  try {
+    const view = page.locator('#transcript .a2ui-surface').last();
+    await view.waitFor();
+    assert.equal(await view.locator('[role="heading"]').innerText(), "Trace d'une clé");
+    assert.match(await view.innerText(), /EXACT_KEY = ORD-1042/);
+    assert.match(await view.innerText(), /3 sauts · le plus lent : payments\.authorized/);
+    const hops = view.locator('.a2ui-hop');
+    assert.equal(await hops.count(), 3);
+    // Premier saut : aucune ligne de latence, ni « 0 », ni « non mesuré ».
+    assert.equal(await hops.nth(0).locator('.a2ui-hop-latency').count(), 0);
+    assert.match(await hops.nth(1).locator('.a2ui-hop-latency').innerText(), /^\+4 s depuis le saut précédent$/);
+    assert.match(await hops.nth(1).getAttribute('class'), /slowest/);
+    assert.match(await hops.nth(1).locator('.a2ui-badge').innerText(), /le plus lent/);
+    assert.match(await hops.nth(2).locator('.a2ui-hop-latency').innerText(), /Latence non mesurée : .*horloges/);
+    assert.match(await hops.nth(2).innerText(), /au moins 50 occurrences \(plafond atteint\)/);
+    assert.match(await hops.nth(2).innerText(), /partition 0 · offset 5\s021/);
+    assert.match(await view.innerText(), /Horloges en désaccord : orders\.shipped/);
+    assert.match(await view.locator('.a2ui-coverage').innerText(), /orders\.archive|partiel/i);
+    // L'extrait du message est du texte : la balise qu'il contient ne s'exécute pas.
+    assert.match(await hops.nth(2).locator('.a2ui-hop-preview').innerText(), /<script>alert\(1\)<\/script>/);
+    assert.equal(await view.locator('script').count(), 0);
+    assert.match(await view.locator('.a2ui-freshness').innerText(), /^Relevé à \d{2}:\d{2}:30$/);
+    assert.deepEqual(await view.locator('.a2ui-action').allInnerTexts(), ['Relancer la trace', 'Poursuivre la trace']);
+    assert.deepEqual(pageErrors, []);
+  } finally { await context.close(); }
+});
+
+await check('un bouton relance l’appel retenu, remplace la vue et la transcription', async () => {
+  const sent = [];
+  let release;
+  const answered = new Promise((resolve) => { release = resolve; });
+  const prepare = (page) => page.route('**/api/agent/ui/actions', async (route) => {
+    sent.push(JSON.parse(route.request().postData()));
+    await answered;
+    await route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify(traceSurface('kex_trace2', '2026-12-08T10:20:45Z', [['refresh', 'Relancer la trace']])) });
+  });
+  const { context, page, pageErrors } = await chat({ width: 1440, height: 900 }, traced, prepare);
+  try {
+    const turn = page.locator('#transcript .turn.agent').last();
+    await turn.locator('.a2ui-action').first().waitFor();
+    await turn.locator('.a2ui-action', { hasText: 'Relancer la trace' }).click();
+    // Pendant l'appel, aucun des deux boutons ne repart.
+    await page.waitForFunction(() => [...document.querySelectorAll('.a2ui-action')].every((b) => b.disabled));
+    assert.equal(await turn.locator('.a2ui-action[aria-busy="true"]').count(), 1);
+    release();
+    await turn.locator('.a2ui-surface[data-surface-id="kex_trace2"]').waitFor();
+    assert.equal(await turn.locator('.a2ui-surface').count(), 1, 'la vue rafraîchie prend la place de l’ancienne');
+    assert.match(await turn.locator('.a2ui-freshness').innerText(), /:45$/);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].version, '1.0');
+    assert.deepEqual({ ...sent[0].action, timestamp: undefined }, { name: 'refresh', surfaceId: 'kex_trace1',
+      sourceComponentId: 'action_refresh', timestamp: undefined, context: {} }, 'ni outil ni arguments envoyés');
+
+    // Rejouée depuis l'historique, la conversation montre la vue rafraîchie.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('#credentials').evaluate((dialog) => { if (dialog.open) dialog.close(); });
+    await page.click('#open-history');
+    await page.click('#drawer-body .card button.primary');
+    await page.locator('#transcript .a2ui-surface').waitFor();
+    assert.equal(await page.locator('#transcript .a2ui-surface').getAttribute('data-surface-id'), 'kex_trace2');
+    assert.deepEqual(pageErrors, []);
+  } finally { await context.close(); }
+});
+
+await check('une vue expirée le dit et garde ses boutons', async () => {
+  const prepare = (page) => page.route('**/api/agent/ui/actions', (route) => route.fulfill({
+    status: 410, contentType: 'application/problem+json',
+    body: JSON.stringify({ status: 410, detail: 'Vue expirée ou action non proposée : reposez la question pour une vue neuve.' }),
+  }));
+  const { context, page } = await chat({ width: 1440, height: 900 }, traced, prepare);
+  try {
+    const turn = page.locator('#transcript .turn.agent').last();
+    await turn.locator('.a2ui-action', { hasText: 'Poursuivre la trace' }).click();
+    await turn.locator('.a2ui-action-error').waitFor();
+    assert.match(await turn.locator('.a2ui-action-error').innerText(), /^Action impossible : Vue expirée/);
+    assert.equal(await turn.locator('.a2ui-surface[data-surface-id="kex_trace1"]').count(), 1, 'la vue reste');
+    await page.waitForFunction(() => [...document.querySelectorAll('.a2ui-action')].every((b) => !b.disabled));
+    // Un second refus ne s'empile pas sous le premier.
+    await turn.locator('.a2ui-action', { hasText: 'Poursuivre la trace' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('.a2ui-action-error').length === 1
+      && [...document.querySelectorAll('.a2ui-action')].every((b) => !b.disabled));
+    if (SHOTS) await turn.screenshot({ path: `${SHOTS}/a2ui-trace.png` });
+  } finally { await context.close(); }
+});
+
+await check('sans le flux, la réponse bloquante porte aussi ses vues et les rejoue', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  try {
+    await page.addInitScript((token) => sessionStorage.setItem('kex.agent.api-key', token), TOKEN);
+    await page.route('**/api/agent/chat', (route) => route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ conversationId: 'conv-a2ui-bloquant', content: 'Réponse sans flux.', tools: [],
+        sources: [], surfaces: [traceSurface('kex_trace_bloquant', '2026-12-08T10:15:30Z')] }) }));
+    await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#credentials').evaluate((dialog) => { if (dialog.open) dialog.close(); });
+    await page.waitForSelector('#view-chat:not([hidden])');
+    if (await page.isChecked('#stream-mode')) await page.uncheck('#stream-mode');
+    await page.fill('#prompt', 'Où est ORD-1042 ?');
+    await page.click('#send');
+    await page.locator('#transcript .a2ui-surface[data-surface-id="kex_trace_bloquant"]').waitFor();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('#credentials').evaluate((dialog) => { if (dialog.open) dialog.close(); });
+    await page.click('#open-history');
+    await page.click('#drawer-body .card button.primary');
+    await page.locator('#transcript .a2ui-surface[data-surface-id="kex_trace_bloquant"]').waitFor();
+  } finally { await context.close(); }
+});
+
+await check('la file de rejets : part mesurée, tendance de l’outil, tableaux dits de l’échantillon', async () => {
+  const events = [
+    ['conversation', 'conv-dlq'],
+    ['tool', { tool: 'kex_dlq_diagnosis', durationMillis: 412, failed: false }],
+    ['surface', dlqSurface('kex_dlq1')],
+    ['token', 'La file orders.payment.dlq grossit : 2,5 % du trafic source y tombe.'],
+    ['done', 'response-complete'],
+  ];
+  const { context, page, pageErrors } = await chat({ width: 1440, height: 900 }, events);
+  try {
+    const view = page.locator('#transcript .a2ui-surface').last();
+    await view.waitFor();
+    assert.equal(await view.locator('[role="heading"]').innerText(), 'File de rejets');
+    assert.match(await view.locator('.state-tag').first().innerText(), /INCREASING/);
+    assert.match(await view.innerText(), /2,5 %/);
+    assert.match(await view.innerText(), /Échantillon : 20 messages récents, plafond de lecture atteint/);
+    assert.deepEqual((await view.locator('.a2ui-caption').allInnerTexts()).map((t) => t.trim()).slice(0, 3),
+      ['Signatures d\'erreur (échantillon)', 'Clés répétées (échantillon)', 'Partitions touchées (échantillon)']);
+    // La dernière arrivée est un instant lisible, pas un nombre de millisecondes.
+    assert.doesNotMatch(await view.innerText(), /1765188897000/);
+    assert.deepEqual(pageErrors, []);
+  } finally { await context.close(); }
+  // Sans source, la part n'est pas mesurable : la vue le dit et n'affiche jamais 0 %.
+  const unmeasured = events.map(([name, data]) => (name === 'surface' ? [name, dlqSurface('kex_dlq0', {
+    share: { measured: false, reason: 'a complete aligned DLQ and source window is required' },
+    source: 'Source non fournie : la part des échecs n\'est pas mesurable.' })] : [name, data]));
+  const second = await chat({ width: 1440, height: 900 }, unmeasured);
+  try {
+    const view = second.page.locator('#transcript .a2ui-surface').last();
+    await view.waitFor();
+    assert.match(await view.innerText(), /non mesuré/);
+    assert.match(await view.innerText(), /aligned DLQ and source window/);
+    assert.doesNotMatch(await view.innerText(), /\b0 %/);
+  } finally { await second.context.close(); }
+});
+
+await check('le chat contextuel dessine les vues et les rejoue à la réouverture', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  try {
+    await page.addInitScript((token) => sessionStorage.setItem('kex.agent.api-key', token), TOKEN);
+    await page.route('**/api/agent/chat', (route) => route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ conversationId: 'conv-a2ui-contexte', content: 'Réponse contextuelle.', tools: [],
+        sources: [], surfaces: [dlqSurface('kex_dlq_ctx')] }) }));
+    await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#credentials').evaluate((dialog) => { if (dialog.open) dialog.close(); });
+    const open = () => page.evaluate(() => dispatchEvent(new CustomEvent('kex:context-chat', { detail: {
+      contextId: 'dlq:orders.payment.dlq', title: 'File orders.payment.dlq', context: 'DLQ orders.payment.dlq' } })));
+    await open();
+    await page.waitForSelector('#context-chat:not([hidden])');
+    await page.fill('#context-chat-prompt', 'Pourquoi cette file grossit ?');
+    await page.click('#context-chat-send');
+    await page.locator('#context-chat-transcript .a2ui-surface[data-surface-id="kex_dlq_ctx"]').waitFor();
+    assert.match(await page.locator('#context-chat-transcript').innerText(), /Réponse contextuelle\./);
+    await page.click('#context-chat-close');
+    await open();
+    await page.locator('#context-chat-transcript .a2ui-surface[data-surface-id="kex_dlq_ctx"]').waitFor();
+    assert.equal(await page.locator('#context-chat-transcript .a2ui-surface').count(), 1);
+    const overflow = await page.locator('#context-chat-transcript').evaluate((node) => node.scrollWidth - node.clientWidth);
+    assert.ok(overflow <= 1, `le panneau déborde de ${overflow} px`);
+    assert.deepEqual(pageErrors, []);
+  } finally { await context.close(); }
+});
+
+await check('les décisions en attente : affirmations marquées, un lien vers la console et aucun bouton d’écriture', async () => {
+  const decisionView = JSON.parse(await readFile(new URL('../resources/a2ui/pending_decisions.view.json', import.meta.url), 'utf8'));
+  const decisions = { tool: 'pending_decisions', surfaceId: 'kex_decisions1',
+    messages: [{ version: '1.0', createSurface: { surfaceId: 'kex_decisions1', catalogId: KEX_CATALOG,
+      ...withFooter(decisionView, '2026-12-08T10:15:30Z', []) } }] };
+  const posted = [];
+  const prepare = (page) => page.route('**/api/agent/ui/actions', (route) => { posted.push(route.request().url()); return route.abort(); });
+  const { context, page, pageErrors } = await chat({ width: 1440, height: 900 }, [
+    ['conversation', 'conv-decisions'],
+    ['tool', { tool: 'pending_decisions', durationMillis: 4, failed: false }],
+    ['surface', decisions],
+    ['token', 'Deux décisions attendent votre validation.'],
+    ['done', 'response-complete'],
+  ], prepare);
+  try {
+    const view = page.locator('#transcript .a2ui-surface').last();
+    await view.waitFor();
+    assert.equal(await view.locator('.a2ui-card').count(), 3);
+    // L'appel exact, pas seulement ce que le modèle a proposé : origine et commit non figé.
+    assert.match(await view.innerText(), /fixé par la liaison/);
+    assert.match(await view.innerText(), /non figé : l’état du dépôt|non figé : l'état du dépôt/);
+    assert.match(await view.innerText(), /affirmation, aucun outil cité/);
+    assert.match(await view.innerText(), /72 %/);
+    assert.match(await view.innerText(), /Aucune simulation prévue pour cette action\./);
+    // Aucun bouton : ni Approuver, ni Refuser, ni rien qui parte au serveur.
+    assert.equal(await view.locator('button.a2ui-action').count(), 0);
+    const links = view.locator('a.a2ui-link');
+    assert.deepEqual(await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href'))),
+      ['/#/decisions?decision=dec-7f3a', '/#/decisions?decision=dec-9b21', '/#/decisions?decision=dec-c410']);
+    await links.first().click();
+    await page.waitForFunction(() => location.hash.startsWith('#/decisions?decision=dec-7f3a'));
+    assert.deepEqual(posted, [], 'le lien n’envoie aucune action');
+    assert.deepEqual(pageErrors, []);
+  } finally { await context.close(); }
+});
+
+await check('les vues MyArchitec : non vérifiable à part, couverture non mesurée, livrables dans un nouvel onglet', async () => {
+  const tools = ['validate_audit_results', 'compare_audits', 'generate_audit_report', 'bootstrap_audit', 'dependency_graph',
+    'analyze_debt_hotspots', 'architecture_map', 'export_review_sheet', 'kafka_flow_graph'];
+  const events = [['conversation', 'conv-myarchitec']];
+  for (const [index, tool] of tools.entries()) {
+    const audit = JSON.parse(await readFile(new URL(`../resources/a2ui/myarchitec/${tool}.view.json`, import.meta.url), 'utf8'));
+    const surfaceId = `kex_audit${index}`;
+    events.push(['tool', { tool, durationMillis: 12, failed: false }], ['surface', { tool, surfaceId,
+      messages: [{ version: '1.0', createSurface: { surfaceId, catalogId: KEX_CATALOG, ...withFooter(audit, '2026-12-08T10:15:30Z', []) } }] }]);
+  }
+  events.push(['token', 'Audit terminé.'], ['done', 'response-complete']);
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    const { context, page, pageErrors } = await chat(viewport, events);
+    try {
+      const views = page.locator('#transcript .a2ui-surface');
+      await views.nth(tools.length - 1).waitFor();
+      assert.equal(await views.count(), tools.length, 'une vue par outil, aucune refusée');
+      const synthesis = await views.nth(0).innerText();
+      assert.match(synthesis, /Maturité \(indicative\)/i);
+      assert.match(synthesis, /Non vérifiable : rien n'a permis de trancher/);
+      assert.match(synthesis, /score de maturité non significatif/);
+      assert.match(await views.nth(1).innerText(), /F-AUTO-009/);
+      const portal = views.nth(2).locator('a.a2ui-external').first();
+      assert.equal(await portal.getAttribute('href'), 'http://localhost:8090/reports/audit-dashboard.html');
+      assert.equal(await portal.getAttribute('target'), '_blank');
+      assert.equal(await portal.getAttribute('rel'), 'noopener noreferrer');
+      // La couverture absente se lit « non mesuré » avec sa raison, jamais 0 %.
+      const hotspots = await views.nth(5).innerText();
+      assert.match(hotspots, /aucun rapport de couverture \(JaCoCo, Cobertura\) trouvé dans le dépôt/);
+      assert.doesNotMatch(hotspots, /\b0 %/);
+      assert.match(await views.nth(6).innerText(), /Service\/application web en couches/);
+      // La fiche de revue : un lien, aucun bouton qui tranche un constat.
+      const review = views.nth(7);
+      assert.equal(await review.locator('a.a2ui-external').getAttribute('href'), 'http://localhost:8090/reports/human-review.yml');
+      assert.equal(await review.locator('button.a2ui-action').count(), 0);
+      // Les flux Kafka : un service sans indice n'est pas « sans base », et le relevé partiel se dit.
+      const kafka = await views.nth(8).innerText();
+      assert.match(kafka, /JDBC \(pilote PostgreSQL\)/);
+      assert.match(kafka, /relevé partiel/i);
+      assert.match(kafka, /internal\.audit\.history/);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(overflow <= 1, `${viewport.width} px : la page déborde de ${overflow} px`);
+      assert.deepEqual(pageErrors, []);
+      if (SHOTS) await views.nth(0).screenshot({ path: `${SHOTS}/a2ui-myarchitec-${viewport.width}.png` });
+    } finally { await context.close(); }
+  }
+});
+
+await check('la topologie déclarée contre l’observée : « non retrouvé », jamais « absent », et ce qui n’a pas été lu', async () => {
+  const view = JSON.parse(await readFile(new URL('../resources/a2ui/kafka_topology_crosscheck.view.json', import.meta.url), 'utf8'));
+  const tool = 'kafka_topology_crosscheck';
+  const events = [['conversation', 'conv-topology'], ['tool', { tool, durationMillis: 40, failed: false }],
+    ['surface', { tool, surfaceId: 'kex_topology1', messages: [{ version: '1.0', createSurface: { surfaceId: 'kex_topology1',
+      catalogId: KEX_CATALOG, ...withFooter(view, '2026-12-08T10:15:30Z', []) } }] }],
+    ['token', 'Croisement terminé.'], ['done', 'response-complete']];
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    const { context, page, pageErrors } = await chat(viewport, events);
+    try {
+      const surface = page.locator('#transcript .a2ui-surface').last();
+      await surface.waitFor();
+      const text = await surface.innerText();
+      assert.match(text, /Un relevé partiel ne prouve pas une absence\./);
+      assert.match(text, /non retrouvés dans le code lu/i);
+      assert.match(text, /nom paramétré « \$\{shop\.audit-topic\} »/);
+      assert.doesNotMatch(text, /\babsents?\b|inutilisés?/i);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(overflow <= 1, `${viewport.width} px : la page déborde de ${overflow} px`);
+      assert.deepEqual(pageErrors, []);
+      if (SHOTS) await surface.screenshot({ path: `${SHOTS}/a2ui-topology-${viewport.width}.png` });
+    } finally { await context.close(); }
+  }
+});
+
+await check('sur téléphone, le tableau et la trace défilent au lieu d’élargir la page', async () => {
+  for (const [events, name] of [[streamed, 'a2ui-phone'], [traced, 'a2ui-trace-phone']]) {
+    const { context, page } = await chat({ width: 390, height: 844 }, events);
+    try {
+      await page.locator('.a2ui-surface').waitFor();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(overflow <= 1, `${name} : la page déborde de ${overflow} px`);
+      if (SHOTS) await page.locator('#transcript .turn.agent').last().screenshot({ path: `${SHOTS}/${name}.png` });
+    } finally { await context.close(); }
+  }
+});
+
+if (SHOTS) {
+  const { context, page } = await chat({ width: 1440, height: 900 }, streamed);
+  await page.locator('.a2ui-surface').waitFor();
+  await page.locator('#transcript .turn.agent').last().screenshot({ path: `${SHOTS}/a2ui-desktop.png` });
+  await context.close();
+}
+
+await browser.close();
+if (failures.length) {
+  console.error(`\n${failures.length} échec(s) : ${failures.join(', ')}`);
+  process.exit(1);
+}
+console.log('a2ui : ok');

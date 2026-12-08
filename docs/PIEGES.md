@@ -11,13 +11,13 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 ## Sommaire
 
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
-- [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 12
+- [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 13
 - [Modèle et conversation](#modèle-et-conversation) — 25
 - [Serveurs MCP](#serveurs-mcp) — 16
-- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
+- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 18
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 44
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 48
 - [Tests](#tests) — 15
 - [CI, image et publication](#ci-image-et-publication) — 9
 - [Protocole A2A](#protocole-a2a) — 19
@@ -85,7 +85,17 @@ Authentification, routes publiques, spécification OpenAPI, rappels Slack et Tea
   au vocabulaire de la documentation, pas à une variable interne — le test de la spécification a
   attrapé un `{server}` là où tout le reste disait `{connection}`.
 
-- **Le rappel de messagerie est la seule route qui décide sans bearer.** Slack et Teams n'en émettent
+- **Le relais des livrables MyArchitec décide sans bearer, sur un ticket signé.** Un onglet ouvert
+  d'un lien n'emporte aucun en-tête : avec `MYARCHITEC_MCP_AUTH_TOKEN`, un lien direct vers
+  `/reports/` répondait 401. `GET /api/agent/ui/audit-reports/{ticket}/…` est donc en `permitAll`,
+  au préfixe exact et en `GET` seul, et c'est le ticket qui autorise : HMAC-SHA256 sur une échéance et
+  un *dossier* (le portail ouvre ses graphiques en relatif), comparé par `MessageDigest.isEqual` avant
+  l'échéance. Le jeton de MyArchitec reste chez Kex, aucune redirection n'est suivie (elle
+  l'emporterait ailleurs), et le contenu, du HTML d'un autre logiciel, est servi sous
+  `Content-Security-Policy: sandbox allow-scripts` sans `allow-same-origin` : ses scripts tournent dans
+  une origine opaque, loin du stockage de la console. `externalHref` n'admet en relatif que ce préfixe.
+
+- **Le rappel de messagerie décide sans bearer, sur une signature HMAC.** Slack et Teams n'en émettent
   pas. Trois verrous cumulés, aucun suffisant seul : HMAC sur le corps brut *avec* l'horodatage
   (signer l'un sans l'autre laisse rejouer ou réécrire), correspondance explicite expéditeur → acteur
   d'audit (un acteur générique ferait dire « approuvé par slack », qui n'est pas une personne), et
@@ -431,6 +441,13 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
 ## Supervision, décisions et mesures
 
 Cycle d'analyse, états, preuves, autonomie, verrous, vérification après action.
+
+- **La carte d'approbation montre l'appel qui part, pas ce que le modèle a proposé.** Elle affichait
+  `actionArguments`, alors que l'exécution y superpose les arguments fixes de la liaison, ce que rend la
+  simulation et l'identité de la décision : un humain pouvait approuver `source_path: /etc` quand
+  `/target` partait, ou ne jamais voir un `allow_build: true` fixé par l'exploitant. `PlannedCall.of`
+  est désormais l'unique calcul, appelé par `execute` et par `GET …/decisions/{id}/call` ; chaque
+  argument dit son origine, et `SupervisionServiceTest` vérifie que l'appel montré est l'appel envoyé.
 
 - **L'état de l'agent regarde aussi ce qui le rend capable d'agir.** Sans clé de modèle il est
   `DEGRADED`, jamais analysé il est `UNKNOWN` : un vert en tête d'écran affirmerait que tout va
@@ -862,6 +879,32 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
 - **Le pointeur suspend le sondage de fond.** `paused()` gèle un tableau ou une carte des flux
   survolé ; un test navigateur qui attend un sondage écarte d'abord la souris laissée par le geste
   précédent, sinon un changement de mise en page suffit à le faire échouer.
+
+- **Une source absente ne se dessine pas comme une piste vide.** La fiche incident n'avait ni
+  déploiements ni responsable : Kafka n'en garde aucune trace. Les déploiements viennent désormais
+  du topic que la CI/CD alimente côté Explorer (`kex_deployment_events`) ; sans source déclarée
+  (`NOT_CONFIGURED`, `SOURCE_MISSING`), aucune piste n'est tracée et la légende le dit, car une piste
+  vide se lirait « rien n'a été déployé ». Le « responsable » affiché est l'équipe que la topologie
+  déclare autour du topic choisi, nommée propriétaire, jamais responsable affecté. Test :
+  `src/test/frontend/incident-sources.mjs`, `incidents.mjs`.
+
+- **La topologie est éteinte sur l'agent de la CI.** `topology.load()` rend `{ disabled: true }`
+  dès que `whoami` la déclare éteinte, avant toute requête : simuler `/api/agent/topology` seul ne
+  suffit pas, il faut aussi allumer `features.topology` dans `whoami`. Test : `incidents.mjs`.
+
+- **Une mesure absente se trie sans valeur, pas par son texte.** `sortable` (`core.js`) lisait le
+  texte d'une cellule sans `data-sort` : « non mesuré » n'est pas un nombre, la colonne entière
+  basculait en tri alphabétique et la mesure absente remontait en tête au tri décroissant — un
+  groupe illisible présenté comme le plus en retard. La vue Kafka (`measuredCell`) avait le même
+  motif. Une cellule qui porte `.unmeasured` sans `data-sort` vaut désormais « vide » et reste en
+  bas dans les deux sens. Test : `src/test/browser/a2ui.mjs`.
+
+- **Un tableau A2UI vide dit pourquoi quand sa vue le sait.** Le rendu affichait « Aucune ligne
+  rendue par l'outil » et ignorait la `note` du `DataTable` : la vue de la file de rejets, qui écrit
+  « Aucune clé répétée dans l'échantillon », et la carte de décision, qui écrit « Aucune simulation
+  prévue pour cette action », se lisaient comme si l'outil n'avait rien rendu. Les tests des
+  présentateurs ne lisaient que le modèle de données, où la phrase était juste. Test :
+  `src/test/browser/a2ui.mjs`.
 
 ## Tests
 

@@ -5,6 +5,8 @@
 
 import { changeKindLabel, coverageSentence, stopReasonLabel } from './vocabulary.js';
 import { timeline as correlatedTimeline } from './timeline.js';
+import { declaredOwners, deploymentLane } from './incident-sources.js';
+import * as topology from './topology.js';
 import {
   $, ago, api, busy, circuitBreakersValue, clockTime, confirmAction, cycleAction, definition, dismissDrawer,
   downloadCsv, drawerOpen, duration, el, empty, errorState, frag, freshnessTag, inOperatorPeriod, loading,
@@ -656,9 +658,10 @@ function incidentDecision(decision) {
 }
 
 /**
- * Timeline corrélée de l'incident : symptômes, cycle de l'agent et décisions sur une même bande de
- * temps. Les changements Kafka ne s'y ajoutent qu'à la demande, pour un topic choisi : un incident ne
- * dit pas quels topics il touche, et en deviner un ferait lire une coïncidence comme une cause.
+ * Timeline corrélée de l'incident : symptômes, cycle de l'agent, décisions et déploiements sur une
+ * même bande de temps. Les changements Kafka et les propriétaires déclarés ne s'y ajoutent qu'à la
+ * demande, pour un topic choisi : un incident ne dit pas quels topics il touche, et en deviner un
+ * ferait lire une coïncidence comme une cause.
  */
 function incidentLanes(incident, lastCycle, related) {
   const host = el('div', 'incident-lanes');
@@ -680,11 +683,33 @@ function incidentLanes(incident, lastCycle, related) {
     { label: 'Décisions', events: decisions },
   ];
   const drawn = el('div');
-  const draw = (extra = null, note = null) => drawn.replaceChildren(correlatedTimeline(extra ? [...lanes, extra] : lanes, {
-    note: note || 'Les changements Kafka (configuration, partitions, offsets, membres) s’ajoutent pour un topic choisi ci-dessous.',
-  }));
+  // Chaque source garde sa piste et sa phrase : relire les changements d'un topic n'efface pas les déploiements.
+  const extra = { deployments: null, changes: null };
+  const notes = {
+    deployments: 'Déploiements : lecture en cours.',
+    changes: 'Les changements Kafka (configuration, partitions, offsets, membres) et les propriétaires déclarés s’ajoutent pour un topic choisi ci-dessous.',
+  };
+  const draw = () => drawn.replaceChildren(correlatedTimeline(
+    [...lanes, extra.deployments, extra.changes].filter(Boolean),
+    { note: [notes.deployments, notes.changes].filter(Boolean).join(' ') }));
   draw();
   host.append(drawn);
+
+  const since = incident.alerts.map((alert) => alert.firstSeenAt).filter(Boolean).sort()[0] || incident.detectedAt;
+  // Une heure avant le premier symptôme : un changement qui le précède de peu est celui qu'on cherche.
+  const from = since ? new Date(Date.parse(since) - 3_600_000).toISOString() : '';
+  (async () => {
+    let reading;
+    try {
+      reading = await api(`/api/agent/kafka/deployments?since=${encodeURIComponent(from)}`);
+    } catch (error) {
+      reading = { unavailable: error.message || 'lecture en échec' };
+    }
+    const { lane, note } = deploymentLane(reading);
+    extra.deployments = lane;
+    notes.deployments = note;
+    draw();
+  })();
 
   const form = el('form', 'incident-changes');
   const select = document.createElement('select');
@@ -703,17 +728,21 @@ function incidentLanes(incident, lastCycle, related) {
   });
   const submit = el('button', 'ghost compact', 'Lire les changements Kafka');
   submit.type = 'submit';
-  const since = incident.alerts.map((alert) => alert.firstSeenAt).filter(Boolean).sort()[0] || incident.detectedAt;
+  const owners = el('div', 'incident-owners');
+  owners.setAttribute('aria-live', 'polite');
   form.append(select, submit);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!select.value) return;
     await busy(submit, async () => {
-      // Une heure avant le premier symptôme : un changement qui le précède de peu est celui qu'on cherche.
-      const from = since ? new Date(Date.parse(since) - 3_600_000).toISOString() : '';
+      const topic = select.value;
+      topology.load().catch(() => ({ disabled: true }))
+        .then((declared) => owners.replaceChildren(ownersView(declaredOwners(declared, topic), topic)));
       const reading = await api(`/api/agent/kafka/changes?topic=${encodeURIComponent(select.value)}${from ? `&since=${encodeURIComponent(from)}` : ''}`);
       if (reading.unavailable) {
-        draw(null, `Changements Kafka indisponibles : ${reading.unavailable}`);
+        extra.changes = null;
+        notes.changes = `Changements Kafka indisponibles : ${reading.unavailable}`;
+        draw();
         return;
       }
       const changes = (reading.data?.changes || []).map((change) => ({
@@ -725,11 +754,31 @@ function incidentLanes(incident, lastCycle, related) {
       const note = changes.length
         ? 'Un changement est daté par l’intervalle entre deux relevés de l’Explorer, pas à l’instant où il s’est produit : une corrélation, pas une cause.'
         : 'Aucun changement relevé sur ce topic dans la fenêtre.';
-      draw({ label: `Changements Kafka (${select.value})`, events: changes }, coverage ? `${note} ${coverage.text}` : note);
+      extra.changes = { label: `Changements Kafka (${topic})`, events: changes };
+      notes.changes = coverage ? `${note} ${coverage.text}` : note;
+      draw();
     });
   });
-  host.append(form);
+  host.append(form, owners);
   return host;
+}
+
+/** Les propriétaires déclarés autour d'un topic : une équipe par service, jamais un responsable désigné. */
+function ownersView({ owners, note }, topic) {
+  const box = el('div', 'incident-owners-list');
+  box.append(el('h4', null, `Propriétaires déclarés · ${topic}`));
+  if (owners.length) {
+    const list = el('ul', 'compact-list');
+    owners.forEach((entry) => {
+      const item = el('li');
+      item.append(el('strong', null, entry.owner || 'équipe non déclarée'),
+        el('span', 'muted', ` · ${entry.service} (${entry.roles.join(' et ')})`));
+      list.append(item);
+    });
+    box.append(list);
+  }
+  box.append(el('p', 'hint', note));
+  return box;
 }
 
 function incidentTimeline(incident, lastCycle) {
@@ -1467,6 +1516,52 @@ function simulationParameters(decision) {
   return list;
 }
 
+/**
+ * L'appel exact qu'enverrait l'approbation, lu au serveur (le même calcul que l'exécution) : les
+ * arguments que la liaison fixe l'emportent sur ceux du modèle, et la carte ne montrait que les
+ * seconds. Chaque argument dit son origine ; ce qu'engage un outil connu (dépôt, commit non figé,
+ * compilation) est dit en clair. Si l'appel ne se lit pas, on retombe sur les arguments proposés,
+ * en le disant.
+ */
+function plannedCallBlock(decision) {
+  const wrap = el('div', 'planned-call');
+  wrap.dataset.state = 'loading';
+  const proposedOnly = (sentence) => {
+    wrap.append(el('p', 'hint', sentence));
+    const proposed = actionParameters(decision);
+    if (proposed) wrap.append(proposed);
+  };
+  api(`${BASE}/decisions/${encodeURIComponent(decision.id)}/call`).then((call) => {
+    if (!call) {
+      wrap.dataset.state = 'unbound';
+      proposedOnly('Aucun outil MCP lié à cette capacité : l’approbation n’enverra aucun appel d’outil.');
+      return;
+    }
+    wrap.dataset.state = 'ready';
+    wrap.append(el('p', 'planned-call-tool mono', `${call.tool} sur ${call.connection}`
+      + (call.governedOnly ? ' — outil réservé aux actions approuvées' : '')));
+    if (call.highlights?.length) {
+      const lines = el('dl', 'action-parameters planned-call-highlights');
+      for (const line of call.highlights) {
+        const value = el('dd', line.warning ? 'warn' : null, line.value);
+        lines.append(el('dt', null, line.label), value);
+      }
+      wrap.append(lines);
+    }
+    const list = el('dl', 'action-parameters');
+    for (const argument of call.arguments || []) {
+      const value = el('dd', 'mono', typeof argument.value === 'string' ? argument.value : JSON.stringify(argument.value));
+      value.append(el('span', 'hint planned-call-origin', ` · ${argument.origin}`));
+      list.append(el('dt', null, argument.name), value);
+    }
+    wrap.append(list);
+  }).catch(() => {
+    wrap.dataset.state = 'unread';
+    proposedOnly('Appel exact non lu : seuls les arguments proposés par le modèle sont affichés.');
+  });
+  return wrap;
+}
+
 function approvalCard(decision) {
   const card = el('article', 'card approval');
   card.append(el('h3', null, 'Action requise'));
@@ -1477,8 +1572,7 @@ function approvalCard(decision) {
   if (business) card.append(business);
   card.append(definition('Pourquoi', el('span', null, decision.context || decision.objective || '—')));
   card.append(definition('Impact estimé', el('span', null, decision.estimatedImpact || '—')));
-  const parameters = actionParameters(decision);
-  if (parameters) card.append(definition('Paramètres', parameters));
+  card.append(definition('Appel exact', plannedCallBlock(decision)));
   const simulation = simulationParameters(decision);
   if (simulation) card.append(definition('Simulation (rien écrit)', simulation));
   card.append(confidenceBar(decision.confidence, decision.observations?.length));
@@ -1742,8 +1836,7 @@ async function openDecision(id) {
     proposed.append(el('p', 'decision-action-text', decision.action));
     proposed.append(definition('Capacité', el('span', null,
       CAPABILITIES[decision.capability] || decision.capability)));
-    const parameters = actionParameters(decision);
-    if (parameters) proposed.append(definition('Paramètres transmis', parameters));
+    proposed.append(definition('Appel exact', plannedCallBlock(decision)));
     body.append(proposed);
 
     const impact = decisionSection('Impact et risques');

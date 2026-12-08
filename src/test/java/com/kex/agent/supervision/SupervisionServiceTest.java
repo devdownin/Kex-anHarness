@@ -145,6 +145,29 @@ class SupervisionServiceTest {
     }
 
     @Test
+    void l_appel_montre_a_l_approbation_est_celui_qui_part() {
+        analysisReturns(anomalyPayload("RESTART_CONSUMER", 0.42));
+        when(toolCatalog.isGovernedOnly("kafka-explorer", "restart")).thenReturn(true);
+        when(toolCatalog.callGoverned(eq("kafka-explorer"), eq("restart"), any()))
+                .thenReturn(new McpToolResult("kafka-explorer", "restart", false, List.of("ok"), null));
+        SupervisionService service = service(properties(ExecutionMode.AUTOMATIC, List.of(ORDERS),
+                Map.of(Capability.RESTART_CONSUMER, Autonomy.AUTOMATIC),
+                Map.of(Capability.RESTART_CONSUMER, new ActionBinding("kafka-explorer", "restart",
+                        Map.of("groupId", "billing")))));
+        service.runCycle("test");
+        Decision pending = service.pending().getFirst();
+
+        PlannedCall call = service.plannedCall(pending).orElseThrow();
+        service.approve(pending.id(), "alice");
+
+        assertThat(call.governedOnly()).isTrue();
+        verify(toolCatalog).callGoverned("kafka-explorer", "restart", call.effectiveArguments());
+        assertThat(service.plannedCall(new Decision("x", "c", "a", "p", "P", Capability.NOTIFY, "o", "c", "a",
+                List.of(), "i", 0.5, DecisionStatus.PENDING_APPROVAL, null, "v", "c", null, null, null, null,
+                Map.of(), null))).isEmpty();
+    }
+
+    @Test
     void sous_le_seuil_de_confiance_l_automatique_repasse_par_un_humain() {
         analysisReturns(anomalyPayload("RESTART_CONSUMER", 0.42));
         SupervisionService service = service(properties(ExecutionMode.AUTOMATIC, List.of(ORDERS),

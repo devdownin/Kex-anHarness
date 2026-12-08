@@ -1,0 +1,221 @@
+{
+  "topology": "plain_directory",
+  "source": {
+    "kind": "local_dir",
+    "location": "/target",
+    "branch": null,
+    "commit": null
+  },
+  "files_scanned": 10,
+  "services": [
+    {
+      "name": "billing",
+      "produces": [
+        "invoices.issued"
+      ],
+      "consumes": [
+        "orders.created"
+      ],
+      "configures": [
+        "billing.dlq"
+      ],
+      "unresolved": 1,
+      "database": {
+        "detected": true,
+        "technologies": [
+          "MySQL",
+          "JDBC"
+        ],
+        "evidence": [
+          {
+            "path": "billing/src/main/java/shop/billing/BillingListener.java",
+            "line": 2,
+            "technology": "JDBC",
+            "kind": "code",
+            "detail": "import org.springframework.jdbc.core."
+          },
+          {
+            "path": "billing/src/main/resources/application.yml",
+            "line": 6,
+            "technology": "MySQL",
+            "kind": "config",
+            "detail": "spring.datasource.url = ${DB_URL:jdbc:mysql://db/billing}"
+          }
+        ],
+        "evidence_count": 2
+      }
+    },
+    {
+      "name": "notifier",
+      "produces": [],
+      "consumes": [
+        "invoices.issued",
+        "orders.created"
+      ],
+      "configures": [],
+      "unresolved": 1,
+      "database": {
+        "detected": false,
+        "technologies": [],
+        "evidence": [],
+        "note": "Aucun accès lu dans le code ni la configuration ; un relevé statique ne prouve pas une absence."
+      }
+    },
+    {
+      "name": "orders",
+      "produces": [
+        "orders.created"
+      ],
+      "consumes": [],
+      "configures": [],
+      "unresolved": 0,
+      "database": {
+        "detected": true,
+        "technologies": [
+          "PostgreSQL",
+          "JPA"
+        ],
+        "evidence": [
+          {
+            "path": "orders/src/main/java/shop/orders/OrderService.java",
+            "line": 2,
+            "technology": "JPA",
+            "kind": "code",
+            "detail": "import jakarta.persistence."
+          },
+          {
+            "path": "orders/src/main/resources/application.yml",
+            "line": 3,
+            "technology": "PostgreSQL",
+            "kind": "config",
+            "detail": "spring.datasource.url = jdbc:postgresql://db:5432/orders"
+          }
+        ],
+        "evidence_count": 2,
+        "declared_drivers": [
+          "PostgreSQL"
+        ]
+      }
+    }
+  ],
+  "topics": [
+    {
+      "name": "billing.dlq",
+      "producers": [],
+      "consumers": [],
+      "configured_by": [
+        "billing"
+      ],
+      "note": "seulement configuré : aucun envoi ni lecture lu"
+    },
+    {
+      "name": "invoices.issued",
+      "producers": [
+        "billing"
+      ],
+      "consumers": [
+        "notifier"
+      ],
+      "configured_by": []
+    },
+    {
+      "name": "orders.created",
+      "producers": [
+        "orders"
+      ],
+      "consumers": [
+        "billing",
+        "notifier"
+      ],
+      "configured_by": []
+    }
+  ],
+  "edges": [
+    {
+      "service": "billing",
+      "topic": "billing.dlq",
+      "kind": "configures",
+      "sites": [
+        "billing/src/main/resources/application.yml:3"
+      ]
+    },
+    {
+      "service": "billing",
+      "topic": "invoices.issued",
+      "kind": "produces",
+      "sites": [
+        "billing/src/main/java/shop/billing/BillingListener.java:8"
+      ]
+    },
+    {
+      "service": "billing",
+      "topic": "orders.created",
+      "kind": "consumes",
+      "sites": [
+        "billing/src/main/java/shop/billing/BillingListener.java:6"
+      ]
+    },
+    {
+      "service": "notifier",
+      "topic": "invoices.issued",
+      "kind": "consumes",
+      "sites": [
+        "notifier/src/main/java/shop/notifier/Notifier.java:5"
+      ]
+    },
+    {
+      "service": "notifier",
+      "topic": "orders.created",
+      "kind": "consumes",
+      "sites": [
+        "notifier/src/main/java/shop/notifier/Notifier.java:5"
+      ]
+    },
+    {
+      "service": "orders",
+      "topic": "orders.created",
+      "kind": "produces",
+      "sites": [
+        "orders/src/main/java/shop/orders/OrderService.java:6"
+      ]
+    }
+  ],
+  "unresolved": [
+    {
+      "service": "billing",
+      "role": "consumes",
+      "path": "billing/src/main/java/shop/billing/BillingListener.java",
+      "line": 10,
+      "call": "kafka_listener",
+      "reason": "motif de topics (topicPattern)"
+    },
+    {
+      "service": "notifier",
+      "role": "consumes",
+      "path": "notifier/src/main/java/shop/notifier/Notifier.java",
+      "line": 6,
+      "call": "consumer.subscribe",
+      "reason": "« topicsFromCaller » non résolu"
+    }
+  ],
+  "coverage": {
+    "complete": false,
+    "reasons": [
+      "2 appel(s) Kafka sans nom de topic lisible"
+    ],
+    "note": "Un graphe statique partiel ne prouve ni l'absence d'un flux ni celle d'une base."
+  },
+  "mermaid": "flowchart LR\n    classDef service fill:#EEF2FF,stroke:#4338CA,color:#111827\n    classDef topic fill:#FEF3C7,stroke:#B45309,color:#111827\n    classDef db fill:#ECFDF5,stroke:#047857,color:#111827\n    svc_billing[\"billing\"]:::service\n    db_billing[(\"MySQL / JDBC\")]:::db\n    svc_billing -.-|BDD| db_billing\n    svc_notifier[\"notifier<br/><i>aucun accès BDD lu</i>\"]:::service\n    svc_orders[\"orders\"]:::service\n    db_orders[(\"PostgreSQL / JPA\")]:::db\n    svc_orders -.-|BDD| db_orders\n    topic_billing_dlq{{\"billing.dlq\"}}:::topic\n    topic_invoices_issued{{\"invoices.issued\"}}:::topic\n    topic_orders_created{{\"orders.created\"}}:::topic\n    svc_billing -.-|configure| topic_billing_dlq\n    svc_billing -->|produit| topic_invoices_issued\n    topic_orders_created -->|consomme| svc_billing\n    topic_invoices_issued -->|consomme| svc_notifier\n    topic_orders_created -->|consomme| svc_notifier\n    svc_orders -->|produit| topic_orders_created\n",
+  "artifacts": {
+    "mmd_files": [
+      "/audit-output/evidence/diagrams/kafka-flow.mmd"
+    ],
+    "png_files": [
+      "/audit-output/evidence/diagrams/kafka-flow.png"
+    ],
+    "json_files": [
+      "/audit-output/work/kafka-flow.json"
+    ]
+  },
+  "has_kafka": true
+}

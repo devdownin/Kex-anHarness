@@ -119,6 +119,13 @@ class SupervisionController {
         return supervision.decision(decision);
     }
 
+    /** L'appel exact qu'enverrait l'approbation : 204 quand aucun outil n'est lié à la capacité. */
+    @GetMapping("/decisions/{decision}/call")
+    ResponseEntity<PlannedCall> plannedCall(@PathVariable String decision) {
+        return supervision.plannedCall(supervision.decision(decision)).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
     @GetMapping("/decisions/pending")
     List<Decision> pending() {
         return supervision.pending();

@@ -616,6 +616,30 @@ prochaine ouverture de la vue technique, ou le prochain outil que le modèle cho
 Chaque réplique retente ses propres clients, sans verrou : contrairement au cycle de supervision, ce
 n'est pas une action partagée qui partirait en double.
 
+### `kex.ui.a2ui.*` — vues A2UI sous une réponse
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `enabled` | `false` (`KEX_UI_A2UI_ENABLED`) | Le chat en flux reçoit un événement `surface` après chaque outil qu'un présentateur connaît (aujourd'hui `kex_consumer_lag`, `kex_trace_key`, `kex_resume_trace`, `kex_dlq_diagnosis`, l'outil interne `pending_decisions` des opérateurs, et sept outils de MyArchitec : `validate_audit_results`, `compare_audits`, `generate_audit_report`, `bootstrap_audit`, `dependency_graph`, `analyze_debt_hotspots`, `architecture_map`). La console, son assistant contextuel et l'espace utilisateur le dessinent sous la réponse. `false` : aucun événement, la réponse reste du texte seul |
+| `max-rows` | `50` | Lignes au plus par tableau ou sauts au plus par trace (1 à 1000) ; la vue dit combien sont masqués |
+| `max-tables` | `5` | Tableaux de détail au plus par vue, un par groupe (0 à 50) |
+| `action-ttl` | `30m` | Durée pendant laquelle les boutons d'une vue (rafraîchir, poursuivre une trace) restent utilisables. Gardés en mémoire : après un redémarrage, ou sur une autre instance, la vue répond « expirée » |
+| `audit-reports.base-url` | *(vide)* (`KEX_UI_A2UI_AUDIT_REPORTS_BASE_URL`) | L'adresse de la route `/reports/` de MyArchitec telle que le navigateur la joint (par exemple `http://localhost:8090/reports/`). Les livrables d'un audit s'ouvrent alors d'un clic, dans un nouvel onglet — à condition que `/reports/` ne demande pas de jeton ; sinon, `upstream-url`. Vide (et sans relais) : les fichiers sont nommés sans lien. Seuls http et https sont acceptés |
+| `audit-reports.upstream-url` | *(vide)* (`KEX_UI_A2UI_AUDIT_REPORTS_UPSTREAM_URL`) | L'adresse de `/reports/` telle que **Kex** la joint (par exemple `http://myarchitec-mcp:8090/reports/`). Renseignée, elle l'emporte sur `base-url` : les liens passent par le relais `/api/agent/ui/audit-reports/…`, seule manière d'ouvrir les livrables quand MyArchitec exige son jeton. http ou https seulement |
+| `audit-reports.upstream-token` | *(vide)* (`MYARCHITEC_MCP_AUTH_TOKEN`) | Le jeton que Kex présente à MyArchitec (`Authorization: Bearer`). Jamais transmis au navigateur |
+| `audit-reports.link-ttl` | `1h` (`KEX_UI_A2UI_AUDIT_REPORTS_LINK_TTL`) | Durée de validité d'un lien relayé. Au-delà : 410, rouvrir la vue |
+| `audit-reports.signing-key` | *(vide)* (`KEX_UI_A2UI_AUDIT_REPORTS_SIGNING_KEY`) | Clé HMAC des tickets. Vide : une clé aléatoire par processus, donc des liens qui meurent au redémarrage et qu'une autre instance refuse. À déclarer avec plusieurs instances |
+| `audit-reports.max-bytes` | `50MB` (`KEX_UI_A2UI_AUDIT_REPORTS_MAX_BYTES`) | Taille au-delà de laquelle un fichier n'est pas relayé (502), ou est coupé quand MyArchitec n'annonce pas sa taille |
+| `audit-reports.timeout` | `30s` (`KEX_UI_A2UI_AUDIT_REPORTS_TIMEOUT`) | Délai de connexion et de lecture chez MyArchitec ; au-delà, 504 |
+| `audit-reports.output-root` | `/audit-output` (`KEX_UI_A2UI_AUDIT_REPORTS_OUTPUT_ROOT`) | Le dossier que `--serve-reports` publie. Un chemin hors de lui, ou qui remonte (`..`), n'a pas de lien |
+
+La vue est construite par du code à partir du résultat de l'outil ; le modèle n'en écrit aucune valeur,
+et le texte de la réponse reste entier à côté. Un bouton ne relance qu'un outil en lecture seule —
+revérifié au clic — avec les arguments que le serveur a retenus, jamais ceux que la page enverrait ; chaque
+clic est audité. Le chemin bloquant (`POST /api/agent/chat`) en porte aussi ; le serveur A2A
+(`kex.a2a.server.enabled`) déclare l'extension A2UI dans sa carte et joint les vues, sans boutons, à
+un pair qui annonce les catalogues de Kex — voir [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md).
+
 ### Spring AI
 
 | Propriété | Valeur ici | Rôle |
@@ -828,10 +852,14 @@ anomalie coûte plus cher que les jetons économisés.
 | `kex.agent.kafka.sql-validate-tool` | *(vide)* | Outil MCP en lecture seule utilisé par `POST /api/agent/kafka/sql/assist` (profil `SQL`, au plus deux corrections). Vide, la validation répond `UNAVAILABLE` sans jamais se déclarer valide |
 | `kex.agent.kafka.activity-tool` | `kex_topic_activity` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/activity` (tiroir d'un topic), sans verdict ajouté |
 | `kex.agent.kafka.dlq-tool` | `kex_dlq_diagnosis` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/dlq?source=` ; sans source, la lecture se déclare indisponible au lieu de deviner |
+| `kex.agent.kafka.topology-crosscheck.enabled` | `false` (`KEX_AGENT_KAFKA_TOPOLOGY_CROSSCHECK_ENABLED`) | Offre l'outil interne `kafka_topology_crosscheck` : topics nommés dans le code d'un dépôt (lus par MyArchitec) contre topics du cluster. Éteint sans serveur MyArchitec |
+| `kex.agent.kafka.topology-crosscheck.connection` | `myarchitec` | Connexion MCP de MyArchitec |
+| `kex.agent.kafka.topology-crosscheck.tool` | `extract_spec_surfaces` | Outil de MyArchitec qui relève les surfaces du code |
 | `kex.agent.kafka.cluster-health-tool` | `kex_cluster_health` | Outil relayé par `GET /api/agent/kafka/cluster` (bandeau santé du cluster du Centre d'opérations) |
 | `kex.agent.kafka.catch-up-tool` | `kex_catch_up_estimate` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/groups/{group}/catch-up` (courbe de rattrapage d'un groupe) ; « pas d'estimation » s'affiche avec sa raison |
 | `kex.agent.kafka.lag-trend-tool` | `kex_consumer_lag_trend` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/groups/{group}/trend` : le lag courant et le relevé complet précédent, deux points et non une série |
-| `kex.agent.kafka.changes-tool` | `kex_recent_changes` | Outil relayé par `GET /api/agent/kafka/changes?topic=…&since=…` (piste « changements Kafka » de la timeline d'incident) ; sans topic ni `since`, la lecture se déclare indisponible |
+| `kex.agent.kafka.changes-tool` | `kex_recent_changes` | Outil relayé par `GET /api/agent/kafka/changes?topic=…&since=…` (piste « changements Kafka » de la timeline d'incident) ; sans topic, la lecture se déclare indisponible |
+| `kex.agent.kafka.deployments-tool` | `kex_deployment_events` | Outil relayé par `GET /api/agent/kafka/deployments?since=…&until=…&service=…` (piste « déploiements » de la timeline d'incident). Les déploiements viennent du topic que la CI/CD alimente, déclaré côté Explorer (`explorer.mcp.deployments.topic`) ; sans lui l'outil répond `NOT_CONFIGURED`, jamais une liste vide |
 
 Chaque destination a son propre délai (`kex.models.endpoints.<id>.timeout`, 45 s par défaut), et la
 bascule les enchaîne : une route dont la somme dépasse `kex.agent.request-timeout` coupe la dernière

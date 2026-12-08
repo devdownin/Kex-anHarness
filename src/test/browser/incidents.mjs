@@ -33,19 +33,25 @@ const alerts = [alert('a-orders', 'order-integration', 'Order Integration', 'ERR
 const incidents = [{ cycleId: 'c42', detectedAt: now, processCount: 2, processNames: ['Order Integration', 'Customer Import'],
   severity: 'ERROR', titles: ['Retard'], alertIds: ['a-orders', 'a-customers'] }];
 
-async function open(view) {
+async function open(view, setup = async () => {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   await throttle(context, page);
   await page.addInitScript((token) => sessionStorage.setItem('kex.agent.api-key', token), TOKEN);
   await page.route('**/api/agent/supervision/overview', async (route) => {
-    const response = await route.fetch();
-    const body = await response.json();
-    await route.fulfill({ response, json: { ...body, alerts, incidents, anomaliesDetected: alerts.length,
-      agent: { ...body.agent, lastCycleAt: now, lastCycleId: 'c42' } } });
+    // Une page fermée pendant la lecture dispose la réponse : ce n'est pas un échec du test.
+    try {
+      const response = await route.fetch();
+      const body = await response.json();
+      await route.fulfill({ response, json: { ...body, alerts, incidents, anomaliesDetected: alerts.length,
+        agent: { ...body.agent, lastCycleAt: now, lastCycleId: 'c42' } } });
+    } catch (error) {
+      if (!/disposed|closed/i.test(error.message)) throw error;
+    }
   });
   await page.route('**/api/agent/supervision/alerts', (route) => route.fulfill({ json: alerts }));
+  await setup(page);
   await page.goto(`${BASE}/#/${view}`, { waitUntil: 'domcontentloaded' });
   await page.locator('#credentials').evaluate((dialog) => { if (dialog.open) dialog.close(); });
   return { context, page };
@@ -90,6 +96,55 @@ await check('une alerte prise dans un regroupement y renvoie depuis l’onglet A
   await page.locator('.incident-choice.selected').waitFor();
   assert.match(await page.locator('.incident-choice.selected').textContent(), /Regroupement corrélé/);
   assert.match(page.url(), /incident=cycle%3Ac42|incident=cycle:c42/);
+  await context.close();
+});
+
+await check('la chronologie dessine les déploiements de la CI/CD et nomme les propriétaires déclarés d’un topic', async () => {
+  const deployed = new Date(Date.parse(now) - 600_000).toISOString();
+  const { context, page } = await open('incidents', async (page) => {
+    await page.route('**/api/agent/kafka/deployments?*', (route) => route.fulfill({ json: { tool: 'kex_deployment_events',
+      data: { status: 'READ', source: 'ops.deployments', events: [{ at: deployed, service: 'billing', version: '2.4.1',
+        status: 'FAILED', actor: 'ci-bot', timeSource: 'PAYLOAD' }] }, coverage: { stopReason: 'EXHAUSTED' }, warnings: [] } }));
+    await page.route('**/api/agent/kafka/topics', (route) => route.fulfill({ json: { topics: [{ name: 'demo.orders' }] } }));
+    await page.route('**/api/agent/kafka/changes?*', (route) => route.fulfill({ json: { tool: 'kex_recent_changes',
+      data: { changes: [] }, coverage: { stopReason: 'EXHAUSTED' }, warnings: [] } }));
+    // La topologie est éteinte sur l'agent de la CI : whoami la déclare allumée pour cette vue seulement.
+    await page.route('**/api/agent/whoami', async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      await route.fulfill({ response, json: { ...body, features: { ...(body.features || {}), topology: true } } });
+    });
+    await page.route('**/api/agent/topology', (route) => route.fulfill({ json: { origin: 'declared', topics: ['demo.orders'],
+      services: [{ service: 'checkout', owner: 'team-paiement', produces: ['demo.orders'], consumes: [] }] } }));
+  });
+  const lanes = page.locator('.incident-lanes');
+  await lanes.locator('.timeline-lane-label', { hasText: 'Déploiements' }).waitFor();
+  assert.match(await lanes.locator('.timeline-event[data-state="ERROR"] title', { hasText: 'billing 2.4.1' }).first().textContent(),
+    /par ci-bot/);
+  assert.match(await lanes.locator('figcaption').innerText(), /pas une cause/);
+  const select = lanes.locator('.incident-changes select');
+  await select.focus();
+  await select.locator('option[value="demo.orders"]').waitFor({ state: 'attached' });
+  await select.selectOption('demo.orders');
+  await lanes.locator('.incident-changes button[type="submit"]').click();
+  const owners = lanes.locator('.incident-owners-list');
+  await owners.waitFor();
+  await owners.getByText('team-paiement').waitFor();
+  assert.match(await owners.textContent(), /pas un responsable affecté/);
+  // Les changements lus ne font pas disparaître la piste des déploiements.
+  await lanes.locator('.timeline-lane-label', { hasText: 'Changements Kafka' }).waitFor();
+  assert.equal(await lanes.locator('.timeline-lane-label', { hasText: 'Déploiements' }).count(), 1);
+  await context.close();
+});
+
+await check('sans source de déploiements, aucune piste vide : la chronologie dit qu’il n’y a pas de source', async () => {
+  const { context, page } = await open('incidents', (page) => page.route('**/api/agent/kafka/deployments?*',
+    (route) => route.fulfill({ json: { tool: 'kex_deployment_events',
+      data: { status: 'NOT_CONFIGURED', events: [] }, coverage: { stopReason: 'PARTIAL_FAILURE' }, warnings: [] } })));
+  const caption = page.locator('.incident-lanes figcaption');
+  await page.waitForFunction(() => /aucune source déclarée/.test(document.querySelector('.incident-lanes figcaption')?.textContent || ''));
+  assert.match(await caption.innerText(), /explorer\.mcp\.deployments\.topic/);
+  assert.equal(await page.locator('.incident-lanes .timeline-lane-label', { hasText: 'Déploiements' }).count(), 0);
   await context.close();
 });
 
