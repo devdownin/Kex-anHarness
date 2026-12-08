@@ -44,17 +44,35 @@ class DecisionPresenterTest {
         JsonNode first = model(fixture(), LIMITS).get("decisions").get(0);
 
         assertThat(first.get("id").asText()).isEqualTo("dec-7f3a");
-        assertThat(first.get("arguments")).isEqualTo(JSON.readTree(
-                "[{\"key\":\"groupId\",\"value\":\"billing-consumer\"},{\"key\":\"topic\",\"value\":\"orders.created\"}]"));
+        // L'appel exact : les arguments du modèle, puis ceux que la liaison fixe, avec leur origine.
+        assertThat(first.get("call").asText()).isEqualTo(
+                "Appel : kex_restart_consumer sur la connexion explorer · niveau N1.");
+        assertThat(first.get("arguments").get(0)).isEqualTo(JSON.readTree(
+                "{\"key\":\"groupId\",\"value\":\"billing-consumer\",\"origin\":\"proposé par le modèle\"}"));
+        assertThat(first.get("arguments").get(2)).isEqualTo(JSON.readTree(
+                "{\"key\":\"dryRun\",\"value\":\"false\",\"origin\":\"fixé par la liaison\"}"));
         assertThat(first.get("simulation").get(0).get("key").asText()).isEqualTo("partitions");
         assertThat(first.get("confidence")).isEqualTo(JSON.readTree("{\"measured\":true,\"value\":72}"));
         assertThat(first.get("expiresAt").get("value").asLong()).isEqualTo(1765191600000L);
 
         JsonNode second = model(fixture(), LIMITS).get("decisions").get(1);
         assertThat(second.get("argumentsNote").asText()).startsWith("Aucun argument");
+        assertThat(second.get("call").asText()).startsWith("Aucun outil MCP lié");
         assertThat(second.get("simulationNote").asText()).startsWith("Aucune simulation");
         assertThat(second.get("observationsNote").asText()).startsWith("Aucune observation");
         assertThat(second.get("expiresAt").get("measured").asBoolean()).isFalse();
+    }
+
+    @Test
+    void un_outil_myarchitec_gouverne_dit_sa_cible_et_un_commit_non_fige() throws IOException {
+        JsonNode third = model(fixture(), LIMITS).get("decisions").get(2);
+
+        assertThat(third.get("call").asText()).isEqualTo("Appel : run_static_analysis sur la connexion myarchitec"
+                + " — outil réservé aux actions approuvées · niveau N2.");
+        assertThat(third.get("highlights").get(1)).isEqualTo(JSON.readTree("{\"label\":\"Commit\","
+                + "\"value\":\"non figé : l'état du dépôt au moment de l'exécution\",\"tone\":\"warning\"}"));
+        assertThat(third.get("arguments").get(0).get("value").asText()).isEqualTo("[\"gitleaks\",\"semgrep\"]");
+        assertThat(third.get("arguments").get(1).get("origin").asText()).isEqualTo("fixé par la liaison");
     }
 
     @Test

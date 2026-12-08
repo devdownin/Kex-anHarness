@@ -1,0 +1,74 @@
+{
+  "source": {
+    "kind": "git_local",
+    "location": "/target",
+    "commit": "4f2a9c1e0b7d3a5c6e8f9a0b1c2d3e4f5a6b7c8d"
+  },
+  "truncated": {
+    "messaging_and_events": false
+  },
+  "surfaces": {
+    "messaging_and_events": [
+      {
+        "kind": "kafka_listener",
+        "symbol": "onOrder",
+        "path": "src/main/java/shop/OrderListener.java",
+        "start_line": 21,
+        "end_line": 26,
+        "details": {
+          "annotation": "topics = \"orders.created\", groupId = \"billing\""
+        }
+      },
+      {
+        "kind": "kafka_listener",
+        "symbol": "onPayment",
+        "path": "src/main/java/shop/PaymentListener.java",
+        "start_line": 18,
+        "end_line": 23,
+        "details": {
+          "annotation": "topics = {\"payments.settled\", \"payments.refunded\"}, groupId = \"ledger\""
+        }
+      },
+      {
+        "kind": "kafka_listener",
+        "symbol": "onAudit",
+        "path": "src/main/java/shop/AuditListener.java",
+        "start_line": 12,
+        "end_line": 17,
+        "details": {
+          "annotation": "topics = \"${shop.audit-topic}\""
+        }
+      },
+      {
+        "kind": "kafka_listener",
+        "symbol": "onAny",
+        "path": "src/main/java/shop/RetryListener.java",
+        "start_line": 30,
+        "end_line": 35,
+        "details": {
+          "annotation": "topicPattern = \"retry\\\\..*\""
+        }
+      },
+      {
+        "kind": "kafka_listener",
+        "symbol": "onConst",
+        "path": "src/main/java/shop/StockListener.java",
+        "start_line": 9,
+        "end_line": 14,
+        "details": {
+          "annotation": "topics = Topics.STOCK, groupId = \"stock\""
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "OrderPublisher",
+        "path": "src/main/java/shop/OrderPublisher.java",
+        "start_line": 40,
+        "end_line": 40,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      }
+    ]
+  }
+}

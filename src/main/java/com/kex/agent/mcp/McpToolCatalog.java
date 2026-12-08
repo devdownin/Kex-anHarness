@@ -604,7 +604,8 @@ public class McpToolCatalog implements AutoCloseable {
         return invoke(connection, tool, arguments, Map.of());
     }
 
-    private boolean isGovernedOnly(String connection, String tool) {
+    /** Vrai quand l'outil n'est appelable que par une action de supervision approuvée. */
+    public boolean isGovernedOnly(String connection, String tool) {
         if (!toolPolicy.isGovernedOnly(callbackPrefix(connection) + "__" + tool)) return false;
         McpServerRegistration definition = definitions.get(connection);
         return definition == null || definition.allowedTools().isEmpty() || definition.allowedTools().contains(tool);

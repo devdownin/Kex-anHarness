@@ -148,21 +148,21 @@
       "@path" : "/graphs"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Graphe",
-      "key" : "graph",
-      "kind" : "text"
+      "key" : "graph"
     }, {
+      "kind" : "measured",
       "label" : "Nœuds",
-      "key" : "nodes",
-      "kind" : "measured"
+      "key" : "nodes"
     }, {
+      "kind" : "measured",
       "label" : "Dépendances",
-      "key" : "edges",
-      "kind" : "measured"
+      "key" : "edges"
     }, {
+      "kind" : "measured",
       "label" : "Cycles",
-      "key" : "cycles",
-      "kind" : "measured"
+      "key" : "cycles"
     } ]
   }, {
     "id" : "cycles",
@@ -175,21 +175,21 @@
       "@path" : "/cyclesNote"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Graphe",
-      "key" : "graph",
-      "kind" : "text"
+      "key" : "graph"
     }, {
+      "kind" : "number",
       "label" : "Membres",
-      "key" : "size",
-      "kind" : "number"
+      "key" : "size"
     }, {
+      "kind" : "text",
       "label" : "Préfixe commun",
-      "key" : "root",
-      "kind" : "text"
+      "key" : "root"
     }, {
+      "kind" : "text",
       "label" : "Composants du cycle",
-      "key" : "members",
-      "kind" : "text"
+      "key" : "members"
     } ]
   }, {
     "id" : "hubs",
@@ -202,25 +202,25 @@
       "@path" : "/hubsNote"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Graphe",
-      "key" : "graph",
-      "kind" : "text"
+      "key" : "graph"
     }, {
+      "kind" : "text",
       "label" : "Composant",
-      "key" : "node",
-      "kind" : "text"
+      "key" : "node"
     }, {
+      "kind" : "number",
       "label" : "Dépendants",
-      "key" : "fanIn",
-      "kind" : "number"
+      "key" : "fanIn"
     }, {
+      "kind" : "number",
       "label" : "Dépendances",
-      "key" : "fanOut",
-      "kind" : "number"
+      "key" : "fanOut"
     }, {
+      "kind" : "number",
       "label" : "Instabilité",
-      "key" : "instability",
-      "kind" : "number"
+      "key" : "instability"
     } ]
   } ]
 }

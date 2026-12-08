@@ -196,13 +196,13 @@
       "@path" : "/complianceNote"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Statut",
-      "key" : "status",
-      "kind" : "text"
+      "key" : "status"
     }, {
+      "kind" : "measured",
       "label" : "Exigences",
-      "key" : "count",
-      "kind" : "measured"
+      "key" : "count"
     } ]
   }, {
     "id" : "severities",
@@ -212,14 +212,14 @@
       "@path" : "/severities"
     },
     "columns" : [ {
+      "label" : "Sévérité",
       "key" : "severity",
       "toneKey" : "tone",
-      "kind" : "badge",
-      "label" : "Sévérité"
+      "kind" : "badge"
     }, {
+      "kind" : "measured",
       "label" : "Constats",
-      "key" : "count",
-      "kind" : "measured"
+      "key" : "count"
     } ]
   }, {
     "id" : "checks",
@@ -229,13 +229,13 @@
       "@path" : "/checks"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Élément",
-      "key" : "item",
-      "kind" : "text"
+      "key" : "item"
     }, {
+      "kind" : "measured",
       "label" : "Nombre",
-      "key" : "count",
-      "kind" : "measured"
+      "key" : "count"
     } ]
   }, {
     "id" : "errors",
@@ -248,9 +248,9 @@
       "@path" : "/errorsNote"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Erreur",
-      "key" : "message",
-      "kind" : "text"
+      "key" : "message"
     } ]
   } ]
 }

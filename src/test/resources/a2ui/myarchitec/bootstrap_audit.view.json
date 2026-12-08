@@ -21,49 +21,49 @@
     },
     "context" : "Référentiel : core, enterprise-vap. Frameworks : Micrometer, React, Spring Boot. Outils disponibles : git, mvn, gradle, soffice.",
     "languages" : [ {
+      "name" : "Java",
       "lines" : 108956,
-      "files" : 560,
-      "name" : "Java"
+      "files" : 560
     }, {
+      "name" : "TypeScript",
       "lines" : 82949,
-      "files" : 332,
-      "name" : "TypeScript"
+      "files" : 332
     }, {
+      "name" : "Markdown",
       "lines" : 24084,
-      "files" : 80,
-      "name" : "Markdown"
+      "files" : 80
     }, {
+      "name" : "YAML",
       "lines" : 7689,
-      "files" : 71,
-      "name" : "YAML"
+      "files" : 71
     }, {
+      "name" : "Python",
       "lines" : 8146,
-      "files" : 55,
-      "name" : "Python"
+      "files" : 55
     }, {
+      "name" : "Shell",
       "lines" : 4452,
-      "files" : 20,
-      "name" : "Shell"
+      "files" : 20
     }, {
+      "name" : "JSON",
       "lines" : 9089,
-      "files" : 18,
-      "name" : "JSON"
+      "files" : 18
     }, {
+      "name" : "Dockerfile",
       "lines" : 481,
-      "files" : 10,
-      "name" : "Dockerfile"
+      "files" : 10
     }, {
+      "name" : "PowerShell",
       "lines" : 1835,
-      "files" : 5,
-      "name" : "PowerShell"
+      "files" : 5
     }, {
+      "name" : "JavaScript",
       "lines" : 462,
-      "files" : 4,
-      "name" : "JavaScript"
+      "files" : 4
     }, {
+      "name" : "XML",
       "lines" : 479,
-      "files" : 2,
-      "name" : "XML"
+      "files" : 2
     } ],
     "languagesNote" : "",
     "cycles" : [ {
@@ -254,17 +254,17 @@
       "@path" : "/languagesNote"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Langage",
-      "key" : "name",
-      "kind" : "text"
+      "key" : "name"
     }, {
+      "kind" : "number",
       "label" : "Fichiers",
-      "key" : "files",
-      "kind" : "number"
+      "key" : "files"
     }, {
+      "kind" : "number",
       "label" : "Lignes",
-      "key" : "lines",
-      "kind" : "number"
+      "key" : "lines"
     } ]
   }, {
     "id" : "cycles",
@@ -277,21 +277,21 @@
       "@path" : "/cyclesNote"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Graphe",
-      "key" : "graph",
-      "kind" : "text"
+      "key" : "graph"
     }, {
+      "kind" : "number",
       "label" : "Membres",
-      "key" : "size",
-      "kind" : "number"
+      "key" : "size"
     }, {
+      "kind" : "text",
       "label" : "Préfixe commun",
-      "key" : "root",
-      "kind" : "text"
+      "key" : "root"
     }, {
+      "kind" : "text",
       "label" : "Composants du cycle",
-      "key" : "members",
-      "kind" : "text"
+      "key" : "members"
     } ]
   }, {
     "id" : "rules",
@@ -304,13 +304,13 @@
       "@path" : "/rulesNote"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Règle",
-      "key" : "rule",
-      "kind" : "text"
+      "key" : "rule"
     }, {
+      "kind" : "number",
       "label" : "Occurrences",
-      "key" : "count",
-      "kind" : "number"
+      "key" : "count"
     } ]
   }, {
     "id" : "hotspots",
@@ -323,38 +323,38 @@
       "@path" : "/hotspotsNote"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Fichier",
-      "key" : "path",
-      "kind" : "text"
+      "key" : "path"
     }, {
+      "kind" : "number",
       "label" : "Risque (0–100)",
-      "key" : "score",
-      "kind" : "number"
+      "key" : "score"
     }, {
+      "kind" : "number",
       "label" : "Complexité max.",
-      "key" : "complexity",
-      "kind" : "number"
+      "key" : "complexity"
     }, {
+      "kind" : "number",
       "label" : "Lignes",
-      "key" : "lines",
-      "kind" : "number"
+      "key" : "lines"
     }, {
+      "kind" : "number",
       "label" : "Modifications Git",
-      "key" : "touches",
-      "kind" : "number"
+      "key" : "touches"
     }, {
+      "kind" : "number",
       "label" : "Alertes",
-      "key" : "alerts",
-      "kind" : "number"
+      "key" : "alerts"
     }, {
+      "label" : "Couverture",
       "key" : "coverage",
       "unit" : "%",
-      "kind" : "measured",
-      "label" : "Couverture"
+      "kind" : "measured"
     }, {
+      "kind" : "text",
       "label" : "Pourquoi",
-      "key" : "rationale",
-      "kind" : "text"
+      "key" : "rationale"
     } ]
   }, {
     "id" : "files",
@@ -367,18 +367,18 @@
       "@path" : "/filesNote"
     },
     "columns" : [ {
+      "label" : "Livrable",
       "key" : "label",
       "hrefKey" : "href",
-      "kind" : "link",
-      "label" : "Livrable"
+      "kind" : "link"
     }, {
+      "kind" : "text",
       "label" : "Fichier",
-      "key" : "file",
-      "kind" : "text"
+      "key" : "file"
     }, {
+      "kind" : "text",
       "label" : "Accès",
-      "key" : "access",
-      "kind" : "text"
+      "key" : "access"
     } ]
   }, {
     "id" : "next",

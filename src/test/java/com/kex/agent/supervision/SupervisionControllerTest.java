@@ -157,6 +157,23 @@ class SupervisionControllerTest {
     }
 
     @Test
+    void l_appel_exact_d_une_decision_se_lit_et_sans_outil_lie_rend_204() {
+        Decision decision = org.mockito.Mockito.mock(Decision.class);
+        given(supervision.decision("d1")).willReturn(decision);
+        given(supervision.plannedCall(decision)).willReturn(java.util.Optional.of(new PlannedCall("myarchitec",
+                "run_static_analysis", true, "N2",
+                List.of(new PlannedCall.Argument("source_path", "/target", PlannedCall.BINDING)),
+                List.of(new PlannedCall.Highlight("Commit", "non figé", true)))));
+
+        assertThat(mvc.get().uri("/api/agent/supervision/decisions/d1/call")).hasStatusOk().bodyJson()
+                .extractingPath("$.arguments[0].origin").isEqualTo(PlannedCall.BINDING);
+
+        given(supervision.decision("d2")).willReturn(decision);
+        given(supervision.plannedCall(decision)).willReturn(java.util.Optional.empty());
+        assertThat(mvc.get().uri("/api/agent/supervision/decisions/d2/call")).hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    @Test
     void une_decision_deja_tranchee_rend_409() {
         willThrow(new DecisionNotPendingException("x", DecisionStatus.EXECUTED))
                 .given(supervision).approve(eq("x"), anyString());

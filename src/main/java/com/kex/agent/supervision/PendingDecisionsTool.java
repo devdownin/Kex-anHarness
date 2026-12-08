@@ -65,7 +65,11 @@ public final class PendingDecisionsTool implements ToolCallback {
     private String read() {
         List<Decision> pending = supervision.pending();
         List<Map<String, Object>> decisions = new ArrayList<>();
-        pending.stream().limit(MAX_DECISIONS).forEach(decision -> decisions.add(describe(decision)));
+        pending.stream().limit(MAX_DECISIONS).forEach(decision -> {
+            Map<String, Object> row = describe(decision);
+            row.put("plannedCall", supervision.plannedCall(decision).orElse(null));
+            decisions.add(row);
+        });
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("pending", pending.size());
         data.put("decisions", decisions);

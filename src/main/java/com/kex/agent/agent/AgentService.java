@@ -93,6 +93,15 @@ public class AgentService {
     void supervision(org.springframework.beans.factory.ObjectProvider<com.kex.agent.supervision.SupervisionService> provider) {
         supervision = provider;
     }
+    private com.kex.agent.kafka.TopologyCrosscheckService topology;
+    /** Le croisement topologie déclarée / observée : offert seulement s'il est activé. */
+    @Autowired
+    void topology(org.springframework.beans.factory.ObjectProvider<com.kex.agent.kafka.TopologyCrosscheckService> provider) {
+        topology = provider.getIfAvailable();
+    }
+    void topology(com.kex.agent.kafka.TopologyCrosscheckService service) {
+        topology = service;
+    }
     private SurfaceComposer surfaces;
     /** Vues A2UI des résultats d'outils : absentes tant que {@code kex.ui.a2ui.enabled} est faux. */
     @Autowired
@@ -460,6 +469,9 @@ public class AgentService {
         com.kex.agent.supervision.PendingDecisionsTool decisions = decisionsTool(conversation);
         if (decisions != null && readable) {
             tools.add(decisions);
+        }
+        if (topology != null && topology.enabled() && readable && conversation.allowedTools() == null) {
+            tools.add(new com.kex.agent.kafka.TopologyCrosscheckTool(topology));
         }
         if (harness != null && readable) {
             tools = new java.util.ArrayList<>(harness.prepare(tools, conversation.allowedTools(), context));

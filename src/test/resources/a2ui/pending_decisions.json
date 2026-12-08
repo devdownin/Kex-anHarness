@@ -1,6 +1,6 @@
 {
   "data": {
-    "pending": 2,
+    "pending": 3,
     "decisions": [
       {
         "id": "dec-7f3a",
@@ -12,14 +12,66 @@
         "estimatedImpact": "Interruption de quelques secondes de la facturation",
         "confidence": 0.72,
         "observations": [
-          { "label": "Retard", "value": "40 000 messages", "tool": "kex_consumer_lag" },
-          { "label": "Membres actifs", "value": "0", "tool": "kex_diagnose_consumer" },
-          { "label": "Cause probable", "value": "rééquilibrage bloqué", "tool": null }
+          {
+            "label": "Retard",
+            "value": "40 000 messages",
+            "tool": "kex_consumer_lag"
+          },
+          {
+            "label": "Membres actifs",
+            "value": "0",
+            "tool": "kex_diagnose_consumer"
+          },
+          {
+            "label": "Cause probable",
+            "value": "rééquilibrage bloqué",
+            "tool": null
+          }
         ],
-        "actionArguments": { "groupId": "billing-consumer", "topic": "orders.created" },
-        "simulation": { "partitions": 6, "membres": 0 },
+        "actionArguments": {
+          "groupId": "billing-consumer",
+          "topic": "orders.created"
+        },
+        "simulation": {
+          "partitions": 6,
+          "membres": 0
+        },
         "decidedAt": 1765188000000,
-        "expiresAt": 1765191600000
+        "expiresAt": 1765191600000,
+        "plannedCall": {
+          "connection": "explorer",
+          "tool": "kex_restart_consumer",
+          "governedOnly": false,
+          "risk": "N1",
+          "arguments": [
+            {
+              "name": "groupId",
+              "value": "billing-consumer",
+              "origin": "proposé par le modèle"
+            },
+            {
+              "name": "topic",
+              "value": "orders.created",
+              "origin": "proposé par le modèle"
+            },
+            {
+              "name": "dryRun",
+              "value": false,
+              "origin": "fixé par la liaison"
+            },
+            {
+              "name": "processId",
+              "value": "order-integration",
+              "origin": "identité de la décision"
+            },
+            {
+              "name": "decisionId",
+              "value": "dec-7f3a",
+              "origin": "identité de la décision"
+            }
+          ],
+          "highlights": []
+        }
       },
       {
         "id": "dec-9b21",
@@ -34,7 +86,102 @@
         "actionArguments": {},
         "simulation": null,
         "decidedAt": 1765188300000,
-        "expiresAt": null
+        "expiresAt": null,
+        "plannedCall": null
+      },
+      {
+        "id": "dec-c410",
+        "processId": "architecture",
+        "processName": "Audit d'architecture",
+        "capability": "MODIFY_CONFIGURATION",
+        "action": "Lancer l'analyse statique de MyArchitec sur Kafka SQL Explorer",
+        "objective": "Confirmer les secrets potentiels signalés",
+        "estimatedImpact": "Lecture du dépôt et exécution d'analyseurs dans un espace isolé",
+        "confidence": 0.8,
+        "observations": [
+          {
+            "label": "Secret potentiel",
+            "value": "F-AUTO-004 (high)",
+            "tool": "validate_audit_results"
+          }
+        ],
+        "actionArguments": {
+          "tools": [
+            "gitleaks",
+            "semgrep"
+          ]
+        },
+        "simulation": null,
+        "decidedAt": 1765188600000,
+        "expiresAt": 1765195800000,
+        "plannedCall": {
+          "connection": "myarchitec",
+          "tool": "run_static_analysis",
+          "governedOnly": true,
+          "risk": "N2",
+          "arguments": [
+            {
+              "name": "tools",
+              "value": [
+                "gitleaks",
+                "semgrep"
+              ],
+              "origin": "proposé par le modèle"
+            },
+            {
+              "name": "source_path",
+              "value": "/target",
+              "origin": "fixé par la liaison"
+            },
+            {
+              "name": "output_dir",
+              "value": "/audit-output",
+              "origin": "fixé par la liaison"
+            },
+            {
+              "name": "processId",
+              "value": "architecture",
+              "origin": "identité de la décision"
+            },
+            {
+              "name": "decisionId",
+              "value": "dec-c410",
+              "origin": "identité de la décision"
+            }
+          ],
+          "highlights": [
+            {
+              "label": "Dépôt analysé",
+              "value": "/target",
+              "warning": false
+            },
+            {
+              "label": "Commit",
+              "value": "non figé : l'état du dépôt au moment de l'exécution",
+              "warning": true
+            },
+            {
+              "label": "Sorties écrites dans",
+              "value": "/audit-output",
+              "warning": false
+            },
+            {
+              "label": "Analyseurs exécutés",
+              "value": "gitleaks, semgrep",
+              "warning": false
+            },
+            {
+              "label": "Délai",
+              "value": "défaut de MyArchitec : 180 s",
+              "warning": false
+            },
+            {
+              "label": "Espace de travail",
+              "value": "isolé, selon la description de l'outil — Kex ne le vérifie pas",
+              "warning": false
+            }
+          ]
+        }
       }
     ]
   },

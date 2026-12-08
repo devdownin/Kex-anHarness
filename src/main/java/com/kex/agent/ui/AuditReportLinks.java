@@ -71,6 +71,17 @@ public class AuditReportLinks {
         return relay || base != null;
     }
 
+    /** Une phrase, une fois par vue, qui dit comment les liens s'ouvrent ou pourquoi il n'y en a pas. */
+    public String access() {
+        if (relay) {
+            return "Les liens passent par Kex, qui lit le fichier chez MyArchitec avec son jeton ; ils expirent au bout de "
+                    + properties.linkTtl().toMinutes() + " min.";
+        }
+        return base != null ? "Les liens ouvrent la route /reports/ du serveur MyArchitec, dans un nouvel onglet."
+                : "Les fichiers sont nommés sans lien : ni kex.ui.a2ui.audit-reports.upstream-url ni base-url "
+                        + "ne sont configurées.";
+    }
+
     /** Le relais l'emporte : un lien direct vers une route protégée répondrait 401. */
     private String href(String relative) {
         if (relay) {

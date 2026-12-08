@@ -64,9 +64,7 @@ public class AuditReportPresenter implements SurfacePresenter {
         model.put("filesNote", files.isEmpty() ? "Aucun livrable rendu par l'outil." : "");
         model.put("charts", charts);
         model.put("chartsNote", charts.isEmpty() ? "Aucun graphique rendu par l'outil." : "");
-        model.put("access", links.configured()
-                ? "Les liens ouvrent la route /reports/ du serveur MyArchitec, dans un nouvel onglet."
-                : "Les fichiers sont nommés sans lien : kex.ui.a2ui.audit-reports.base-url n'est pas configurée.");
+        model.put("access", links.access());
         model.put("reserves", reserves("Limites de la génération", strings(result.get("limitations"))));
 
         List<Map<String, Object>> components = new ArrayList<>();

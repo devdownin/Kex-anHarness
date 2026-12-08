@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Kex Agent AI Contributors
 
-// Les vues A2UI de kex_consumer_lag, kex_trace_key, kex_dlq_diagnosis, pending_decisions et des outils MyArchitec, dessinées par la vraie console à partir des
+// Les vues A2UI de kex_consumer_lag, kex_trace_key, kex_dlq_diagnosis, pending_decisions, kafka_topology_crosscheck et des outils MyArchitec, dessinées par la vraie console à partir des
 // vues que le serveur produit (src/test/resources/a2ui/*.view.json, gardées à jour par les tests des
 // présentateurs). Le flux du chat et la route des actions sont simulés : ce qui se vérifie ici est le
 // rendu et le cycle d'un bouton.
@@ -407,7 +407,10 @@ await check('les décisions en attente : affirmations marquées, un lien vers la
   try {
     const view = page.locator('#transcript .a2ui-surface').last();
     await view.waitFor();
-    assert.equal(await view.locator('.a2ui-card').count(), 2);
+    assert.equal(await view.locator('.a2ui-card').count(), 3);
+    // L'appel exact, pas seulement ce que le modèle a proposé : origine et commit non figé.
+    assert.match(await view.innerText(), /fixé par la liaison/);
+    assert.match(await view.innerText(), /non figé : l’état du dépôt|non figé : l'état du dépôt/);
     assert.match(await view.innerText(), /affirmation, aucun outil cité/);
     assert.match(await view.innerText(), /72 %/);
     assert.match(await view.innerText(), /Aucune simulation prévue pour cette action\./);
@@ -415,7 +418,7 @@ await check('les décisions en attente : affirmations marquées, un lien vers la
     assert.equal(await view.locator('button.a2ui-action').count(), 0);
     const links = view.locator('a.a2ui-link');
     assert.deepEqual(await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href'))),
-      ['/#/decisions?decision=dec-7f3a', '/#/decisions?decision=dec-9b21']);
+      ['/#/decisions?decision=dec-7f3a', '/#/decisions?decision=dec-9b21', '/#/decisions?decision=dec-c410']);
     await links.first().click();
     await page.waitForFunction(() => location.hash.startsWith('#/decisions?decision=dec-7f3a'));
     assert.deepEqual(posted, [], 'le lien n’envoie aucune action');
@@ -425,7 +428,7 @@ await check('les décisions en attente : affirmations marquées, un lien vers la
 
 await check('les vues MyArchitec : non vérifiable à part, couverture non mesurée, livrables dans un nouvel onglet', async () => {
   const tools = ['validate_audit_results', 'compare_audits', 'generate_audit_report', 'bootstrap_audit', 'dependency_graph',
-    'analyze_debt_hotspots', 'architecture_map'];
+    'analyze_debt_hotspots', 'architecture_map', 'export_review_sheet'];
   const events = [['conversation', 'conv-myarchitec']];
   for (const [index, tool] of tools.entries()) {
     const audit = JSON.parse(await readFile(new URL(`../resources/a2ui/myarchitec/${tool}.view.json`, import.meta.url), 'utf8'));
@@ -454,10 +457,39 @@ await check('les vues MyArchitec : non vérifiable à part, couverture non mesur
       assert.match(hotspots, /aucun rapport de couverture \(JaCoCo, Cobertura\) trouvé dans le dépôt/);
       assert.doesNotMatch(hotspots, /\b0 %/);
       assert.match(await views.nth(6).innerText(), /Service\/application web en couches/);
+      // La fiche de revue : un lien, aucun bouton qui tranche un constat.
+      const review = views.nth(7);
+      assert.equal(await review.locator('a.a2ui-external').getAttribute('href'), 'http://localhost:8090/reports/human-review.yml');
+      assert.equal(await review.locator('button.a2ui-action').count(), 0);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(overflow <= 1, `${viewport.width} px : la page déborde de ${overflow} px`);
       assert.deepEqual(pageErrors, []);
       if (SHOTS) await views.nth(0).screenshot({ path: `${SHOTS}/a2ui-myarchitec-${viewport.width}.png` });
+    } finally { await context.close(); }
+  }
+});
+
+await check('la topologie déclarée contre l’observée : « non retrouvé », jamais « absent », et ce qui n’a pas été lu', async () => {
+  const view = JSON.parse(await readFile(new URL('../resources/a2ui/kafka_topology_crosscheck.view.json', import.meta.url), 'utf8'));
+  const tool = 'kafka_topology_crosscheck';
+  const events = [['conversation', 'conv-topology'], ['tool', { tool, durationMillis: 40, failed: false }],
+    ['surface', { tool, surfaceId: 'kex_topology1', messages: [{ version: '1.0', createSurface: { surfaceId: 'kex_topology1',
+      catalogId: KEX_CATALOG, ...withFooter(view, '2026-12-08T10:15:30Z', []) } }] }],
+    ['token', 'Croisement terminé.'], ['done', 'response-complete']];
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    const { context, page, pageErrors } = await chat(viewport, events);
+    try {
+      const surface = page.locator('#transcript .a2ui-surface').last();
+      await surface.waitFor();
+      const text = await surface.innerText();
+      assert.match(text, /Un relevé partiel ne prouve pas une absence\./);
+      assert.match(text, /non retrouvés dans le code lu/i);
+      assert.match(text, /nom paramétré « \$\{shop\.audit-topic\} »/);
+      assert.doesNotMatch(text, /\babsents?\b|inutilisés?/i);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(overflow <= 1, `${viewport.width} px : la page déborde de ${overflow} px`);
+      assert.deepEqual(pageErrors, []);
+      if (SHOTS) await surface.screenshot({ path: `${SHOTS}/a2ui-topology-${viewport.width}.png` });
     } finally { await context.close(); }
   }
 });

@@ -139,13 +139,13 @@
       "@path" : "/layersNote"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Couche",
-      "key" : "layer",
-      "kind" : "text"
+      "key" : "layer"
     }, {
+      "kind" : "number",
       "label" : "Fichiers",
-      "key" : "files",
-      "kind" : "number"
+      "key" : "files"
     } ]
   }, {
     "id" : "leaks",
@@ -158,9 +158,9 @@
       "@path" : "/leaksNote"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Signal",
-      "key" : "signal",
-      "kind" : "text"
+      "key" : "signal"
     } ]
   }, {
     "id" : "interfaces",
@@ -173,17 +173,17 @@
       "@path" : "/interfacesNote"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Sens",
-      "key" : "direction",
-      "kind" : "text"
+      "key" : "direction"
     }, {
+      "kind" : "text",
       "label" : "Nature",
-      "key" : "kind",
-      "kind" : "text"
+      "key" : "kind"
     }, {
+      "kind" : "number",
       "label" : "Occurrences",
-      "key" : "count",
-      "kind" : "number"
+      "key" : "count"
     } ]
   }, {
     "id" : "infrastructure",
@@ -196,21 +196,21 @@
       "@path" : "/infrastructureNote"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Nature",
-      "key" : "kind",
-      "kind" : "text"
+      "key" : "kind"
     }, {
+      "kind" : "text",
       "label" : "Nom",
-      "key" : "name",
-      "kind" : "text"
+      "key" : "name"
     }, {
+      "kind" : "number",
       "label" : "Fichiers qui le citent",
-      "key" : "evidence",
-      "kind" : "number"
+      "key" : "evidence"
     }, {
+      "kind" : "text",
       "label" : "Premier indice",
-      "key" : "first",
-      "kind" : "text"
+      "key" : "first"
     } ]
   }, {
     "id" : "flows",
@@ -223,17 +223,17 @@
       "@path" : "/flowsNote"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Point d'entrée",
-      "key" : "entry",
-      "kind" : "text"
+      "key" : "entry"
     }, {
+      "kind" : "text",
       "label" : "Emplacement",
-      "key" : "where",
-      "kind" : "text"
+      "key" : "where"
     }, {
+      "kind" : "text",
       "label" : "Participants",
-      "key" : "participants",
-      "kind" : "text"
+      "key" : "participants"
     } ]
   }, {
     "id" : "diagrams",
@@ -246,18 +246,18 @@
       "@path" : "/diagramsNote"
     },
     "columns" : [ {
+      "label" : "Livrable",
       "key" : "label",
       "hrefKey" : "href",
-      "kind" : "link",
-      "label" : "Livrable"
+      "kind" : "link"
     }, {
+      "kind" : "text",
       "label" : "Fichier",
-      "key" : "file",
-      "kind" : "text"
+      "key" : "file"
     }, {
+      "kind" : "text",
       "label" : "Accès",
-      "key" : "access",
-      "kind" : "text"
+      "key" : "access"
     } ]
   } ]
 }

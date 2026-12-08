@@ -92,18 +92,18 @@
       "@path" : "/filesNote"
     },
     "columns" : [ {
+      "label" : "Livrable",
       "key" : "label",
       "hrefKey" : "href",
-      "kind" : "link",
-      "label" : "Livrable"
+      "kind" : "link"
     }, {
+      "kind" : "text",
       "label" : "Fichier",
-      "key" : "file",
-      "kind" : "text"
+      "key" : "file"
     }, {
+      "kind" : "text",
       "label" : "Accès",
-      "key" : "access",
-      "kind" : "text"
+      "key" : "access"
     } ]
   }, {
     "id" : "charts",
@@ -116,18 +116,18 @@
       "@path" : "/chartsNote"
     },
     "columns" : [ {
+      "label" : "Livrable",
       "key" : "label",
       "hrefKey" : "href",
-      "kind" : "link",
-      "label" : "Livrable"
+      "kind" : "link"
     }, {
+      "kind" : "text",
       "label" : "Fichier",
-      "key" : "file",
-      "kind" : "text"
+      "key" : "file"
     }, {
+      "kind" : "text",
       "label" : "Accès",
-      "key" : "access",
-      "kind" : "text"
+      "key" : "access"
     } ]
   }, {
     "id" : "reserves",

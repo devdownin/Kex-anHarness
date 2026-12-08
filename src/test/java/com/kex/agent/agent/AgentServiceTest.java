@@ -558,6 +558,31 @@ class AgentServiceTest {
         }
     }
 
+    /** Le croisement de topologie n'est offert que s'il est activé. */
+    @Test
+    void le_croisement_de_topologie_n_est_offert_qu_active() {
+        for (boolean enabled : new boolean[] {true, false}) {
+            org.mockito.Mockito.reset(requestSpec, callSpec);
+            blockingCall();
+            given(callSpec.chatResponse()).willReturn(response("pong"));
+            org.springframework.ai.tool.ToolCallback[][] offered = { new org.springframework.ai.tool.ToolCallback[0] };
+            given(requestSpec.toolCallbacks(any(org.springframework.ai.tool.ToolCallback[].class))).willAnswer(invocation -> {
+                offered[0] = java.util.Arrays.stream(invocation.getArguments())
+                        .map(org.springframework.ai.tool.ToolCallback.class::cast)
+                        .toArray(org.springframework.ai.tool.ToolCallback[]::new);
+                return requestSpec;
+            });
+            com.kex.agent.kafka.TopologyCrosscheckService topology = mock(com.kex.agent.kafka.TopologyCrosscheckService.class);
+            given(topology.enabled()).willReturn(enabled);
+            AgentService service = service(Duration.ofSeconds(10));
+            service.topology(topology);
+            service.ask("conv-1", "Quels topics du code manquent au cluster ?");
+            assertThat(java.util.Arrays.stream(offered[0]).map(tool -> tool.getToolDefinition().name()).toList())
+                    .as("activé : %s", enabled)
+                    .satisfies(names -> assertThat(names.contains("kafka_topology_crosscheck")).isEqualTo(enabled));
+        }
+    }
+
     /** Une allowlist vide interdit tout appel : les procédures sont recopiées, jamais indexées. */
     @Test
     void sans_outil_permis_aucun_index_ni_lecteur() {

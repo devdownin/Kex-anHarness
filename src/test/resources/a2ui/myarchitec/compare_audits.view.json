@@ -190,23 +190,23 @@
       "@path" : "/findingsNote"
     },
     "columns" : [ {
+      "label" : "Évolution",
       "key" : "state",
       "toneKey" : "stateTone",
-      "kind" : "badge",
-      "label" : "Évolution"
+      "kind" : "badge"
     }, {
+      "label" : "Sévérité",
       "key" : "severity",
       "toneKey" : "severityTone",
-      "kind" : "badge",
-      "label" : "Sévérité"
+      "kind" : "badge"
     }, {
+      "kind" : "text",
       "label" : "Constat",
-      "key" : "id",
-      "kind" : "text"
+      "key" : "id"
     }, {
+      "kind" : "text",
       "label" : "Intitulé",
-      "key" : "title",
-      "kind" : "text"
+      "key" : "title"
     } ]
   }, {
     "id" : "requirements",
@@ -219,21 +219,21 @@
       "@path" : "/requirementsNote"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Changement",
-      "key" : "change",
-      "kind" : "text"
+      "key" : "change"
     }, {
+      "kind" : "text",
       "label" : "Exigence",
-      "key" : "id",
-      "kind" : "text"
+      "key" : "id"
     }, {
+      "kind" : "text",
       "label" : "Avant",
-      "key" : "before",
-      "kind" : "text"
+      "key" : "before"
     }, {
+      "kind" : "text",
       "label" : "Après",
-      "key" : "after",
-      "kind" : "text"
+      "key" : "after"
     } ]
   } ]
 }

@@ -49,8 +49,10 @@ class PendingDecisionsToolTest {
         assertThat(first.get("simulation").get("partitions").asInt()).isEqualTo(6);
         assertThat(first.get("expiresAt").asLong()).isEqualTo(AT.plusSeconds(3600).toEpochMilli());
         assertThat(first.has("context")).as("le texte libre du modèle ne repart pas").isFalse();
-        // Lecture seule : rien d'autre que pending() n'est appelé.
+        assertThat(first.get("plannedCall").isNull()).as("aucun outil lié : la carte le dira").isTrue();
+        // Lecture seule : rien d'autre que pending() et le calcul de l'appel n'est appelé.
         verify(supervision).pending();
+        verify(supervision).plannedCall(org.mockito.ArgumentMatchers.any());
         verifyNoMoreInteractions(supervision);
     }
 

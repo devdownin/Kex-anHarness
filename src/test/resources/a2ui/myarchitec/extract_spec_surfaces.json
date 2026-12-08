@@ -1,0 +1,146 @@
+{
+  "topology": "monorepo",
+  "source": {
+    "kind": "git_local",
+    "location": "/target",
+    "resolved_root": "/target",
+    "branch": "ccr-da4c24aa-k4ukmh",
+    "tag": null,
+    "commit": "c3e3d4ba06e955bb6cdf58e7b0cfb5ad814c28f2",
+    "directory_sha256": null,
+    "submodules": []
+  },
+  "files_scanned": 1194,
+  "counts": {
+    "endpoints": 312,
+    "data_models": 196,
+    "messaging_and_events": 11,
+    "scheduled_and_async_jobs": 1,
+    "config_properties": 31,
+    "security_boundaries": 2,
+    "business_rules_hints": 131
+  },
+  "truncated": {
+    "endpoints": true,
+    "data_models": false,
+    "messaging_and_events": false,
+    "scheduled_and_async_jobs": false,
+    "config_properties": false,
+    "security_boundaries": false,
+    "business_rules_hints": false
+  },
+  "surfaces": {
+    "messaging_and_events": [
+      {
+        "kind": "kafka_client",
+        "symbol": "McpAuditReplayService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/console/McpAuditReplayService.java",
+        "start_line": 193,
+        "end_line": 193,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "KafkaMcpAuditSink",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/observability/KafkaMcpAuditSink.java",
+        "start_line": 141,
+        "end_line": 141,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "AuditHistoryService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/AuditHistoryService.java",
+        "start_line": 188,
+        "end_line": 188,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "AuditService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/AuditService.java",
+        "start_line": 1075,
+        "end_line": 1075,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "FieldMappingStore",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/FieldMappingStore.java",
+        "start_line": 229,
+        "end_line": 229,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "KafkaAdminService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
+        "start_line": 511,
+        "end_line": 511,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "KafkaConsumerPool",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaConsumerPool.java",
+        "start_line": 82,
+        "end_line": 82,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "KafkaLiveConsumer",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaLiveConsumer.java",
+        "start_line": 418,
+        "end_line": 418,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "KafkaSnapshotReader",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaSnapshotReader.java",
+        "start_line": 546,
+        "end_line": 546,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "MetricService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/MetricService.java",
+        "start_line": 3155,
+        "end_line": 3155,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_client",
+        "symbol": "TopicSearchService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/TopicSearchService.java",
+        "start_line": 309,
+        "end_line": 309,
+        "details": {
+          "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      }
+    ]
+  }
+}

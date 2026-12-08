@@ -28,7 +28,9 @@ Conséquences :
 | 2 | Actions en lecture seule (liste blanche : rafraîchir, poursuivre une trace), `kex_trace_key` et `kex_resume_trace` en chronologie, heure du relevé | **Livrée** |
 | 3 | `DataPart` `application/a2ui+json` sur le serveur A2A, déclarée dans l'AgentCard, texte seul pour un client qui ne l'annonce pas ; vues aussi sur le chemin bloquant | **Livrée** |
 | — | Vues de supervision : `pending_decisions` et sa carte, lien vers la Control Center (option A, S1–S2) ; trancher depuis la vue (S3) reste à décider — [`A2UI-SUPERVISION-SCOPE.md`](A2UI-SUPERVISION-SCOPE.md) | **Livrée** (S1–S2) |
-| — | Vues des outils MyArchitec (synthèse, comparaison, livrables, pré-audit, dépendances, dette, cartographie), colonne `link` vers sa route `/reports/`, encart « Audit d'architecture » et suivi des étapes dans l'espace utilisateur | **Livrée** |
+| — | Vues des outils MyArchitec (synthèse, comparaison, livrables, pré-audit, dépendances, dette, cartographie, fiche de revue), colonne `link` vers sa route `/reports/`, encart « Audit d'architecture » et suivi des étapes dans l'espace utilisateur | **Livrée** |
+| — | Gouvernance : l'appel exact d'une décision (outil, arguments et leur origine, cible et commit d'un outil MyArchitec) sur la carte d'approbation | **Livrée** |
+| — | Topologie déclarée (code, via MyArchitec) contre observée (cluster, via Explorer) : `kafka_topology_crosscheck` | **Livrée** (opt-in) |
 | 4 | Explorer produit lui-même les vues (extension MCP d'A2UI) — seulement si un second client en a besoin | Option |
 
 ## Phase 1, telle que livrée
@@ -184,6 +186,42 @@ mettent en forme, chacun reconnu au nom de l'outil :
   étapes de l'audit (collecte, analyse, contrôle qualité, livrables) se cochent aux appels reçus ; une
   étape sautée n'est pas cochée (`user-audit.js`).
 
+### Gouvernance : ce que l'humain approuve
+
+La carte d'une décision ne montrait que les arguments **proposés par le modèle**. Or les arguments
+fixes de la liaison (`kex.agent.supervision.actions.<capacité>.arguments`), ce que rend la simulation et
+l'identité de la décision l'emportent sur eux à l'exécution : la carte pouvait montrer `source_path:
+/etc` quand `/target` partait. `PlannedCall` calcule désormais l'appel une fois, pour l'exécution comme
+pour l'affichage :
+
+- `GET /api/agent/supervision/decisions/{decision}/call` (204 sans outil lié) nourrit la carte
+  d'approbation et le tiroir de la Control Center ; `pending_decisions` le porte aussi, et la vue A2UI
+  l'affiche. Chaque argument dit son origine (modèle, liaison, simulation, décision).
+- Pour les outils MyArchitec qui exécutent du code (`run_static_analysis`, `run_architecture_rules`) et
+  pour `apply_human_review`, la carte dit en clair le dépôt, le **commit** (« non figé » quand `ref`
+  manque : l'analyse portera sur l'état du dépôt à l'exécution), le dossier de sortie, les analyseurs, et
+  si le build du dépôt s'exécute. L'espace de travail isolé est dit « selon la description de l'outil » :
+  Kex ne le vérifie pas.
+- La revue des constats ne se tranche pas dans une vue. `export_review_sheet` a la sienne
+  (`ReviewSheetPresenter`) : les comptes et le lien vers `human-review.yml`, aucun bouton. Appliquer la
+  fiche (`apply_human_review`) réécrit les résultats : c'est une décision, approuvée par un humain.
+
+### Topologie déclarée et topologie observée
+
+`kafka_topology_crosscheck` (outil interne, `kex.agent.kafka.topology-crosscheck.enabled`) appelle
+`extract_spec_surfaces` de MyArchitec sur un dépôt et `kex_list_topics` d'Explorer, et croise en code
+(`TopologyCrosscheckService`). La vue (`TopologyCrosscheckPresenter`) a trois colonnes : déclarés et
+présents ; déclarés, non retrouvés dans le cluster ; présents, non retrouvés dans le code lu. Elle porte
+toujours « un relevé partiel ne prouve pas une absence », puis ce qui rend ce relevé-ci partiel, et liste
+chaque référence non résolue.
+
+**Ce que MyArchitec relève est mince.** Un nom de topic n'est lu que dans `@KafkaListener(topics =
+"…")`, en littéral ; un `${…}`, un `topicPattern` ou une constante restent non résolus, et un
+`KafkaTemplate` / `KafkaProducer` / `KafkaConsumer` n'est qu'un site sans nom. Sur Kafka SQL Explorer,
+qui n'a aucun `@KafkaListener`, le croisement trouve **zéro** topic déclaré et onze clients sans nom : il
+le dit, et ne conclut rien. Un relevé plus riche (producteurs, `application.yml`) est à faire côté
+MyArchitec.
+
 ## Limites connues
 
 - Sans `signing-key`, chaque processus tire sa clé : un lien relayé meurt au redémarrage, et une
@@ -213,6 +251,9 @@ mettent en forme, chacun reconnu au nom de l'outil :
 | Présentateur : mesures, tri, couverture, plafonds, forme inconnue, conformité aux catalogues | `ConsumerLagPresenterTest` |
 | Décisions : affirmation marquée, arguments figés, confiance jamais 0 %, un seul bouton et c'est un lien | `DecisionPresenterTest`, `PendingDecisionsToolTest` |
 | `pending_decisions` offert aux seuls `OPERATOR` / `ADMIN` | `AgentServiceTest` |
+| L'appel montré est celui qui part ; origine de chaque argument ; commit non figé, build, revue | `PlannedCallTest`, `SupervisionServiceTest`, `SupervisionControllerTest`, `DecisionPresenterTest`, carte et tiroir dans `lecture-metier.mjs` |
+| Fiche de revue : lien, aucun bouton | `MyArchitecPresentersTest`, `a2ui.mjs` |
+| Topologie : trois colonnes, relevé partiel, références non résolues, cluster illisible non compté zéro | `TopologyCrosscheckServiceTest`, `TopologyCrosscheckPresenterTest`, `TopologyCrosscheckToolTest`, `AgentServiceTest`, `a2ui.mjs` |
 | File de rejets : part jamais 0 %, tableaux de l'échantillon, tendance de l'outil, plafonds | `DeadLetterPresenterTest` |
 | Trace : latence jamais zéro, trace vide sur relevé partiel, plafond d'occurrences, actions offertes | `TracePresenterTest` |
 | Enveloppe A2UI, pied de vue, boutons admis seulement, bean éteint par défaut | `A2uiSurfaceComposerTest` |

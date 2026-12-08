@@ -319,6 +319,12 @@ kex:
       changes-tool: kex_recent_changes
       deployments-tool: kex_deployment_events
       max-topics: 200
+      # Topics nommés dans le code d'un dépôt (lus par MyArchitec) contre topics du cluster :
+      # l'outil kafka_topology_crosscheck. Éteint sans serveur MyArchitec, où il ne ferait qu'échouer.
+      topology-crosscheck:
+        enabled: ${KEX_AGENT_KAFKA_TOPOLOGY_CROSSCHECK_ENABLED:false}
+        connection: myarchitec
+        tool: extract_spec_surfaces
     knowledge:
       # Éteinte : elle exige un modèle d'embeddings, donc une infrastructure que l'agent n'impose
       # pas pour démarrer. Voir docs/CONNAISSANCE.md pour l'allumer.

@@ -74,7 +74,8 @@ public class DecisionPresenter implements SurfacePresenter {
         components.add(basic("note", "Text", "text", path("/note"), "variant", "caption"));
         components.add(basic("card", "Card", "child", "body"));
         components.add(basic("body", "Column", "children",
-                List.of("head", "action", "impact", "measures", "observations", "arguments", "simulation", "open")));
+                List.of("head", "action", "impact", "measures", "observations", "call", "highlights", "arguments",
+                        "simulation", "open")));
         components.add(basic("head", "Row", "children", List.of("process", "capability"), "align", "center"));
         components.add(kex("process", "Title", "text", path("processName")));
         components.add(kex("capability", "StatusBadge", "text", path("capability"), "tone", "warning"));
@@ -88,9 +89,13 @@ public class DecisionPresenter implements SurfacePresenter {
         components.add(kex("observations", "DataTable", "caption", "Observations", "rows", path("observations"),
                 "note", path("observationsNote"), "columns", List.of(
                         column("label", "Observation"), column("value", "Valeur"), column("source", "Source"))));
-        components.add(kex("arguments", "DataTable", "caption", "Arguments figés, que l'humain approuve",
+        components.add(basic("call", "Text", "text", path("call")));
+        components.add(kex("highlights", "DataTable", "caption", "Ce que l'appel engage", "rows", path("highlights"),
+                "note", path("highlightsNote"), "columns", List.of(column("label", "Point"),
+                        Map.of("key", "value", "label", "Valeur", "kind", "badge", "toneKey", "tone"))));
+        components.add(kex("arguments", "DataTable", "caption", "Arguments qui partiront, que l'humain approuve",
                 "rows", path("arguments"), "note", path("argumentsNote"), "columns", List.of(
-                        column("key", "Argument"), column("value", "Valeur"))));
+                        column("key", "Argument"), column("value", "Valeur"), column("origin", "Origine"))));
         components.add(kex("simulation", "DataTable", "caption", "Simulation", "rows", path("simulation"),
                 "note", path("simulationNote"), "columns", List.of(column("key", "Mesure"), column("value", "Valeur"))));
         components.add(basic("open", "Button", "child", "open_label", "variant", "borderless",
@@ -131,14 +136,57 @@ public class DecisionPresenter implements SurfacePresenter {
         card.put("observationsNote", observed == 0 ? "Aucune observation jointe à la décision."
                 : hidden(observed - observations.size(), "observation", "observations", true, "kex.ui.a2ui.max-rows"));
 
-        List<Map<String, Object>> arguments = pairs(decision.get("actionArguments"), maxRows);
-        card.put("arguments", arguments);
-        card.put("argumentsNote", arguments.isEmpty() ? "Aucun argument : l'action n'en demande pas." : "");
+        planned(card, decision.get("plannedCall"), decision.get("actionArguments"), maxRows);
         List<Map<String, Object>> simulation = pairs(decision.get("simulation"), maxRows);
         card.put("simulation", simulation);
         card.put("simulationNote", decision.path("simulation").isObject() ? ""
                 : "Aucune simulation prévue pour cette action.");
         return card;
+    }
+
+    /**
+     * L'appel exact, tel que l'exécution le construira : sans lui, la carte ne montrerait que ce que
+     * le modèle a proposé, alors que les arguments fixes de la liaison l'emportent sur eux.
+     */
+    private static void planned(Map<String, Object> card, JsonNode call, JsonNode proposed, int maxRows) {
+        List<Map<String, Object>> highlights = new ArrayList<>();
+        List<Map<String, Object>> arguments = new ArrayList<>();
+        if (call == null || !call.isObject()) {
+            card.put("call", "Aucun outil MCP lié à cette capacité : seuls les arguments proposés sont connus.");
+            if (proposed != null && proposed.isObject()) {
+                proposed.properties().forEach(entry -> {
+                    if (arguments.size() < maxRows) arguments.add(Map.of("key", entry.getKey(),
+                            "value", value(entry.getValue()), "origin", "proposé par le modèle"));
+                });
+            }
+        }
+        else {
+            String risk = text(call, "risk");
+            card.put("call", "Appel : " + textOr(call, "tool", "outil non précisé") + " sur la connexion "
+                    + textOr(call, "connection", "non précisée")
+                    + (call.path("governedOnly").asBoolean(false) ? " — outil réservé aux actions approuvées" : "")
+                    + " · niveau " + (risk == null ? "non déclaré" : risk) + ".");
+            call.path("highlights").forEach(line -> {
+                if (!line.isObject() || highlights.size() >= maxRows) return;
+                boolean warning = line.path("warning").asBoolean(false);
+                highlights.add(Map.of("label", textOr(line, "label", "—"), "value", textOr(line, "value", "—"),
+                        "tone", warning ? "warning" : "info"));
+            });
+            call.path("arguments").forEach(argument -> {
+                if (!argument.isObject() || arguments.size() >= maxRows) return;
+                arguments.add(Map.of("key", textOr(argument, "name", "—"),
+                        "value", value(argument.get("value")), "origin", textOr(argument, "origin", "—")));
+            });
+        }
+        card.put("highlights", highlights);
+        card.put("highlightsNote", "");
+        card.put("arguments", arguments);
+        card.put("argumentsNote", arguments.isEmpty() ? "Aucun argument : l'action n'en demande pas." : "");
+    }
+
+    private static String value(JsonNode value) {
+        if (value == null || value.isNull()) return "null";
+        return value.isValueNode() ? value.asText() : value.toString();
     }
 
     /** La confiance du modèle, de 0 à 1, affichée en pourcentage ; absente, elle n'est pas 0 %. */

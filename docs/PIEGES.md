@@ -14,7 +14,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 13
 - [Modèle et conversation](#modèle-et-conversation) — 25
 - [Serveurs MCP](#serveurs-mcp) — 16
-- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
+- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 18
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 48
@@ -437,6 +437,13 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
 ## Supervision, décisions et mesures
 
 Cycle d'analyse, états, preuves, autonomie, verrous, vérification après action.
+
+- **La carte d'approbation montre l'appel qui part, pas ce que le modèle a proposé.** Elle affichait
+  `actionArguments`, alors que l'exécution y superpose les arguments fixes de la liaison, ce que rend la
+  simulation et l'identité de la décision : un humain pouvait approuver `source_path: /etc` quand
+  `/target` partait, ou ne jamais voir un `allow_build: true` fixé par l'exploitant. `PlannedCall.of`
+  est désormais l'unique calcul, appelé par `execute` et par `GET …/decisions/{id}/call` ; chaque
+  argument dit son origine, et `SupervisionServiceTest` vérifie que l'appel montré est l'appel envoyé.
 
 - **L'état de l'agent regarde aussi ce qui le rend capable d'agir.** Sans clé de modèle il est
   `DEGRADED`, jamais analysé il est `UNKNOWN` : un vert en tête d'écran affirmerait que tout va

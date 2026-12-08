@@ -1516,6 +1516,52 @@ function simulationParameters(decision) {
   return list;
 }
 
+/**
+ * L'appel exact qu'enverrait l'approbation, lu au serveur (le même calcul que l'exécution) : les
+ * arguments que la liaison fixe l'emportent sur ceux du modèle, et la carte ne montrait que les
+ * seconds. Chaque argument dit son origine ; ce qu'engage un outil connu (dépôt, commit non figé,
+ * compilation) est dit en clair. Si l'appel ne se lit pas, on retombe sur les arguments proposés,
+ * en le disant.
+ */
+function plannedCallBlock(decision) {
+  const wrap = el('div', 'planned-call');
+  wrap.dataset.state = 'loading';
+  const proposedOnly = (sentence) => {
+    wrap.append(el('p', 'hint', sentence));
+    const proposed = actionParameters(decision);
+    if (proposed) wrap.append(proposed);
+  };
+  api(`${BASE}/decisions/${encodeURIComponent(decision.id)}/call`).then((call) => {
+    if (!call) {
+      wrap.dataset.state = 'unbound';
+      proposedOnly('Aucun outil MCP lié à cette capacité : l’approbation n’enverra aucun appel d’outil.');
+      return;
+    }
+    wrap.dataset.state = 'ready';
+    wrap.append(el('p', 'planned-call-tool mono', `${call.tool} sur ${call.connection}`
+      + (call.governedOnly ? ' — outil réservé aux actions approuvées' : '')));
+    if (call.highlights?.length) {
+      const lines = el('dl', 'action-parameters planned-call-highlights');
+      for (const line of call.highlights) {
+        const value = el('dd', line.warning ? 'warn' : null, line.value);
+        lines.append(el('dt', null, line.label), value);
+      }
+      wrap.append(lines);
+    }
+    const list = el('dl', 'action-parameters');
+    for (const argument of call.arguments || []) {
+      const value = el('dd', 'mono', typeof argument.value === 'string' ? argument.value : JSON.stringify(argument.value));
+      value.append(el('span', 'hint planned-call-origin', ` · ${argument.origin}`));
+      list.append(el('dt', null, argument.name), value);
+    }
+    wrap.append(list);
+  }).catch(() => {
+    wrap.dataset.state = 'unread';
+    proposedOnly('Appel exact non lu : seuls les arguments proposés par le modèle sont affichés.');
+  });
+  return wrap;
+}
+
 function approvalCard(decision) {
   const card = el('article', 'card approval');
   card.append(el('h3', null, 'Action requise'));
@@ -1526,8 +1572,7 @@ function approvalCard(decision) {
   if (business) card.append(business);
   card.append(definition('Pourquoi', el('span', null, decision.context || decision.objective || '—')));
   card.append(definition('Impact estimé', el('span', null, decision.estimatedImpact || '—')));
-  const parameters = actionParameters(decision);
-  if (parameters) card.append(definition('Paramètres', parameters));
+  card.append(definition('Appel exact', plannedCallBlock(decision)));
   const simulation = simulationParameters(decision);
   if (simulation) card.append(definition('Simulation (rien écrit)', simulation));
   card.append(confidenceBar(decision.confidence, decision.observations?.length));
@@ -1791,8 +1836,7 @@ async function openDecision(id) {
     proposed.append(el('p', 'decision-action-text', decision.action));
     proposed.append(definition('Capacité', el('span', null,
       CAPABILITIES[decision.capability] || decision.capability)));
-    const parameters = actionParameters(decision);
-    if (parameters) proposed.append(definition('Paramètres transmis', parameters));
+    proposed.append(definition('Appel exact', plannedCallBlock(decision)));
     body.append(proposed);
 
     const impact = decisionSection('Impact et risques');

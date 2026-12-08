@@ -192,38 +192,38 @@
       "@path" : "/hotspotsNote"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Fichier",
-      "key" : "path",
-      "kind" : "text"
+      "key" : "path"
     }, {
+      "kind" : "number",
       "label" : "Risque (0–100)",
-      "key" : "score",
-      "kind" : "number"
+      "key" : "score"
     }, {
+      "kind" : "number",
       "label" : "Complexité max.",
-      "key" : "complexity",
-      "kind" : "number"
+      "key" : "complexity"
     }, {
+      "kind" : "number",
       "label" : "Lignes",
-      "key" : "lines",
-      "kind" : "number"
+      "key" : "lines"
     }, {
+      "kind" : "number",
       "label" : "Modifications Git",
-      "key" : "touches",
-      "kind" : "number"
+      "key" : "touches"
     }, {
+      "kind" : "number",
       "label" : "Alertes",
-      "key" : "alerts",
-      "kind" : "number"
+      "key" : "alerts"
     }, {
+      "label" : "Couverture",
       "key" : "coverage",
       "unit" : "%",
-      "kind" : "measured",
-      "label" : "Couverture"
+      "kind" : "measured"
     }, {
+      "kind" : "text",
       "label" : "Pourquoi",
-      "key" : "rationale",
-      "kind" : "text"
+      "key" : "rationale"
     } ]
   }, {
     "id" : "couplings",
@@ -236,25 +236,25 @@
       "@path" : "/couplingsNote"
     },
     "columns" : [ {
+      "kind" : "text",
       "label" : "Fichier",
-      "key" : "a",
-      "kind" : "text"
+      "key" : "a"
     }, {
+      "kind" : "text",
       "label" : "Modifié avec",
-      "key" : "b",
-      "kind" : "text"
+      "key" : "b"
     }, {
+      "kind" : "number",
       "label" : "Commits communs",
-      "key" : "together",
-      "kind" : "number"
+      "key" : "together"
     }, {
+      "kind" : "number",
       "label" : "Taux de couplage",
-      "key" : "ratio",
-      "kind" : "number"
+      "key" : "ratio"
     }, {
+      "kind" : "text",
       "label" : "Portée",
-      "key" : "scope",
-      "kind" : "text"
+      "key" : "scope"
     } ]
   } ]
 }

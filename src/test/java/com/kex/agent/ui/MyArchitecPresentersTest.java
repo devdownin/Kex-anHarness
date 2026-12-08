@@ -35,7 +35,7 @@ class MyArchitecPresentersTest {
     static Stream<SurfacePresenter> presenters() {
         return Stream.of(new AuditQualityPresenter(), new AuditComparisonPresenter(), new AuditReportPresenter(LINKS),
                 new AuditBootstrapPresenter(LINKS), new DependencyGraphPresenter(), new DebtHotspotsPresenter(),
-                new ArchitectureMapPresenter(LINKS));
+                new ArchitectureMapPresenter(LINKS), new ReviewSheetPresenter(LINKS));
     }
 
     static JsonNode fixture(String tool) throws IOException {
@@ -137,7 +137,7 @@ class MyArchitecPresentersTest {
 
         assertThat(model.get("files").get(0).get("href").isNull()).isTrue();
         assertThat(model.get("files").get(0).get("access").asText()).startsWith("lien non configuré");
-        assertThat(model.get("access").asText()).contains("kex.ui.a2ui.audit-reports.base-url");
+        assertThat(model.get("access").asText()).contains("kex.ui.a2ui.audit-reports.upstream-url");
     }
 
     @Test
@@ -197,6 +197,31 @@ class MyArchitecPresentersTest {
     }
 
     @Test
+    void la_fiche_de_revue_s_ouvre_d_un_lien_et_ne_se_tranche_pas_ici() throws IOException {
+        ReviewSheetPresenter presenter = new ReviewSheetPresenter(LINKS);
+        JsonNode model = model(presenter, fixture("export_review_sheet"));
+
+        assertThat(model.get("findings")).isEqualTo(JSON.readTree("{\"measured\":true,\"value\":8}"));
+        assertThat(model.get("files").get(0).get("href").asText())
+                .isEqualTo("http://localhost:8090/reports/human-review.yml");
+        assertThat(model.get("how").asText()).contains("apply_human_review").contains("un humain l'approuve");
+        // Aucun bouton : ni valider, ni contester, ni réexporter (l'export écraserait une revue en cours).
+        assertThat(presenter.present(fixture("export_review_sheet"), LIMITS).orElseThrow().components())
+                .noneMatch(component -> "Button".equals(component.get("component")));
+        assertThat(presenter.actions(ReviewSheetPresenter.TOOL, null, Map.of("source_path", "/target"))).isEmpty();
+    }
+
+    @Test
+    void en_mode_relais_la_vue_dit_que_le_lien_passe_par_kex_et_expire() throws IOException {
+        AuditReportProperties relay = new AuditReportProperties("", "/audit-output", "http://myarchitec:8090/reports/",
+                "jeton", java.time.Duration.ofMinutes(30), "cle", null, null);
+        JsonNode model = model(new ReviewSheetPresenter(new AuditReportLinks(relay)), fixture("export_review_sheet"));
+
+        assertThat(model.get("access").asText()).contains("passent par Kex").contains("30 min");
+        assertThat(model.get("files").get(0).get("href").asText()).startsWith(AuditReportLinks.RELAY_PATH);
+    }
+
+    @Test
     void seules_les_vues_en_lecture_proposent_de_rafraichir() throws IOException {
         Map<String, Object> arguments = Map.of("source_path", "/target");
         assertThat(new AuditQualityPresenter().actions("validate_audit_results", null, arguments)).isEmpty();
@@ -239,6 +264,6 @@ class MyArchitecPresentersTest {
     @Test
     void chaque_outil_n_a_qu_un_presentateur() {
         List<String> tools = presenters().map(SurfacePresenter::tool).toList();
-        assertThat(tools).doesNotHaveDuplicates().hasSize(7);
+        assertThat(tools).doesNotHaveDuplicates().hasSize(8);
     }
 }

@@ -852,6 +852,9 @@ anomalie coûte plus cher que les jetons économisés.
 | `kex.agent.kafka.sql-validate-tool` | *(vide)* | Outil MCP en lecture seule utilisé par `POST /api/agent/kafka/sql/assist` (profil `SQL`, au plus deux corrections). Vide, la validation répond `UNAVAILABLE` sans jamais se déclarer valide |
 | `kex.agent.kafka.activity-tool` | `kex_topic_activity` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/activity` (tiroir d'un topic), sans verdict ajouté |
 | `kex.agent.kafka.dlq-tool` | `kex_dlq_diagnosis` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/dlq?source=` ; sans source, la lecture se déclare indisponible au lieu de deviner |
+| `kex.agent.kafka.topology-crosscheck.enabled` | `false` (`KEX_AGENT_KAFKA_TOPOLOGY_CROSSCHECK_ENABLED`) | Offre l'outil interne `kafka_topology_crosscheck` : topics nommés dans le code d'un dépôt (lus par MyArchitec) contre topics du cluster. Éteint sans serveur MyArchitec |
+| `kex.agent.kafka.topology-crosscheck.connection` | `myarchitec` | Connexion MCP de MyArchitec |
+| `kex.agent.kafka.topology-crosscheck.tool` | `extract_spec_surfaces` | Outil de MyArchitec qui relève les surfaces du code |
 | `kex.agent.kafka.cluster-health-tool` | `kex_cluster_health` | Outil relayé par `GET /api/agent/kafka/cluster` (bandeau santé du cluster du Centre d'opérations) |
 | `kex.agent.kafka.catch-up-tool` | `kex_catch_up_estimate` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/groups/{group}/catch-up` (courbe de rattrapage d'un groupe) ; « pas d'estimation » s'affiche avec sa raison |
 | `kex.agent.kafka.lag-trend-tool` | `kex_consumer_lag_trend` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/groups/{group}/trend` : le lag courant et le relevé complet précédent, deux points et non une série |

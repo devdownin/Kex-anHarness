@@ -1,0 +1,85 @@
+{
+  "dataModel" : {
+    "findings" : {
+      "value" : 8,
+      "measured" : true
+    },
+    "requirements" : {
+      "value" : 29,
+      "measured" : true
+    },
+    "files" : [ {
+      "label" : "Fiche de revue (YAML)",
+      "file" : "human-review.yml",
+      "href" : "http://localhost:8090/reports/human-review.yml",
+      "access" : "ouvrir"
+    } ],
+    "access" : "Les liens ouvrent la route /reports/ du serveur MyArchitec, dans un nouvel onglet.",
+    "how" : "Chaque constat y passe de « pending » à « validated », « contested » ou « waived » (une dérogation exige sa raison). L'application de la fiche (apply_human_review) réécrit les résultats de l'audit : elle se demande comme une action, et un humain l'approuve."
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "counts", "how", "access", "files" ]
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Revue humaine de l'audit"
+  }, {
+    "id" : "counts",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "findings", "requirements" ]
+  }, {
+    "id" : "findings",
+    "component" : "MeasuredValue",
+    "label" : "Constats à relire",
+    "value" : {
+      "@path" : "/findings"
+    }
+  }, {
+    "id" : "requirements",
+    "component" : "MeasuredValue",
+    "label" : "Exigences à relire",
+    "value" : {
+      "@path" : "/requirements"
+    }
+  }, {
+    "id" : "how",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/how"
+    }
+  }, {
+    "id" : "access",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/access"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "files",
+    "component" : "DataTable",
+    "caption" : "Fiche",
+    "rows" : {
+      "@path" : "/files"
+    },
+    "columns" : [ {
+      "label" : "Livrable",
+      "key" : "label",
+      "hrefKey" : "href",
+      "kind" : "link"
+    }, {
+      "kind" : "text",
+      "label" : "Fichier",
+      "key" : "file"
+    }, {
+      "kind" : "text",
+      "label" : "Accès",
+      "key" : "access"
+    } ]
+  } ]
+}
