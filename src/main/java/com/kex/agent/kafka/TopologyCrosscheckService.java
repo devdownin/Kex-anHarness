@@ -30,7 +30,8 @@ import org.springframework.util.StringUtils;
  *       sans nom lisible, un {@code ${…}} ou un motif peuvent le viser. Chaque référence non résolue est
  *       comptée et citée, et la colonne s'appelle « non retrouvés dans le code lu » ;</li>
  *   <li>inventer un nom — seuls les noms que MyArchitec a lus en clair sont retenus : les littéraux de
- *       {@code topics = …}, le {@code topic} d'un envoi ({@code kafka_producer}) ou d'une propriété de
+ *       {@code topics = …}, le {@code topic} d'un envoi ({@code kafka_producer}), d'une lecture
+ *       ({@code kafka_consumer}) ou d'une propriété de
  *       configuration ({@code kafka_topic_config}). Une expression qu'il n'a pas pu relier à une valeur
  *       unique reste une référence non résolue ;</li>
  *   <li>compter le défaut d'une classe de configuration qu'un fichier redéfinit — la valeur du fichier
@@ -95,8 +96,13 @@ public class TopologyCrosscheckService {
         List<Map<String, Object>> unresolved = new ArrayList<>();
         JsonNode events = surfaces.path("surfaces").path("messaging_and_events");
         Set<String> fileProperties = new TreeSet<>();
+        Set<String> filesWithCalls = new TreeSet<>();
         for (JsonNode item : events) {
             JsonNode details = item.path("details");
+            String itemKind = item.path("kind").asText("");
+            if (itemKind.equals("kafka_producer") || itemKind.equals("kafka_consumer")) {
+                filesWithCalls.add(item.path("path").asText(""));
+            }
             if (item.path("kind").asText("").equals("kafka_topic_config")
                     && !details.path("source").asText("").equals("java_default")) {
                 fileProperties.add(relaxed(details.path("property").asText("")));
@@ -112,6 +118,15 @@ public class TopologyCrosscheckService {
                 named(details, site(item, "producteur"), declared, unresolved,
                         "envoi vers « " + details.path("topic_expression").asText("") + " », non résolu");
             }
+            else if (kind.equals("kafka_consumer")) {
+                if (details.hasNonNull("topic_pattern")) {
+                    unresolved.add(with(site(item, "consommateur"), "reason",
+                            "motif de topics « " + details.get("topic_pattern").asText() + " », non résolu"));
+                    continue;
+                }
+                named(details, site(item, "consommateur"), declared, unresolved,
+                        "lecture de « " + details.path("topic_expression").asText("") + " », non résolue");
+            }
             else if (kind.equals("kafka_topic_config")) {
                 String property = details.path("property").asText("");
                 if (details.path("source").asText("").equals("java_default") && fileProperties.contains(relaxed(property))) {
@@ -126,6 +141,9 @@ public class TopologyCrosscheckService {
                         "propriété " + property + " = « " + details.path("topic_expression").asText("") + " », non résolue");
             }
             else if (kind.startsWith("kafka")) {
+                // Un client dont les envois et lectures du même fichier sont relevés n'ajoute rien : chacun
+                // d'eux porte déjà son nom ou dit pourquoi il n'en a pas.
+                if (kind.equals("kafka_client") && filesWithCalls.contains(item.path("path").asText(""))) continue;
                 unresolved.add(with(site(item, "client"), "reason", "client Kafka sans nom de topic lisible"));
             }
         }

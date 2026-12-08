@@ -215,17 +215,20 @@ présents ; déclarés, non retrouvés dans le cluster ; présents, non retrouv�
 toujours « un relevé partiel ne prouve pas une absence », puis ce qui rend ce relevé-ci partiel, et liste
 chaque référence non résolue.
 
-**Ce que MyArchitec relève.** Trois sources de noms, chacune lue en clair : `@KafkaListener(topics =
+**Ce que MyArchitec relève.** Quatre sources de noms, chacune lue en clair : `@KafkaListener(topics =
 "…")` (`kafka_listener`), les envois (`kafka_producer` : `KafkaTemplate.send`, `ProducerRecord`,
-`@SendTo`, `setDefaultTopic`) et la configuration (`kafka_topic_config` : `application*.yml|properties`,
-défauts d'une classe `@ConfigurationProperties`). Un envoi par variable ou accesseur n'a de nom que si
-MyArchitec l'a relié à **une seule** valeur de configuration du même service (`resolved_via`) ; sinon il
-reste non résolu, candidats cités. Le croisement ignore le défaut d'une classe qu'un fichier redéfinit,
-et signale un `${VAR:défaut}` : l'environnement peut remplacer le nom. Chaque site dit son rôle
-(écouteur, producteur, configuration). Sur Kafka SQL Explorer, quatre topics internes sont nommés
-(`internal.audit.history`, `.field.mappings`, `.metrics.config`, `.mcp.audit`) ; restent onze clients
-sans nom — des consommateurs, que rien ne relève encore — et un envoi vers une variable : la colonne
-« non retrouvés dans le code » reste non conclusive.
+`@SendTo`, `setDefaultTopic`, `KStream.to`), les lectures (`kafka_consumer` : `subscribe`, `assign`
+remonté jusqu'à `partitionsFor`, sources Kafka Streams) et la configuration (`kafka_topic_config` :
+`application*.yml|properties`, défauts d'une classe `@ConfigurationProperties`). Un appel par variable ou
+accesseur n'a de nom que si MyArchitec l'a relié à **une seule** valeur de configuration du même service
+(`resolved_via`) ; sinon il reste non résolu, candidats cités. Le croisement ignore le défaut d'une classe
+qu'un fichier redéfinit, signale un `${VAR:défaut}` (l'environnement peut remplacer le nom) et ne compte
+plus à part un client dont les appels du fichier sont relevés. Chaque site dit son rôle (écouteur,
+producteur, consommateur, configuration). Sur Kafka SQL Explorer, quatre topics internes sont nommés
+(`internal.audit.history`, `.field.mappings`, `.metrics.config`, `.mcp.audit`), en écriture comme en
+lecture ; restent quatorze références — douze lectures et un envoi vers un topic choisi par
+l'utilisateur, et le pool de consommateurs : la colonne « non retrouvés dans le code » reste non
+conclusive, à juste titre pour un explorateur générique.
 
 ## Limites connues
 

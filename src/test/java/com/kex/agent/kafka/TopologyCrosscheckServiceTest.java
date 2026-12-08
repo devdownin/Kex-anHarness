@@ -90,13 +90,15 @@ public class TopologyCrosscheckServiceTest {
         assertThat(result.get("declaredNotFound")).isEqualTo(
                 JSON.readTree("[\"internal.metrics.config\",\"internal.mcp.audit\"]"));
         assertThat(result.get("presentNotFoundInCode")).isEqualTo(JSON.readTree("[\"demo.orders\"]"));
-        // Onze clients sans nom, et l'envoi de KafkaAdminService vers une variable.
-        assertThat(result.get("unresolved")).hasSize(12);
+        // Explorer lit les topics que l'utilisateur choisit : douze lectures et un envoi par paramètre,
+        // plus le pool de consommateurs, seul client dont aucun appel n'est relevé dans son fichier.
+        assertThat(result.get("unresolved")).hasSize(14);
         assertThat(result.get("unresolved").findValuesAsText("reason"))
-                .contains("envoi vers « topicName », non résolu");
+                .contains("envoi vers « topicName », non résolu", "lecture de « session.topics », non résolue")
+                .containsOnlyOnce("client Kafka sans nom de topic lisible");
         assertThat(result.get("conclusive").get("unreferenced").asBoolean()).isFalse();
         JsonNode history = sites(result, "internal.audit.history");
-        assertThat(history.findValuesAsText("role")).contains("producteur", "configuration");
+        assertThat(history.findValuesAsText("role")).contains("producteur", "consommateur", "configuration");
         // Le défaut de ExplorerConfig est redéfini par application.yml : seul le fichier compte.
         assertThat(history.findValuesAsText("path")).noneMatch(path -> path.endsWith("ExplorerConfig.java"));
         assertThat(history.findValuesAsText("resolvedVia")).allMatch(via -> via.contains("application.yml"));
@@ -111,6 +113,12 @@ public class TopologyCrosscheckServiceTest {
                               "property_hint":"retry-topic","candidates":["r.one","r.two"]}},
                   {"kind":"kafka_producer","path":"P.java","start_line":4,"symbol":"P",
                    "details":{"call":"KafkaTemplate.send","topic":"orders.created"}},
+                  {"kind":"kafka_client","path":"P.java","start_line":1,"symbol":"P","details":{}},
+                  {"kind":"kafka_client","path":"Pool.java","start_line":1,"symbol":"Pool","details":{}},
+                  {"kind":"kafka_consumer","path":"P.java","start_line":5,"symbol":"P",
+                   "details":{"call":"consumer.subscribe","topic_pattern":"orders\\\\..*"}},
+                  {"kind":"kafka_consumer","path":"P.java","start_line":6,"symbol":"P",
+                   "details":{"call":"consumer.assign","topic":"orders.created","variable":"topic"}},
                   {"kind":"kafka_topic_config","path":"application.yml","start_line":7,"symbol":"app.refund-topic",
                    "details":{"property":"app.refund-topic","topic":"orders.refund",
                               "placeholder":"${REFUND:orders.refund}","default_only":true}},
@@ -125,7 +133,12 @@ public class TopologyCrosscheckServiceTest {
         assertThat(result.get("declared").findValuesAsText("topic")).containsExactly("orders.created", "orders.refund");
         assertThat(result.get("unresolved").findValuesAsText("reason")).containsExactly(
                 "envoi vers « p.getRetryTopic() », non résolu (plusieurs valeurs possibles : r.one, r.two)",
+                "client Kafka sans nom de topic lisible",
+                "motif de topics « orders\\..* », non résolu",
                 "propriété app.secret-topic = « ${SECRET:} », non résolue");
+        // Le client de P.java est couvert par ses appels relevés ; celui de Pool.java ne l'est pas.
+        assertThat(result.get("unresolved").get(1).get("path").asText()).isEqualTo("Pool.java");
+        assertThat(sites(result, "orders.created").findValuesAsText("role")).containsExactly("producteur", "consommateur");
         assertThat(sites(result, "orders.refund").get(0).get("note").asText())
                 .isEqualTo("défaut de ${REFUND:orders.refund}, l'environnement peut le remplacer");
         assertThat(result.get("declaredNotFound")).isEqualTo(JSON.readTree("[\"orders.refund\"]"));
