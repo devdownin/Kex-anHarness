@@ -1,0 +1,392 @@
+{
+  "dataModel" : {
+    "audit" : "AUD-20261208-132905",
+    "version" : "Source : git_local · commit c3e3d4ba06e9.",
+    "reserves" : "Limites de la collecte : Contrôles dynamiques/externes non exécutés lors du bootstrap ; analyse statique en lecture seule effectuée ; Clone Git superficiel (shallow) : historique incomplet, churn et couplage co-change des hotspots non représentatifs ; Aucun rapport de couverture (JaCoCo/Cobertura) trouvé : couverture de tests non mesurée.",
+    "requirements" : {
+      "value" : 35,
+      "measured" : true
+    },
+    "preEvaluated" : {
+      "value" : 6,
+      "measured" : true
+    },
+    "candidates" : {
+      "value" : 8,
+      "measured" : true
+    },
+    "blocking" : {
+      "value" : 10,
+      "measured" : true
+    },
+    "context" : "Référentiel : core, enterprise-vap. Frameworks : Micrometer, React, Spring Boot. Outils disponibles : git, mvn, gradle, soffice.",
+    "languages" : [ {
+      "name" : "Java",
+      "lines" : 108956,
+      "files" : 560
+    }, {
+      "name" : "TypeScript",
+      "lines" : 82949,
+      "files" : 332
+    }, {
+      "name" : "Markdown",
+      "lines" : 24084,
+      "files" : 80
+    }, {
+      "name" : "YAML",
+      "lines" : 7689,
+      "files" : 71
+    }, {
+      "name" : "Python",
+      "lines" : 8146,
+      "files" : 55
+    }, {
+      "name" : "Shell",
+      "lines" : 4452,
+      "files" : 20
+    }, {
+      "name" : "JSON",
+      "lines" : 9089,
+      "files" : 18
+    }, {
+      "name" : "Dockerfile",
+      "lines" : 481,
+      "files" : 10
+    }, {
+      "name" : "PowerShell",
+      "lines" : 1835,
+      "files" : 5
+    }, {
+      "name" : "JavaScript",
+      "lines" : 462,
+      "files" : 4
+    }, {
+      "name" : "XML",
+      "lines" : 479,
+      "files" : 2
+    } ],
+    "languagesNote" : "",
+    "cycles" : [ {
+      "graph" : "Paquets",
+      "size" : 15,
+      "root" : "com.compagnonsdudev.kafkasqlexplorer",
+      "members" : "(racine) · config · domain · forecast · mcp · mcp.console · mcp.guard · mcp.observability · mcp.resources · mcp.security · mcp.skills · mcp.tools · parser · service · web"
+    } ],
+    "cyclesNote" : "",
+    "rules" : [ {
+      "rule" : "AST-COMPLEXITY",
+      "count" : 195
+    }, {
+      "rule" : "AST-EMPTY-CATCH",
+      "count" : 18
+    }, {
+      "rule" : "AST-GOD-CLASS",
+      "count" : 37
+    }, {
+      "rule" : "AST-LONG-METHOD",
+      "count" : 49
+    } ],
+    "rulesNote" : "",
+    "hotspots" : [ {
+      "path" : "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/FlinkSqlService.java",
+      "score" : 100.0,
+      "complexity" : 81,
+      "lines" : 4690,
+      "touches" : 11,
+      "alerts" : 23,
+      "coverage" : {
+        "reason" : "aucun rapport de couverture lu pour ce fichier",
+        "measured" : false
+      },
+      "rationale" : "complexité=81, alertes=23, churn=11, couplage=15, lignes=4690"
+    }, {
+      "path" : "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/MetricService.java",
+      "score" : 100.0,
+      "complexity" : 43,
+      "lines" : 3288,
+      "touches" : 10,
+      "alerts" : 23,
+      "coverage" : {
+        "reason" : "aucun rapport de couverture lu pour ce fichier",
+        "measured" : false
+      },
+      "rationale" : "complexité=43, alertes=23, churn=10, couplage=15, lignes=3288"
+    }, {
+      "path" : "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
+      "score" : 100.0,
+      "complexity" : 22,
+      "lines" : 2854,
+      "touches" : 11,
+      "alerts" : 22,
+      "coverage" : {
+        "reason" : "aucun rapport de couverture lu pour ce fichier",
+        "measured" : false
+      },
+      "rationale" : "complexité=22, alertes=22, churn=11, couplage=15, lignes=2854"
+    } ],
+    "hotspotsNote" : "",
+    "files" : [ {
+      "label" : "Résultats de l'audit (JSON)",
+      "file" : "audit-results.json",
+      "href" : "http://localhost:8090/reports/audit-results.json",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Manifeste de l'audit",
+      "file" : "audit-manifest.json",
+      "href" : "http://localhost:8090/reports/audit-manifest.json",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Diagramme context.mmd",
+      "file" : "evidence/diagrams/context.mmd",
+      "href" : "http://localhost:8090/reports/evidence/diagrams/context.mmd",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Diagramme containers.mmd",
+      "file" : "evidence/diagrams/containers.mmd",
+      "href" : "http://localhost:8090/reports/evidence/diagrams/containers.mmd",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Diagramme sequence-assistantcontroller-status.mmd",
+      "file" : "evidence/diagrams/sequence-assistantcontroller-status.mmd",
+      "href" : "http://localhost:8090/reports/evidence/diagrams/sequence-assistantcontroller-status.mmd",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Diagramme sequence-assistantcontroller-test.mmd",
+      "file" : "evidence/diagrams/sequence-assistantcontroller-test.mmd",
+      "href" : "http://localhost:8090/reports/evidence/diagrams/sequence-assistantcontroller-test.mmd",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Diagramme sequence-assistantcontroller-sql.mmd",
+      "file" : "evidence/diagrams/sequence-assistantcontroller-sql.mmd",
+      "href" : "http://localhost:8090/reports/evidence/diagrams/sequence-assistantcontroller-sql.mmd",
+      "access" : "ouvrir"
+    } ],
+    "filesNote" : "",
+    "next" : "Ces constats sont des candidats : ils attendent l'évaluation, puis validate_audit_results et generate_audit_report pour la synthèse et les livrables."
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "version", "reserves", "measures", "context", "languages", "cycles", "rules", "hotspots", "files", "next" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "audit" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Pré-audit d'architecture"
+  }, {
+    "id" : "audit",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/audit"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "version",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/version"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "reserves",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/reserves"
+    }
+  }, {
+    "id" : "measures",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "requirements", "pre_evaluated", "candidates", "blocking" ]
+  }, {
+    "id" : "requirements",
+    "component" : "MeasuredValue",
+    "label" : "Exigences du référentiel",
+    "value" : {
+      "@path" : "/requirements"
+    }
+  }, {
+    "id" : "pre_evaluated",
+    "component" : "MeasuredValue",
+    "label" : "Pré-évaluées sans modèle",
+    "value" : {
+      "@path" : "/preEvaluated"
+    }
+  }, {
+    "id" : "candidates",
+    "component" : "MeasuredValue",
+    "label" : "Constats candidats",
+    "value" : {
+      "@path" : "/candidates"
+    }
+  }, {
+    "id" : "blocking",
+    "component" : "MeasuredValue",
+    "label" : "Exigences bloquantes (Go/No-Go)",
+    "value" : {
+      "@path" : "/blocking"
+    }
+  }, {
+    "id" : "context",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/context"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "languages",
+    "component" : "DataTable",
+    "caption" : "Langages",
+    "rows" : {
+      "@path" : "/languages"
+    },
+    "note" : {
+      "@path" : "/languagesNote"
+    },
+    "columns" : [ {
+      "kind" : "text",
+      "label" : "Langage",
+      "key" : "name"
+    }, {
+      "kind" : "number",
+      "label" : "Fichiers",
+      "key" : "files"
+    }, {
+      "kind" : "number",
+      "label" : "Lignes",
+      "key" : "lines"
+    } ]
+  }, {
+    "id" : "cycles",
+    "component" : "DataTable",
+    "caption" : "Cycles de dépendances",
+    "rows" : {
+      "@path" : "/cycles"
+    },
+    "note" : {
+      "@path" : "/cyclesNote"
+    },
+    "columns" : [ {
+      "kind" : "text",
+      "label" : "Graphe",
+      "key" : "graph"
+    }, {
+      "kind" : "number",
+      "label" : "Membres",
+      "key" : "size"
+    }, {
+      "kind" : "text",
+      "label" : "Préfixe commun",
+      "key" : "root"
+    }, {
+      "kind" : "text",
+      "label" : "Composants du cycle",
+      "key" : "members"
+    } ]
+  }, {
+    "id" : "rules",
+    "component" : "DataTable",
+    "caption" : "Alertes de l'analyse syntaxique",
+    "rows" : {
+      "@path" : "/rules"
+    },
+    "note" : {
+      "@path" : "/rulesNote"
+    },
+    "columns" : [ {
+      "kind" : "text",
+      "label" : "Règle",
+      "key" : "rule"
+    }, {
+      "kind" : "number",
+      "label" : "Occurrences",
+      "key" : "count"
+    } ]
+  }, {
+    "id" : "hotspots",
+    "component" : "DataTable",
+    "caption" : "Points chauds de dette",
+    "rows" : {
+      "@path" : "/hotspots"
+    },
+    "note" : {
+      "@path" : "/hotspotsNote"
+    },
+    "columns" : [ {
+      "kind" : "text",
+      "label" : "Fichier",
+      "key" : "path"
+    }, {
+      "kind" : "number",
+      "label" : "Risque (0–100)",
+      "key" : "score"
+    }, {
+      "kind" : "number",
+      "label" : "Complexité max.",
+      "key" : "complexity"
+    }, {
+      "kind" : "number",
+      "label" : "Lignes",
+      "key" : "lines"
+    }, {
+      "kind" : "number",
+      "label" : "Modifications Git",
+      "key" : "touches"
+    }, {
+      "kind" : "number",
+      "label" : "Alertes",
+      "key" : "alerts"
+    }, {
+      "label" : "Couverture",
+      "key" : "coverage",
+      "unit" : "%",
+      "kind" : "measured"
+    }, {
+      "kind" : "text",
+      "label" : "Pourquoi",
+      "key" : "rationale"
+    } ]
+  }, {
+    "id" : "files",
+    "component" : "DataTable",
+    "caption" : "Fichiers écrits",
+    "rows" : {
+      "@path" : "/files"
+    },
+    "note" : {
+      "@path" : "/filesNote"
+    },
+    "columns" : [ {
+      "label" : "Livrable",
+      "key" : "label",
+      "hrefKey" : "href",
+      "kind" : "link"
+    }, {
+      "kind" : "text",
+      "label" : "Fichier",
+      "key" : "file"
+    }, {
+      "kind" : "text",
+      "label" : "Accès",
+      "key" : "access"
+    } ]
+  }, {
+    "id" : "next",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/next"
+    },
+    "variant" : "caption"
+  } ]
+}

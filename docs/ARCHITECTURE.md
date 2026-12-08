@@ -2050,6 +2050,40 @@ propagation du contexte de trace n'est pas portée sur les connexions modernes, 
 lectures restent donc déclarées à la main (`tools.read-cache.ttl`). Détail et mode d'emploi :
 [`MCP.md`](MCP.md#connexions-mcp-2026-07-28).
 
+## Vues A2UI des résultats d'outils (ADR)
+
+**Contexte.** Une réponse de chat sur un retard de consommateurs est un tableau de partitions écrit en
+markdown, que le modèle recopie — ou résume — à partir du résultat de l'outil. A2UI 1.0 (Google) permet à
+un agent de décrire une interface que le client dessine avec un catalogue de composants qu'il connaît.
+
+**Décisions.**
+
+- **Le code compose la vue, pas le modèle.** Un présentateur par outil (`SurfacePresenter`) recopie les
+  champs du résultat ; le modèle n'écrit aucune valeur de la vue. L'usage prévu par A2UI, où le modèle
+  génère l'interface, aurait rendu indiscernables une mesure et une affirmation — l'exact défaut que
+  `AnswerEvidence` signale déjà dans le texte.
+- **La vue s'ajoute au texte.** Elle part dans le flux après l'outil (`AgentEvent.Surface`), le texte est
+  inchangé : copie, mémoire long terme et contrôle des chiffres continuent de porter sur lui, et un
+  client qui ignore l'événement ne perd rien.
+- **Un rendu maison, sans build.** Les rendus officiels (Lit, Angular, Flutter) demandent une chaîne de
+  construction que la console n'a pas. Un sous-ensemble strict — cinq composants Kex, quatre du
+  catalogue de base, liaisons `@path` — tient en deux modules, l'un sans DOM et testé sous Node.
+- **Éteint par défaut** (`kex.ui.a2ui.enabled`), la spécification venant de paraître.
+
+- **Des boutons qui ne portent que leur nom** (phase 2). Le message `action` du navigateur nomme la vue et
+  l'événement ; l'outil et ses arguments sont ceux que le serveur a retenus en composant la vue
+  (`A2uiActions`), et l'outil doit être en lecture seule à l'offre comme au clic. Une page modifiée ne
+  peut donc ni changer d'outil ni d'arguments, et un modèle qui a écrit les arguments d'origine n'atteint
+  pas d'outil d'écriture par ce chemin. Le registre est en mémoire : une vue rejouée après un redémarrage
+  répond « expirée » plutôt que de relancer un appel qu'il ne connaît plus.
+
+- **Vers un pair A2A, seulement s'il les demande** (phase 3). L'extension A2UI est déclarée non requise ;
+  une vue ne part qu'à un message annonçant les deux catalogues de Kex, et sans ses boutons : un pair ne
+  peut pas les honorer, et un client qui n'annonce rien garde exactement le texte d'avant.
+
+**Conséquences et limites.** Chaque outil à restituer demande un présentateur écrit et testé ; c'est le
+prix de la règle. Le détail des phases suivantes (actions, A2A) est dans [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md).
+
 ## Investigations à états (Évolution 3, ADR)
 
 **Contexte.** Une supervision en un appel ne sait ni reprendre un diagnostic interrompu, ni dire sur quelles preuves elle conclut, ni se souvenir d'un incident déjà résolu.

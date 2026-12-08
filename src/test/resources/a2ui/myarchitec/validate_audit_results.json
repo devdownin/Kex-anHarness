@@ -1,0 +1,43 @@
+{
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "Porte CAT non statuable : 7 exigence(s) bloquante(s) non vérifiable(s) (STD-010, STD-020, STD-024, STD-028, STD-030, STD-033, STD-034).",
+    "Couverture d'évaluation 17 % < 60 % : score de maturité non significatif.",
+    "14 statut(s)/constat(s) issus de la pré-évaluation déterministe restent à confirmer (origin=deterministic, revue humaine en attente)."
+  ],
+  "checked_counts": {
+    "requirements": 35,
+    "findings": 8,
+    "proofs_verified": 0,
+    "risks": 0,
+    "remediation_actions": 0
+  },
+  "recalculated_summary": {
+    "overall_maturity": {
+      "score_0_100": 50.0,
+      "level": "medium",
+      "method": "weighted_requirements_v1.2 (weight × [compliant=1, partial=0.5, non_compliant=0]; critical_cap=medium)",
+      "is_indicative": true,
+      "capped_by_critical_finding": false
+    },
+    "compliance_stats": {
+      "total": 35,
+      "compliant": 0,
+      "partially_compliant": 6,
+      "non_compliant": 0,
+      "not_verifiable": 29,
+      "not_applicable": 0,
+      "evaluable": 6
+    },
+    "findings_by_severity": {
+      "critical": 0,
+      "high": 2,
+      "medium": 6,
+      "low": 0,
+      "info": 0
+    },
+    "not_verifiable_rate": 0.8286,
+    "strengths": []
+  }
+}

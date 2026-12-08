@@ -141,7 +141,7 @@ class RecordingToolCallbackProvider implements ToolCallbackProvider {
                 cache.store(name, toolInput, context, raw);
                 return policy.boundResult(name, raw, toolInput, toolContext);
             };
-            String result = recordCalls ? ToolCallRecorder.timed(toolContext, name, invocation) : invocation.get();
+            String result = recordCalls ? ToolCallRecorder.timed(toolContext, name, toolInput, invocation) : invocation.get();
             return servedAge.get() == null ? wrapUntrusted(name, result) : wrapCached(name, result, servedAge.get());
         }
 

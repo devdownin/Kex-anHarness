@@ -18,6 +18,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.config.ActorIdentity;
+import com.kex.agent.ui.A2ui;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.CacheControl;
@@ -190,7 +191,7 @@ public class A2aServerController {
                     JsonNode message = params.path("message");
                     Flux<A2aStreamEvent> events = server.handleMessageStream(tenant, actor,
                             extractText(message.path("parts")), message.path("contextId").asText(null),
-                            hopCount, maxDepth, visited);
+                            hopCount, maxDepth, visited, A2uiNegotiation.accepts(message));
                     yield new RpcReply.Stream(toStreamResponses(id, events));
                 }
                 case "SubscribeToTask" -> {
@@ -302,10 +303,22 @@ public class A2aServerController {
      * texte et un {@code statusUpdate} par changement d'état ; l'état terminal clôt le flux.
      */
     private static Flux<Map<String, Object>> toStreamResponses(Object id, Flux<A2aStreamEvent> events) {
+        // Le premier fragment de texte crée l'artefact de réponse, les suivants s'y ajoutent : une vue
+        // A2UI reçue avant lui ne doit pas faire croire au client que l'artefact existe déjà.
+        java.util.concurrent.atomic.AtomicBoolean textStarted = new java.util.concurrent.atomic.AtomicBoolean();
         return events.index().map(indexed -> {
             A2aStreamEvent event = indexed.getT2();
             Map<String, Object> result = new LinkedHashMap<>();
-            if (indexed.getT1() == 0) {
+            if (indexed.getT1() > 0 && event.carriesView()) {
+                Map<String, Object> update = new LinkedHashMap<>();
+                update.put("taskId", event.taskId());
+                update.put("contextId", event.contextId());
+                update.put("artifact", protocolArtifact(event.view()));
+                update.put("append", false);
+                update.put("lastChunk", true);
+                result.put("artifactUpdate", update);
+            }
+            else if (indexed.getT1() == 0) {
                 Map<String, Object> task = new LinkedHashMap<>();
                 task.put("id", event.taskId());
                 if (!event.contextId().isBlank()) task.put("contextId", event.contextId());
@@ -320,7 +333,7 @@ public class A2aServerController {
                         "artifactId", "art-" + event.taskId(),
                         "name", "response",
                         "parts", List.of(textPart(event.chunk()))));
-                update.put("append", indexed.getT1() > 1);
+                update.put("append", textStarted.getAndSet(true));
                 update.put("lastChunk", false);
                 result.put("artifactUpdate", update);
             }
@@ -431,7 +444,8 @@ public class A2aServerController {
         JsonNode msgNode = params.path("message");
         String text = extractText(msgNode.path("parts"));
         String contextId = msgNode.path("contextId").asText(null);
-        A2aTask task = server.handleMessageSend(tenant, actor, text, contextId, hopCount, maxDepth, visited);
+        A2aTask task = server.handleMessageSend(tenant, actor, text, contextId, hopCount, maxDepth, visited,
+                A2uiNegotiation.accepts(msgNode));
         return rpcResult(id, Map.of("task", toProtocolTask(task)));
     }
 
@@ -463,11 +477,7 @@ public class A2aServerController {
     private static Map<String, Object> toProtocolTask(A2aTask task) {
         List<Map<String, Object>> artifacts = new ArrayList<>();
         for (A2aTask.Artifact art : task.artifacts()) {
-            artifacts.add(Map.of(
-                    "artifactId", art.artifactId(),
-                    "name", art.name(),
-                    "parts", List.of(Map.of("text", art.text(), "mediaType",
-                            art.mediaType() == null ? "text/plain" : art.mediaType()))));
+            artifacts.add(protocolArtifact(art));
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", task.id());
@@ -475,6 +485,29 @@ public class A2aServerController {
         result.put("status", status(task.state(), task.observedAt(), task.statusMessage()));
         result.put("artifacts", artifacts);
         return result;
+    }
+
+    /**
+     * Une vue A2UI devient une {@code DataPart} : la liste des messages dans {@code data}, et
+     * {@code metadata.mimeType} que l'extension exige pour la reconnaître. Tout le reste est du texte.
+     */
+    private static Map<String, Object> protocolArtifact(A2aTask.Artifact art) {
+        Map<String, Object> part = new LinkedHashMap<>();
+        if (A2ui.MEDIA_TYPE.equals(art.mediaType())) {
+            try {
+                part.put("data", JSON.readValue(art.text(), List.class));
+            }
+            catch (JsonProcessingException ex) {
+                throw new IllegalStateException("Vue A2UI stockée illisible", ex);
+            }
+            part.put("mediaType", A2ui.MEDIA_TYPE);
+            part.put("metadata", Map.of("mimeType", A2ui.MEDIA_TYPE));
+        }
+        else {
+            part.put("text", art.text());
+            part.put("mediaType", art.mediaType() == null ? "text/plain" : art.mediaType());
+        }
+        return Map.of("artifactId", art.artifactId(), "name", art.name(), "parts", List.of(part));
     }
 
     private static String extractText(JsonNode parts) {

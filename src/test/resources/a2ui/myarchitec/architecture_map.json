@@ -1,0 +1,247 @@
+{
+  "source": {
+    "kind": "git_local",
+    "location": "/target",
+    "resolved_root": "/target",
+    "branch": "main",
+    "tag": null,
+    "commit": "c3e3d4ba06e955bb6cdf58e7b0cfb5ad814c28f2",
+    "directory_sha256": null,
+    "submodules": []
+  },
+  "architectural_style_observation": "Service/application web en couches",
+  "layers_distribution": {
+    "application": 142,
+    "config": 30,
+    "domain": 102,
+    "presentation": 30
+  },
+  "layer_leak_signals": [],
+  "entry_points": [
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/console/McpConsoleController.java",
+      "line": 36,
+      "kind": "rest_controller",
+      "symbol": "McpConsoleController",
+      "detail": null
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/console/McpConsoleController.java",
+      "line": 37,
+      "kind": "http_endpoint",
+      "symbol": "McpConsoleController",
+      "detail": "\"/api/mcp\""
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/console/McpConsoleController.java",
+      "line": 70,
+      "kind": "http_endpoint",
+      "symbol": "status",
+      "detail": "\"/status\""
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/console/McpConsoleController.java",
+      "line": 76,
+      "kind": "http_endpoint",
+      "symbol": "catalog",
+      "detail": "\"/catalog\""
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/console/McpConsoleController.java",
+      "line": 84,
+      "kind": "http_endpoint",
+      "symbol": "clientConfig",
+      "detail": "\"/catalog/client-config\""
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/console/McpConsoleController.java",
+      "line": 91,
+      "kind": "http_endpoint",
+      "symbol": "calls",
+      "detail": "\"/calls\""
+    }
+  ],
+  "outbound_integrations": [
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/forecast/TimesFmClient.java",
+      "line": 12,
+      "kind": "http_client",
+      "symbol": null
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/forecast/TimesFmClient.java",
+      "line": 79,
+      "kind": "http_client",
+      "symbol": "Semaphore"
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/forecast/TimesFmClient.java",
+      "line": 105,
+      "kind": "http_client",
+      "symbol": "newBuilder"
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/forecast/TimesFmClient.java",
+      "line": 106,
+      "kind": "http_client",
+      "symbol": "followRedirects"
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/observability/KafkaMcpAuditSink.java",
+      "line": 12,
+      "kind": "kafka_producer",
+      "symbol": null
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/observability/KafkaMcpAuditSink.java",
+      "line": 67,
+      "kind": "kafka_producer",
+      "symbol": null
+    }
+  ],
+  "datastores": [
+    {
+      "name": "H2",
+      "evidence_files": [
+        "pom.xml"
+      ]
+    },
+    {
+      "name": "PostgreSQL",
+      "evidence_files": [
+        ".github/workflows/ci.yml",
+        "compose/demo-forecast.yml",
+        "compose/forecasts.yml"
+      ]
+    }
+  ],
+  "brokers": [
+    {
+      "name": "Kafka",
+      "evidence_files": [
+        ".github/ISSUE_TEMPLATE/config.yml",
+        ".github/workflows/agent-eval.yml",
+        ".github/workflows/ci.yml"
+      ]
+    }
+  ],
+  "modules": [
+    "kafka-sql-explorer"
+  ],
+  "critical_flows": [
+    {
+      "slug": "assistantcontroller-status",
+      "entry_symbol": "AssistantController.status",
+      "entry_path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/web/AssistantController.java",
+      "entry_line": 39,
+      "participants": [
+        "Client",
+        "AssistantController",
+        "AssistantService",
+        "AssistantLlm",
+        "AssistantProperties",
+        "ClaudeConfig"
+      ],
+      "steps": [
+        {
+          "from": "Client",
+          "to": "AssistantController",
+          "label": "status()"
+        },
+        {
+          "from": "AssistantController",
+          "to": "AssistantService",
+          "label": "status()"
+        },
+        {
+          "from": "AssistantService",
+          "to": "AssistantLlm",
+          "label": "problem()"
+        }
+      ],
+      "mermaid": "sequenceDiagram\n    participant Client as \"Client\"\n    participant AssistantController as \"AssistantController\"\n    participant AssistantService as \"AssistantService\"\n    participant AssistantLlm as \"AssistantLlm\"\n    participant AssistantProperties as \"AssistantProperties\"\n    participant ClaudeConfig as \"ClaudeConfig\"\n    Client->>AssistantController: status()\n    AssistantController->>AssistantService: status()\n    AssistantService->>AssistantLlm: problem()\n    AssistantLlm->>AssistantProperties: isEnabled()\n    AssistantLlm->>ClaudeConfig: probeCopy()\n    AssistantLlm->>AssistantProperties: getModel()\n    AssistantLlm->>AssistantProperties: getProvider()\n    AssistantLlm->>AssistantProperties: getBaseUrl()\n    AssistantLlm->>ClaudeConfig: getResolvedBaseUrl()\n    AssistantLlm->>AssistantProperties: getRequestTimeoutSeconds()\n    AssistantService->>AssistantLlm: effectiveConfig()\n    AssistantService->>AssistantProperties: isEnabled()\n    AssistantService->>AssistantProperties: getPromptCharBudget()\n"
+    },
+    {
+      "slug": "assistantcontroller-test",
+      "entry_symbol": "AssistantController.test",
+      "entry_path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/web/AssistantController.java",
+      "entry_line": 45,
+      "participants": [
+        "Client",
+        "AssistantController",
+        "AssistantService",
+        "AssistantLlm",
+        "ClaudeConfig",
+        "AssistantProperties",
+        "LlmClientCache"
+      ],
+      "steps": [
+        {
+          "from": "Client",
+          "to": "AssistantController",
+          "label": "test()"
+        },
+        {
+          "from": "AssistantController",
+          "to": "AssistantService",
+          "label": "test()"
+        },
+        {
+          "from": "AssistantService",
+          "to": "AssistantLlm",
+          "label": "effectiveConfig()"
+        }
+      ],
+      "mermaid": "sequenceDiagram\n    participant Client as \"Client\"\n    participant AssistantController as \"AssistantController\"\n    participant AssistantService as \"AssistantService\"\n    participant AssistantLlm as \"AssistantLlm\"\n    participant ClaudeConfig as \"ClaudeConfig\"\n    participant AssistantProperties as \"AssistantProperties\"\n    participant LlmClientCache as \"LlmClientCache\"\n    Client->>AssistantController: test()\n    AssistantController->>AssistantService: test()\n    AssistantService->>AssistantLlm: effectiveConfig()\n    AssistantLlm->>ClaudeConfig: probeCopy()\n    AssistantLlm->>AssistantProperties: getModel()\n    AssistantLlm->>AssistantProperties: getProvider()\n    AssistantLlm->>AssistantProperties: getBaseUrl()\n    AssistantLlm->>ClaudeConfig: getResolvedBaseUrl()\n    AssistantLlm->>AssistantProperties: getRequestTimeoutSeconds()\n    AssistantService->>AssistantLlm: client()\n    AssistantLlm->>LlmClientCache: get()\n"
+    },
+    {
+      "slug": "assistantcontroller-sql",
+      "entry_symbol": "AssistantController.sql",
+      "entry_path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/web/AssistantController.java",
+      "entry_line": 50,
+      "participants": [
+        "Client",
+        "AssistantController",
+        "AssistantService",
+        "AssistantLlm",
+        "AssistantProperties",
+        "AssistantContextService",
+        "AssistantSqlGate"
+      ],
+      "steps": [
+        {
+          "from": "Client",
+          "to": "AssistantController",
+          "label": "sql()"
+        },
+        {
+          "from": "AssistantController",
+          "to": "AssistantService",
+          "label": "sql()"
+        },
+        {
+          "from": "AssistantService",
+          "to": "AssistantLlm",
+          "label": "problem()"
+        }
+      ],
+      "mermaid": "sequenceDiagram\n    participant Client as \"Client\"\n    participant AssistantController as \"AssistantController\"\n    participant AssistantService as \"AssistantService\"\n    participant AssistantLlm as \"AssistantLlm\"\n    participant AssistantProperties as \"AssistantProperties\"\n    participant AssistantContextService as \"AssistantContextService\"\n    participant AssistantSqlGate as \"AssistantSqlGate\"\n    Client->>AssistantController: sql()\n    AssistantController->>AssistantService: sql()\n    AssistantService->>AssistantLlm: problem()\n    AssistantLlm->>AssistantProperties: isEnabled()\n    AssistantService->>AssistantProperties: isEnabled()\n    AssistantService->>AssistantContextService: build()\n    AssistantService->>AssistantLlm: effectiveConfig()\n    AssistantService->>AssistantSqlGate: check()\n    AssistantService->>AssistantProperties: getRepairRounds()\n"
+    }
+  ],
+  "diagrams_mermaid": {
+    "context": "(omis du jeu de test)",
+    "containers": "(omis du jeu de test)",
+    "sequences": "(omis du jeu de test)"
+  },
+  "artifacts": {
+    "mmd_files": [
+      "/audit-output/evidence/diagrams/context.mmd",
+      "/audit-output/evidence/diagrams/containers.mmd",
+      "/audit-output/evidence/diagrams/sequence-assistantcontroller-status.mmd",
+      "/audit-output/evidence/diagrams/sequence-assistantcontroller-test.mmd",
+      "/audit-output/evidence/diagrams/sequence-assistantcontroller-sql.mmd"
+    ],
+    "png_files": [],
+    "limitations": []
+  }
+}

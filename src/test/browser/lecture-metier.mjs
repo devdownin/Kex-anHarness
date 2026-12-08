@@ -63,6 +63,11 @@ async function open(view, { urgent = true, width = 1440 } = {}) {
   await page.route('**/api/agent/supervision/alerts', (route) => route.fulfill({ json: urgent ? alerts : [] }));
   await page.route(/\/api\/agent\/supervision\/decisions(\?.*)?$/, (route) => route.fulfill({ json: [decision] }));
   await page.route('**/api/agent/supervision/decisions/D-1', (route) => route.fulfill({ json: decision }));
+  await page.route('**/api/agent/supervision/decisions/D-1/call', (route) => route.fulfill({ json: {
+    connection: 'kafka-explorer', tool: 'restart_consumer', governedOnly: false, risk: 'N2',
+    arguments: [{ name: 'consumerGroup', value: 'order-processor-group', origin: 'proposé par le modèle' },
+      { name: 'dryRun', value: false, origin: 'fixé par la liaison' }],
+    highlights: [] } }));
   await page.route('**/api/agent/supervision/risks', (route) => route.fulfill({ json: { RESTART_CONSUMER: 'N2' } }));
   await page.goto(`${BASE}/#/${view}`, { waitUntil: 'domcontentloaded' });
   await page.locator('#credentials').evaluate((dialog) => { if (dialog.open) dialog.close(); });
@@ -103,9 +108,13 @@ await check('une décision se tranche sans JSON, avec sa cible exacte et sa cons
   await card.getByRole('button', { name: /Comprendre la décision/ }).click();
   const drawer = page.locator('#drawer-body');
   await drawer.locator('.decision-consequence').waitFor();
-  const parameters = drawer.locator('.action-parameters');
-  assert.equal(await parameters.locator('dt').innerText(), 'consumerGroup');
-  assert.equal(await parameters.locator('dd').innerText(), 'order-processor-group');
+  // L'appel exact, tel que l'exécution le construira : l'argument fixé par la liaison apparaît avec
+  // son origine, et pas seulement ce que le modèle a proposé.
+  const parameters = drawer.locator('.planned-call[data-state="ready"] .action-parameters');
+  assert.deepEqual(await parameters.locator('dt').allInnerTexts(), ['consumerGroup', 'dryRun']);
+  assert.match(await parameters.locator('dd').first().innerText(), /^order-processor-group · proposé par le modèle$/);
+  assert.match(await parameters.locator('dd').nth(1).innerText(), /fixé par la liaison/);
+  assert.match(await drawer.locator('.planned-call-tool').innerText(), /restart_consumer sur kafka-explorer/);
   const consequence = await drawer.locator('.decision-consequence > p').first().innerText();
   assert.match(consequence, /« Redémarrer order-processor » sur Order Integration/);
   assert.doesNotMatch(consequence, /MCP/);

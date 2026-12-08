@@ -1,0 +1,164 @@
+{
+  "source": {
+    "kind": "git_local",
+    "location": "/target",
+    "resolved_root": "/target",
+    "branch": "main",
+    "tag": null,
+    "commit": "c3e3d4ba06e955bb6cdf58e7b0cfb5ad814c28f2",
+    "directory_sha256": null,
+    "submodules": []
+  },
+  "total_files_scored": 582,
+  "coverage_summary": {
+    "reports_parsed": [],
+    "overall_line_coverage_pct": null,
+    "covered_lines": 0,
+    "missed_lines": 0,
+    "files_count": 0
+  },
+  "co_change_couplings": [
+    {
+      "file_a": ".env.example",
+      "file_b": "CHANGELOG.md",
+      "co_changes": 21,
+      "commits_a": 25,
+      "commits_b": 58,
+      "coupling_ratio": 0.84,
+      "cross_package": false
+    },
+    {
+      "file_a": ".env.example",
+      "file_b": "compose/spectra-hub.yml",
+      "co_changes": 17,
+      "commits_a": 25,
+      "commits_b": 17,
+      "coupling_ratio": 1.0,
+      "cross_package": true
+    },
+    {
+      "file_a": ".env.example",
+      "file_b": "compose/image.yml",
+      "co_changes": 15,
+      "commits_a": 25,
+      "commits_b": 15,
+      "coupling_ratio": 1.0,
+      "cross_package": true
+    },
+    {
+      "file_a": "compose/image.yml",
+      "file_b": "compose/spectra-hub.yml",
+      "co_changes": 15,
+      "commits_a": 15,
+      "commits_b": 17,
+      "coupling_ratio": 1.0,
+      "cross_package": false
+    }
+  ],
+  "hotspots": [
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/FlinkSqlService.java",
+      "lines": 4690,
+      "git_touches": 11,
+      "max_complexity": 81,
+      "ast_issues": 22,
+      "heuristic_hits": 1,
+      "total_alerts": 23,
+      "package_coupling": 15,
+      "line_coverage_pct": null,
+      "debt_risk_score": 100.0,
+      "rationale": "complexité=81, alertes=23, churn=11, couplage=15, lignes=4690"
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/MetricService.java",
+      "lines": 3288,
+      "git_touches": 10,
+      "max_complexity": 43,
+      "ast_issues": 22,
+      "heuristic_hits": 1,
+      "total_alerts": 23,
+      "package_coupling": 15,
+      "line_coverage_pct": null,
+      "debt_risk_score": 100.0,
+      "rationale": "complexité=43, alertes=23, churn=10, couplage=15, lignes=3288"
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
+      "lines": 2854,
+      "git_touches": 11,
+      "max_complexity": 22,
+      "ast_issues": 21,
+      "heuristic_hits": 1,
+      "total_alerts": 22,
+      "package_coupling": 15,
+      "line_coverage_pct": null,
+      "debt_risk_score": 100.0,
+      "rationale": "complexité=22, alertes=22, churn=11, couplage=15, lignes=2854"
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/AuditService.java",
+      "lines": 1095,
+      "git_touches": 9,
+      "max_complexity": 23,
+      "ast_issues": 10,
+      "heuristic_hits": 1,
+      "total_alerts": 11,
+      "package_coupling": 15,
+      "line_coverage_pct": null,
+      "debt_risk_score": 100.0,
+      "rationale": "complexité=23, alertes=11, churn=9, couplage=15, lignes=1095"
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/MessageMatcher.java",
+      "lines": 600,
+      "git_touches": 9,
+      "max_complexity": 22,
+      "ast_issues": 10,
+      "heuristic_hits": 0,
+      "total_alerts": 10,
+      "package_coupling": 15,
+      "line_coverage_pct": null,
+      "debt_risk_score": 100.0,
+      "rationale": "complexité=22, alertes=10, churn=9, couplage=15, lignes=600"
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/forecast/ForecastSetupService.java",
+      "lines": 582,
+      "git_touches": 10,
+      "max_complexity": 17,
+      "ast_issues": 10,
+      "heuristic_hits": 0,
+      "total_alerts": 10,
+      "package_coupling": 13,
+      "line_coverage_pct": null,
+      "debt_risk_score": 100.0,
+      "rationale": "complexité=17, alertes=10, churn=10, couplage=13, lignes=582"
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/tools/OperationalMcpTools.java",
+      "lines": 754,
+      "git_touches": 9,
+      "max_complexity": 34,
+      "ast_issues": 9,
+      "heuristic_hits": 0,
+      "total_alerts": 9,
+      "package_coupling": 13,
+      "line_coverage_pct": null,
+      "debt_risk_score": 100.0,
+      "rationale": "complexité=34, alertes=9, churn=9, couplage=13, lignes=754"
+    },
+    {
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/forecast/ForecastPilotService.java",
+      "lines": 1160,
+      "git_touches": 10,
+      "max_complexity": 41,
+      "ast_issues": 8,
+      "heuristic_hits": 0,
+      "total_alerts": 8,
+      "package_coupling": 13,
+      "line_coverage_pct": null,
+      "debt_risk_score": 100.0,
+      "rationale": "complexité=41, alertes=8, churn=10, couplage=13, lignes=1160"
+    }
+  ]
+}

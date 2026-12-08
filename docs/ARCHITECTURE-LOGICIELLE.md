@@ -116,6 +116,7 @@ flowchart TB
     agent --> knowledge
     tools --> mcp
     kafka --> mcp
+    ui --> agent
     mcp --> isolation
     channels --> supervision
 ```
@@ -269,6 +270,26 @@ assistant Flink SQL gouverné (`KafkaSqlAssistController`, `KafkaSqlAssistServic
 `ForecastViewService`, `ForecastResourceService`, `ForecastReadinessService`,
 `ForecastAssociationService` (`File…`/`Jdbc…` repository).
 
+### 4.17 `ui` — vues A2UI des résultats d'outils
+
+Phases 1 à 3 de [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md), éteintes par défaut (`kex.ui.a2ui.enabled`). Un
+présentateur par outil met le résultat en forme en code ; le modèle n'écrit aucune valeur de la vue. Les
+boutons d'une vue ne relancent qu'un outil en lecture seule, avec l'appel que le serveur a retenu.
+
+| Rôle | Classes |
+|---|---|
+| Contrat (paquet `agent`) | `SurfaceComposer`, appelé par `ToolCallRecorder` juste après l'enregistrement d'un appel réussi ; l'événement `AgentEvent.Surface` part dans le flux SSE sous le nom `surface` |
+| Composition | `A2uiSurfaceComposer` (bean conditionnel, pied de vue : heure du relevé et boutons), `A2uiProperties`, `A2ui` (version, catalogues, forme des messages) ; `SurfaceComposer.ToolOutcome` porte outil, arguments, résultat et espace de l'appel |
+| Présentateurs | `SurfacePresenter`, `ToolResultFields` (enveloppe d'Explorer), `ConsumerLagPresenter` (`kex_consumer_lag`), `TracePresenter` (`kex_trace_key`, `kex_resume_trace`), `DeadLetterPresenter` (`kex_dlq_diagnosis`), `DecisionPresenter` (`pending_decisions`, outil interne `PendingDecisionsTool` offert aux seuls `OPERATOR` / `ADMIN` ; l'appel exact vient de `PlannedCall`), `TopologyCrosscheckPresenter` (`kafka_topology_crosscheck`, outil interne `TopologyCrosscheckTool` sur `TopologyCrosscheckService`) |
+| MyArchitec | `AuditQualityPresenter` (`validate_audit_results`), `AuditComparisonPresenter` (`compare_audits`), `AuditReportPresenter` (`generate_audit_report`), `AuditBootstrapPresenter` (`bootstrap_audit`), `DependencyGraphPresenter` (`dependency_graph`), `DebtHotspotsPresenter` (`analyze_debt_hotspots`), `ArchitectureMapPresenter` (`architecture_map`), `KafkaFlowPresenter` (`kafka_flow_graph`, services → topics → services et accès base), `ReviewSheetPresenter` (`export_review_sheet`) ; `AuditFields` (sévérités, points chauds, colonnes communes), `AuditReportLinks` et `AuditReportProperties` (chemin de MyArchitec → lien relayé ou direct vers sa route `/reports/`), `AuditReportTickets` (ticket signé d'un lien relayé), `AuditReportRelay` et `AuditReportRelayController` (lecture chez MyArchitec avec son jeton) |
+| A2A | `A2uiNegotiation` (capacités annoncées par le message), `A2aServerService` (artefacts `application/a2ui+json`, extension dans la carte), `A2ui.withoutActions` (vues sans boutons pour un pair) |
+| Actions | `SurfaceAction` (liste blanche : `refresh`, `resume`), `A2uiActions` (registre en mémoire, borné, par espace ; lecture seule revérifiée au clic), `A2uiActionController` (`POST /api/agent/ui/actions`, message `action` A2UI 1.0, audité) |
+| Console | `a2ui-model.js` (messages, liaisons, mesures, adresses externes, sans DOM), `a2ui-renderer.js` (rendu), branchés dans `chat.js` et l'espace utilisateur ; `user-audit.js` (encart d'audit et étapes, sans DOM) |
+
+Le catalogue de Kex (composants Title, StatusBadge, MeasuredValue, CoverageBanner, DataTable,
+HopTimeline et Freshness) est
+défini dans `src/main/resources/a2ui/catalogs/kex/v1/catalog.json`.
+
 ## 5. Surface HTTP
 
 Surface exposée sous le préfixe commun `/api/agent` :
@@ -291,6 +312,7 @@ Surface exposée sous le préfixe commun `/api/agent` :
 | `AutomationController` | `/automations` | GET, POST, `audit`, `{id}` (PUT, DELETE) |
 | `LlmViewController` | `/llm` | GET, `models` |
 | `ChannelStatusController`, `InboundApprovalController`, `SlackInteractivityController` | `/channels` | `status`, `callback`, `slack/interactivity` |
+| `A2uiActionController` | `/ui` | `POST /actions` : le message `action` A2UI 1.0 d'un bouton de vue ; rend la vue neuve (si `kex.ui.a2ui.enabled`) |
 | `BudgetController`, `WhoAmIController` | — | `GET /budgets`, `GET /whoami` (rôles, `features`) |
 
 Hors `/api` : la console (`/`, `/app`, `/assets/**`), l'actuator (`/actuator/health`,
@@ -325,7 +347,8 @@ flowchart LR
 |---|:-:|:-:|:-:|:-:|:-:|
 | `GET` console, `/actuator/health`, OpenAPI | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /channels/callback`, `/channels/slack/interactivity` (signature HMAC) | | | | | ✓ |
-| `POST /chat*`, `DELETE /conversations/**`, `GET /whoami`, `/skills/available`, espace de travail (lecture, flux) | ✓ | ✓ | ✓ | | |
+| `GET /ui/audit-reports/{ticket}/**` (relais des livrables MyArchitec, ticket HMAC à échéance) | | | | | ✓ |
+| `POST /chat*`, `POST /ui/actions` (boutons des vues A2UI), `DELETE /conversations/**`, `GET /whoami`, `/skills/available`, espace de travail (lecture, flux) | ✓ | ✓ | ✓ | | |
 | `POST /workspace/requests/*/plan`, `/tasks/**`, cycle, pause/reprise, maintenance, tout autre `/api/agent/**` | | ✓ | ✓ | | |
 | Appel direct d'outil MCP, inscription/édition/suppression de serveur, politique, charte, associations de prévision, file de revue, retrait de compétence, import de compétences d'un serveur MCP, contradiction de résumé, suppression de mémoire | | | ✓ | | |
 | `/actuator/prometheus` | | | ✓ | ✓ | |
@@ -395,6 +418,7 @@ sequenceDiagram
     CC-->>AC: Flux<AgentEvent>
     AC-->>C: SSE (data: …)
     AS->>AS: AnswerEvidence : les chiffres de la réponse<br/>sont-ils dans les résultats d'outils ?
+    AS-->>C: SSE surface (après l'outil, si kex.ui.a2ui.enabled et qu'un présentateur le connaît)
     AS-->>C: SSE evidence (seulement s'il y a quelque chose à dire)
     AS->>AS: usage, résumé long-terme UNVERIFIED
 ```
@@ -573,6 +597,7 @@ et `FlywayAutoConfiguration` sont exclus. Les tests de dépôt JDBC rejouent la 
 | `kex.mcp.server.enabled` | `false` | Kex exposé comme serveur MCP |
 | `kex.mcp.health-check.enabled` | `true` | Sondes périodiques des serveurs MCP |
 | `kex.models.enabled` | `false` | Routage multi-modèle |
+| `kex.ui.a2ui.enabled` | `false` | Vues A2UI des résultats d'outils sous une réponse du chat |
 
 Contrôles de cohérence au démarrage (avertissements, pas échecs) : `LlmProviderCheck`,
 `SupervisionScheduleConsistencyCheck`, `AutomationTimeoutConsistencyCheck`,

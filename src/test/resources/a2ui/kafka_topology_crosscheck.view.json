@@ -1,0 +1,187 @@
+{
+  "dataModel" : {
+    "source" : "Dépôt /target, commit 4f2a9c1e0b7d — lu par MyArchitec ; cluster lu par Kafka SQL Explorer.",
+    "partial" : "Un relevé partiel ne prouve pas une absence. Ici : 4 référence(s) du code n'ont pas de nom de topic lisible.",
+    "declaredCount" : {
+      "value" : 3,
+      "measured" : true
+    },
+    "unresolvedCount" : {
+      "value" : 4,
+      "measured" : true
+    },
+    "clusterCount" : {
+      "value" : 3,
+      "measured" : true
+    },
+    "present" : [ {
+      "topic" : "orders.created",
+      "sites" : "src/main/java/shop/OrderListener.java:21 (écouteur)"
+    }, {
+      "topic" : "payments.settled",
+      "sites" : "src/main/java/shop/PaymentListener.java:18 (écouteur)"
+    } ],
+    "presentNote" : "",
+    "missing" : [ {
+      "topic" : "payments.refunded",
+      "sites" : "src/main/java/shop/PaymentListener.java:18 (écouteur)"
+    } ],
+    "missingCaption" : "Déclarés, non retrouvés dans le cluster",
+    "missingNote" : "",
+    "unreferenced" : [ {
+      "topic" : "inventory.snapshots",
+      "sites" : ""
+    } ],
+    "unreferencedCaption" : "Présents, non retrouvés dans le code lu (des références n'ont pas pu être résolues)",
+    "unreferencedNote" : "",
+    "unresolved" : [ {
+      "symbol" : "onAudit",
+      "site" : "src/main/java/shop/AuditListener.java:12",
+      "reason" : "nom paramétré « ${shop.audit-topic} », non résolu"
+    }, {
+      "symbol" : "onAny",
+      "site" : "src/main/java/shop/RetryListener.java:30",
+      "reason" : "motif de topics (topicPattern), non résolu"
+    }, {
+      "symbol" : "onConst",
+      "site" : "src/main/java/shop/StockListener.java:9",
+      "reason" : "topics donnés par une constante (Topics.STOCK), non résolue"
+    }, {
+      "symbol" : "OrderPublisher",
+      "site" : "src/main/java/shop/OrderPublisher.java:40",
+      "reason" : "client Kafka sans nom de topic lisible"
+    } ],
+    "unresolvedNote" : ""
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "source", "partial", "counts", "present", "missing", "unreferenced", "unresolved" ]
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Topologie déclarée et topologie observée"
+  }, {
+    "id" : "source",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/source"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "partial",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/partial"
+    }
+  }, {
+    "id" : "counts",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "declared_count", "cluster_count", "unresolved_count" ]
+  }, {
+    "id" : "declared_count",
+    "component" : "MeasuredValue",
+    "label" : "Topics nommés dans le code",
+    "value" : {
+      "@path" : "/declaredCount"
+    }
+  }, {
+    "id" : "cluster_count",
+    "component" : "MeasuredValue",
+    "label" : "Topics dans le cluster",
+    "value" : {
+      "@path" : "/clusterCount"
+    }
+  }, {
+    "id" : "unresolved_count",
+    "component" : "MeasuredValue",
+    "label" : "Références non résolues",
+    "value" : {
+      "@path" : "/unresolvedCount"
+    }
+  }, {
+    "id" : "present",
+    "component" : "DataTable",
+    "caption" : "Déclarés et présents",
+    "rows" : {
+      "@path" : "/present"
+    },
+    "note" : {
+      "@path" : "/presentNote"
+    },
+    "columns" : [ {
+      "key" : "topic",
+      "label" : "Topic",
+      "kind" : "text"
+    }, {
+      "key" : "sites",
+      "label" : "Nommé dans",
+      "kind" : "text"
+    } ]
+  }, {
+    "id" : "missing",
+    "component" : "DataTable",
+    "caption" : {
+      "@path" : "/missingCaption"
+    },
+    "rows" : {
+      "@path" : "/missing"
+    },
+    "note" : {
+      "@path" : "/missingNote"
+    },
+    "columns" : [ {
+      "key" : "topic",
+      "label" : "Topic",
+      "kind" : "text"
+    }, {
+      "key" : "sites",
+      "label" : "Nommé dans",
+      "kind" : "text"
+    } ]
+  }, {
+    "id" : "unreferenced",
+    "component" : "DataTable",
+    "caption" : {
+      "@path" : "/unreferencedCaption"
+    },
+    "rows" : {
+      "@path" : "/unreferenced"
+    },
+    "note" : {
+      "@path" : "/unreferencedNote"
+    },
+    "columns" : [ {
+      "key" : "topic",
+      "label" : "Topic",
+      "kind" : "text"
+    } ]
+  }, {
+    "id" : "unresolved",
+    "component" : "DataTable",
+    "caption" : "Références que le croisement n'a pas pu lire",
+    "rows" : {
+      "@path" : "/unresolved"
+    },
+    "note" : {
+      "@path" : "/unresolvedNote"
+    },
+    "columns" : [ {
+      "key" : "site",
+      "label" : "Fichier",
+      "kind" : "text"
+    }, {
+      "key" : "symbol",
+      "label" : "Classe",
+      "kind" : "text"
+    }, {
+      "key" : "reason",
+      "label" : "Pourquoi",
+      "kind" : "text"
+    } ]
+  } ]
+}

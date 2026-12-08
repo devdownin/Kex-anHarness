@@ -66,6 +66,7 @@
       <div class="row"><button class="primary" id="send" type="submit" disabled>Lancer</button><span class="muted">Kex vous demandera les précisions nécessaires.</span></div>
     </form>
     <h2>Pour commencer</h2><div id="starters" class="actions-grid"></div>
+    <section id="audit-panel" class="panel" hidden aria-labelledby="audit-title"><h2 id="audit-title">Audit d’architecture</h2><p class="muted">Avec MyArchitec, en lecture seule. Les livrables s’ouvrent depuis la réponse ; toute analyse qui exécute du code attend une validation.</p><div id="audit-starters" class="actions-grid"></div></section>
   </section>
   <section id="actions" hidden aria-labelledby="actions-title">
     <h1 id="actions-title">Actions prêtes à l’emploi</h1>
@@ -131,7 +132,7 @@
         <button id="refresh-current" type="button">Actualiser le suivi</button>
       </div>
     </div>
-    <p id="run-activity" role="status" aria-live="polite"></p><p id="last-activity" class="muted"></p><p id="activity-delay" role="status" hidden></p>
+    <p id="run-activity" role="status" aria-live="polite"></p><section id="audit-progress" class="panel" hidden aria-label="Étapes de l’audit"></section><p id="last-activity" class="muted"></p><p id="activity-delay" role="status" hidden></p>
     <section id="result-issue" class="panel" role="status" hidden></section>
     <div id="turns"></div>
     <form id="followup-form" class="panel"><label for="followup">Préciser ou poursuivre votre demande</label><textarea id="followup" rows="2" required maxlength="24000"></textarea><button class="primary" id="followup-send" type="submit">Envoyer</button></form>
@@ -156,7 +157,7 @@
 </form></dialog>
 <dialog id="action-dialog"><form id="action-form">
   <h2 id="action-title"></h2><p id="action-description"></p>
-  <label for="action-subject">Processus ou élément concerné</label><input id="action-subject" required maxlength="500" placeholder="Exemple : traitement des commandes">
+  <label for="action-subject" id="action-subject-label">Processus ou élément concerné</label><input id="action-subject" required maxlength="500" placeholder="Exemple : traitement des commandes">
   <label for="action-period">Période ou contexte complémentaire (facultatif)</label><input id="action-period" maxlength="1000" placeholder="Exemple : depuis ce matin">
   <div id="skill-context"></div><div id="skill-parameters"></div>
   <details id="skill-details" hidden><summary>Consulter la procédure approuvée</summary><pre id="skill-procedure"></pre></details>

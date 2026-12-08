@@ -9,6 +9,20 @@ public sealed interface AgentEvent {
         public Sources { sources = java.util.List.copyOf(sources); }
     }
 
+    /**
+     * Une vue A2UI 1.0 tirée du résultat d'un outil, émise juste après son {@link ToolCall}. Elle
+     * accompagne la réponse texte, elle ne la remplace pas : chaque valeur affichée vient du résultat
+     * de l'outil, jamais de ce que le modèle a écrit — voir {@link SurfaceComposer}.
+     *
+     * @param tool      l'outil dont le résultat est mis en forme
+     * @param surfaceId identifiant de la surface, unique pour la durée de vie de la page
+     * @param messages  les messages A2UI, dans l'ordre où le client doit les appliquer
+     */
+    record Surface(String tool, String surfaceId, java.util.List<java.util.Map<String, Object>> messages)
+            implements AgentEvent {
+        public Surface { messages = java.util.List.copyOf(messages); }
+    }
+
     record Token(String text) implements AgentEvent {
     }
 

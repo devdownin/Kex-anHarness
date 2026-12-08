@@ -209,6 +209,28 @@ kex:
           enabled: ${KEX_MCP_CATALOG_OFFICIAL_REGISTRY_ENABLED:true}
           base-url: ${KEX_MCP_CATALOG_OFFICIAL_REGISTRY_BASE_URL:https://registry.modelcontextprotocol.io}
 
+  # Vues A2UI 1.0 sous une réponse du chat, tirées des résultats d'outils par du code (paquet `ui`),
+  # jamais écrites par le modèle. Éteintes par défaut : la réponse reste du texte seul.
+  ui:
+    a2ui:
+      enabled: ${KEX_UI_A2UI_ENABLED:false}
+      max-rows: 50
+      max-tables: 5
+      # Durée de vie des boutons d'une vue (rafraîchir, poursuivre une trace), gardés en mémoire.
+      action-ttl: 30m
+      # Livrables d'un audit MyArchitec : l'adresse de sa route /reports/ (--serve-reports) telle que le
+      # navigateur la joint, et le dossier qu'elle publie. Vide : fichiers nommés sans lien.
+      audit-reports:
+        base-url: ${KEX_UI_A2UI_AUDIT_REPORTS_BASE_URL:}
+        output-root: ${KEX_UI_A2UI_AUDIT_REPORTS_OUTPUT_ROOT:/audit-output}
+        # Relais : Kex lit /reports/ avec le jeton de MyArchitec ; l'emporte sur base-url
+        upstream-url: ${KEX_UI_A2UI_AUDIT_REPORTS_UPSTREAM_URL:}
+        upstream-token: ${MYARCHITEC_MCP_AUTH_TOKEN:}
+        link-ttl: ${KEX_UI_A2UI_AUDIT_REPORTS_LINK_TTL:1h}
+        signing-key: ${KEX_UI_A2UI_AUDIT_REPORTS_SIGNING_KEY:}
+        max-bytes: ${KEX_UI_A2UI_AUDIT_REPORTS_MAX_BYTES:50MB}
+        timeout: ${KEX_UI_A2UI_AUDIT_REPORTS_TIMEOUT:30s}
+
   agent:
     tools:
       rules:
@@ -314,6 +336,12 @@ kex:
       changes-tool: kex_recent_changes
       deployments-tool: kex_deployment_events
       max-topics: 200
+      # Topics nommés dans le code d'un dépôt (lus par MyArchitec) contre topics du cluster :
+      # l'outil kafka_topology_crosscheck. Éteint sans serveur MyArchitec, où il ne ferait qu'échouer.
+      topology-crosscheck:
+        enabled: ${KEX_AGENT_KAFKA_TOPOLOGY_CROSSCHECK_ENABLED:false}
+        connection: myarchitec
+        tool: extract_spec_surfaces
     knowledge:
       # Éteinte : elle exige un modèle d'embeddings, donc une infrastructure que l'agent n'impose
       # pas pour démarrer. Voir docs/CONNAISSANCE.md pour l'allumer.

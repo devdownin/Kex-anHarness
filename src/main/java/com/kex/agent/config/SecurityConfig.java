@@ -80,9 +80,17 @@ class SecurityConfig {
                         // joker sur /api/agent/channels.
                         .requestMatchers(HttpMethod.POST, "/api/agent/channels/callback",
                                 "/api/agent/channels/slack/interactivity").permitAll()
+                        // Les livrables MyArchitec s'ouvrent dans un nouvel onglet, qui ne porte pas de
+                        // bearer. L'autorisation est le ticket HMAC du chemin, à échéance et borné à un
+                        // dossier, vérifié par AuditReportRelay avant toute lecture ; GET seul, sous ce
+                        // préfixe seul, et la route n'existe que si kex.ui.a2ui.enabled.
+                        .requestMatchers(HttpMethod.GET, "/api/agent/ui/audit-reports/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/agent/chat", "/api/agent/chat/structured",
                                 "/api/agent/chat/stream", "/api/agent/chat/suggestions", "/api/agent/chat/suggestions/used",
                                 "/api/agent/kafka/sql/assist").hasAnyRole("CHAT", "OPERATOR", "ADMIN")
+                        // Les boutons des vues A2UI : la vue est montrée au chat, et l'action ne relance qu'un
+                        // outil en lecture seule, pour l'espace qui l'a reçue (A2uiActions).
+                        .requestMatchers(HttpMethod.POST, "/api/agent/ui/actions").hasAnyRole("CHAT", "OPERATOR", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/agent/workspace/requests", "/api/agent/workspace/requests/*",
                                 "/api/agent/workspace/missions", "/api/agent/workspace/missions/catalog")
                                 .hasAnyRole("CHAT", "OPERATOR", "ADMIN")
