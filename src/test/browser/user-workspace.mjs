@@ -13,6 +13,18 @@ const rich = ['## Synthèse', '', 'Le traitement est **en retard** (*voir* [le r
   '- Commandes : `order-integration`', '  - dernier message il y a 12 min', '- Clients : à jour', '', '1. Vérifier le topic', '2. Relancer le consommateur', '',
   '| Topic | Retard |', '|---|--:|', '| orders | 120 |', '', '> Mesure non vérifiée', '', '```sql', 'SELECT 1;', '```', '',
   '[piège](javascript:window.hacked=true) ' + unsafe].join('\n');
+// La vue A2UI que le serveur produit pour kex_dlq_diagnosis (gardée à jour par DeadLetterPresenterTest),
+// avec le bouton « Rafraîchir » qu'A2uiSurfaceComposer ajoute au pied.
+const dlqView = JSON.parse(await readFile(resolve('src/test/resources/a2ui/kex_dlq_diagnosis.view.json'), 'utf8'));
+const BASIC_CATALOG = 'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json';
+function dlqSurface(surfaceId, share) {
+  const components = dlqView.components.map(c => (c.id === 'root' ? { ...c, children: [...c.children, 'action_refresh'] } : c));
+  components.push({ id: 'action_refresh', component: 'Button', '@catalogId': BASIC_CATALOG, child: 'action_refresh_label', action: { event: { name: 'refresh', context: {} } } },
+    { id: 'action_refresh_label', component: 'Text', '@catalogId': BASIC_CATALOG, text: 'Rafraîchir' });
+  const dataModel = { ...dlqView.dataModel, share };
+  return { tool: 'kex_dlq_diagnosis', surfaceId, messages: [{ version: '1.0', createSurface: { surfaceId, catalogId: 'https://github.com/devdownin/Kex-anHarness/a2ui/catalogs/kex/v1/catalog.json', components, dataModel } }] };
+}
+let actions = [];
 const server = createServer(async (req, res) => {
   const token = req.headers.authorization;
   if (req.url === '/api/agent/whoami') {
@@ -24,6 +36,11 @@ const server = createServer(async (req, res) => {
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify(token === 'Bearer alpha' && approved ? [{ id: 'skill-1', title: 'Procédure commandes', markdown: '# Lire les faits ' + unsafe, verification: { parameters: { check: { topic: 'orders' } }, preconditions: ['Accès aux commandes'], checks: ['État des commandes documenté'] } }] : [])); return;
   }
+  if (req.url === '/api/agent/ui/actions') {
+    let body = ''; for await (const chunk of req) body += chunk; actions.push(JSON.parse(body));
+    res.setHeader('Content-Type', 'application/json');
+    res.end(JSON.stringify(dlqSurface('kex_dlq2', { measured: false, reason: 'sourceTopic was not supplied' }))); return;
+  }
   if (req.url === '/api/agent/chat/stream') {
     let body = ''; for await (const chunk of req) body += chunk; posts.push(JSON.parse(body));
     res.setHeader('Content-Type', 'text/event-stream');
@@ -31,10 +48,11 @@ const server = createServer(async (req, res) => {
     if (mode === 'hold') return;
     res.write('event: tool\ndata: {"tool":"kex_process_health","durationMillis":9,"failed":false}\n\n');
     res.write('event: sources\ndata: [{"source":"runbook","observedAt":"2026-10-04T08:00:00Z","excerpt":"preuve"}]\n\n');
+    if (mode === 'a2ui') res.write('event: surface\ndata: ' + JSON.stringify(dlqSurface('kex_dlq1', { measured: true, value: 2.5 })) + '\n\n');
     const output = mode === 'markdown' ? rich : mode === 'clarification' ? JSON.stringify({ kind: 'clarification', question: 'Quelle période examiner ?', choices: [{ label: 'Aujourd’hui', value: 'Depuis ce matin' }, { label: 'Cette semaine', value: 'Depuis lundi' }] }) : mode === 'structured' ? JSON.stringify({ kind: 'result', observations: unsafe, uncertainties: 'Période non vérifiée', nextAction: 'Préciser la période' }) : 'Observation ' + unsafe;
     res.write('event: token\n' + output.split('\n').map(line => 'data: ' + line).join('\n') + '\n\n');
     if (mode === 'error') res.write('event: error\ndata: Service indisponible\n\n');
-    if (['success', 'clarification', 'structured', 'markdown'].includes(mode)) res.write('event: done\ndata: response-complete\n\n');
+    if (['success', 'clarification', 'structured', 'markdown', 'a2ui'].includes(mode)) res.write('event: done\ndata: response-complete\n\n');
     res.end(); return;
   }
   const path = req.url.split('?')[0];
@@ -133,5 +151,42 @@ try {
     assert.deepEqual(errors, []);
     posts = []; mode = 'success'; await context.close();
   }
-  console.log('✓ user workspace: guided and approved actions, streaming, sources, XSS, history, handoff, failures and account isolation at 1440/768/390/320px');
+  for (const width of [1440, 390]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 } });
+    const page = await context.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
+    page.setDefaultTimeout(10000);
+    mode = 'a2ui'; actions = [];
+    await page.goto(`http://127.0.0.1:${server.address().port}/app#/new`);
+    await page.locator('#account').click(); await page.locator('#access-key').fill('alpha'); await page.locator('#connect').click();
+    await page.getByText('Connecté : alpha').waitFor();
+    await page.locator('#prompt').fill('Pourquoi orders.payment.dlq grossit ?'); await page.locator('#send').click();
+    await page.locator('#run-status').getByText('Réponse reçue', { exact: true }).waitFor();
+    const view = page.locator('#turns .turn-surfaces .a2ui-surface');
+    await view.waitFor();
+    // Le texte de la réponse reste entier au-dessus : la vue s'ajoute, elle ne remplace rien.
+    assert.match(await page.locator('#turns').innerText(), /Observation/);
+    assert.equal(await view.locator('[role="heading"]').innerText(), 'File de rejets');
+    assert.match(await view.innerText(), /2,5 %/);
+    assert.match(await view.innerText(), /ni toute la fenêtre ni une cause/);
+    assert.equal(await view.locator('table').count(), 3);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `la vue ne déborde pas à ${width}px`);
+    await view.locator('.a2ui-action', { hasText: 'Rafraîchir' }).click();
+    await page.locator('#turns .a2ui-surface[data-surface-id="kex_dlq2"]').waitFor();
+    assert.equal(await page.locator('#turns .a2ui-surface').count(), 1, 'la vue rafraîchie prend la place de l’ancienne');
+    // La part devenue non mesurée le dit, avec sa raison, et ne s'affiche jamais « 0 % ».
+    const share = page.locator('#turns .a2ui-surface').getByText('non mesuré').first();
+    await share.waitFor();
+    assert.doesNotMatch(await page.locator('#turns .a2ui-surface').innerText(), /\b0 %/);
+    assert.deepEqual({ ...actions[0].action, timestamp: undefined }, { name: 'refresh', surfaceId: 'kex_dlq1',
+      sourceComponentId: 'action_refresh', timestamp: undefined, context: {} });
+    // Rouverte depuis l'historique de l'onglet, la demande garde la vue rafraîchie.
+    await page.reload(); await page.locator('#turns .a2ui-surface[data-surface-id="kex_dlq2"]').waitFor({ timeout: 10000 }).catch(async () => {
+      await page.getByRole('link', { name: 'Mes demandes', exact: true }).click();
+      await page.locator('#request-list a, #request-list button').first().click();
+      await page.locator('#turns .a2ui-surface[data-surface-id="kex_dlq2"]').waitFor();
+    });
+    assert.deepEqual(errors, []);
+    mode = 'success'; await context.close();
+  }
+  console.log('✓ user workspace: guided and approved actions, streaming, sources, XSS, history, handoff, failures and account isolation at 1440/768/390/320px, A2UI views and their refresh button');
 } finally { await browser.close(); await new Promise(done => server.close(done)); }

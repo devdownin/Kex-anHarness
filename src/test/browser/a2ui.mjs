@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Kex Agent AI Contributors
 
-// Les vues A2UI de kex_consumer_lag et de kex_trace_key, dessinées par la vraie console à partir des
+// Les vues A2UI de kex_consumer_lag, kex_trace_key et kex_dlq_diagnosis, dessinées par la vraie console à partir des
 // vues que le serveur produit (src/test/resources/a2ui/*.view.json, gardées à jour par les tests des
 // présentateurs). Le flux du chat et la route des actions sont simulés : ce qui se vérifie ici est le
 // rendu et le cycle d'un bouton.
@@ -45,6 +45,13 @@ function withFooter(base, observedAt, actions) {
 const traceSurface = (surfaceId, observedAt, actions = [['refresh', 'Relancer la trace'], ['resume', 'Poursuivre la trace']]) => ({
   tool: 'kex_trace_key', surfaceId,
   messages: [{ version: '1.0', createSurface: { surfaceId, catalogId: KEX_CATALOG, ...withFooter(traceView, observedAt, actions) } }],
+});
+
+const dlqView = JSON.parse(await readFile(new URL('../resources/a2ui/kex_dlq_diagnosis.view.json', import.meta.url), 'utf8'));
+const dlqSurface = (surfaceId, dataModel = {}) => ({
+  tool: 'kex_dlq_diagnosis', surfaceId,
+  messages: [{ version: '1.0', createSurface: { surfaceId, catalogId: KEX_CATALOG,
+    ...withFooter({ ...dlqView, dataModel: { ...dlqView.dataModel, ...dataModel } }, '2026-12-08T10:15:30Z', [['refresh', 'Rafraîchir']]) } }],
 });
 
 const sse = (events) => events.map(([name, data]) =>
@@ -313,6 +320,73 @@ await check('sans le flux, la réponse bloquante porte aussi ses vues et les rej
     await page.click('#open-history');
     await page.click('#drawer-body .card button.primary');
     await page.locator('#transcript .a2ui-surface[data-surface-id="kex_trace_bloquant"]').waitFor();
+  } finally { await context.close(); }
+});
+
+await check('la file de rejets : part mesurée, tendance de l’outil, tableaux dits de l’échantillon', async () => {
+  const events = [
+    ['conversation', 'conv-dlq'],
+    ['tool', { tool: 'kex_dlq_diagnosis', durationMillis: 412, failed: false }],
+    ['surface', dlqSurface('kex_dlq1')],
+    ['token', 'La file orders.payment.dlq grossit : 2,5 % du trafic source y tombe.'],
+    ['done', 'response-complete'],
+  ];
+  const { context, page, pageErrors } = await chat({ width: 1440, height: 900 }, events);
+  try {
+    const view = page.locator('#transcript .a2ui-surface').last();
+    await view.waitFor();
+    assert.equal(await view.locator('[role="heading"]').innerText(), 'File de rejets');
+    assert.match(await view.locator('.state-tag').first().innerText(), /INCREASING/);
+    assert.match(await view.innerText(), /2,5 %/);
+    assert.match(await view.innerText(), /Échantillon : 20 messages récents, plafond de lecture atteint/);
+    assert.deepEqual((await view.locator('.a2ui-caption').allInnerTexts()).map((t) => t.trim()).slice(0, 3),
+      ['Signatures d\'erreur (échantillon)', 'Clés répétées (échantillon)', 'Partitions touchées (échantillon)']);
+    // La dernière arrivée est un instant lisible, pas un nombre de millisecondes.
+    assert.doesNotMatch(await view.innerText(), /1765188897000/);
+    assert.deepEqual(pageErrors, []);
+  } finally { await context.close(); }
+  // Sans source, la part n'est pas mesurable : la vue le dit et n'affiche jamais 0 %.
+  const unmeasured = events.map(([name, data]) => (name === 'surface' ? [name, dlqSurface('kex_dlq0', {
+    share: { measured: false, reason: 'a complete aligned DLQ and source window is required' },
+    source: 'Source non fournie : la part des échecs n\'est pas mesurable.' })] : [name, data]));
+  const second = await chat({ width: 1440, height: 900 }, unmeasured);
+  try {
+    const view = second.page.locator('#transcript .a2ui-surface').last();
+    await view.waitFor();
+    assert.match(await view.innerText(), /non mesuré/);
+    assert.match(await view.innerText(), /aligned DLQ and source window/);
+    assert.doesNotMatch(await view.innerText(), /\b0 %/);
+  } finally { await second.context.close(); }
+});
+
+await check('le chat contextuel dessine les vues et les rejoue à la réouverture', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  try {
+    await page.addInitScript((token) => sessionStorage.setItem('kex.agent.api-key', token), TOKEN);
+    await page.route('**/api/agent/chat', (route) => route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ conversationId: 'conv-a2ui-contexte', content: 'Réponse contextuelle.', tools: [],
+        sources: [], surfaces: [dlqSurface('kex_dlq_ctx')] }) }));
+    await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#credentials').evaluate((dialog) => { if (dialog.open) dialog.close(); });
+    const open = () => page.evaluate(() => dispatchEvent(new CustomEvent('kex:context-chat', { detail: {
+      contextId: 'dlq:orders.payment.dlq', title: 'File orders.payment.dlq', context: 'DLQ orders.payment.dlq' } })));
+    await open();
+    await page.waitForSelector('#context-chat:not([hidden])');
+    await page.fill('#context-chat-prompt', 'Pourquoi cette file grossit ?');
+    await page.click('#context-chat-send');
+    await page.locator('#context-chat-transcript .a2ui-surface[data-surface-id="kex_dlq_ctx"]').waitFor();
+    assert.match(await page.locator('#context-chat-transcript').innerText(), /Réponse contextuelle\./);
+    await page.click('#context-chat-close');
+    await open();
+    await page.locator('#context-chat-transcript .a2ui-surface[data-surface-id="kex_dlq_ctx"]').waitFor();
+    assert.equal(await page.locator('#context-chat-transcript .a2ui-surface').count(), 1);
+    const overflow = await page.locator('#context-chat-transcript').evaluate((node) => node.scrollWidth - node.clientWidth);
+    assert.ok(overflow <= 1, `le panneau déborde de ${overflow} px`);
+    assert.deepEqual(pageErrors, []);
   } finally { await context.close(); }
 });
 

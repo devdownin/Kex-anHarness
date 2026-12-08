@@ -12,6 +12,7 @@ import { userApprovals } from './user-approvals.js';
 import { userMissions } from './user-missions.js';
 import { readAttachments, contextText, skillCategory, summary } from './user-context.js';
 import { events } from './user-stream.js';
+import { renderSurfaceEvent } from './a2ui-renderer.js';
 import { activity, parameterFields, parseResponse, responsePrompt, skillSignature } from './user-experience.js';
 
 const STARTERS = [
@@ -294,6 +295,7 @@ function drawDetail() {
       const copy = button('Copier la réponse reçue', async () => { copy.textContent = await copyText(t.text) ? 'Copiée' : 'Copie impossible'; setTimeout(() => { copy.textContent = 'Copier la réponse reçue'; }, 1600); });
       copy.classList.add('partial-copy'); article.append(copy);
     } else article.append(el('div', 'answer', t.role === 'agent' && current.status === 'RUNNING' && t === current.turns.at(-1) ? 'Kex prépare votre réponse…' : t.text || 'En attente de la réponse…'));
+    if (t.role === 'agent' && Array.isArray(t.surfaces) && t.surfaces.length) drawSurfaces(article, t);
     if (t.role === 'agent' && t.completed && result?.kind !== 'clarification') { const provenance = { sources: t.sources || [], tools: t.tools || [], presentation: t.presentation || null, receivedAt: t.receivedAt || null }; drawFindings(article, result?.findings, t.sources, t.tools); drawMetrics(article, Array.isArray(result?.metrics) ? result.metrics.map(m => ({ ...m, provenance })) : []); drawTables(article, result?.tables, provenance); drawJson(article, t.text, provenance); drawExports(article, t, provenance); }
     if (t.evidence?.message && (t.evidence.status === 'UNSUPPORTED' || t.evidence.status === 'UNVERIFIABLE')) {
       article.append(el('p', t.evidence.status === 'UNSUPPORTED' ? 'source-missing evidence-note' : 'muted evidence-note', `⚠ ${t.evidence.message}`));
@@ -322,6 +324,33 @@ function drawDetail() {
     drawToolEvidence(details, current.tools);
     turns.append(details); rememberDetails(turns, identity);
   }
+}
+/**
+ * Les vues A2UI des résultats d'outils, construites par le serveur à partir du résultat lui-même :
+ * le texte de la réponse reste entier au-dessus, la vue n'en remplace rien. Un bouton relance l'appel
+ * que le serveur a retenu ; la vue neuve remplace l'ancienne dans la demande, un refus s'affiche dessous.
+ */
+function drawSurfaces(article, turn) {
+  const box = el('div', 'turn-surfaces');
+  turn.surfaces.forEach((surface) => {
+    let node = null;
+    const onAction = async (message) => {
+      node?.querySelector('.a2ui-action-error')?.remove();
+      try {
+        const next = await api('/api/agent/ui/actions', { method: 'POST', body: message });
+        turn.surfaces = turn.surfaces.map((s) => (s === surface ? next : s));
+        save(); drawDetail();
+      } catch (e) {
+        node?.append(el('p', 'error a2ui-action-error', `Action impossible : ${e.message}`));
+      }
+    };
+    const rendered = renderSurfaceEvent(surface, { onAction });
+    node = rendered.node;
+    if (node && rendered.errors.length) node.append(el('p', 'muted', `Vue partielle : ${rendered.errors.length} élément(s) non affiché(s) — ${rendered.errors[0].message}.`));
+    if (!node && rendered.errors.length) node = el('p', 'muted', `Vue de ${surface?.tool || 'l’outil'} illisible : ${rendered.errors[0].message}.`);
+    if (node) box.append(node);
+  });
+  if (box.childElementCount) article.append(box);
 }
 function card(action) {
   const b = button('', () => openAction(action), 'action-card'); b.append(el('strong', null, action.title), el('span', null, action.description || 'Utiliser cette procédure approuvée avec votre contexte.')); const item = el('article', 'action-item');
@@ -442,6 +471,7 @@ async function send(message, request = null, recovery = null) {
       else if (event.name === 'token') { answer.text += event.data; request.answerStarted = true; }
       else if (event.name === 'tool-start') { request.runningTool = JSON.parse(event.data)?.tool || null; }
       else if (event.name === 'tool') { const tool = JSON.parse(event.data); if (request.runningTool === tool.tool) request.runningTool = null; request.tools.push(tool); answer.tools.push(tool); }
+      else if (event.name === 'surface') answer.surfaces = [...(answer.surfaces || []), JSON.parse(event.data)];
       else if (event.name === 'sources') answer.sources = JSON.parse(event.data);
       else if (event.name === 'evidence') answer.evidence = JSON.parse(event.data);
       else if (event.name === 'metadata') {

@@ -37,7 +37,7 @@
         "label": { "$ref": "common_types.json#/$defs/DynamicString" },
         "value": { "$ref": "common_types.json#/$defs/DataBinding" },
         "unit": { "type": "string" },
-        "format": { "type": "string", "enum": ["number", "duration"], "default": "number" }
+        "format": { "type": "string", "enum": ["number", "duration", "timestamp"], "default": "number" }
       },
       "required": ["component", "label", "value"]
     },
@@ -68,7 +68,7 @@
               "key": { "type": "string" },
               "label": { "type": "string" },
               "kind": { "type": "string", "enum": ["text", "number", "measured", "badge"] },
-              "format": { "type": "string", "enum": ["number", "duration"] },
+              "format": { "type": "string", "enum": ["number", "duration", "timestamp"] },
               "toneKey": { "type": "string" }
             },
             "required": ["key", "label", "kind"],

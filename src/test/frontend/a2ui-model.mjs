@@ -91,6 +91,9 @@ assert.equal(measuredDisplay({ measured: true, value: 0 }).text, '0', 'un zéro 
 assert.equal(measuredDisplay({ measured: true, value: 40000 }, 'number', 'messages').text, '40 000 messages');
 assert.equal(measuredDisplay({ measured: true, value: 40000 }).sort, '40000');
 assert.equal(measuredDisplay({ measured: true, value: 7_200_000 }, 'duration').text, '2 h');
+assert.equal(measuredDisplay({ measured: true, value: 1765188897000 }, 'timestamp').text, formatTimestamp(1765188897000),
+  'un instant se lit en date et heure locales, pas en nombre de millisecondes');
+assert.equal(measuredDisplay({ measured: false, reason: 'DLQ activity is incomplete' }, 'timestamp').text, 'non mesuré');
 
 assert.equal(formatDuration(850), '850 ms');
 assert.equal(formatDuration(42_000), '42 s');

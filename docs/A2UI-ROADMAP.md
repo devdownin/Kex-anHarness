@@ -119,14 +119,34 @@ Le serveur A2A suit l'[extension A2A d'A2UI 1.0](https://a2ui.org/a2a-extension/
 - **Chemin bloquant** — `AgentAnswer.surfaces` porte les vues de `POST /api/agent/chat`, que la console
   dessine et rejoue comme celles du flux.
 
+## Après la phase 3 : la file de rejets, l'assistant contextuel et l'espace utilisateur
+
+- **`kex_dlq_diagnosis`** — `DeadLetterPresenter` montre les arrivées dans la fenêtre, la part du trafic
+  source, la dernière arrivée (format `timestamp`, ajouté au catalogue Kex pour `MeasuredValue` et
+  `DataTable`), les deux moitiés de la fenêtre et trois tableaux : signatures d'erreur, clés répétées,
+  partitions. La vue s'interdit trois choses, chacune tenue par un test :
+  - une part non mesurée (source non fournie, fenêtre partielle ou non alignée, source muette) reste
+    « non mesuré » avec la raison d'Explorer, jamais 0 % ;
+  - les tableaux sont dits « de l'échantillon », et une phrase au-dessus d'eux rappelle qu'ils ne
+    décrivent ni toute la fenêtre ni une cause ; un échantillon plafonné le dit ;
+  - la tendance est le mot d'Explorer, jamais recalculée à partir des deux moitiés.
+
+  Bouton : `refresh`, le même appel.
+- **Assistant contextuel** — le panneau dessine les vues de la réponse bloquante et les rejoue quand il se
+  rouvre. Elles sont gardées dans la transcription de la conversation, donc aussi rejouées dans le chat.
+- **Espace utilisateur** — l'événement `surface` des deux flux (`/api/agent/chat/stream` et
+  `/api/agent/workspace/requests/stream`) est dessiné sous la réponse. Le rendu (`a2ui-renderer.js`) est
+  celui de la console, avec des styles propres à l'espace et limités à `.turn-surfaces`. Un bouton
+  remplace la vue dans la demande, et un refus s'affiche sous la vue.
+
 ## Limites connues
 
 - Les boutons sont gardés en mémoire : après un redémarrage ou sur une autre instance, ils répondent
   « vue expirée ». Reposer la question donne une vue neuve.
 - Un outil d'un serveur ajouté à chaud depuis la console porte un nom préfixé : aucun présentateur ne le
   reconnaît encore.
-- L'assistant contextuel et l'espace utilisateur (qui reçoit l'événement sans le dessiner) n'affichent pas
-  encore les vues.
+- Dans l'espace utilisateur, les vues vivent dans l'historique de l'onglet : une demande durable relue
+  depuis le serveur (`WorkspaceRequest.Turn`) n'en porte pas.
 - Un pair A2A reçoit les vues sans boutons : les actions A2UI entrantes (`action` en `DataPart`) ne sont
   pas traitées.
 - Un résultat que le harnais a stocké parce qu'il était trop long n'est plus du JSON : il n'a pas de vue.
@@ -138,6 +158,7 @@ Le serveur A2A suit l'[extension A2A d'A2UI 1.0](https://a2ui.org/a2a-extension/
 | Ce qui est vérifié | Où |
 |---|---|
 | Présentateur : mesures, tri, couverture, plafonds, forme inconnue, conformité aux catalogues | `ConsumerLagPresenterTest` |
+| File de rejets : part jamais 0 %, tableaux de l'échantillon, tendance de l'outil, plafonds | `DeadLetterPresenterTest` |
 | Trace : latence jamais zéro, trace vide sur relevé partiel, plafond d'occurrences, actions offertes | `TracePresenterTest` |
 | Enveloppe A2UI, pied de vue, boutons admis seulement, bean éteint par défaut | `A2uiSurfaceComposerTest` |
 | Registre : lecture seule à l'offre et au clic, espace, expiration, borne | `A2uiActionsTest` |
@@ -146,7 +167,8 @@ Le serveur A2A suit l'[extension A2A d'A2UI 1.0](https://a2ui.org/a2a-extension/
 | A2A : carte, négociation, `DataPart` sans boutons, `GetTask`, flux, texte seul sinon | `A2aViewsTest`, `A2uiTest` |
 | Événement SSE `surface` | `AgentControllerTest` |
 | Messages, pointeurs, prototype protégé, mesures, liste blanche d'actions, remplacement dans la transcription | `src/test/frontend/a2ui-model.mjs` |
-| Rendu réel, tri, rejeu, hors catalogue, chronologie, cycle d'un bouton, vue expirée, chemin bloquant, téléphone | `src/test/browser/a2ui.mjs` |
+| Rendu réel, tri, rejeu, hors catalogue, chronologie, cycle d'un bouton, vue expirée, chemin bloquant, file de rejets, assistant contextuel, téléphone | `src/test/browser/a2ui.mjs` |
+| Espace utilisateur : vue sous la réponse, bouton, rejeu, 390 px sans débordement | `src/test/browser/user-workspace.mjs` |
 
 Les vues que dessine le test navigateur sont figées dans `src/test/resources/a2ui/*.view.json` et
 comparées à la sortie de leur présentateur (`-Da2ui.regenerate=true` la réécrit après un changement voulu).

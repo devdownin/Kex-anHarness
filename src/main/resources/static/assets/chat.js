@@ -408,6 +408,9 @@ function replayContext(id) {
     const turn = addContextTurn(saved.role, saved.text);
     if (saved.role === 'agent') {
       renderToolChips(turn, saved.tools || []);
+      if (Array.isArray(saved.surfaces)) {
+        saved.surfaces.forEach((surface) => renderSurface(turn, surface, { conversationId: () => id }));
+      }
       renderSources(turn, saved.sources);
       renderFinishReason(turn, saved.finishReason);
       renderEvidence(turn, saved.evidence);
@@ -448,6 +451,9 @@ async function sendContextual(question) {
   });
   if (activeContextId === contextId) contextualConversationId = answer.conversationId;
   rememberContextConversation(contextId, answer.conversationId);
+  // Les vues de l'outil, comme dans le chat : gardées dans la transcription, elles se rejouent ici et
+  // dans le chat principal, où la même conversation s'ouvre.
+  const surfaces = Array.isArray(answer.surfaces) ? [...answer.surfaces] : [];
   const savedQuestion = { role: 'user', text: question, context, contextTitle: title };
   appendTranscript(answer.conversationId, savedQuestion);
   touchIndex(answer.conversationId, question.slice(0, 48));
@@ -456,6 +462,7 @@ async function sendContextual(question) {
     text: answer.content,
     tools: answer.tools,
     sources: answer.sources,
+    surfaces: storableSurfaces(surfaces),
     evidence: answer.evidence,
     finishReason: answer.finishReason,
     usage: answer.usage,
@@ -470,6 +477,8 @@ async function sendContextual(question) {
     replay(answer.conversationId);
     const contextualTurn = addContextTurn('agent', answer.content);
     renderToolChips(contextualTurn, answer.tools || []);
+    const conversation = answer.conversationId;
+    surfaces.forEach((surface) => renderSurface(contextualTurn, surface, { conversationId: () => conversation, surfaces }));
     renderSources(contextualTurn, answer.sources);
     renderFinishReason(contextualTurn, answer.finishReason);
     renderEvidence(contextualTurn, answer.evidence);

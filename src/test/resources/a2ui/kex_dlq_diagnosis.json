@@ -1,0 +1,50 @@
+{
+  "data": {
+    "queueTopic": "orders.payment.dlq",
+    "sourceTopic": "orders.payment",
+    "windowStartMs": { "value": 1765188000000, "measured": true, "reason": null },
+    "windowEndMs": { "value": 1765188900000, "measured": true, "reason": null },
+    "arrivals": { "value": 42, "measured": true, "reason": null },
+    "sourceProduced": { "value": 1680, "measured": true, "reason": null },
+    "sharePercent": { "value": 2.5, "measured": true, "reason": null },
+    "arrivalTrend": "INCREASING",
+    "previousHalfArrivals": { "value": 9, "measured": true, "reason": null },
+    "recentHalfArrivals": { "value": 33, "measured": true, "reason": null },
+    "lastMessageAt": { "value": 1765188897000, "measured": true, "reason": null },
+    "recordsSampled": 20,
+    "sampleTruncated": true,
+    "firstSampleAt": { "value": 1765188640000, "measured": true, "reason": null },
+    "lastSampleAt": { "value": 1765188897000, "measured": true, "reason": null },
+    "errorSignatures": [
+      { "value": "PaymentGatewayTimeout: no answer within 3000 ms", "occurrences": 14 },
+      { "value": "unclassified in sample", "occurrences": 4 },
+      { "value": "InvalidCurrency: XAF not supported", "occurrences": 2 }
+    ],
+    "repeatedKeys": [
+      { "value": "ORD-1042", "occurrences": 3 },
+      { "value": "ORD-1077", "occurrences": 2 }
+    ],
+    "sampledPartitions": [
+      { "partition": 0, "occurrences": 2 },
+      { "partition": 3, "occurrences": 17 },
+      { "partition": 5, "occurrences": 1 }
+    ],
+    "caveats": [
+      "arrival counts are produced offsets, not a count of pending records",
+      "signatures, keys and partitions describe only the recent record sample"
+    ]
+  },
+  "coverage": {
+    "topicsRequested": 2,
+    "topicsScanned": 2,
+    "topicsNotReached": [],
+    "recordsScanned": 20,
+    "elapsedMs": 412,
+    "stopReason": "RECORD_LIMIT",
+    "windowStart": "2025-12-08T10:00:00Z",
+    "windowEnd": "2025-12-08T10:15:00Z",
+    "resumeToken": null
+  },
+  "warnings": [],
+  "truncated": true
+}

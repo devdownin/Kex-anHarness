@@ -163,3 +163,43 @@ dialog::backdrop{background:var(--scrim);backdrop-filter:blur(4px);-webkit-backd
 .mission-criteria{list-style:none;padding:0;margin:12px 0;display:flex;flex-direction:column;gap:6px}
 .badge-card.earned{border-color:var(--accent)}
 @media(max-width:700px){.mission-steps{grid-template-columns:1fr 1fr}}
+
+/* Vues A2UI des résultats d'outils (a2ui-renderer.js, partagé avec la console) : mêmes classes, aux
+   couleurs de l'espace. Tout est limité à .turn-surfaces pour ne rien changer au reste de la page. */
+.turn-surfaces{display:grid;gap:12px;min-width:0;max-width:100%;margin:16px 0}
+.turn-surfaces .a2ui-surface{display:grid;gap:12px;min-width:0;max-width:100%;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.turn-surfaces .a2ui-column{display:grid;gap:12px;min-width:0}
+/* Un tableau large défile dans sa boîte : sans min-width:0, la piste de la grille prend sa largeur et la page déborde. */
+.turn-surfaces .a2ui-column>*,.turn-surfaces .a2ui-surface>*,.turn-surfaces .a2ui-table{min-width:0}
+.turn-surfaces .a2ui-row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-start;min-width:0}
+.turn-surfaces .a2ui-row[data-align=center]{align-items:center}
+.turn-surfaces .a2ui-card{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft);min-width:0}
+.turn-surfaces .a2ui-title{margin:0;font-weight:700;font-size:18px}
+.turn-surfaces .a2ui-text,.turn-surfaces p{margin:0;overflow-wrap:anywhere}
+.turn-surfaces .hint,.turn-surfaces .a2ui-origin{color:var(--muted);font-size:15px}
+.turn-surfaces .a2ui-measure{display:grid;gap:2px;min-width:12rem}
+.turn-surfaces .a2ui-measure-label{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.turn-surfaces .a2ui-measure-value{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.turn-surfaces .a2ui-measure-value.unmeasured{font-size:17px;font-weight:400}
+.turn-surfaces .banner{padding:10px 12px;border-radius:10px;background:var(--soft);border-inline-start:4px solid light-dark(#805200,#ffce78);font-weight:500}
+.turn-surfaces .banner.danger{border-inline-start-color:var(--error)}
+.turn-surfaces .state-tag{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);font-size:14px;font-weight:600;white-space:nowrap}
+.turn-surfaces .state-tag[data-state=OK]{color:light-dark(#17613b,#86e6ae)}
+.turn-surfaces .state-tag[data-state=WARNING]{color:light-dark(#805200,#ffce78)}
+.turn-surfaces .state-tag[data-state=ERROR]{color:light-dark(#a52b32,#ffa6ab)}
+.turn-surfaces .state-tag[data-state=RUNNING]{color:var(--accent)}
+.turn-surfaces .state-tag[data-state=UNKNOWN]{color:var(--muted)}
+.turn-surfaces .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+.turn-surfaces .scroll-x{overflow-x:auto;max-width:100%}
+.turn-surfaces table.grid{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.turn-surfaces table.grid caption{text-align:left;padding:8px 0;font-weight:600}
+.turn-surfaces table.grid th,.turn-surfaces table.grid td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}
+.turn-surfaces table.grid th button.sort{min-height:44px;padding:6px 8px;width:100%;text-align:left}
+.turn-surfaces table.grid th[aria-sort=ascending] button.sort::after{content:" \2191"}
+.turn-surfaces table.grid th[aria-sort=descending] button.sort::after{content:" \2193"}
+.turn-surfaces .a2ui-table td .mono,.turn-surfaces .a2ui-table td .unmeasured,.turn-surfaces .a2ui-table td .state-tag{white-space:nowrap}
+.turn-surfaces .a2ui-hops{list-style:none;margin:0;padding:0 0 0 16px;border-left:2px solid var(--line);display:grid;gap:12px}
+.turn-surfaces .a2ui-hop{position:relative;display:grid;gap:3px;min-width:0}
+.turn-surfaces .a2ui-hop-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;min-width:0}
+.turn-surfaces .a2ui-hop-topic{font-weight:600;overflow-wrap:anywhere}
+.turn-surfaces .a2ui-hop-preview{display:block;max-width:100%;overflow-x:auto;white-space:pre;font-size:14px;padding:4px 6px;border-radius:8px;background:var(--soft)}

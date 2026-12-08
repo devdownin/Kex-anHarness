@@ -189,7 +189,8 @@ export function measuredDisplay(candidate, format = 'number', unit = '') {
     return { measured: false, text: 'non mesuré', reason, sort: null };
   }
   const text = format === 'duration' ? formatDuration(candidate.value)
-    : `${formatCount(candidate.value)}${unit ? ` ${unit}` : ''}`;
+    : format === 'timestamp' ? formatTimestamp(candidate.value) ?? '—'
+      : `${formatCount(candidate.value)}${unit ? ` ${unit}` : ''}`;
   return { measured: true, text, reason: null, sort: String(candidate.value) };
 }
 
