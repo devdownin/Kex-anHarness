@@ -136,6 +136,13 @@ spring:
               # session, que l'Explorer sert à partir de sa version qui porte les deux protocoles.
               # LEGACY par défaut : un Explorer plus ancien ne répondrait pas à un client MODERN.
               protocol: ${KEX_MCP_KAFKA_EXPLORER_PROTOCOL:LEGACY}
+            # MyArchitec (devdownin/myarchitect) : serveur MCP d'audit d'architecture, AST,
+            # découverte de spécifications et catalogue Agent Skills (kex://skills).
+            # Initialisation paresseuse : inerte tant que le serveur n'est pas démarré.
+            myarchitec:
+              url: ${MYARCHITEC_MCP_URL:http://localhost:8090}
+              endpoint: /mcp
+              protocol: ${KEX_MCP_MYARCHITEC_PROTOCOL:LEGACY}
 
 kex:
   resilience:
@@ -156,6 +163,9 @@ kex:
     bearer-tokens:
       - url-prefix: ${KAFKA_EXPLORER_URL:http://localhost:8080}
         token: ${EXPLORER_MCP_AUTH_TOKEN:}
+      # MyArchitec MCP : jeton Bearer optionnel, limité au préfixe MYARCHITEC_MCP_URL.
+      - url-prefix: ${MYARCHITEC_MCP_URL:http://localhost:8090}
+        token: ${MYARCHITEC_MCP_AUTH_TOKEN:}
       # SpectraLLM (devdownin/SpectraLLM, 0.10.0+) : serveur MCP en lecture seule, qui lit sa clé
       # dans X-API-Key et non dans un porteur. Inerte tant que SPECTRALLM_URL est vide ; la
       # connexion elle-même s'ajoute avec compose/spectrallm.yml (voir docs/MCP.md).
@@ -218,6 +228,13 @@ kex:
         # supervision.actions). Inerte tant que l'Explorer ne le sert pas.
         kex_dlq_replay:
           governed-only: true
+        # MyArchitec MCP : exécution isolée d'outils externes et revue humaine soumises à approbation.
+        run_static_analysis:
+          governed-only: ${KEX_GOVERN_MYARCHITEC_EXEC:true}
+        run_architecture_rules:
+          governed-only: ${KEX_GOVERN_MYARCHITEC_EXEC:true}
+        apply_human_review:
+          governed-only: ${KEX_GOVERN_MYARCHITEC_REVIEW:true}
       # Cache partagé des lectures d'outils que le modèle fait (ToolReadCache). Éteint : il n'a pas
       # encore été mesuré ici (docs/AGENT-EVALUATIONS.md). Seuls les outils nommés sous ttl sont servis,
       # avec leur âge dans la balise tool_result. 0s déclare une lecture jamais gardée ; un outil

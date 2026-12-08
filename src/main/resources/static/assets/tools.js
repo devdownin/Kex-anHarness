@@ -296,7 +296,7 @@ function card(server) {
     actions.append(remove);
   }
   node.append(actions);
-  if (isKafkaExplorer(server)) node.append(kafkaExplorerSkills(server, managed));
+  if (supportsMcpSkills(server)) node.append(mcpSkillsSection(server, managed));
   return node;
 }
 
@@ -306,9 +306,44 @@ function isKafkaExplorer(server) {
   return identity.includes('kafka') || (server.tools || []).some((tool) => tool.name?.startsWith('kex_'));
 }
 
-function kafkaExplorerSkills(server, managed) {
+function isMyArchitec(server) {
+  const identity = `${server.connection || ''} ${server.serverName || ''}`.toLowerCase();
+  return identity.includes('myarchitec')
+    || (server.tools || []).some((tool) => tool.name === 'bootstrap_audit' || tool.name === 'discover_topology');
+}
+
+function supportsMcpSkills(server) {
+  return isKafkaExplorer(server)
+    || isMyArchitec(server)
+    || (server.resources || []).some((item) => item.uri === 'kex://skills');
+}
+
+function mcpSkillsLabels(server) {
+  if (isKafkaExplorer(server)) {
+    return {
+      heading: 'Compétences KafkaExplorer',
+      importAll: 'Proposer toutes les compétences Kafka',
+      chip: 'Kafka',
+    };
+  }
+  if (isMyArchitec(server)) {
+    return {
+      heading: 'Compétences MyArchitec',
+      importAll: 'Proposer toutes les compétences MyArchitec',
+      chip: 'MyArchitec',
+    };
+  }
+  return {
+    heading: 'Compétences Agent Skills (MCP)',
+    importAll: 'Proposer toutes les compétences',
+    chip: 'Skill',
+  };
+}
+
+function mcpSkillsSection(server, managed) {
+  const labels = mcpSkillsLabels(server);
   const section = el('section', 'mcp-kafka-skills stack');
-  section.append(el('h4', null, 'Compétences KafkaExplorer'));
+  section.append(el('h4', null, labels.heading));
   section.append(el('p', 'hint', 'Skills versionnés publiés par le serveur MCP. Leur lecture ne les active pas : Kex vérifie l’empreinte SHA-256 de chacune, puis la soumet à la revue humaine.'));
   const discover = el('button', 'ghost', 'Découvrir les compétences');
   discover.type = 'button';
@@ -338,8 +373,8 @@ function kafkaExplorerSkills(server, managed) {
         return;
       }
       status.textContent = `${entries.length} compétence(s) publiées. Choisissez celles à examiner ou à proposer à Kex.`;
-      entries.forEach((entry) => list.append(kafkaSkillEntry(base, server.connection, entry)));
-      list.prepend(importAllButton(server.connection, list));
+      entries.forEach((entry) => list.append(mcpSkillEntry(base, server.connection, entry, labels.chip)));
+      list.prepend(importAllButton(server.connection, list, labels.importAll));
     } catch (error) {
       status.textContent = `Découverte impossible : ${error.message}`;
       report(error);
@@ -366,8 +401,8 @@ function importOutcomeLabel(outcome) {
 
 // Toutes les compétences du catalogue en une fois : chacune garde son constat, et rien n'agit avant
 // l'approbation d'un humain dans la file de revue.
-function importAllButton(connection, list) {
-  const button = el('button', 'primary', 'Proposer toutes les compétences Kafka');
+function importAllButton(connection, list, label = 'Proposer toutes les compétences') {
+  const button = el('button', 'primary', label);
   button.type = 'button';
   const summary = el('p', 'hint');
   summary.setAttribute('role', 'status');
@@ -392,7 +427,7 @@ function importAllButton(connection, list) {
   return host;
 }
 
-function kafkaSkillEntry(base, connection, entry) {
+function mcpSkillEntry(base, connection, entry, chipLabel = 'Skill') {
   const frontmatter = entry.frontmatter || {};
   const name = frontmatter.name || 'Compétence sans nom';
   const description = frontmatter.description || 'Description non fournie.';
@@ -400,7 +435,7 @@ function kafkaSkillEntry(base, connection, entry) {
   const card = el('article', 'mcp-skill-entry stack');
   card.dataset.skillName = name;
   const head = el('div', 'row-between');
-  head.append(el('strong', null, name), el('span', 'chip', name.startsWith('kafkaexplorer-') ? 'Engineering' : 'Kafka'));
+  head.append(el('strong', null, name), el('span', 'chip', name.startsWith('kafkaexplorer-') ? 'Engineering' : chipLabel));
   card.append(head, el('p', 'hint', description));
   if (!manifestFile) {
     card.append(el('p', 'state error', 'Manifeste incomplet : URI ou empreinte SHA-256 absente.'));
