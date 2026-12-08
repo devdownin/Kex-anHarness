@@ -491,6 +491,11 @@ await check('la topologie déclarée contre l’observée : « non retrouvé »,
       assert.match(text, /non retrouvés dans le code lu/i);
       assert.match(text, /nom paramétré « \$\{shop\.audit-topic\} »/);
       assert.doesNotMatch(text, /\babsents?\b|inutilisés?/i);
+      // Par service : le groupe du code face au cluster, et le groupe vu que le code ne déclare pas.
+      assert.match(text, /Flux du code face au cluster, par service/);
+      assert.match(text, /aucun groupe déclaré ne lit ce topic dans le cluster/);
+      assert.match(text, /legacy-reporting/);
+      assert.match(text, /\(relevé du code partiel\)/);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(overflow <= 1, `${viewport.width} px : la page déborde de ${overflow} px`);
       assert.deepEqual(pageErrors, []);

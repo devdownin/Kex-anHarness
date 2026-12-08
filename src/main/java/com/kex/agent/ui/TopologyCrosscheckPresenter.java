@@ -92,9 +92,11 @@ public class TopologyCrosscheckPresenter implements SurfacePresenter {
         model.put("unresolvedNote", unresolved == 0 ? "Toutes les références lues donnent un nom de topic."
                 : hidden(unresolved - pending.size(), "référence", "références", true, "kex.ui.a2ui.max-rows"));
 
+        flows(result.path("flows"), rows, model);
+
         List<Map<String, Object>> components = new ArrayList<>();
         components.add(basic("root", "Column", "children", List.of("title", "source", "partial", "counts",
-                "present", "missing", "unreferenced", "unresolved")));
+                "present", "missing", "unreferenced", "unresolved", "flows", "undeclared")));
         components.add(kex("title", "Title", "text", "Topologie déclarée et topologie observée"));
         components.add(basic("source", "Text", "text", path("/source"), "variant", "caption"));
         components.add(basic("partial", "Text", "text", path("/partial")));
@@ -116,7 +118,68 @@ public class TopologyCrosscheckPresenter implements SurfacePresenter {
                 "rows", path("/unresolved"), "note", path("/unresolvedNote"), "columns", List.of(
                         column("site", "Fichier", "text"), column("symbol", "Classe", "text"),
                         column("reason", "Pourquoi", "text"))));
+        components.add(kex("flows", "DataTable", "caption", "Flux du code face au cluster, par service",
+                "rows", path("/flows"), "note", path("/flowsNote"), "columns", List.of(
+                        column("service", "Service", "text"), column("role", "Rôle", "text"),
+                        column("topic", "Topic", "text"), column("groups", "Groupe(s) du code", "text"),
+                        column("finding", "Constat", "text"))));
+        components.add(kex("undeclared", "DataTable", "caption", path("/undeclaredCaption"),
+                "rows", path("/undeclared"), "note", path("/undeclaredNote"), "columns", List.of(
+                        column("topic", "Topic", "text"), column("group", "Groupe", "text"),
+                        column("state", "État", "text"))));
         return Optional.of(new Presentation(components, model));
+    }
+
+    /** Le croisement par service : absent ou illisible, il le dit au lieu de montrer des tableaux vides. */
+    static void flows(JsonNode flows, int max, Map<String, Object> model) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        List<Map<String, Object>> undeclared = new ArrayList<>();
+        model.put("flows", rows);
+        model.put("undeclared", undeclared);
+        if (!flows.path("read").asBoolean(false)) {
+            String why = flows.path("reason").asText("croisement par service non rendu");
+            model.put("flowsNote", "Flux par service non croisés : " + why + ".");
+            model.put("undeclaredCaption", "Groupes vus, non déclarés dans le code lu");
+            model.put("undeclaredNote", "Flux par service non croisés.");
+            return;
+        }
+        flows.path("rows").forEach(row -> {
+            if (rows.size() >= max) return;
+            List<String> groups = new ArrayList<>();
+            row.path("groups").forEach(group -> groups.add(group.asText()));
+            rows.add(Map.of("service", row.path("service").asText(""), "role", row.path("role").asText(""),
+                    "topic", row.path("topic").asText(""),
+                    "groups", row.path("role").asText("").equals("consomme")
+                            ? (groups.isEmpty() ? "non lu" : String.join(", ", groups)) : "—",
+                    "finding", row.path("finding").asText("")));
+        });
+        flows.path("undeclaredGroups").forEach(row -> {
+            if (undeclared.size() >= max) return;
+            undeclared.add(Map.of("topic", row.path("topic").asText(""), "group", row.path("group").asText(""),
+                    "state", row.path("state").asText("")));
+        });
+        int total = flows.path("rows").size();
+        List<String> notes = new ArrayList<>();
+        notes.add(total == 0 ? "Aucun flux nommé dans le code lu."
+                : hidden(total - rows.size(), "flux", "flux", false, "kex.ui.a2ui.max-rows"));
+        JsonNode notRead = flows.path("lagTopicsNotRead");
+        if (notRead.size() > 0) {
+            notes.add(notRead.size() + " topic(s) au-delà de kex.agent.kafka.topology-crosscheck.max-lag-topics : "
+                    + "leurs groupes n'ont pas été relevés.");
+        }
+        model.put("flowsNote", String.join(" ", notes.stream().filter(n -> !n.isBlank()).toList()));
+        boolean conclusive = flows.path("conclusive").path("undeclared").asBoolean(false);
+        int unnamed = flows.path("unnamedGroups").asInt(0);
+        model.put("undeclaredCaption", "Groupes vus, non déclarés dans le code lu"
+                + (conclusive ? "" : " (relevé du code partiel)"));
+        int totalUndeclared = flows.path("undeclaredGroups").size();
+        String undeclaredNote = totalUndeclared == 0 ? "Chaque groupe vu sur ces topics est déclaré dans le code."
+                : hidden(totalUndeclared - undeclared.size(), "groupe", "groupes", false, "kex.ui.a2ui.max-rows");
+        if (unnamed > 0) {
+            undeclaredNote = (undeclaredNote.isBlank() ? "" : undeclaredNote + " ")
+                    + unnamed + " identifiant(s) de groupe du code n'ont pas pu être lus : un groupe listé ici peut être l'un d'eux.";
+        }
+        model.put("undeclaredNote", undeclaredNote);
     }
 
     /** La phrase de tête : toujours la règle, puis ce qui rend ce relevé-ci partiel. */

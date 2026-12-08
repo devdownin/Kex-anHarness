@@ -213,6 +213,10 @@ class KafkaViewServiceTest {
         service.lag("commandes");
 
         verify(toolCatalog).call(eq("autre-serveur"), eq("list_topics"), eq(Map.of("limit", 50)));
+        // Un croisement avec des noms venus du code demande aussi les files de rebut.
+        service.topics(true);
+        verify(toolCatalog).call(eq("autre-serveur"), eq("list_topics"),
+                eq(Map.of("limit", 50, "includeDeadLetters", true)));
         verify(toolCatalog).call(eq("autre-serveur"), eq("group_lag"), eq(Map.of("topic", "commandes")));
     }
 

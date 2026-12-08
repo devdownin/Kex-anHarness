@@ -13,8 +13,8 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 13
 - [Modèle et conversation](#modèle-et-conversation) — 25
-- [Serveurs MCP](#serveurs-mcp) — 16
-- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 18
+- [Serveurs MCP](#serveurs-mcp) — 17
+- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 19
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 48
@@ -438,6 +438,13 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   rejeter toute la vue d'ensemble par le SDK MCP officiel. `KexMcpServerControllerTest` compare
   désormais le schéma aux composants du record.
 
+- **Un nouveau `kind` de MyArchitec n'est pas un client Kafka sans nom.** `TopologyCrosscheckService`
+  rangeait tout `kafka_*` inconnu parmi les « clients sans nom de topic lisible » : les groupes de
+  consommateurs (`kafka_consumer_group`, `kafka_group_config`), qui ne nomment aucun topic, auraient
+  gonflé les références non résolues et rendu la colonne « non retrouvés dans le code » à jamais non
+  conclusive. Ils sont ignorés là et servent au croisement par service. Test :
+  `TopologyCrosscheckServiceTest` (fixture d'Explorer, qui en porte deux).
+
 ## Supervision, décisions et mesures
 
 Cycle d'analyse, états, preuves, autonomie, verrous, vérification après action.
@@ -530,6 +537,13 @@ Cycle d'analyse, états, preuves, autonomie, verrous, vérification après actio
   accusation. Et un nombre n'est jamais couvert par un préfixe plus court (« 12 » ne fonde pas « 120 »).
   Un motif de nombre trop gourmand avait fait lire « en 2026, 12 partitions » comme un seul nombre :
   une virgule suivie d'une espace ne relie rien, et une espace ne relie que des milliers.
+
+- **Une liste « épuisée » ne l'est que pour ce qu'elle a accepté de lister.** `kex_list_topics` écarte
+  les files de rebut (`*.dlq`, `*.dlt`) sauf `includeDeadLetters`, et rend tout de même
+  `stopReason: EXHAUSTED`. `kafka_topology_crosscheck` comparait cette liste aux noms du code : sur un
+  vrai cluster, `billing.dlq`, bien présent, ressortait « déclaré, non retrouvé dans le cluster » sur un
+  relevé dit complet — une absence affirmée à tort. Le croisement demande désormais les files de rebut
+  (`KafkaViewService.topics(true)`). Tests : `KafkaViewServiceTest`, `TopologyCrosscheckServiceTest`.
 
 ## Compétences et mémoire long terme
 

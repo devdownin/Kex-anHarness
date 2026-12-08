@@ -168,16 +168,36 @@ public class TopologyCrosscheckServiceTest {
         McpToolCatalog tools = mock(McpToolCatalog.class);
         KafkaViewService kafka = mock(KafkaViewService.class);
         TopologyCrosscheckService service = new TopologyCrosscheckService(tools, kafka,
-                new TopologyCrosscheckProperties(true, "myarchitec", "extract_spec_surfaces"));
+                new TopologyCrosscheckProperties(true, "myarchitec", "extract_spec_surfaces", "kafka_flow_graph", 20));
         given(tools.call(eq("myarchitec"), eq("extract_spec_surfaces"), any())).willReturn(new McpToolResult(
                 "myarchitec", "extract_spec_surfaces", false, List.of(),
                 JSON.convertValue(fixture("kafka_topology_sample_surfaces.json"), Map.class)));
-        given(kafka.topics()).willReturn(cluster(true, "orders.created"));
+        given(tools.call(eq("myarchitec"), eq("kafka_flow_graph"), any())).willReturn(new McpToolResult(
+                "myarchitec", "kafka_flow_graph", false, List.of(),
+                JSON.convertValue(fixture("myarchitec/kafka_flow_graph_shop.json"), Map.class)));
+        given(kafka.topics(true)).willReturn(cluster(true, "orders.created"));
+        given(kafka.lag("orders.created")).willReturn(KafkaTopicLag.unavailable("orders.created", "hors ligne"));
 
         Map<String, Object> result = service.crosscheck("/target", "main");
 
         assertThat(result).containsKey("declaredPresent");
-        verify(tools).call("myarchitec", "extract_spec_surfaces", Map.of("source_path", "/target", "ref", "main"));
+        assertThat(JSON.valueToTree(result).at("/flows/read").asBoolean()).isTrue();
+        verify(kafka).lag("orders.created");
+
+        // Le croisement par service échoue seul : celui par topic reste.
+        given(tools.call(eq("myarchitec"), eq("kafka_flow_graph"), any())).willThrow(new IllegalStateException("outil absent"));
+        Map<String, Object> degraded = service.crosscheck("/target", "main");
+        assertThat(degraded).containsKey("declaredPresent");
+        assertThat(JSON.valueToTree(degraded).at("/flows/reason").asText()).contains("outil absent");
+        org.mockito.Mockito.doReturn(new McpToolResult("myarchitec", "kafka_flow_graph", false,
+                List.of("{\"error\":{\"message\":\"inconnu\"}}"), null))
+                .when(tools).call(eq("myarchitec"), eq("kafka_flow_graph"), any());
+        assertThat(JSON.valueToTree(service.crosscheck("/target", "main")).at("/flows/reason").asText()).endsWith(": inconnu");
+        TopologyCrosscheckService withoutFlows = new TopologyCrosscheckService(tools, kafka,
+                new TopologyCrosscheckProperties(true, "myarchitec", "extract_spec_surfaces", "", 20));
+        assertThat(JSON.valueToTree(withoutFlows.crosscheck("/target", null)).at("/flows/read").asBoolean()).isFalse();
+        verify(tools, org.mockito.Mockito.atLeastOnce())
+                .call("myarchitec", "extract_spec_surfaces", Map.of("source_path", "/target", "ref", "main"));
         assertThat(service.enabled()).isTrue();
 
         assertThat(service.crosscheck(" ", null)).containsKey("error");

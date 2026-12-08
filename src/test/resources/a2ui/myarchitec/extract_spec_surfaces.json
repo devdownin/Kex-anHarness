@@ -508,6 +508,30 @@
           "property": "explorer.mcp.audit-topic",
           "topic": "internal.mcp.audit"
         }
+      },
+      {
+        "kind": "kafka_consumer_group",
+        "symbol": "ExplorerConsumerGroups",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/ExplorerConsumerGroups.java",
+        "start_line": 180,
+        "end_line": 180,
+        "details": {
+          "call": "group.id",
+          "group_expression": "transientGroup(purpose)"
+        },
+        "service": "Kafkaexplorer"
+      },
+      {
+        "kind": "kafka_consumer_group",
+        "symbol": "ExplorerConsumerGroups",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/ExplorerConsumerGroups.java",
+        "start_line": 187,
+        "end_line": 187,
+        "details": {
+          "call": "group.id",
+          "group_expression": "forSession(purpose, sessionId)"
+        },
+        "service": "Kafkaexplorer"
       }
     ]
   }

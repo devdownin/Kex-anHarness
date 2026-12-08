@@ -27,7 +27,9 @@ public final class TopologyCrosscheckTool implements ToolCallback {
     private static final ToolDefinition DEFINITION = new DefaultToolDefinition(NAME,
             "Croise les topics Kafka que le code d'un dépôt déclare (relevés par MyArchitec) avec ceux que le "
                     + "cluster contient (Kafka SQL Explorer) : déclarés et présents, déclarés mais non retrouvés, "
-                    + "présents mais non retrouvés dans le code. Dit ce qu'il n'a pas pu résoudre. Lecture seule.",
+                    + "présents mais non retrouvés dans le code. Puis, service par service : consommateur du code dont le "
+                    + "groupe n'est pas vu, groupe vu qu'aucun code ne déclare, topic produit mais vide. "
+                    + "Dit ce qu'il n'a pas pu résoudre. Lecture seule.",
             "{\"type\":\"object\",\"properties\":{"
                     + "\"source_path\":{\"type\":\"string\",\"description\":\"Dépôt à lire, tel que MyArchitec le voit (ex. /target)\"},"
                     + "\"ref\":{\"type\":\"string\",\"description\":\"Branche, tag ou commit ; absent : l'état courant\"}},"
