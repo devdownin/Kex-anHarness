@@ -215,12 +215,17 @@ présents ; déclarés, non retrouvés dans le cluster ; présents, non retrouv�
 toujours « un relevé partiel ne prouve pas une absence », puis ce qui rend ce relevé-ci partiel, et liste
 chaque référence non résolue.
 
-**Ce que MyArchitec relève est mince.** Un nom de topic n'est lu que dans `@KafkaListener(topics =
-"…")`, en littéral ; un `${…}`, un `topicPattern` ou une constante restent non résolus, et un
-`KafkaTemplate` / `KafkaProducer` / `KafkaConsumer` n'est qu'un site sans nom. Sur Kafka SQL Explorer,
-qui n'a aucun `@KafkaListener`, le croisement trouve **zéro** topic déclaré et onze clients sans nom : il
-le dit, et ne conclut rien. Un relevé plus riche (producteurs, `application.yml`) est à faire côté
-MyArchitec.
+**Ce que MyArchitec relève.** Trois sources de noms, chacune lue en clair : `@KafkaListener(topics =
+"…")` (`kafka_listener`), les envois (`kafka_producer` : `KafkaTemplate.send`, `ProducerRecord`,
+`@SendTo`, `setDefaultTopic`) et la configuration (`kafka_topic_config` : `application*.yml|properties`,
+défauts d'une classe `@ConfigurationProperties`). Un envoi par variable ou accesseur n'a de nom que si
+MyArchitec l'a relié à **une seule** valeur de configuration du même service (`resolved_via`) ; sinon il
+reste non résolu, candidats cités. Le croisement ignore le défaut d'une classe qu'un fichier redéfinit,
+et signale un `${VAR:défaut}` : l'environnement peut remplacer le nom. Chaque site dit son rôle
+(écouteur, producteur, configuration). Sur Kafka SQL Explorer, quatre topics internes sont nommés
+(`internal.audit.history`, `.field.mappings`, `.metrics.config`, `.mcp.audit`) ; restent onze clients
+sans nom — des consommateurs, que rien ne relève encore — et un envoi vers une variable : la colonne
+« non retrouvés dans le code » reste non conclusive.
 
 ## Limites connues
 

@@ -77,14 +77,65 @@ public class TopologyCrosscheckServiceTest {
     }
 
     @Test
-    void sur_kafka_sql_explorer_myarchitec_ne_lit_aucun_nom_et_le_croisement_le_dit() throws IOException {
-        // Résultat réel de extract_spec_surfaces sur Kafka SQL Explorer : onze clients, aucun écouteur.
-        JsonNode result = crosscheck("myarchitec/extract_spec_surfaces.json", cluster(true, "demo.orders"));
+    void sur_kafka_sql_explorer_les_producteurs_et_la_configuration_donnent_les_noms() throws IOException {
+        // Résultat réel de extract_spec_surfaces sur Kafka SQL Explorer : aucun écouteur, des envois par
+        // accesseur de configuration, que MyArchitec relie à application.yml ou au défaut de la classe.
+        JsonNode result = crosscheck("myarchitec/extract_spec_surfaces.json",
+                cluster(true, "demo.orders", "internal.audit.history", "internal.field.mappings"));
 
-        assertThat(result.get("declared")).isEmpty();
-        assertThat(result.get("unresolved")).hasSize(11);
+        assertThat(result.get("declared").findValuesAsText("topic")).containsExactlyInAnyOrder(
+                "internal.audit.history", "internal.field.mappings", "internal.metrics.config", "internal.mcp.audit");
+        assertThat(result.get("declaredPresent")).isEqualTo(
+                JSON.readTree("[\"internal.audit.history\",\"internal.field.mappings\"]"));
+        assertThat(result.get("declaredNotFound")).isEqualTo(
+                JSON.readTree("[\"internal.metrics.config\",\"internal.mcp.audit\"]"));
         assertThat(result.get("presentNotFoundInCode")).isEqualTo(JSON.readTree("[\"demo.orders\"]"));
+        // Onze clients sans nom, et l'envoi de KafkaAdminService vers une variable.
+        assertThat(result.get("unresolved")).hasSize(12);
+        assertThat(result.get("unresolved").findValuesAsText("reason"))
+                .contains("envoi vers « topicName », non résolu");
         assertThat(result.get("conclusive").get("unreferenced").asBoolean()).isFalse();
+        JsonNode history = sites(result, "internal.audit.history");
+        assertThat(history.findValuesAsText("role")).contains("producteur", "configuration");
+        // Le défaut de ExplorerConfig est redéfini par application.yml : seul le fichier compte.
+        assertThat(history.findValuesAsText("path")).noneMatch(path -> path.endsWith("ExplorerConfig.java"));
+        assertThat(history.findValuesAsText("resolvedVia")).allMatch(via -> via.contains("application.yml"));
+    }
+
+    @Test
+    void un_envoi_ambigu_ou_un_defaut_d_environnement_est_dit() throws IOException {
+        JsonNode surfaces = JSON.readTree("""
+                {"surfaces":{"messaging_and_events":[
+                  {"kind":"kafka_producer","path":"P.java","start_line":3,"symbol":"P",
+                   "details":{"call":"KafkaTemplate.send","topic_expression":"p.getRetryTopic()",
+                              "property_hint":"retry-topic","candidates":["r.one","r.two"]}},
+                  {"kind":"kafka_producer","path":"P.java","start_line":4,"symbol":"P",
+                   "details":{"call":"KafkaTemplate.send","topic":"orders.created"}},
+                  {"kind":"kafka_topic_config","path":"application.yml","start_line":7,"symbol":"app.refund-topic",
+                   "details":{"property":"app.refund-topic","topic":"orders.refund",
+                              "placeholder":"${REFUND:orders.refund}","default_only":true}},
+                  {"kind":"kafka_topic_config","path":"application.yml","start_line":8,"symbol":"app.secret-topic",
+                   "details":{"property":"app.secret-topic","topic_expression":"${SECRET:}"}},
+                  {"kind":"kafka_topic_config","path":"Props.java","start_line":9,"symbol":"app.refund-topic",
+                   "details":{"property":"app.refundTopic","topic":"orders.refund.old","source":"java_default"}}
+                ]}}""");
+
+        JsonNode result = JSON.valueToTree(TopologyCrosscheckService.compare(surfaces, cluster(true, "orders.created")));
+
+        assertThat(result.get("declared").findValuesAsText("topic")).containsExactly("orders.created", "orders.refund");
+        assertThat(result.get("unresolved").findValuesAsText("reason")).containsExactly(
+                "envoi vers « p.getRetryTopic() », non résolu (plusieurs valeurs possibles : r.one, r.two)",
+                "propriété app.secret-topic = « ${SECRET:} », non résolue");
+        assertThat(sites(result, "orders.refund").get(0).get("note").asText())
+                .isEqualTo("défaut de ${REFUND:orders.refund}, l'environnement peut le remplacer");
+        assertThat(result.get("declaredNotFound")).isEqualTo(JSON.readTree("[\"orders.refund\"]"));
+    }
+
+    private static JsonNode sites(JsonNode result, String topic) {
+        for (JsonNode entry : result.get("declared")) {
+            if (entry.get("topic").asText().equals(topic)) return entry.get("sites");
+        }
+        throw new AssertionError("topic non déclaré : " + topic);
     }
 
     @Test

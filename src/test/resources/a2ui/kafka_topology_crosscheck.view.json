@@ -15,41 +15,41 @@
       "measured" : true
     },
     "present" : [ {
-      "sites" : "src/main/java/shop/OrderListener.java:21",
-      "topic" : "orders.created"
+      "topic" : "orders.created",
+      "sites" : "src/main/java/shop/OrderListener.java:21 (écouteur)"
     }, {
-      "sites" : "src/main/java/shop/PaymentListener.java:18",
-      "topic" : "payments.settled"
+      "topic" : "payments.settled",
+      "sites" : "src/main/java/shop/PaymentListener.java:18 (écouteur)"
     } ],
     "presentNote" : "",
     "missing" : [ {
-      "sites" : "src/main/java/shop/PaymentListener.java:18",
-      "topic" : "payments.refunded"
+      "topic" : "payments.refunded",
+      "sites" : "src/main/java/shop/PaymentListener.java:18 (écouteur)"
     } ],
     "missingCaption" : "Déclarés, non retrouvés dans le cluster",
     "missingNote" : "",
     "unreferenced" : [ {
-      "sites" : "",
-      "topic" : "inventory.snapshots"
+      "topic" : "inventory.snapshots",
+      "sites" : ""
     } ],
     "unreferencedCaption" : "Présents, non retrouvés dans le code lu (des références n'ont pas pu être résolues)",
     "unreferencedNote" : "",
     "unresolved" : [ {
-      "reason" : "nom paramétré « ${shop.audit-topic} », non résolu",
+      "symbol" : "onAudit",
       "site" : "src/main/java/shop/AuditListener.java:12",
-      "symbol" : "onAudit"
+      "reason" : "nom paramétré « ${shop.audit-topic} », non résolu"
     }, {
-      "reason" : "motif de topics (topicPattern), non résolu",
+      "symbol" : "onAny",
       "site" : "src/main/java/shop/RetryListener.java:30",
-      "symbol" : "onAny"
+      "reason" : "motif de topics (topicPattern), non résolu"
     }, {
-      "reason" : "topics donnés par une constante (Topics.STOCK), non résolue",
+      "symbol" : "onConst",
       "site" : "src/main/java/shop/StockListener.java:9",
-      "symbol" : "onConst"
+      "reason" : "topics donnés par une constante (Topics.STOCK), non résolue"
     }, {
-      "reason" : "client Kafka sans nom de topic lisible",
+      "symbol" : "OrderPublisher",
       "site" : "src/main/java/shop/OrderPublisher.java:40",
-      "symbol" : "OrderPublisher"
+      "reason" : "client Kafka sans nom de topic lisible"
     } ],
     "unresolvedNote" : ""
   },
@@ -114,13 +114,13 @@
       "@path" : "/presentNote"
     },
     "columns" : [ {
-      "kind" : "text",
+      "key" : "topic",
       "label" : "Topic",
-      "key" : "topic"
+      "kind" : "text"
     }, {
-      "kind" : "text",
+      "key" : "sites",
       "label" : "Nommé dans",
-      "key" : "sites"
+      "kind" : "text"
     } ]
   }, {
     "id" : "missing",
@@ -135,13 +135,13 @@
       "@path" : "/missingNote"
     },
     "columns" : [ {
-      "kind" : "text",
+      "key" : "topic",
       "label" : "Topic",
-      "key" : "topic"
+      "kind" : "text"
     }, {
-      "kind" : "text",
+      "key" : "sites",
       "label" : "Nommé dans",
-      "key" : "sites"
+      "kind" : "text"
     } ]
   }, {
     "id" : "unreferenced",
@@ -156,9 +156,9 @@
       "@path" : "/unreferencedNote"
     },
     "columns" : [ {
-      "kind" : "text",
+      "key" : "topic",
       "label" : "Topic",
-      "key" : "topic"
+      "kind" : "text"
     } ]
   }, {
     "id" : "unresolved",
@@ -171,17 +171,17 @@
       "@path" : "/unresolvedNote"
     },
     "columns" : [ {
-      "kind" : "text",
+      "key" : "site",
       "label" : "Fichier",
-      "key" : "site"
+      "kind" : "text"
     }, {
-      "kind" : "text",
+      "key" : "symbol",
       "label" : "Classe",
-      "key" : "symbol"
+      "kind" : "text"
     }, {
-      "kind" : "text",
+      "key" : "reason",
       "label" : "Pourquoi",
-      "key" : "reason"
+      "kind" : "text"
     } ]
   } ]
 }

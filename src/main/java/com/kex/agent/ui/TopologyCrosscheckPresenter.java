@@ -137,7 +137,8 @@ public class TopologyCrosscheckPresenter implements SurfacePresenter {
             if (list.size() >= rows) return;
             List<String> where = new ArrayList<>();
             sites.getOrDefault(name.asText(), com.fasterxml.jackson.databind.node.MissingNode.getInstance())
-                    .forEach(site -> where.add(site.path("path").asText("") + ":" + site.path("line").asInt(0)));
+                    .forEach(site -> where.add(site.path("path").asText("") + ":" + site.path("line").asInt(0)
+                            + (site.hasNonNull("role") ? " (" + site.get("role").asText() + ")" : "")));
             list.add(Map.of("topic", name.asText(), "sites", String.join(", ", where)));
         });
         return list;

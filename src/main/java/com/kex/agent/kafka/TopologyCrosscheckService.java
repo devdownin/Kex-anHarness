@@ -29,7 +29,12 @@ import org.springframework.util.StringUtils;
  *   <li>dire « inutilisé » d'un topic du cluster que le code ne nomme pas en clair — un client Kafka
  *       sans nom lisible, un {@code ${…}} ou un motif peuvent le viser. Chaque référence non résolue est
  *       comptée et citée, et la colonne s'appelle « non retrouvés dans le code lu » ;</li>
- *   <li>inventer un nom — seuls les littéraux entre guillemets de {@code topics = …} sont lus.</li>
+ *   <li>inventer un nom — seuls les noms que MyArchitec a lus en clair sont retenus : les littéraux de
+ *       {@code topics = …}, le {@code topic} d'un envoi ({@code kafka_producer}) ou d'une propriété de
+ *       configuration ({@code kafka_topic_config}). Une expression qu'il n'a pas pu relier à une valeur
+ *       unique reste une référence non résolue ;</li>
+ *   <li>compter le défaut d'une classe de configuration qu'un fichier redéfinit — la valeur du fichier
+ *       est celle que l'application emploie.</li>
  * </ul>
  */
 @Service
@@ -88,14 +93,40 @@ public class TopologyCrosscheckService {
     public static Map<String, Object> compare(JsonNode surfaces, KafkaTopics cluster) {
         Map<String, List<Map<String, Object>>> declared = new LinkedHashMap<>();
         List<Map<String, Object>> unresolved = new ArrayList<>();
-        for (JsonNode item : surfaces.path("surfaces").path("messaging_and_events")) {
+        JsonNode events = surfaces.path("surfaces").path("messaging_and_events");
+        Set<String> fileProperties = new TreeSet<>();
+        for (JsonNode item : events) {
+            JsonNode details = item.path("details");
+            if (item.path("kind").asText("").equals("kafka_topic_config")
+                    && !details.path("source").asText("").equals("java_default")) {
+                fileProperties.add(relaxed(details.path("property").asText("")));
+            }
+        }
+        for (JsonNode item : events) {
             String kind = item.path("kind").asText("");
-            Map<String, Object> site = site(item);
+            JsonNode details = item.path("details");
             if (kind.equals("kafka_listener")) {
-                listener(item.path("details").path("annotation").asText(""), site, declared, unresolved);
+                listener(details.path("annotation").asText(""), site(item, "écouteur"), declared, unresolved);
+            }
+            else if (kind.equals("kafka_producer")) {
+                named(details, site(item, "producteur"), declared, unresolved,
+                        "envoi vers « " + details.path("topic_expression").asText("") + " », non résolu");
+            }
+            else if (kind.equals("kafka_topic_config")) {
+                String property = details.path("property").asText("");
+                if (details.path("source").asText("").equals("java_default") && fileProperties.contains(relaxed(property))) {
+                    continue;
+                }
+                Map<String, Object> site = site(item, "configuration");
+                site.put("property", property);
+                if (details.path("default_only").asBoolean(false)) {
+                    site.put("note", "défaut de " + details.path("placeholder").asText("") + ", l'environnement peut le remplacer");
+                }
+                named(details, site, declared, unresolved,
+                        "propriété " + property + " = « " + details.path("topic_expression").asText("") + " », non résolue");
             }
             else if (kind.startsWith("kafka")) {
-                unresolved.add(with(site, "reason", "client Kafka sans nom de topic lisible"));
+                unresolved.add(with(site(item, "client"), "reason", "client Kafka sans nom de topic lisible"));
             }
         }
         boolean codeTruncated = surfaces.path("truncated").path("messaging_and_events").asBoolean(false);
@@ -170,11 +201,33 @@ public class TopologyCrosscheckService {
         }
     }
 
-    private static Map<String, Object> site(JsonNode item) {
+    /** Un nom lu en clair par MyArchitec est déclaré ; sinon la référence est citée, candidats compris. */
+    private static void named(JsonNode details, Map<String, Object> site,
+                              Map<String, List<Map<String, Object>>> declared, List<Map<String, Object>> unresolved,
+                              String reason) {
+        String topic = details.path("topic").asText("").strip();
+        if (!topic.isEmpty()) {
+            if (details.hasNonNull("resolved_via")) site.put("resolvedVia", details.get("resolved_via").asText());
+            declared.computeIfAbsent(topic, key -> new ArrayList<>()).add(site);
+            return;
+        }
+        List<String> candidates = new ArrayList<>();
+        details.path("candidates").forEach(candidate -> candidates.add(candidate.asText()));
+        unresolved.add(with(site, "reason", candidates.isEmpty() ? reason
+                : reason + " (plusieurs valeurs possibles : " + String.join(", ", candidates) + ")"));
+    }
+
+    /** La forme relâchée de Spring : {@code audit-history-topic} = {@code auditHistoryTopic}. */
+    private static String relaxed(String property) {
+        return property.replace("-", "").replace("_", "").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static Map<String, Object> site(JsonNode item, String role) {
         Map<String, Object> site = new LinkedHashMap<>();
         site.put("path", item.path("path").asText(""));
         site.put("line", item.path("start_line").asInt(0));
         site.put("symbol", item.path("symbol").asText(""));
+        site.put("role", role);
         return site;
     }
 

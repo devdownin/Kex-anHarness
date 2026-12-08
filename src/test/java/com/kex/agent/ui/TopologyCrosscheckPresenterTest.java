@@ -44,7 +44,7 @@ class TopologyCrosscheckPresenterTest {
         assertThat(model.get("unreferencedCaption").asText())
                 .isEqualTo("Présents, non retrouvés dans le code lu (des références n'ont pas pu être résolues)");
         assertThat(model.get("present").get(0)).isEqualTo(JSON.readTree(
-                "{\"topic\":\"orders.created\",\"sites\":\"src/main/java/shop/OrderListener.java:21\"}"));
+                "{\"topic\":\"orders.created\",\"sites\":\"src/main/java/shop/OrderListener.java:21 (écouteur)\"}"));
         assertThat(model.get("unresolved")).hasSize(4);
         assertThat(model.get("source").asText()).contains("commit 4f2a9c1");
     }

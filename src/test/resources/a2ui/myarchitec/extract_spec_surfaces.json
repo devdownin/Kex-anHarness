@@ -14,7 +14,7 @@
   "counts": {
     "endpoints": 312,
     "data_models": 196,
-    "messaging_and_events": 11,
+    "messaging_and_events": 25,
     "scheduled_and_async_jobs": 1,
     "config_properties": 31,
     "security_boundaries": 2,
@@ -31,6 +31,54 @@
   },
   "surfaces": {
     "messaging_and_events": [
+      {
+        "kind": "kafka_topic_config",
+        "symbol": "explorer.audit-history-topic",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/config/ExplorerConfig.java",
+        "start_line": 205,
+        "end_line": 205,
+        "details": {
+          "property": "explorer.audit-history-topic",
+          "topic": "internal.audit.history",
+          "source": "java_default"
+        }
+      },
+      {
+        "kind": "kafka_topic_config",
+        "symbol": "explorer.metrics-config-topic",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/config/ExplorerConfig.java",
+        "start_line": 212,
+        "end_line": 212,
+        "details": {
+          "property": "explorer.metrics-config-topic",
+          "topic": "internal.metrics.config",
+          "source": "java_default"
+        }
+      },
+      {
+        "kind": "kafka_topic_config",
+        "symbol": "explorer.field-mapping-topic",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/config/ExplorerConfig.java",
+        "start_line": 220,
+        "end_line": 220,
+        "details": {
+          "property": "explorer.field-mapping-topic",
+          "topic": "internal.field.mappings",
+          "source": "java_default"
+        }
+      },
+      {
+        "kind": "kafka_topic_config",
+        "symbol": "explorer.mcp.audit-topic",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/McpProperties.java",
+        "start_line": 63,
+        "end_line": 63,
+        "details": {
+          "property": "explorer.mcp.audit-topic",
+          "topic": "internal.mcp.audit",
+          "source": "java_default"
+        }
+      },
       {
         "kind": "kafka_client",
         "symbol": "McpAuditReplayService",
@@ -49,6 +97,20 @@
         "end_line": 141,
         "details": {
           "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_producer",
+        "symbol": "KafkaMcpAuditSink",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/observability/KafkaMcpAuditSink.java",
+        "start_line": 98,
+        "end_line": 98,
+        "details": {
+          "call": "ProducerRecord",
+          "topic_expression": "properties.getAuditTopic()",
+          "property_hint": "audit-topic",
+          "topic": "internal.mcp.audit",
+          "resolved_via": "src/main/resources/application.yml:446 explorer.mcp.audit-topic"
         }
       },
       {
@@ -72,6 +134,20 @@
         }
       },
       {
+        "kind": "kafka_producer",
+        "symbol": "AuditService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/AuditService.java",
+        "start_line": 1056,
+        "end_line": 1056,
+        "details": {
+          "call": "ProducerRecord",
+          "topic_expression": "explorerConfig.getAuditHistoryTopic()",
+          "property_hint": "audit-history-topic",
+          "topic": "internal.audit.history",
+          "resolved_via": "src/main/resources/application.yml:138 explorer.audit-history-topic"
+        }
+      },
+      {
         "kind": "kafka_client",
         "symbol": "FieldMappingStore",
         "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/FieldMappingStore.java",
@@ -82,6 +158,34 @@
         }
       },
       {
+        "kind": "kafka_producer",
+        "symbol": "FieldMappingStore",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/FieldMappingStore.java",
+        "start_line": 177,
+        "end_line": 177,
+        "details": {
+          "call": "ProducerRecord",
+          "topic_expression": "explorerConfig.getFieldMappingTopic()",
+          "property_hint": "field-mapping-topic",
+          "topic": "internal.field.mappings",
+          "resolved_via": "src/main/resources/application.yml:147 explorer.field-mapping-topic"
+        }
+      },
+      {
+        "kind": "kafka_producer",
+        "symbol": "FieldMappingStore",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/FieldMappingStore.java",
+        "start_line": 198,
+        "end_line": 198,
+        "details": {
+          "call": "ProducerRecord",
+          "topic_expression": "explorerConfig.getFieldMappingTopic()",
+          "property_hint": "field-mapping-topic",
+          "topic": "internal.field.mappings",
+          "resolved_via": "src/main/resources/application.yml:147 explorer.field-mapping-topic"
+        }
+      },
+      {
         "kind": "kafka_client",
         "symbol": "KafkaAdminService",
         "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
@@ -89,6 +193,17 @@
         "end_line": 511,
         "details": {
           "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_producer",
+        "symbol": "KafkaAdminService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
+        "start_line": 2558,
+        "end_line": 2558,
+        "details": {
+          "call": "ProducerRecord",
+          "topic_expression": "topicName"
         }
       },
       {
@@ -132,6 +247,34 @@
         }
       },
       {
+        "kind": "kafka_producer",
+        "symbol": "MetricService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/MetricService.java",
+        "start_line": 3106,
+        "end_line": 3106,
+        "details": {
+          "call": "ProducerRecord",
+          "topic_expression": "explorerConfig.getMetricsConfigTopic()",
+          "property_hint": "metrics-config-topic",
+          "topic": "internal.metrics.config",
+          "resolved_via": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/config/ExplorerConfig.java:212 explorer.metrics-config-topic"
+        }
+      },
+      {
+        "kind": "kafka_producer",
+        "symbol": "MetricService",
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/MetricService.java",
+        "start_line": 3123,
+        "end_line": 3123,
+        "details": {
+          "call": "ProducerRecord",
+          "topic_expression": "explorerConfig.getMetricsConfigTopic()",
+          "property_hint": "metrics-config-topic",
+          "topic": "internal.metrics.config",
+          "resolved_via": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/config/ExplorerConfig.java:212 explorer.metrics-config-topic"
+        }
+      },
+      {
         "kind": "kafka_client",
         "symbol": "TopicSearchService",
         "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/TopicSearchService.java",
@@ -139,6 +282,39 @@
         "end_line": 309,
         "details": {
           "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+        }
+      },
+      {
+        "kind": "kafka_topic_config",
+        "symbol": "explorer.audit-history-topic",
+        "path": "src/main/resources/application.yml",
+        "start_line": 138,
+        "end_line": 138,
+        "details": {
+          "property": "explorer.audit-history-topic",
+          "topic": "internal.audit.history"
+        }
+      },
+      {
+        "kind": "kafka_topic_config",
+        "symbol": "explorer.field-mapping-topic",
+        "path": "src/main/resources/application.yml",
+        "start_line": 147,
+        "end_line": 147,
+        "details": {
+          "property": "explorer.field-mapping-topic",
+          "topic": "internal.field.mappings"
+        }
+      },
+      {
+        "kind": "kafka_topic_config",
+        "symbol": "explorer.mcp.audit-topic",
+        "path": "src/main/resources/application.yml",
+        "start_line": 446,
+        "end_line": 446,
+        "details": {
+          "property": "explorer.mcp.audit-topic",
+          "topic": "internal.mcp.audit"
         }
       }
     ]
