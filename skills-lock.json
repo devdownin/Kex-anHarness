@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "open-code-review": {
+      "commit": "22cfc246eec3436e19716c3f2af8a3d7a4bbbf38",
+      "computedHash": "69c200178df6b756b7c9d2d95b7686989d1d53a607d94642517da3384dbd8ca3",
+      "skillPath": "skills/open-code-review/SKILL.md",
+      "source": "alibaba/open-code-review",
+      "sourceType": "github"
+    },
+    "open-code-review-delegate": {
+      "commit": "22cfc246eec3436e19716c3f2af8a3d7a4bbbf38",
+      "computedHash": "d3e445be2d49015039f3f03a304baa2816f6d8ed83afff635e240b0ba8b68861",
+      "skillPath": "skills/open-code-review-delegate/SKILL.md",
+      "source": "alibaba/open-code-review",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
