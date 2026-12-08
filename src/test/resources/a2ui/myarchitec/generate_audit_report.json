@@ -1,0 +1,17 @@
+{
+  "generated_files": {
+    "docx": "/audit-output/audit-architecture-kafkaexplorer-2026-12-08.docx",
+    "md": "/audit-output/architecture-overview.md",
+    "html": "/audit-output/audit-dashboard.html"
+  },
+  "charts": {
+    "maturity_gauge": "/audit-output/evidence/charts/maturity-gauge.png",
+    "findings_severity": "/audit-output/evidence/charts/findings-severity.png",
+    "domain_radar": "/audit-output/evidence/charts/domain-maturity-radar.png",
+    "compliance_by_domain": "/audit-output/evidence/charts/compliance-by-domain.png",
+    "debt_hotspots": "/audit-output/evidence/charts/debt-hotspots.png"
+  },
+  "qa_valid": true,
+  "checks": {},
+  "limitations": []
+}

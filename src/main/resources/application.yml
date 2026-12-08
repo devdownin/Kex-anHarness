@@ -208,6 +208,11 @@ kex:
       max-tables: 5
       # Durée de vie des boutons d'une vue (rafraîchir, poursuivre une trace), gardés en mémoire.
       action-ttl: 30m
+      # Livrables d'un audit MyArchitec : l'adresse de sa route /reports/ (--serve-reports) telle que le
+      # navigateur la joint, et le dossier qu'elle publie. Vide : fichiers nommés sans lien.
+      audit-reports:
+        base-url: ${KEX_UI_A2UI_AUDIT_REPORTS_BASE_URL:}
+        output-root: ${KEX_UI_A2UI_AUDIT_REPORTS_OUTPUT_ROOT:/audit-output}
 
   agent:
     tools:

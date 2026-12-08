@@ -204,3 +204,5 @@ dialog::backdrop{background:var(--scrim);backdrop-filter:blur(4px);-webkit-backd
 .turn-surfaces .a2ui-hop-topic{font-weight:600;overflow-wrap:anywhere}
 .turn-surfaces .a2ui-hop-preview{display:block;max-width:100%;overflow-x:auto;white-space:pre;font-size:14px;padding:4px 6px;border-radius:8px;background:var(--soft)}
 .turn-surfaces .a2ui-link{display:inline-flex;align-items:center;min-height:44px;justify-self:start}
+.turn-surfaces .a2ui-external{display:inline-block;padding:10px 0;min-height:44px;overflow-wrap:anywhere}
+#audit-progress h2{margin-top:0}.audit-phases{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.audit-phase{padding:12px 14px;border:1px solid var(--line);border-radius:10px;border-inline-start:4px solid var(--line)}.audit-phase span{display:block;font-weight:500}.audit-phase small{display:block;color:var(--muted)}.audit-phase.done{border-inline-start-color:light-dark(#17613b,#86e6ae)}.audit-phase.running{border-inline-start-color:var(--accent)}.audit-phase.failed{border-inline-start-color:light-dark(#a52b32,#ffa6ab)}

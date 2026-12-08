@@ -12,6 +12,7 @@ import { userApprovals } from './user-approvals.js';
 import { userMissions } from './user-missions.js';
 import { readAttachments, contextText, skillCategory, summary } from './user-context.js';
 import { events } from './user-stream.js';
+import { auditProgress, auditStarter, auditStarters } from './user-audit.js';
 import { renderSurfaceEvent } from './a2ui-renderer.js';
 import { activity, parameterFields, parseResponse, responsePrompt, skillSignature } from './user-experience.js';
 
@@ -146,7 +147,7 @@ async function prepareFavorite(f) {
       if (!action) throw new Error('Cette compétence n’est plus disponible. Actualisez le catalogue.');
       openAction(action);
     } catch (error) { if (own === epoch) $('#notice').textContent = error.message; }
-  } else { const action = STARTERS.find(s => s.title === f.title); if (action) openAction(action); }
+  } else { const action = STARTERS.find(s => s.title === f.title) || auditStarter(f.title); if (action) openAction(action); }
 }
 async function reprepare(request) {
   if (!request || !identity || active) return;
@@ -259,6 +260,7 @@ function drawDetail() {
   else if (current.status === 'COMPLETE') steps.push('Réponse reçue. La réussite de l’objectif reste à vérifier.');
   else steps.push('Réception incomplète. Vérifiez ce qui a été accompli avant de poursuivre.');
   $('#progress').replaceChildren(...steps.map(s => el('li', null, s)));
+  drawAuditProgress(current);
   const recap = $('#completion-summary'); recap.replaceChildren(); const bilan = summary(current, attentionTasks.find(t => t.id === current.taskId)); recap.hidden = !bilan;
   if (bilan) {
     recap.append(el('p', 'result-status ' + visual.tone, `${visual.icon} ${visual.label}`));
@@ -352,6 +354,20 @@ function drawSurfaces(article, turn) {
   });
   if (box.childElementCount) article.append(box);
 }
+/** L'encart d'audit : seulement si MyArchitec a publié des compétences qu'un humain a approuvées. */
+function drawAudit() {
+  const starters = auditStarters(availableSkills);
+  $('#audit-panel').hidden = !starters.length;
+  $('#audit-starters').replaceChildren(...starters.map(card));
+}
+function drawAuditProgress(request) {
+  const phases = auditProgress(request.tools, request.status === 'RUNNING' ? request.runningTool : null);
+  const host = $('#audit-progress'); host.hidden = !phases;
+  if (!phases) { host.replaceChildren(); return; }
+  const list = el('ol', 'audit-phases');
+  phases.forEach(p => { const item = el('li', 'audit-phase ' + p.state); item.append(el('span', null, p.label), el('small', null, p.text)); list.append(item); });
+  host.replaceChildren(el('h2', null, 'Étapes de l’audit'), list);
+}
 function card(action) {
   const b = button('', () => openAction(action), 'action-card'); b.append(el('strong', null, action.title), el('span', null, action.description || 'Utiliser cette procédure approuvée avec votre contexte.')); const item = el('article', 'action-item');
   if (action.id) { const checks = action.verification?.checks || []; b.append(el('small', 'muted', `À préparer : contexte, cible et paramètres de la procédure. Exemple de résultat attendu : ${checks[0] || 'réponse documentée, critères à vérifier'}`)); }
@@ -362,6 +378,9 @@ function openAction(action, draft = null) {
   $('#action-title').textContent = action.title;
   $('#action-description').textContent = action.description || 'Précisez votre contexte. Kex vérifiera les préconditions avant de poursuivre.';
   $('#action-subject').value = draft?.subject || ''; $('#action-period').value = draft?.period || ''; $('#action-error').textContent = '';
+  // Un audit porte sur un dépôt, pas sur un processus : le champ le dit.
+  $('#action-subject-label').textContent = action.subjectLabel || 'Processus ou élément concerné';
+  $('#action-subject').placeholder = action.subjectPlaceholder || 'Exemple : traitement des commandes';
   $('#skill-details').hidden = !action.id;
   $('#skill-procedure').textContent = action.markdown || '';
   const meta = $('#skill-context'); meta.replaceChildren();
@@ -405,7 +424,7 @@ async function skills() {
   try {
     const rows = await api('/api/agent/skills/available');
     if (version !== skillEpoch || ownEpoch !== epoch) return;
-    availableSkills = rows; drawSkillCatalogue(); onboarding.examples(rows, STARTERS);
+    availableSkills = rows; drawSkillCatalogue(); drawAudit(); onboarding.examples(rows, STARTERS);
   } catch (e) {
     if (version !== skillEpoch || ownEpoch !== epoch) return;
     onboarding.examples([], STARTERS, true);
@@ -414,7 +433,7 @@ async function skills() {
 }
 function clearIdentity() {
   // Invalide toutes les réponses tardives avant de changer l'espace affiché.
-  clearTimeout(historyTimer); epoch++; skillEpoch++; historyVersion++; contextVersion++; contextLoading = false; serverHistory = false; historyState = 'non actualisées'; taskState = 'non actualisés'; attentionTasks = []; examined = []; availableSkills = []; restoreContext(null); $('#context-error').textContent = ''; $('#skill-search').value = ''; $('#skill-category').value = 'all'; drawAttention(); active?.controller.abort(); active = null;
+  clearTimeout(historyTimer); epoch++; skillEpoch++; historyVersion++; contextVersion++; contextLoading = false; serverHistory = false; historyState = 'non actualisées'; taskState = 'non actualisés'; attentionTasks = []; examined = []; availableSkills = []; drawAudit(); restoreContext(null); $('#context-error').textContent = ''; $('#skill-search').value = ''; $('#skill-category').value = 'all'; drawAttention(); active?.controller.abort(); active = null;
   identity = null; history = []; current = null; selected = null; preparedSkill = null; preparedDraft = null; favorites = []; $('#process-options').replaceChildren(); onboarding.reset(); notifications.reset(); approvals.reset(); missions.clear(); drawFavorites(); drawAttention(); $('#completion-summary').replaceChildren(); $('#saved-context-content').replaceChildren(); $('#saved-context').hidden = true;
   $('#turns').replaceChildren(); $('#request-list').replaceChildren(); $('#skills').replaceChildren();
   $('#identity').textContent = ''; $('#prompt').value = ''; $('#followup').value = '';

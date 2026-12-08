@@ -1,0 +1,239 @@
+{
+  "dataModel" : {
+    "versions" : "De l'audit du 2026-12-08 (commit c3e3d4ba06e9) à l'audit du 2026-12-15 (commit 9b1e0c7d2a4f).",
+    "comparable" : "comparables",
+    "comparableTone" : "ok",
+    "reserves" : "",
+    "baselineScore" : {
+      "value" : 50.0,
+      "measured" : true
+    },
+    "currentScore" : {
+      "value" : 50.0,
+      "measured" : true
+    },
+    "scoreDelta" : {
+      "value" : 0.0,
+      "measured" : true
+    },
+    "levels" : "Niveau : medium → medium.",
+    "findingsSummary" : "Constats — Nouveau : 1 · Persistant : 7 · Dérogé ou contesté : 0 · Résolu : 1.",
+    "findings" : [ {
+      "state" : "Nouveau",
+      "stateTone" : "danger",
+      "severity" : "high",
+      "severityTone" : "danger",
+      "id" : "F-AUTO-009",
+      "title" : "[Indice automatique] Secret en clair dans la configuration"
+    }, {
+      "state" : "Persistant",
+      "stateTone" : "warning",
+      "severity" : "medium",
+      "severityTone" : "warning",
+      "id" : "F-AUTO-006",
+      "title" : "[Indice automatique] AST-COMPLEXITY : 195 occurrence(s) détectée(s) par AST"
+    }, {
+      "state" : "Persistant",
+      "stateTone" : "warning",
+      "severity" : "medium",
+      "severityTone" : "warning",
+      "id" : "F-AUTO-007",
+      "title" : "[Indice automatique] AST-EMPTY-CATCH : 18 occurrence(s) détectée(s) par AST"
+    }, {
+      "state" : "Persistant",
+      "stateTone" : "warning",
+      "severity" : "medium",
+      "severityTone" : "warning",
+      "id" : "F-AUTO-005",
+      "title" : "[Indice automatique] AST-GOD-CLASS : 37 occurrence(s) détectée(s) par AST"
+    }, {
+      "state" : "Persistant",
+      "stateTone" : "warning",
+      "severity" : "medium",
+      "severityTone" : "warning",
+      "id" : "F-AUTO-008",
+      "title" : "[Indice automatique] AST-LONG-METHOD : 49 occurrence(s) détectée(s) par AST"
+    }, {
+      "state" : "Persistant",
+      "stateTone" : "warning",
+      "severity" : "medium",
+      "severityTone" : "warning",
+      "id" : "F-AUTO-002",
+      "title" : "[Indice automatique] Traitement asynchrone/planifié (@Async / @Scheduled)"
+    }, {
+      "state" : "Persistant",
+      "stateTone" : "warning",
+      "severity" : "high",
+      "severityTone" : "danger",
+      "id" : "F-AUTO-003",
+      "title" : "[Indice automatique] Dockerfile sans directive USER non-root"
+    }, {
+      "state" : "Persistant",
+      "stateTone" : "warning",
+      "severity" : "high",
+      "severityTone" : "danger",
+      "id" : "F-AUTO-004",
+      "title" : "[Indice automatique] Secret potentiel détecté (extrait masqué)"
+    }, {
+      "state" : "Résolu",
+      "stateTone" : "ok",
+      "severity" : "medium",
+      "severityTone" : "warning",
+      "id" : "F-AUTO-001",
+      "title" : "[Indice automatique] Injection sur champ (@Autowired)"
+    } ],
+    "findingsNote" : "",
+    "requirements" : [ {
+      "change" : "Régressée",
+      "id" : "STD-005",
+      "before" : "partially_compliant",
+      "after" : "non_compliant"
+    }, {
+      "change" : "Améliorée",
+      "id" : "STD-004",
+      "before" : "partially_compliant",
+      "after" : "compliant"
+    } ],
+    "requirementsNote" : "33 exigence(s) inchangée(s), non listées. "
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "versions", "reserves", "scores", "levels", "findings_summary", "findings", "requirements" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "comparable" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Évolution entre deux audits"
+  }, {
+    "id" : "comparable",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/comparable"
+    },
+    "tone" : {
+      "@path" : "/comparableTone"
+    }
+  }, {
+    "id" : "versions",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/versions"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "reserves",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/reserves"
+    }
+  }, {
+    "id" : "scores",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "baseline_score", "current_score", "score_delta" ]
+  }, {
+    "id" : "baseline_score",
+    "component" : "MeasuredValue",
+    "label" : "Maturité avant",
+    "value" : {
+      "@path" : "/baselineScore"
+    },
+    "unit" : "sur 100"
+  }, {
+    "id" : "current_score",
+    "component" : "MeasuredValue",
+    "label" : "Maturité après",
+    "value" : {
+      "@path" : "/currentScore"
+    },
+    "unit" : "sur 100"
+  }, {
+    "id" : "score_delta",
+    "component" : "MeasuredValue",
+    "label" : "Écart rendu par l'outil",
+    "value" : {
+      "@path" : "/scoreDelta"
+    },
+    "unit" : "points"
+  }, {
+    "id" : "levels",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/levels"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "findings_summary",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/findingsSummary"
+    }
+  }, {
+    "id" : "findings",
+    "component" : "DataTable",
+    "caption" : "Constats",
+    "rows" : {
+      "@path" : "/findings"
+    },
+    "note" : {
+      "@path" : "/findingsNote"
+    },
+    "columns" : [ {
+      "key" : "state",
+      "toneKey" : "stateTone",
+      "kind" : "badge",
+      "label" : "Évolution"
+    }, {
+      "key" : "severity",
+      "toneKey" : "severityTone",
+      "kind" : "badge",
+      "label" : "Sévérité"
+    }, {
+      "label" : "Constat",
+      "key" : "id",
+      "kind" : "text"
+    }, {
+      "label" : "Intitulé",
+      "key" : "title",
+      "kind" : "text"
+    } ]
+  }, {
+    "id" : "requirements",
+    "component" : "DataTable",
+    "caption" : "Exigences qui ont changé",
+    "rows" : {
+      "@path" : "/requirements"
+    },
+    "note" : {
+      "@path" : "/requirementsNote"
+    },
+    "columns" : [ {
+      "label" : "Changement",
+      "key" : "change",
+      "kind" : "text"
+    }, {
+      "label" : "Exigence",
+      "key" : "id",
+      "kind" : "text"
+    }, {
+      "label" : "Avant",
+      "key" : "before",
+      "kind" : "text"
+    }, {
+      "label" : "Après",
+      "key" : "after",
+      "kind" : "text"
+    } ]
+  } ]
+}

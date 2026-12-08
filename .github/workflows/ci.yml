@@ -249,6 +249,7 @@ jobs:
           node src/test/frontend/markdown-table.mjs
           node src/test/frontend/markdown.mjs
           node src/test/frontend/a2ui-model.mjs
+          node src/test/frontend/user-audit.mjs
           node src/test/frontend/user-experience.mjs
           node src/test/frontend/user-results.mjs
           node src/test/frontend/user-presentation.mjs

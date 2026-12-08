@@ -1,0 +1,256 @@
+{
+  "dataModel" : {
+    "verdict" : "QA conforme",
+    "verdictTone" : "ok",
+    "reserves" : "Réserves de l'outil : Porte CAT non statuable : 7 exigence(s) bloquante(s) non vérifiable(s) (STD-010, STD-020, STD-024, STD-028, STD-030, STD-033, STD-034) ; Couverture d'évaluation 17 % < 60 % : score de maturité non significatif ; 14 statut(s)/constat(s) issus de la pré-évaluation déterministe restent à confirmer (origin=deterministic, revue humaine en attente).",
+    "score" : {
+      "value" : 50.0,
+      "measured" : true
+    },
+    "scoreLabel" : "Maturité (indicative)",
+    "level" : "medium",
+    "method" : "Méthode : weighted_requirements_v1.2 (weight × [compliant=1, partial=0.5, non_compliant=0]; critical_cap=medium).",
+    "notVerifiable" : {
+      "value" : 82.9,
+      "measured" : true
+    },
+    "compliance" : [ {
+      "count" : {
+        "value" : 0,
+        "measured" : true
+      },
+      "status" : "Conforme"
+    }, {
+      "count" : {
+        "value" : 6,
+        "measured" : true
+      },
+      "status" : "Partiellement conforme"
+    }, {
+      "count" : {
+        "value" : 0,
+        "measured" : true
+      },
+      "status" : "Non conforme"
+    }, {
+      "count" : {
+        "value" : 29,
+        "measured" : true
+      },
+      "status" : "Non vérifiable : rien n'a permis de trancher"
+    }, {
+      "count" : {
+        "value" : 0,
+        "measured" : true
+      },
+      "status" : "Non applicable"
+    } ],
+    "complianceNote" : "6 exigence(s) évaluable(s) sur 35 : le score ne porte que sur celles-là.",
+    "severities" : [ {
+      "severity" : "critical",
+      "tone" : "danger",
+      "count" : {
+        "value" : 0,
+        "measured" : true
+      }
+    }, {
+      "severity" : "high",
+      "tone" : "danger",
+      "count" : {
+        "value" : 2,
+        "measured" : true
+      }
+    }, {
+      "severity" : "medium",
+      "tone" : "warning",
+      "count" : {
+        "value" : 6,
+        "measured" : true
+      }
+    }, {
+      "severity" : "low",
+      "tone" : "info",
+      "count" : {
+        "value" : 0,
+        "measured" : true
+      }
+    }, {
+      "severity" : "info",
+      "tone" : "info",
+      "count" : {
+        "value" : 0,
+        "measured" : true
+      }
+    } ],
+    "checks" : [ {
+      "count" : {
+        "value" : 35,
+        "measured" : true
+      },
+      "item" : "Exigences"
+    }, {
+      "count" : {
+        "value" : 8,
+        "measured" : true
+      },
+      "item" : "Constats"
+    }, {
+      "count" : {
+        "value" : 0,
+        "measured" : true
+      },
+      "item" : "Preuves vérifiées dans le code"
+    }, {
+      "count" : {
+        "value" : 0,
+        "measured" : true
+      },
+      "item" : "Risques"
+    }, {
+      "count" : {
+        "value" : 0,
+        "measured" : true
+      },
+      "item" : "Actions de remédiation"
+    } ],
+    "errors" : [ ],
+    "errorsNote" : "Aucune erreur bloquante relevée par le contrôle qualité."
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "reserves", "measures", "method", "compliance", "severities", "checks", "errors" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "verdict" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Synthèse de l'audit d'architecture"
+  }, {
+    "id" : "verdict",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/verdict"
+    },
+    "tone" : {
+      "@path" : "/verdictTone"
+    }
+  }, {
+    "id" : "reserves",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/reserves"
+    }
+  }, {
+    "id" : "measures",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "score", "level", "not_verifiable" ]
+  }, {
+    "id" : "score",
+    "component" : "MeasuredValue",
+    "label" : {
+      "@path" : "/scoreLabel"
+    },
+    "value" : {
+      "@path" : "/score"
+    },
+    "unit" : "sur 100"
+  }, {
+    "id" : "level",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/level"
+    },
+    "tone" : "info"
+  }, {
+    "id" : "not_verifiable",
+    "component" : "MeasuredValue",
+    "label" : "Exigences non vérifiables",
+    "value" : {
+      "@path" : "/notVerifiable"
+    },
+    "unit" : "%"
+  }, {
+    "id" : "method",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/method"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "compliance",
+    "component" : "DataTable",
+    "caption" : "Conformité au référentiel",
+    "rows" : {
+      "@path" : "/compliance"
+    },
+    "note" : {
+      "@path" : "/complianceNote"
+    },
+    "columns" : [ {
+      "label" : "Statut",
+      "key" : "status",
+      "kind" : "text"
+    }, {
+      "label" : "Exigences",
+      "key" : "count",
+      "kind" : "measured"
+    } ]
+  }, {
+    "id" : "severities",
+    "component" : "DataTable",
+    "caption" : "Constats par sévérité",
+    "rows" : {
+      "@path" : "/severities"
+    },
+    "columns" : [ {
+      "key" : "severity",
+      "toneKey" : "tone",
+      "kind" : "badge",
+      "label" : "Sévérité"
+    }, {
+      "label" : "Constats",
+      "key" : "count",
+      "kind" : "measured"
+    } ]
+  }, {
+    "id" : "checks",
+    "component" : "DataTable",
+    "caption" : "Ce que le contrôle qualité a relu",
+    "rows" : {
+      "@path" : "/checks"
+    },
+    "columns" : [ {
+      "label" : "Élément",
+      "key" : "item",
+      "kind" : "text"
+    }, {
+      "label" : "Nombre",
+      "key" : "count",
+      "kind" : "measured"
+    } ]
+  }, {
+    "id" : "errors",
+    "component" : "DataTable",
+    "caption" : "Erreurs du contrôle qualité",
+    "rows" : {
+      "@path" : "/errors"
+    },
+    "note" : {
+      "@path" : "/errorsNote"
+    },
+    "columns" : [ {
+      "label" : "Erreur",
+      "key" : "message",
+      "kind" : "text"
+    } ]
+  } ]
+}

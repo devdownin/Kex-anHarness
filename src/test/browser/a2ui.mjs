@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Kex Agent AI Contributors
 
-// Les vues A2UI de kex_consumer_lag, kex_trace_key et kex_dlq_diagnosis, dessinées par la vraie console à partir des
+// Les vues A2UI de kex_consumer_lag, kex_trace_key, kex_dlq_diagnosis, pending_decisions et des outils MyArchitec, dessinées par la vraie console à partir des
 // vues que le serveur produit (src/test/resources/a2ui/*.view.json, gardées à jour par les tests des
 // présentateurs). Le flux du chat et la route des actions sont simulés : ce qui se vérifie ici est le
 // rendu et le cycle d'un bouton.
@@ -421,6 +421,45 @@ await check('les décisions en attente : affirmations marquées, un lien vers la
     assert.deepEqual(posted, [], 'le lien n’envoie aucune action');
     assert.deepEqual(pageErrors, []);
   } finally { await context.close(); }
+});
+
+await check('les vues MyArchitec : non vérifiable à part, couverture non mesurée, livrables dans un nouvel onglet', async () => {
+  const tools = ['validate_audit_results', 'compare_audits', 'generate_audit_report', 'bootstrap_audit', 'dependency_graph',
+    'analyze_debt_hotspots', 'architecture_map'];
+  const events = [['conversation', 'conv-myarchitec']];
+  for (const [index, tool] of tools.entries()) {
+    const audit = JSON.parse(await readFile(new URL(`../resources/a2ui/myarchitec/${tool}.view.json`, import.meta.url), 'utf8'));
+    const surfaceId = `kex_audit${index}`;
+    events.push(['tool', { tool, durationMillis: 12, failed: false }], ['surface', { tool, surfaceId,
+      messages: [{ version: '1.0', createSurface: { surfaceId, catalogId: KEX_CATALOG, ...withFooter(audit, '2026-12-08T10:15:30Z', []) } }] }]);
+  }
+  events.push(['token', 'Audit terminé.'], ['done', 'response-complete']);
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    const { context, page, pageErrors } = await chat(viewport, events);
+    try {
+      const views = page.locator('#transcript .a2ui-surface');
+      await views.nth(tools.length - 1).waitFor();
+      assert.equal(await views.count(), tools.length, 'une vue par outil, aucune refusée');
+      const synthesis = await views.nth(0).innerText();
+      assert.match(synthesis, /Maturité \(indicative\)/i);
+      assert.match(synthesis, /Non vérifiable : rien n'a permis de trancher/);
+      assert.match(synthesis, /score de maturité non significatif/);
+      assert.match(await views.nth(1).innerText(), /F-AUTO-009/);
+      const portal = views.nth(2).locator('a.a2ui-external').first();
+      assert.equal(await portal.getAttribute('href'), 'http://localhost:8090/reports/audit-dashboard.html');
+      assert.equal(await portal.getAttribute('target'), '_blank');
+      assert.equal(await portal.getAttribute('rel'), 'noopener noreferrer');
+      // La couverture absente se lit « non mesuré » avec sa raison, jamais 0 %.
+      const hotspots = await views.nth(5).innerText();
+      assert.match(hotspots, /aucun rapport de couverture \(JaCoCo, Cobertura\) trouvé dans le dépôt/);
+      assert.doesNotMatch(hotspots, /\b0 %/);
+      assert.match(await views.nth(6).innerText(), /Service\/application web en couches/);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(overflow <= 1, `${viewport.width} px : la page déborde de ${overflow} px`);
+      assert.deepEqual(pageErrors, []);
+      if (SHOTS) await views.nth(0).screenshot({ path: `${SHOTS}/a2ui-myarchitec-${viewport.width}.png` });
+    } finally { await context.close(); }
+  }
 });
 
 await check('sur téléphone, le tableau et la trace défilent au lieu d’élargir la page', async () => {

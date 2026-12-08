@@ -44,6 +44,22 @@ export function navigationHref(name, context) {
   return typeof id === 'string' && DECISION_ID.test(id) ? `/#/decisions?decision=${encodeURIComponent(id)}` : null;
 }
 
+/**
+ * L'adresse d'une cellule « link », ou null. Seuls http et https s'ouvrent : un `javascript:` ou un
+ * `data:` glissé dans un résultat d'outil resterait du texte. Le serveur construit déjà l'adresse depuis
+ * sa configuration ; cette garde ne s'en remet pas à lui.
+ */
+export function externalHref(candidate) {
+  if (typeof candidate !== 'string' || !candidate || candidate.length > 2048) return null;
+  let url;
+  try {
+    url = new URL(candidate);
+  } catch {
+    return null;
+  }
+  return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
+}
+
 const MESSAGE_TYPES = ['createSurface', 'updateComponents', 'updateDataModel', 'deleteSurface'];
 // UAX #31, comme l'exige la spécification pour un identifiant de composant.
 const COMPONENT_ID = /^[\p{XID_Start}_][\p{XID_Continue}]*$/u;

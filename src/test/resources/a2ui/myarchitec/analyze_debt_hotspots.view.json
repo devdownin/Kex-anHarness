@@ -1,0 +1,260 @@
+{
+  "dataModel" : {
+    "source" : "Analysé : /target · branche main · commit c3e3d4ba06e9.",
+    "scored" : {
+      "value" : 582,
+      "measured" : true
+    },
+    "coverage" : {
+      "reason" : "aucun rapport de couverture (JaCoCo, Cobertura) trouvé dans le dépôt",
+      "measured" : false
+    },
+    "history" : "Les modifications et le couplage viennent de l'historique Git lu : un clone superficiel les sous-estime, et la vue ne peut pas le détecter seule.",
+    "hotspots" : [ {
+      "path" : "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/FlinkSqlService.java",
+      "score" : 100.0,
+      "complexity" : 81,
+      "lines" : 4690,
+      "touches" : 11,
+      "alerts" : 23,
+      "coverage" : {
+        "reason" : "aucun rapport de couverture lu pour ce fichier",
+        "measured" : false
+      },
+      "rationale" : "complexité=81, alertes=23, churn=11, couplage=15, lignes=4690"
+    }, {
+      "path" : "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/MetricService.java",
+      "score" : 100.0,
+      "complexity" : 43,
+      "lines" : 3288,
+      "touches" : 10,
+      "alerts" : 23,
+      "coverage" : {
+        "reason" : "aucun rapport de couverture lu pour ce fichier",
+        "measured" : false
+      },
+      "rationale" : "complexité=43, alertes=23, churn=10, couplage=15, lignes=3288"
+    }, {
+      "path" : "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
+      "score" : 100.0,
+      "complexity" : 22,
+      "lines" : 2854,
+      "touches" : 11,
+      "alerts" : 22,
+      "coverage" : {
+        "reason" : "aucun rapport de couverture lu pour ce fichier",
+        "measured" : false
+      },
+      "rationale" : "complexité=22, alertes=22, churn=11, couplage=15, lignes=2854"
+    }, {
+      "path" : "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/AuditService.java",
+      "score" : 100.0,
+      "complexity" : 23,
+      "lines" : 1095,
+      "touches" : 9,
+      "alerts" : 11,
+      "coverage" : {
+        "reason" : "aucun rapport de couverture lu pour ce fichier",
+        "measured" : false
+      },
+      "rationale" : "complexité=23, alertes=11, churn=9, couplage=15, lignes=1095"
+    }, {
+      "path" : "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/MessageMatcher.java",
+      "score" : 100.0,
+      "complexity" : 22,
+      "lines" : 600,
+      "touches" : 9,
+      "alerts" : 10,
+      "coverage" : {
+        "reason" : "aucun rapport de couverture lu pour ce fichier",
+        "measured" : false
+      },
+      "rationale" : "complexité=22, alertes=10, churn=9, couplage=15, lignes=600"
+    }, {
+      "path" : "src/main/java/com/compagnonsdudev/kafkasqlexplorer/forecast/ForecastSetupService.java",
+      "score" : 100.0,
+      "complexity" : 17,
+      "lines" : 582,
+      "touches" : 10,
+      "alerts" : 10,
+      "coverage" : {
+        "reason" : "aucun rapport de couverture lu pour ce fichier",
+        "measured" : false
+      },
+      "rationale" : "complexité=17, alertes=10, churn=10, couplage=13, lignes=582"
+    }, {
+      "path" : "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/tools/OperationalMcpTools.java",
+      "score" : 100.0,
+      "complexity" : 34,
+      "lines" : 754,
+      "touches" : 9,
+      "alerts" : 9,
+      "coverage" : {
+        "reason" : "aucun rapport de couverture lu pour ce fichier",
+        "measured" : false
+      },
+      "rationale" : "complexité=34, alertes=9, churn=9, couplage=13, lignes=754"
+    }, {
+      "path" : "src/main/java/com/compagnonsdudev/kafkasqlexplorer/forecast/ForecastPilotService.java",
+      "score" : 100.0,
+      "complexity" : 41,
+      "lines" : 1160,
+      "touches" : 10,
+      "alerts" : 8,
+      "coverage" : {
+        "reason" : "aucun rapport de couverture lu pour ce fichier",
+        "measured" : false
+      },
+      "rationale" : "complexité=41, alertes=8, churn=10, couplage=13, lignes=1160"
+    } ],
+    "hotspotsNote" : "",
+    "couplings" : [ {
+      "a" : ".env.example",
+      "b" : "CHANGELOG.md",
+      "together" : 21,
+      "ratio" : 0.84,
+      "scope" : "même paquet"
+    }, {
+      "a" : ".env.example",
+      "b" : "compose/spectra-hub.yml",
+      "together" : 17,
+      "ratio" : 1.0,
+      "scope" : "entre paquets"
+    }, {
+      "a" : ".env.example",
+      "b" : "compose/image.yml",
+      "together" : 15,
+      "ratio" : 1.0,
+      "scope" : "entre paquets"
+    }, {
+      "a" : "compose/image.yml",
+      "b" : "compose/spectra-hub.yml",
+      "together" : 15,
+      "ratio" : 1.0,
+      "scope" : "même paquet"
+    } ],
+    "couplingsNote" : ""
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "source", "measures", "history", "hotspots", "couplings" ]
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Points chauds de dette technique"
+  }, {
+    "id" : "source",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/source"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "measures",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "scored", "coverage" ]
+  }, {
+    "id" : "scored",
+    "component" : "MeasuredValue",
+    "label" : "Fichiers évalués",
+    "value" : {
+      "@path" : "/scored"
+    },
+    "unit" : "fichiers"
+  }, {
+    "id" : "coverage",
+    "component" : "MeasuredValue",
+    "label" : "Couverture de lignes",
+    "value" : {
+      "@path" : "/coverage"
+    },
+    "unit" : "%"
+  }, {
+    "id" : "history",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/history"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "hotspots",
+    "component" : "DataTable",
+    "caption" : "Fichiers les plus risqués",
+    "rows" : {
+      "@path" : "/hotspots"
+    },
+    "note" : {
+      "@path" : "/hotspotsNote"
+    },
+    "columns" : [ {
+      "label" : "Fichier",
+      "key" : "path",
+      "kind" : "text"
+    }, {
+      "label" : "Risque (0–100)",
+      "key" : "score",
+      "kind" : "number"
+    }, {
+      "label" : "Complexité max.",
+      "key" : "complexity",
+      "kind" : "number"
+    }, {
+      "label" : "Lignes",
+      "key" : "lines",
+      "kind" : "number"
+    }, {
+      "label" : "Modifications Git",
+      "key" : "touches",
+      "kind" : "number"
+    }, {
+      "label" : "Alertes",
+      "key" : "alerts",
+      "kind" : "number"
+    }, {
+      "key" : "coverage",
+      "unit" : "%",
+      "kind" : "measured",
+      "label" : "Couverture"
+    }, {
+      "label" : "Pourquoi",
+      "key" : "rationale",
+      "kind" : "text"
+    } ]
+  }, {
+    "id" : "couplings",
+    "component" : "DataTable",
+    "caption" : "Fichiers modifiés ensemble",
+    "rows" : {
+      "@path" : "/couplings"
+    },
+    "note" : {
+      "@path" : "/couplingsNote"
+    },
+    "columns" : [ {
+      "label" : "Fichier",
+      "key" : "a",
+      "kind" : "text"
+    }, {
+      "label" : "Modifié avec",
+      "key" : "b",
+      "kind" : "text"
+    }, {
+      "label" : "Commits communs",
+      "key" : "together",
+      "kind" : "number"
+    }, {
+      "label" : "Taux de couplage",
+      "key" : "ratio",
+      "kind" : "number"
+    }, {
+      "label" : "Portée",
+      "key" : "scope",
+      "kind" : "text"
+    } ]
+  } ]
+}

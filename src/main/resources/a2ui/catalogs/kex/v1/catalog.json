@@ -54,7 +54,7 @@
     },
     "DataTable": {
       "type": "object",
-      "description": "Un tableau triable. Une cellule « measured » suit la même règle que MeasuredValue.",
+      "description": "Un tableau triable. Une cellule « measured » suit la même règle que MeasuredValue ; une cellule « link » n'ouvre qu'une adresse http ou https, dans un nouvel onglet.",
       "properties": {
         "component": { "const": "DataTable" },
         "caption": { "$ref": "common_types.json#/$defs/DynamicString" },
@@ -67,9 +67,11 @@
             "properties": {
               "key": { "type": "string" },
               "label": { "type": "string" },
-              "kind": { "type": "string", "enum": ["text", "number", "measured", "badge"] },
+              "kind": { "type": "string", "enum": ["text", "number", "measured", "badge", "link"] },
               "format": { "type": "string", "enum": ["number", "duration", "timestamp"] },
-              "toneKey": { "type": "string" }
+              "toneKey": { "type": "string" },
+              "unit": { "type": "string" },
+              "hrefKey": { "description": "Pour « link » : la clé de la ligne qui porte l'adresse ; sans adresse http ou https, le texte seul.", "type": "string" }
             },
             "required": ["key", "label", "kind"],
             "additionalProperties": false

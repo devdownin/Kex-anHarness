@@ -3233,3 +3233,4 @@ body { background: var(--bg); }
 .incident-changes select { min-width: 220px; }
 .incident-owners-list { margin: 0 0 12px; }
 .incident-owners-list h4 { margin: 0 0 4px; font-size: var(--text-caption); }
+.a2ui-external { overflow-wrap: anywhere; }

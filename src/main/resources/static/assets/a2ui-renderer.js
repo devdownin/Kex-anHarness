@@ -12,7 +12,7 @@ import { el, sortable, stateTag } from './core.js';
 import { coverageSentence, stopReasonLabel } from './vocabulary.js';
 import {
   actionMessage, apply, createStore, eventAction, formatClock, formatCount, formatDuration, formatTimestamp,
-  isSupported, measuredDisplay, NAVIGATIONS, navigationHref, resolveDynamic, resolvePath, toneState,
+  externalHref, isSupported, measuredDisplay, NAVIGATIONS, navigationHref, resolveDynamic, resolvePath, toneState,
 } from './a2ui-model.js';
 
 // Un arbre plus profond n'est pas une vue d'exploitation, c'est une boucle ou une erreur.
@@ -344,6 +344,20 @@ function cell(column, row) {
     } else {
       td.textContent = ABSENT;
     }
+  } else if (column.kind === 'link') {
+    const label = text(raw) || ABSENT;
+    const href = typeof column.hrefKey === 'string' ? externalHref(row[column.hrefKey]) : null;
+    if (href) {
+      // Nouvel onglet sans `opener` : le livrable ouvert ne pilote pas la console.
+      const link = el('a', 'a2ui-external', label);
+      link.href = href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      td.append(link);
+    } else {
+      td.textContent = label;
+    }
+    td.dataset.sort = label;
   } else if (column.kind === 'badge') {
     td.append(badge(text(raw) || 'UNKNOWN', text(row[column.toneKey])));
     td.dataset.sort = text(raw);

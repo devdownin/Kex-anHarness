@@ -28,6 +28,7 @@ Conséquences :
 | 2 | Actions en lecture seule (liste blanche : rafraîchir, poursuivre une trace), `kex_trace_key` et `kex_resume_trace` en chronologie, heure du relevé | **Livrée** |
 | 3 | `DataPart` `application/a2ui+json` sur le serveur A2A, déclarée dans l'AgentCard, texte seul pour un client qui ne l'annonce pas ; vues aussi sur le chemin bloquant | **Livrée** |
 | — | Vues de supervision : `pending_decisions` et sa carte, lien vers la Control Center (option A, S1–S2) ; trancher depuis la vue (S3) reste à décider — [`A2UI-SUPERVISION-SCOPE.md`](A2UI-SUPERVISION-SCOPE.md) | **Livrée** (S1–S2) |
+| — | Vues des outils MyArchitec (synthèse, comparaison, livrables, pré-audit, dépendances, dette, cartographie), colonne `link` vers sa route `/reports/`, encart « Audit d'architecture » et suivi des étapes dans l'espace utilisateur | **Livrée** |
 | 4 | Explorer produit lui-même les vues (extension MCP d'A2UI) — seulement si un second client en a besoin | Option |
 
 ## Phase 1, telle que livrée
@@ -140,7 +141,48 @@ Le serveur A2A suit l'[extension A2A d'A2UI 1.0](https://a2ui.org/a2a-extension/
   celui de la console, avec des styles propres à l'espace et limités à `.turn-surfaces`. Un bouton
   remplace la vue dans la demande, et un refus s'affiche sous la vue.
 
+## MyArchitec : l'audit d'architecture
+
+[MyArchitec](https://github.com/devdownin/myarchitect) se raccorde à Kex comme serveur MCP
+(`docker-compose.kex-anharness.yml` de son dépôt). Ses outils rendent du JSON que sept présentateurs
+mettent en forme, chacun reconnu au nom de l'outil :
+
+| Outil | Présentateur | Ce que la vue s'interdit |
+|---|---|---|
+| `validate_audit_results` | `AuditQualityPresenter` | Compter un « non vérifiable » comme conforme ou non conforme : il a sa ligne et son taux ; un score indicatif est dit tel, et les réserves de l'outil passent avant les chiffres |
+| `compare_audits` | `AuditComparisonPresenter` | Présenter deux audits non comparables comme une évolution, ou recalculer un écart. C'est la seule vue qui liste les constats un par un : aucun autre outil ne les rend |
+| `generate_audit_report` | `AuditReportPresenter` | Ouvrir un fichier hors du dossier publié |
+| `bootstrap_audit` | `AuditBootstrapPresenter` | Faire passer des constats candidats pour des constats : les limites de la collecte viennent d'abord |
+| `dependency_graph` | `DependencyGraphPresenter` | Lire un graphe absent comme « zéro cycle » |
+| `analyze_debt_hotspots` | `DebtHotspotsPresenter` | Afficher 0 % de couverture quand aucun rapport n'a été lu |
+| `architecture_map` | `ArchitectureMapPresenter` | Présenter un broker cité dans la configuration comme une connexion vérifiée |
+
+- **Livrables.** Les outils rendent des chemins de leur propre système de fichiers (`/audit-output/…`).
+  `AuditReportLinks` les traduit en adresses de la route `/reports/` que MyArchitec publie avec
+  `--serve-reports`, à partir de `kex.ui.a2ui.audit-reports.base-url`. Sans cette propriété, ou pour un
+  chemin hors du dossier publié ou qui remonte, le fichier est nommé sans lien et la vue dit pourquoi. La
+  cellule `link` du catalogue n'ouvre qu'une adresse http ou https, dans un nouvel onglet sans `opener` ;
+  le navigateur revérifie le schéma (`externalHref`).
+- **Boutons.** `compare_audits`, `dependency_graph`, `analyze_debt_hotspots` et `architecture_map`
+  proposent `refresh`, filtré comme les autres par l'annotation en lecture seule que déclare le serveur.
+  Les outils qui écrivent (`validate_audit_results` avec `rewrite_summary`, `generate_audit_report`,
+  `bootstrap_audit`) n'en proposent aucun.
+- **Espace utilisateur.** Quand une compétence MyArchitec approuvée est disponible
+  (`software-architecture-audit`, `software-specification-discovery`, importées depuis `kex://skills`),
+  l'encart « Audit d'architecture » propose des demandes guidées qui reprennent les prompts MCP de
+  MyArchitec. Toutes restent en lecture seule et nomment les deux outils qui exécutent du code pour les
+  exclure. Le champ du formulaire demande un dépôt, pas un processus. Dans le détail d'une demande, les
+  étapes de l'audit (collecte, analyse, contrôle qualité, livrables) se cochent aux appels reçus ; une
+  étape sautée n'est pas cochée (`user-audit.js`).
+
 ## Limites connues
+
+- Avec `MYARCHITEC_MCP_AUTH_TOKEN`, la route `/reports/` de MyArchitec exige le même jeton : un lien
+  ouvert dans le navigateur répond alors 401. Il faudrait une route de Kex qui relaie la lecture avec le
+  jeton ; elle n'est pas écrite.
+- Aucun outil de MyArchitec ne rend la liste complète des constats d'un audit : elle vit dans
+  `audit-results.json`. La vue ne montre les constats un par un que dans une comparaison.
+
 
 - Les boutons sont gardés en mémoire : après un redémarrage ou sur une autre instance, ils répondent
   « vue expirée ». Reposer la question donne une vue neuve.
@@ -169,9 +211,11 @@ Le serveur A2A suit l'[extension A2A d'A2UI 1.0](https://a2ui.org/a2a-extension/
 | Vue émise après l'outil avec ses arguments et son espace, jamais sur un échec, gardée sans flux | `ToolCallRecorderSurfaceTest` |
 | A2A : carte, négociation, `DataPart` sans boutons, `GetTask`, flux, texte seul sinon | `A2aViewsTest`, `A2uiTest` |
 | Événement SSE `surface` | `AgentControllerTest` |
-| Messages, pointeurs, prototype protégé, mesures, liste blanche d'actions, remplacement dans la transcription | `src/test/frontend/a2ui-model.mjs` |
-| Rendu réel, tri, rejeu, hors catalogue, chronologie, cycle d'un bouton, vue expirée, chemin bloquant, file de rejets, décisions et leur lien, assistant contextuel, téléphone | `src/test/browser/a2ui.mjs` |
-| Espace utilisateur : vue sous la réponse, bouton, rejeu, 390 px sans débordement | `src/test/browser/user-workspace.mjs` |
+| Messages, pointeurs, prototype protégé, mesures, liste blanche d'actions, adresses externes, remplacement dans la transcription | `src/test/frontend/a2ui-model.mjs` |
+| Rendu réel, tri, rejeu, hors catalogue, chronologie, cycle d'un bouton, vue expirée, chemin bloquant, file de rejets, décisions et leur lien, vues MyArchitec et liens externes, assistant contextuel, téléphone | `src/test/browser/a2ui.mjs` |
+| MyArchitec : non vérifiable à part, score indicatif, compte absent jamais zéro, audits non comparables, liens des livrables, couverture non mesurée, erreur de l'outil sans vue | `MyArchitecPresentersTest` (sur de vrais résultats de ses outils), `AuditReportLinksTest` |
+| Encart d'audit selon les compétences approuvées, demandes en lecture seule, étapes cochées aux seuls appels reçus | `src/test/frontend/user-audit.mjs` |
+| Espace utilisateur : vue sous la réponse, bouton, rejeu, 390 px sans débordement, encart d'audit, étapes et liens des livrables | `src/test/browser/user-workspace.mjs` |
 
-Les vues que dessine le test navigateur sont figées dans `src/test/resources/a2ui/*.view.json` et
+Les vues que dessine le test navigateur sont figées dans `src/test/resources/a2ui/*.view.json` (et `myarchitec/*.view.json`) et
 comparées à la sortie de leur présentateur (`-Da2ui.regenerate=true` la réécrit après un changement voulu).

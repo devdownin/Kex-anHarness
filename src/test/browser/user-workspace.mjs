@@ -24,6 +24,12 @@ function dlqSurface(surfaceId, share) {
   const dataModel = { ...dlqView.dataModel, share };
   return { tool: 'kex_dlq_diagnosis', surfaceId, messages: [{ version: '1.0', createSurface: { surfaceId, catalogId: 'https://github.com/devdownin/Kex-anHarness/a2ui/catalogs/kex/v1/catalog.json', components, dataModel } }] };
 }
+// Les livrables d'un audit MyArchitec (gardés à jour par MyArchitecPresentersTest) et la compétence que
+// MyArchitec publie : leur présence ouvre l'encart d'audit.
+const reportView = JSON.parse(await readFile(resolve('src/test/resources/a2ui/myarchitec/generate_audit_report.view.json'), 'utf8'));
+const reportSurface = { tool: 'generate_audit_report', surfaceId: 'kex_report1', messages: [{ version: '1.0', createSurface: { surfaceId: 'kex_report1', catalogId: 'https://github.com/devdownin/Kex-anHarness/a2ui/catalogs/kex/v1/catalog.json', ...reportView } }] };
+const auditSkill = { id: 'skill-audit', title: 'software-architecture-audit — Audit d’architecture logicielle (MCP myarchitec)', markdown: '# Audit', verification: {} };
+let withAudit = false;
 let actions = [];
 const server = createServer(async (req, res) => {
   const token = req.headers.authorization;
@@ -34,7 +40,7 @@ const server = createServer(async (req, res) => {
   }
   if (req.url === '/api/agent/skills/available') {
     res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify(token === 'Bearer alpha' && approved ? [{ id: 'skill-1', title: 'Procédure commandes', markdown: '# Lire les faits ' + unsafe, verification: { parameters: { check: { topic: 'orders' } }, preconditions: ['Accès aux commandes'], checks: ['État des commandes documenté'] } }] : [])); return;
+    res.end(JSON.stringify(token === 'Bearer alpha' && approved ? [...(withAudit ? [auditSkill] : []), { id: 'skill-1', title: 'Procédure commandes', markdown: '# Lire les faits ' + unsafe, verification: { parameters: { check: { topic: 'orders' } }, preconditions: ['Accès aux commandes'], checks: ['État des commandes documenté'] } }] : [])); return;
   }
   if (req.url === '/api/agent/ui/actions') {
     let body = ''; for await (const chunk of req) body += chunk; actions.push(JSON.parse(body));
@@ -46,6 +52,11 @@ const server = createServer(async (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.write('event: conversation\ndata: conv-1\n\n');
     if (mode === 'hold') return;
+    if (mode === 'audit') {
+      for (const tool of ['bootstrap_audit', 'validate_audit_results', 'generate_audit_report']) res.write(`event: tool\ndata: {"tool":"${tool}","durationMillis":9,"failed":false}\n\n`);
+      res.write('event: surface\ndata: ' + JSON.stringify(reportSurface) + '\n\n');
+      res.write('event: token\ndata: Audit terminé, livrables générés.\n\nevent: done\ndata: response-complete\n\n'); res.end(); return;
+    }
     res.write('event: tool\ndata: {"tool":"kex_process_health","durationMillis":9,"failed":false}\n\n');
     res.write('event: sources\ndata: [{"source":"runbook","observedAt":"2026-10-04T08:00:00Z","excerpt":"preuve"}]\n\n');
     if (mode === 'a2ui') res.write('event: surface\ndata: ' + JSON.stringify(dlqSurface('kex_dlq1', { measured: true, value: 2.5 })) + '\n\n');
@@ -188,5 +199,40 @@ try {
     assert.deepEqual(errors, []);
     mode = 'success'; await context.close();
   }
-  console.log('✓ user workspace: guided and approved actions, streaming, sources, XSS, history, handoff, failures and account isolation at 1440/768/390/320px, A2UI views and their refresh button');
+  for (const width of [1440, 390]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 } });
+    const page = await context.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
+    page.setDefaultTimeout(10000);
+    withAudit = false; posts = [];
+    await page.goto(`http://127.0.0.1:${server.address().port}/app#/new`);
+    await page.locator('#account').click(); await page.locator('#access-key').fill('alpha'); await page.locator('#connect').click();
+    await page.getByText('Connecté : alpha').waitFor();
+    await page.locator('#skills .action-card').first().waitFor({ state: 'attached' });
+    // Sans compétence MyArchitec approuvée, pas d'encart : rien ne promet un audit que personne ne peut faire.
+    assert.equal(await page.locator('#audit-panel').isHidden(), true);
+    withAudit = true;
+    await page.reload(); await page.locator('#audit-panel').waitFor();
+    assert.deepEqual(await page.locator('#audit-starters .action-card strong').allInnerTexts(),
+      ['Auditer une application', 'Cartographier l’architecture', 'Comparer deux audits']);
+    await page.locator('#audit-starters .action-card', { hasText: 'Auditer une application' }).click();
+    assert.equal(await page.locator('#action-subject-label').innerText(), 'Dépôt à auditer (chemin ou URL Git)');
+    await page.locator('#action-subject').fill('/target'); await page.locator('#prepare').click();
+    assert.match(await page.locator('#prompt').inputValue(), /ne lance ni run_static_analysis ni run_architecture_rules[\s\S]*Élément concerné : \/target/);
+    mode = 'audit'; await page.locator('#send').click();
+    await page.locator('#run-status').getByText('Réponse reçue', { exact: true }).waitFor();
+    // Les étapes de l'audit se cochent aux appels reçus ; l'analyse, sautée, ne l'est pas.
+    assert.deepEqual(await page.locator('#audit-progress .audit-phase small').allInnerTexts(), ['faite', 'pas encore', 'faite', 'faite']);
+    const view = page.locator('#turns .turn-surfaces .a2ui-surface');
+    await view.waitFor();
+    assert.equal(await view.locator('[role="heading"]').first().innerText(), "Livrables de l'audit");
+    const portal = view.locator('a.a2ui-external', { hasText: 'Portail de l\'audit (HTML)' });
+    assert.equal(await portal.getAttribute('href'), 'http://localhost:8090/reports/audit-dashboard.html');
+    assert.equal(await portal.getAttribute('target'), '_blank');
+    assert.equal(await portal.getAttribute('rel'), 'noopener noreferrer');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `l'audit ne déborde pas à ${width}px`);
+    mode = 'success';
+    assert.deepEqual(errors, []);
+    withAudit = false; await context.close();
+  }
+  console.log('✓ user workspace: guided and approved actions, streaming, sources, XSS, history, handoff, failures and account isolation at 1440/768/390/320px, A2UI views and their refresh button, MyArchitec audit starters, progress and report links');
 } finally { await browser.close(); await new Promise(done => server.close(done)); }
