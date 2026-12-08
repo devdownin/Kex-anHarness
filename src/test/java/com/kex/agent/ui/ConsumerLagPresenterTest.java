@@ -4,11 +4,7 @@ package com.kex.agent.ui;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -20,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ConsumerLagPresenterTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final A2uiProperties LIMITS = new A2uiProperties(true, 50, 5);
+    private static final A2uiProperties LIMITS = new A2uiProperties(true, 50, 5, java.time.Duration.ofMinutes(30));
     private final ConsumerLagPresenter presenter = new ConsumerLagPresenter();
 
     private static JsonNode fixture() throws IOException {
@@ -47,15 +43,15 @@ class ConsumerLagPresenterTest {
 
     @Test
     void un_champ_que_l_outil_n_a_pas_rendu_devient_non_mesure() {
-        assertThat(ConsumerLagPresenter.measured(null)).containsEntry("measured", false)
+        assertThat(ToolResultFields.measured(null)).containsEntry("measured", false)
                 .containsEntry("reason", "absent du résultat de l'outil").doesNotContainKey("value");
-        assertThat(ConsumerLagPresenter.measured(JSON.getNodeFactory().nullNode())).containsEntry("measured", false);
+        assertThat(ToolResultFields.measured(JSON.getNodeFactory().nullNode())).containsEntry("measured", false);
         // Une mesure déclarée sans valeur n'en est pas une.
-        assertThat(ConsumerLagPresenter.measured(JSON.createObjectNode().put("measured", true)))
+        assertThat(ToolResultFields.measured(JSON.createObjectNode().put("measured", true)))
                 .containsEntry("measured", false);
-        assertThat(ConsumerLagPresenter.measured(JSON.createObjectNode().put("measured", false)))
+        assertThat(ToolResultFields.measured(JSON.createObjectNode().put("measured", false)))
                 .containsEntry("reason", "raison non donnée par l'outil");
-        assertThat(ConsumerLagPresenter.measured(JSON.getNodeFactory().numberNode(7)))
+        assertThat(ToolResultFields.measured(JSON.getNodeFactory().numberNode(7)))
                 .containsEntry("measured", true).containsEntry("value", 7);
     }
 
@@ -118,14 +114,14 @@ class ConsumerLagPresenterTest {
 
     @Test
     void les_plafonds_d_affichage_disent_ce_qu_ils_masquent() throws IOException {
-        JsonNode model = model(fixture(), new A2uiProperties(true, 1, 0));
+        JsonNode model = model(fixture(), new A2uiProperties(true, 1, 0, java.time.Duration.ofMinutes(30)));
 
         assertThat(model.get("groups")).hasSize(1);
         assertThat(model.get("groupsNote").asText()).isEqualTo("2 groupes non affichés (plafond kex.ui.a2ui.max-rows)");
         assertThat(model.get("details")).isEmpty();
         assertThat(model.get("detailsNote").asText()).isEqualTo("1 détail de partitions non affiché (plafond kex.ui.a2ui.max-tables)");
 
-        JsonNode capped = model(fixture(), new A2uiProperties(true, 2, 5)).get("details").get(0);
+        JsonNode capped = model(fixture(), new A2uiProperties(true, 2, 5, java.time.Duration.ofMinutes(30))).get("details").get(0);
         assertThat(capped.get("rows")).hasSize(2);
         assertThat(capped.get("note").asText()).isEqualTo("1 partition non affichée (plafond kex.ui.a2ui.max-rows)");
     }
@@ -186,53 +182,19 @@ class ConsumerLagPresenterTest {
         assertThat(JSON.readTree(java.nio.file.Files.readString(file))).isEqualTo(actual);
     }
 
-    // ── La vue respecte le protocole : la console n'affiche que ce que ses catalogues déclarent ──
-
-    private static final Pattern UAX31 = Pattern.compile("^[\\p{IsAlphabetic}_][\\p{IsAlphabetic}\\p{IsDigit}_]*$");
-
-    /** Le sous-ensemble du catalogue de base que Kex emploie, et ses propriétés obligatoires. */
-    private static final Map<String, List<String>> BASIC = Map.of(
-            "Text", List.of("text"), "Row", List.of("children"), "Column", List.of("children"), "Card", List.of("child"));
-
     @Test
-    void chaque_composant_existe_dans_son_catalogue_avec_ses_proprietes_obligatoires() throws IOException {
-        JsonNode catalog;
-        try (InputStream in = getClass().getResourceAsStream("/a2ui/catalogs/kex/v1/catalog.json")) {
-            catalog = JSON.readTree(in);
-        }
-        assertThat(catalog.get("catalogId").asText()).isEqualTo(A2ui.KEX_CATALOG).isEqualTo(catalog.get("$id").asText());
-        assertThat(catalog.get("protocolVersion").asText()).isEqualTo(A2ui.VERSION);
-
-        for (Map<String, Object> component : presenter.present(fixture(), LIMITS).orElseThrow().components()) {
-            String type = (String) component.get("component");
-            assertThat((String) component.get("id")).matches(UAX31);
-            if (A2ui.BASIC_CATALOG.equals(component.get("@catalogId"))) {
-                assertThat(BASIC).as(type).containsKey(type);
-                assertThat(component).as(type).containsKeys(BASIC.get(type).toArray(String[]::new));
-            }
-            else {
-                JsonNode definition = catalog.path("components").path(type);
-                assertThat(definition.isObject()).as("%s absent du catalogue Kex", type).isTrue();
-                definition.get("required").forEach(required -> assertThat(component).as(type).containsKey(required.asText()));
-                Set<String> declared = new HashSet<>();
-                definition.get("properties").fieldNames().forEachRemaining(declared::add);
-                assertThat(declared).as(type).containsAll(component.keySet().stream().filter(k -> !k.equals("id")).toList());
-            }
-        }
+    void la_vue_respecte_le_protocole_et_les_catalogues() throws IOException {
+        A2uiConformance.check(presenter.present(fixture(), LIMITS).orElseThrow().components());
     }
 
     @Test
-    void l_arbre_a_une_racine_et_chaque_enfant_cite_existe() throws IOException {
-        var components = presenter.present(fixture(), LIMITS).orElseThrow().components();
-        Set<String> ids = new HashSet<>();
-        components.forEach(c -> assertThat(ids.add((String) c.get("id"))).as("id en double").isTrue());
-
-        assertThat(ids).contains("root");
-        for (Map<String, Object> component : components) {
-            Object children = component.get("children");
-            if (children instanceof List<?> list) list.forEach(child -> assertThat(ids).contains((String) child));
-            if (children instanceof Map<?, ?> template) assertThat(ids).contains((String) template.get("componentId"));
-            if (component.get("child") instanceof String child) assertThat(ids).contains(child);
-        }
+    void rafraichir_relance_le_meme_appel_et_rien_sans_ses_arguments() throws IOException {
+        assertThat(presenter.actions("kex_consumer_lag", fixture(), Map.of("topic", "billing.events")))
+                .singleElement().satisfies(action -> {
+                    assertThat(action.name()).isEqualTo(SurfaceAction.REFRESH);
+                    assertThat(action.tool()).isEqualTo("kex_consumer_lag");
+                    assertThat(action.arguments()).containsEntry("topic", "billing.events");
+                });
+        assertThat(presenter.actions("kex_consumer_lag", fixture(), null)).isEmpty();
     }
 }

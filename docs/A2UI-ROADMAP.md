@@ -25,7 +25,7 @@ Conséquences :
 | Phase | Contenu | État |
 |---|---|---|
 | 1 | Présentateur `kex_consumer_lag`, événement SSE `surface`, catalogue Kex, rendu dans la console, `kex.ui.a2ui.enabled` | **Livrée** |
-| 2 | Actions en lecture seule (liste blanche : rafraîchir, tracer une clé), `kex_trace_key` en chronologie | À faire |
+| 2 | Actions en lecture seule (liste blanche : rafraîchir, poursuivre une trace), `kex_trace_key` et `kex_resume_trace` en chronologie, heure du relevé | **Livrée** |
 | 3 | `DataPart` `application/a2ui+json` sur le serveur A2A, déclarée dans l'AgentCard, texte seul pour un client qui ne l'annonce pas | À faire |
 | 4 | Explorer produit lui-même les vues (extension MCP d'A2UI) — seulement si un second client en a besoin | Option |
 
@@ -60,10 +60,51 @@ sequenceDiagram
   la vue le dit. Les vues sont gardées dans la transcription locale et rejouées avec elle.
 
 Sous-ensemble délibéré du protocole : liaisons `@path` et gabarits de liste ; ni fonctions (`@call`), ni
-actions, ni markdown dans `Text`. Ce qui en sort est refusé avec une erreur nommée.
+markdown dans `Text`, et pour seules actions celles de la phase 2. Ce qui en sort est refusé avec une
+erreur nommée.
+
+## Phase 2, telle que livrée
+
+```mermaid
+sequenceDiagram
+    participant C as Console
+    participant A as A2uiActionController
+    participant R as A2uiActions
+    participant E as Explorer (MCP)
+    participant P as A2uiSurfaceComposer
+    C->>A: POST /api/agent/ui/actions {version, action:{name, surfaceId, context:{}}}
+    A->>R: resolve(vue, espace, nom)
+    R-->>A: outil + arguments retenus à la composition (ou 410 « vue expirée »)
+    A->>R: invoke — lecture seule revérifiée (sinon 403)
+    R->>E: tools/call
+    E-->>A: résultat
+    A->>P: compose(outil, arguments, résultat, espace)
+    P-->>C: vue neuve (nouveau surfaceId, nouvelle heure de relevé)
+```
+
+- **Trace** — `TracePresenter` met `kex_trace_key` et `kex_resume_trace` en chronologie (composant
+  `HopTimeline`) : un saut par ligne, le plus lent désigné par l'outil, une latence absente dite comme
+  telle (aucune au premier saut, « horloges incomparables » quand Explorer l'a retirée), des occurrences
+  plafonnées lues « au moins N ». Une trace vide sur un relevé partiel dit « non trouvée dans ce qui a
+  été lu », pas « introuvable ».
+- **Boutons** — un `Button` du catalogue de base, dont l'action est un événement de la liste blanche :
+  `refresh` (même outil, mêmes arguments ; pas pour une reprise, dont le jeton ne sert qu'une fois) et
+  `resume` (`kex_resume_trace` avec le `resumeToken` du résultat — jamais envoyé au navigateur). Le
+  composeur ajoute le pied de vue (heure du relevé, composant `Freshness`, puis les boutons) ; une vue
+  sans propriétaire connu, sans connexion MCP connue ou dont l'outil n'est pas en lecture seule n'a pas
+  de bouton.
+- **Garde-fous** — le navigateur n'envoie que le nom et la vue : outil et arguments restent côté serveur
+  (`A2uiActions`), par espace, `kex.ui.a2ui.action-ttl` durant, au plus 2 000 vues. La lecture seule est
+  vérifiée à l'offre et au clic ; chaque clic est audité comme un appel MCP direct.
+- **Console** — un clic désactive les boutons de la vue le temps de l'appel ; la vue neuve remplace
+  l'ancienne à l'écran et dans la transcription locale ; un refus s'affiche sous la vue, qui reste.
 
 ## Limites connues
 
+- Les boutons sont gardés en mémoire : après un redémarrage ou sur une autre instance, ils répondent
+  « vue expirée ». Reposer la question donne une vue neuve.
+- Un outil d'un serveur ajouté à chaud depuis la console porte un nom préfixé : aucun présentateur ne le
+  reconnaît encore.
 - Seul le chat en flux porte les vues ; le chemin bloquant, l'assistant contextuel et l'espace
   utilisateur (qui reçoit l'événement sans le dessiner) suivront.
 - Un résultat que le harnais a stocké parce qu'il était trop long n'est plus du JSON : il n'a pas de vue.
@@ -75,11 +116,14 @@ actions, ni markdown dans `Text`. Ce qui en sort est refusé avec une erreur nom
 | Ce qui est vérifié | Où |
 |---|---|
 | Présentateur : mesures, tri, couverture, plafonds, forme inconnue, conformité aux catalogues | `ConsumerLagPresenterTest` |
-| Enveloppe A2UI, bean éteint par défaut | `A2uiSurfaceComposerTest` |
-| Vue émise après l'outil, jamais sur un échec, jamais bloquante | `ToolCallRecorderSurfaceTest` |
+| Trace : latence jamais zéro, trace vide sur relevé partiel, plafond d'occurrences, actions offertes | `TracePresenterTest` |
+| Enveloppe A2UI, pied de vue, boutons admis seulement, bean éteint par défaut | `A2uiSurfaceComposerTest` |
+| Registre : lecture seule à l'offre et au clic, espace, expiration, borne | `A2uiActionsTest` |
+| Message `action`, contexte du client ignoré, audit, erreurs expliquées | `A2uiActionControllerTest` |
+| Vue émise après l'outil avec ses arguments et son espace, jamais sur un échec | `ToolCallRecorderSurfaceTest` |
 | Événement SSE `surface` | `AgentControllerTest` |
-| Messages, pointeurs, prototype protégé, mesures | `src/test/frontend/a2ui-model.mjs` |
-| Rendu réel, tri, rejeu, composant hors catalogue, téléphone | `src/test/browser/a2ui.mjs` |
+| Messages, pointeurs, prototype protégé, mesures, liste blanche d'actions, remplacement dans la transcription | `src/test/frontend/a2ui-model.mjs` |
+| Rendu réel, tri, rejeu, hors catalogue, chronologie, cycle d'un bouton, vue expirée, téléphone | `src/test/browser/a2ui.mjs` |
 
-La vue que dessine le test navigateur est figée dans `src/test/resources/a2ui/kex_consumer_lag.view.json`
-et comparée à la sortie du présentateur (`-Da2ui.regenerate=true` la réécrit après un changement voulu).
+Les vues que dessine le test navigateur sont figées dans `src/test/resources/a2ui/*.view.json` et
+comparées à la sortie de leur présentateur (`-Da2ui.regenerate=true` la réécrit après un changement voulu).

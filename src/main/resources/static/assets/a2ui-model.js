@@ -6,8 +6,8 @@
 // ce module n'importe donc aucun module d'interface.
 //
 // Un sous-ensemble délibéré du protocole : les composants des deux catalogues que l'agent emploie,
-// les liaisons `@path`, aucune fonction (`@call`) ni action. Ce qui sort de ce sous-ensemble est
-// refusé avec une erreur nommée, jamais deviné.
+// les liaisons `@path`, aucune fonction (`@call`), et pour seules actions les événements de la liste
+// blanche `ACTIONS`. Ce qui sort de ce sous-ensemble est refusé avec une erreur nommée, jamais deviné.
 
 export const A2UI_VERSION = '1.0';
 export const BASIC_CATALOG = 'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json';
@@ -15,9 +15,17 @@ export const KEX_CATALOG = 'https://github.com/devdownin/Kex-anHarness/a2ui/cata
 
 /** Ce que cette console sait dessiner, catalogue par catalogue. */
 export const SUPPORTED_COMPONENTS = Object.freeze({
-  [BASIC_CATALOG]: Object.freeze(['Text', 'Row', 'Column', 'Card']),
-  [KEX_CATALOG]: Object.freeze(['Title', 'StatusBadge', 'MeasuredValue', 'CoverageBanner', 'DataTable']),
+  [BASIC_CATALOG]: Object.freeze(['Text', 'Row', 'Column', 'Card', 'Button']),
+  [KEX_CATALOG]: Object.freeze(['Title', 'StatusBadge', 'MeasuredValue', 'CoverageBanner', 'DataTable',
+    'HopTimeline', 'Freshness']),
 });
+
+/**
+ * Les seuls événements qu'un bouton peut envoyer, tous en lecture seule côté serveur. Le serveur
+ * refuse de toute façon ce qu'il n'a pas offert ; la console, elle, ne dessine pas un bouton dont
+ * elle ne saurait pas dire ce qu'il fait.
+ */
+export const ACTIONS = Object.freeze(['refresh', 'resume']);
 
 const MESSAGE_TYPES = ['createSurface', 'updateComponents', 'updateDataModel', 'deleteSurface'];
 // UAX #31, comme l'exige la spécification pour un identifiant de composant.
@@ -183,6 +191,62 @@ export function measuredDisplay(candidate, format = 'number', unit = '') {
   const text = format === 'duration' ? formatDuration(candidate.value)
     : `${formatCount(candidate.value)}${unit ? ` ${unit}` : ''}`;
   return { measured: true, text, reason: null, sort: String(candidate.value) };
+}
+
+/**
+ * Le nom de l'événement qu'un bouton déclenche, ou null. Une fonction (`functionCall`) n'est pas
+ * prise en charge, un événement hors de la liste blanche non plus.
+ */
+export function eventAction(component) {
+  const action = component?.action;
+  if (!action || typeof action !== 'object' || Object.hasOwn(action, 'functionCall')) return null;
+  const name = action.event?.name;
+  return typeof name === 'string' && ACTIONS.includes(name) ? name : null;
+}
+
+/**
+ * Le message `action` A2UI 1.0 que la console envoie au serveur. Son `context` reste vide : l'appel
+ * relancé est celui que le serveur a retenu, et rien de ce que la page joindrait n'y entre.
+ */
+export function actionMessage(surfaceId, name, sourceComponentId, now = new Date()) {
+  return {
+    version: A2UI_VERSION,
+    action: { name, surfaceId, sourceComponentId, timestamp: now.toISOString(), context: {} },
+  };
+}
+
+/**
+ * Remplace une vue par sa version rafraîchie dans une transcription. Rend la transcription neuve,
+ * ou null quand la vue n'y est pas — la transcription n'est alors pas réécrite.
+ */
+export function replaceSurface(turns, previousId, next) {
+  let found = false;
+  const updated = (Array.isArray(turns) ? turns : []).map((turn) => {
+    if (!Array.isArray(turn?.surfaces)) return turn;
+    const surfaces = turn.surfaces.map((surface) => {
+      if (surface?.surfaceId !== previousId) return surface;
+      found = true;
+      return next;
+    });
+    return { ...turn, surfaces };
+  });
+  return found ? updated : null;
+}
+
+/** Un instant d'un message Kafka (millisecondes), au jour près et à la milliseconde, heure locale. */
+export function formatTimestamp(millis) {
+  const date = new Date(typeof millis === 'number' ? millis : Number.NaN);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleString('fr-FR', {
+    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3,
+  });
+}
+
+/** L'heure d'un relevé (ISO 8601), heure locale, ou null si illisible. */
+export function formatClock(iso) {
+  const date = new Date(typeof iso === 'string' ? iso : Number.NaN);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
 /** La tonalité d'un verdict, traduite en état de la console ; inconnue, elle se lit inconnue. */

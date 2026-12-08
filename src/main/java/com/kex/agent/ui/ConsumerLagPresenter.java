@@ -15,6 +15,13 @@ import org.springframework.stereotype.Component;
 import static com.kex.agent.ui.A2ui.basic;
 import static com.kex.agent.ui.A2ui.kex;
 import static com.kex.agent.ui.A2ui.path;
+import static com.kex.agent.ui.ToolResultFields.coverage;
+import static com.kex.agent.ui.ToolResultFields.hidden;
+import static com.kex.agent.ui.ToolResultFields.measured;
+import static com.kex.agent.ui.ToolResultFields.number;
+import static com.kex.agent.ui.ToolResultFields.text;
+import static com.kex.agent.ui.ToolResultFields.textOr;
+import static com.kex.agent.ui.ToolResultFields.warnings;
 
 /**
  * La vue de {@code kex_consumer_lag} (Kafka SQL Explorer) : qui lit le topic, avec quel retard, et
@@ -48,12 +55,16 @@ public class ConsumerLagPresenter implements SurfacePresenter {
     /** Ordre de lecture : ce qui demande une action d'abord. */
     private static final List<String> TONE_ORDER = List.of("danger", "warning", "unknown", "info", "ok");
 
-    private static final List<String> COVERAGE_FIELDS = List.of("topicsRequested", "topicsScanned",
-            "topicsNotReached", "recordsScanned", "elapsedMs", "stopReason", "windowStart", "windowEnd");
-
     @Override
     public String tool() {
         return TOOL;
+    }
+
+    /** Rafraîchir : le même appel, avec les mêmes arguments, à l'instant. */
+    @Override
+    public List<SurfaceAction> actions(String tool, JsonNode result, Map<String, Object> arguments) {
+        return arguments == null ? List.of()
+                : List.of(new SurfaceAction(SurfaceAction.REFRESH, "Rafraîchir", TOOL, arguments));
     }
 
     @Override
@@ -190,29 +201,6 @@ public class ConsumerLagPresenter implements SurfacePresenter {
         return detail;
     }
 
-    /**
-     * Une mesure telle que l'outil l'a rendue. Un nombre nu est accepté comme mesuré (une version
-     * antérieure du contrat) ; tout le reste — champ absent, {@code null}, objet sans statut — est
-     * non mesuré, avec une raison qui dit que la valeur manquait.
-     */
-    static Map<String, Object> measured(JsonNode node) {
-        if (node != null && node.isNumber()) {
-            return Map.of("measured", true, "value", node.numberValue());
-        }
-        if (node != null && node.isObject() && node.path("measured").isBoolean()) {
-            JsonNode value = node.get("value");
-            if (node.get("measured").booleanValue() && value != null && value.isNumber()) {
-                return Map.of("measured", true, "value", value.numberValue());
-            }
-            if (!node.get("measured").booleanValue()) {
-                String reason = node.path("reason").isTextual() && !node.get("reason").textValue().isBlank()
-                        ? node.get("reason").textValue() : "raison non donnée par l'outil";
-                return Map.of("measured", false, "reason", reason);
-            }
-        }
-        return Map.of("measured", false, "reason", "absent du résultat de l'outil");
-    }
-
     /** Le plus grand retard d'abord ; une mesure absente après toutes les mesures, sans rang inventé. */
     private static int largestFirst(JsonNode left, JsonNode right) {
         Double a = value(left);
@@ -224,47 +212,6 @@ public class ConsumerLagPresenter implements SurfacePresenter {
     private static Double value(JsonNode node) {
         Map<String, Object> measured = measured(node);
         return Boolean.TRUE.equals(measured.get("measured")) ? ((Number) measured.get("value")).doubleValue() : null;
-    }
-
-    /**
-     * Les champs d'Explorer recopiés, plus les deux que la console lit ({@code complete},
-     * {@code notReached}). Complet se décide comme Explorer le décide ({@code Coverage.complete()},
-     * non sérialisé) : sur {@code EXHAUSTED}, et rien d'autre — avec en plus aucune source non lue.
-     */
-    private static Map<String, Object> coverage(JsonNode node) {
-        if (node == null || !node.isObject()) return null;
-        Map<String, Object> coverage = new LinkedHashMap<>();
-        List<String> notReached = new ArrayList<>();
-        node.path("topicsNotReached").forEach(name -> { if (name.isTextual()) notReached.add(name.textValue()); });
-        coverage.put("complete", "EXHAUSTED".equals(text(node, "stopReason")) && notReached.isEmpty());
-        coverage.put("notReached", notReached);
-        for (String field : COVERAGE_FIELDS) {
-            JsonNode value = node.get(field);
-            if (value == null || value.isNull()) continue;
-            if (value.isNumber()) coverage.put(field, value.numberValue());
-            else if (value.isTextual()) coverage.put(field, value.textValue());
-            else if (value.isArray()) {
-                List<String> names = new ArrayList<>();
-                value.forEach(name -> { if (name.isTextual()) names.add(name.textValue()); });
-                coverage.put(field, names);
-            }
-        }
-        return coverage;
-    }
-
-    private static List<Map<String, Object>> warnings(JsonNode node) {
-        List<Map<String, Object>> warnings = new ArrayList<>();
-        if (node == null || !node.isArray()) return warnings;
-        node.forEach(warning -> {
-            String message = text(warning, "message");
-            if (message == null) return;
-            Map<String, Object> copy = new LinkedHashMap<>();
-            copy.put("severity", textOr(warning, "severity", "INFO"));
-            copy.put("code", text(warning, "code"));
-            copy.put("message", message);
-            warnings.add(copy);
-        });
-        return warnings;
     }
 
     private static String summary(JsonNode data, int listed) {
@@ -279,26 +226,8 @@ public class ConsumerLagPresenter implements SurfacePresenter {
         return text.toString();
     }
 
-    private static String hidden(long count, String one, String many, boolean feminine, String property) {
-        return count <= 0 ? "" : count + " " + (count > 1 ? many : one) + " non affiché" + (feminine ? "e" : "")
-                + (count > 1 ? "s" : "") + " (plafond " + property + ")";
-    }
-
     private static String tone(String verdict) {
         return verdict == null ? "unknown" : TONES.getOrDefault(verdict, "unknown");
     }
 
-    private static Number number(JsonNode node) {
-        return node != null && node.isNumber() ? node.numberValue() : null;
-    }
-
-    private static String text(JsonNode node, String field) {
-        JsonNode value = node == null ? null : node.get(field);
-        return value != null && value.isTextual() && !value.textValue().isBlank() ? value.textValue() : null;
-    }
-
-    private static String textOr(JsonNode node, String field, String fallback) {
-        String value = text(node, field);
-        return value == null ? fallback : value;
-    }
 }

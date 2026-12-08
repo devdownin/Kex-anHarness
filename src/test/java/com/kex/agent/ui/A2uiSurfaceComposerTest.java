@@ -5,25 +5,68 @@ package com.kex.agent.ui;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 
+import com.kex.agent.agent.AgentEvent;
 import com.kex.agent.agent.SurfaceComposer;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 class A2uiSurfaceComposerTest {
 
-    private final A2uiSurfaceComposer composer = new A2uiSurfaceComposer(List.of(new ConsumerLagPresenter()),
-            new A2uiProperties(true, 50, 5));
+    private static final A2uiProperties PROPERTIES = new A2uiProperties(true, 50, 5, java.time.Duration.ofMinutes(30));
+
+    private final A2uiActions actions = mock(A2uiActions.class);
+    private final A2uiSurfaceComposer composer = new A2uiSurfaceComposer(
+            List.of(new ConsumerLagPresenter(), new TracePresenter()), PROPERTIES, provider(null),
+            Clock.fixed(Instant.parse("2026-12-08T10:15:30Z"), ZoneOffset.UTC));
+    private final A2uiSurfaceComposer withActions = new A2uiSurfaceComposer(
+            List.of(new ConsumerLagPresenter(), new TracePresenter()), PROPERTIES, provider(actions),
+            Clock.fixed(Instant.parse("2026-12-08T10:15:30Z"), ZoneOffset.UTC));
+
+    @SuppressWarnings("unchecked")
+    private static ObjectProvider<A2uiActions> provider(A2uiActions bean) {
+        ObjectProvider<A2uiActions> provider = mock(ObjectProvider.class);
+        given(provider.getIfAvailable()).willReturn(bean);
+        given(provider.getObject()).willReturn(bean);
+        return provider;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> body(AgentEvent.Surface surface) {
+        return (Map<String, Object>) surface.messages().get(0).get("createSurface");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> components(AgentEvent.Surface surface) {
+        return (List<Map<String, Object>>) body(surface).get("components");
+    }
 
     private static String fixture() throws IOException {
-        try (InputStream in = A2uiSurfaceComposerTest.class.getResourceAsStream("/a2ui/kex_consumer_lag.json")) {
+        return resource("/a2ui/kex_consumer_lag.json");
+    }
+
+    private static String resource(String name) throws IOException {
+        try (InputStream in = A2uiSurfaceComposerTest.class.getResourceAsStream(name)) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
@@ -62,19 +105,66 @@ class A2uiSurfaceComposerTest {
                 .isEmpty();
     }
 
+    @Test
+    void sans_proprietaire_ni_registre_la_vue_n_a_que_l_heure_du_releve() throws IOException {
+        var surface = composer.compose(new SurfaceComposer.ToolOutcome("kex_consumer_lag", "{\"topic\":\"t\"}",
+                fixture(), "equipe-a")).orElseThrow();
+
+        assertThat(components(surface)).noneSatisfy(c -> assertThat(c).containsEntry("component", "Button"));
+        assertThat(components(surface)).anySatisfy(c -> assertThat(c).containsEntry("component", "Freshness"));
+        assertThat(body(surface).get("dataModel")).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
+                .containsEntry("observedAt", "2026-12-08T10:15:30Z");
+        A2uiConformance.check(components(surface));
+        verify(actions, never()).register(anyString(), anyString(), anyString(), anyList());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void les_boutons_offerts_sont_ceux_que_le_registre_admet_et_y_sont_retenus() throws IOException {
+        given(actions.admissible(eq("kex_trace_key"), eq("equipe-a"), anyList()))
+                .willAnswer(invocation -> invocation.getArgument(2));
+        var surface = withActions.compose(new SurfaceComposer.ToolOutcome("kex_trace_key",
+                "{\"value\":\"ORD-1042\"}", resource("/a2ui/kex_trace_key.json"), "equipe-a")).orElseThrow();
+
+        assertThat(components(surface)).filteredOn(c -> "Button".equals(c.get("component")))
+                .extracting(c -> c.get("id")).containsExactly("action_refresh", "action_resume");
+        assertThat(components(surface)).filteredOn(c -> "root".equals(c.get("id"))).singleElement()
+                .satisfies(root -> assertThat((List<Object>) root.get("children")).endsWith("footer"));
+        A2uiConformance.check(components(surface));
+        verify(actions).register(eq(surface.surfaceId()), eq("kex_trace_key"), eq("equipe-a"),
+                argThat(list -> list.size() == 2 && list.get(0).arguments().equals(Map.of("value", "ORD-1042"))));
+    }
+
+    @Test
+    void sans_proprietaire_aucune_action_n_est_demandee_au_registre() throws IOException {
+        withActions.compose(new SurfaceComposer.ToolOutcome("kex_consumer_lag", "{}", fixture(), null)).orElseThrow();
+
+        verify(actions, never()).admissible(anyString(), any(), anyList());
+    }
+
+    @Test
+    void des_arguments_illisibles_ne_se_relancent_pas() {
+        assertThat(A2uiSurfaceComposer.arguments(null)).isNull();
+        assertThat(A2uiSurfaceComposer.arguments(" ")).isNull();
+        assertThat(A2uiSurfaceComposer.arguments("[1]")).isNull();
+        assertThat(A2uiSurfaceComposer.arguments("{pas du json")).isNull();
+        assertThat(A2uiSurfaceComposer.arguments("{\"minutes\":15}")).containsEntry("minutes", 15);
+    }
+
     @Configuration
     @EnableConfigurationProperties(A2uiProperties.class)
-    @Import({A2uiSurfaceComposer.class, ConsumerLagPresenter.class})
+    @Import({A2uiSurfaceComposer.class, ConsumerLagPresenter.class, A2uiActions.class})
     static class Wiring { }
 
     @Test
     void eteint_par_defaut_l_agent_n_a_aucun_composeur() {
         new ApplicationContextRunner().withUserConfiguration(Wiring.class)
-                .run(context -> assertThat(context).doesNotHaveBean(SurfaceComposer.class));
+                .run(context -> assertThat(context).doesNotHaveBean(SurfaceComposer.class)
+                        .doesNotHaveBean(A2uiActions.class));
         new ApplicationContextRunner().withUserConfiguration(Wiring.class)
                 .withPropertyValues("kex.ui.a2ui.enabled=true", "kex.ui.a2ui.max-rows=20")
                 .run(context -> {
-                    assertThat(context).hasSingleBean(SurfaceComposer.class);
+                    assertThat(context).hasSingleBean(SurfaceComposer.class).hasSingleBean(A2uiActions.class);
                     assertThat(context.getBean(A2uiProperties.class).maxRows()).isEqualTo(20);
                     assertThat(context.getBean(A2uiProperties.class).maxTables()).isEqualTo(5);
                 });

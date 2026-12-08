@@ -16,6 +16,7 @@ import { wireProcessWizard } from './process-creation.js';
 import { events as serverSentEvents } from './user-stream.js';
 import { copyText, renderMarkdown } from './markdown-view.js';
 import { renderSurfaceEvent } from './a2ui-renderer.js';
+import { replaceSurface } from './a2ui-model.js';
 
 const CONVERSATION_STORAGE = 'kex.agent.conversation';
 
@@ -616,19 +617,73 @@ function renderEvidence(turn, evidence) {
 /** Au-delà, la vue s'affiche mais n'est pas retenue dans la transcription locale (quota du navigateur). */
 const MAX_STORED_SURFACE_CHARACTERS = 200_000;
 
-function renderSurface(turn, surface) {
+/**
+ * @param {object} [live] la conversation de la vue : `conversationId()` la nomme au moment du clic,
+ *        `surfaces` est la liste du tour en cours, que le flux n'a pas encore écrite.
+ */
+function renderSurface(turn, surface, live = {}) {
   let box = turn.querySelector('.turn-surfaces');
   if (!box) {
     box = el('div', 'turn-surfaces');
     turn.querySelector('.bubble').after(box);
   }
-  const { node, errors } = renderSurfaceEvent(surface);
+  const node = surfaceNode(surface, live);
+  if (node) box.append(node);
+}
+
+function surfaceNode(surface, live) {
+  let node = null;
+  const onAction = (message) => runSurfaceAction(node, surface, message, live);
+  const rendered = renderSurfaceEvent(surface, { onAction });
+  node = rendered.node;
   if (node) {
     // Une vue en partie illisible le dit : un composant manquant ne doit pas passer pour une absence.
+    const { errors } = rendered;
     if (errors.length) node.append(el('p', 'hint', `Vue partielle : ${errors.length} élément(s) non affiché(s) — ${errors[0].message}.`));
-    box.append(node);
-  } else if (errors.length) {
-    box.append(el('p', 'hint', `Vue de ${surface?.tool || 'l’outil'} illisible : ${errors[0].message}.`));
+    return node;
+  }
+  if (!rendered.errors.length) return null;
+  return el('p', 'hint', `Vue de ${surface?.tool || 'l’outil'} illisible : ${rendered.errors[0].message}.`);
+}
+
+/**
+ * Un bouton de vue : le serveur relance l'appel qu'il a retenu et rend une vue neuve, qui prend la
+ * place de l'ancienne à l'écran et dans la transcription. Un refus (vue expirée, outil plus en
+ * lecture seule) s'affiche sous la vue, qui reste telle qu'elle était.
+ */
+async function runSurfaceAction(node, surface, message, live) {
+  node?.querySelector('.a2ui-action-error')?.remove();
+  let next;
+  try {
+    next = await api('/api/agent/ui/actions', { method: 'POST', body: message });
+  } catch (error) {
+    node?.append(el('p', 'banner a2ui-action-error', `Action impossible : ${error.message}`));
+    return;
+  }
+  const fresh = surfaceNode(next, live);
+  if (node && fresh) node.replaceWith(fresh);
+  const pending = live.surfaces;
+  const index = Array.isArray(pending) ? pending.indexOf(surface) : -1;
+  if (index >= 0) pending[index] = next;
+  replaceStoredSurface(live.conversationId?.(), surface.surfaceId, next);
+}
+
+function replaceStoredSurface(id, previousId, next) {
+  if (!id || JSON.stringify(next).length > MAX_STORED_SURFACE_CHARACTERS) return;
+  if (isolatedConversationIds.has(id) && workspaceTransfer?.conversationId !== id) return;
+  const updated = replaceSurface(readTranscript(id), previousId, next);
+  if (!updated) return;
+  if (workspaceTransfer?.conversationId === id) {
+    workspaceRequest((row) => {
+      row.turns = updated;
+      row.updatedAt = new Date().toISOString();
+    });
+    return;
+  }
+  try {
+    localStorage.setItem(TRANSCRIPT_PREFIX + id, JSON.stringify(updated));
+  } catch {
+    /* quota : la vue rafraîchie reste à l'écran, l'ancienne sera rejouée */
   }
 }
 
@@ -732,7 +787,7 @@ async function sendStreaming(message) {
       } else if (event.name === 'surface') {
         const surface = JSON.parse(event.data);
         surfaces.push(surface);
-        renderSurface(turn, surface);
+        renderSurface(turn, surface, { conversationId: () => ownConversationId, surfaces });
       } else if (event.name === 'tool') {
         const call = JSON.parse(event.data);
         const index = runningTools.indexOf(call.tool);
@@ -835,7 +890,9 @@ function replay(id) {
         renderToolChips(turn, saved.tools);
         lastTools = saved.tools;
       }
-      if (Array.isArray(saved.surfaces)) saved.surfaces.forEach((surface) => renderSurface(turn, surface));
+      if (Array.isArray(saved.surfaces)) {
+        saved.surfaces.forEach((surface) => renderSurface(turn, surface, { conversationId: () => id }));
+      }
       if (saved.sources?.length) renderSources(turn, saved.sources);
       if (saved.finishReason) renderFinishReason(turn, saved.finishReason);
       if (saved.evidence) renderEvidence(turn, saved.evidence);

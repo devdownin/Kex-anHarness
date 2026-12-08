@@ -5,8 +5,9 @@ import { readFile } from 'node:fs/promises';
 // Le dépôt n'a pas de package.json : l'URL data conserve le format module sous Node 18 aussi.
 const source = await readFile(new URL('../../main/resources/static/assets/a2ui-model.js', import.meta.url), 'utf8');
 const {
-  A2UI_VERSION, BASIC_CATALOG, KEX_CATALOG, apply, catalogOf, createStore, formatDuration, isSupported,
-  measuredDisplay, parsePointer, resolveDynamic, resolvePath, toneState,
+  A2UI_VERSION, ACTIONS, BASIC_CATALOG, KEX_CATALOG, actionMessage, apply, catalogOf, createStore, eventAction,
+  formatClock, formatDuration, formatTimestamp, isSupported, measuredDisplay, parsePointer, replaceSurface,
+  resolveDynamic, resolvePath, toneState,
 } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 
 // Les identifiants de catalogue sont ceux du serveur (A2ui.java) : une divergence ne dessinerait plus rien.
@@ -74,7 +75,7 @@ const surface = { catalogId: KEX_CATALOG };
 assert.equal(catalogOf({ component: 'Text', '@catalogId': BASIC_CATALOG }, surface), BASIC_CATALOG);
 assert.ok(isSupported({ component: 'DataTable' }, surface));
 assert.ok(!isSupported({ component: 'Text' }, surface), 'Text n’est pas dans le catalogue Kex');
-assert.ok(!isSupported({ component: 'Button', '@catalogId': BASIC_CATALOG }, surface), 'pas d’action en phase 1');
+assert.ok(!isSupported({ component: 'TextField', '@catalogId': BASIC_CATALOG }, surface), 'pas de saisie : la vue ne fait que montrer');
 assert.ok(!isSupported({ component: 'Title' }, { catalogId: null }));
 
 // Une mesure absente n'est jamais zéro, et ne se trie pas comme un zéro.
@@ -101,3 +102,51 @@ assert.equal(toneState('danger'), 'ERROR');
 assert.equal(toneState('ok'), 'OK');
 assert.equal(toneState('inventé'), 'UNKNOWN');
 console.log('a2ui-model : ok');
+
+// ── Phase 2 : boutons, chronologie, fraîcheur ──
+
+// Un bouton n'envoie qu'un événement de la liste blanche, jamais une fonction.
+assert.deepEqual([...ACTIONS], ['refresh', 'resume']);
+assert.equal(eventAction({ action: { event: { name: 'refresh', context: {} } } }), 'refresh');
+assert.equal(eventAction({ action: { event: { name: 'resume' } } }), 'resume');
+assert.equal(eventAction({ action: { event: { name: 'delete_topic' } } }), null, 'hors liste blanche');
+assert.equal(eventAction({ action: { functionCall: { '@call': 'openUrl', args: { url: 'https://x' } } } }), null);
+assert.equal(eventAction({ action: { event: { name: 'refresh' }, functionCall: {} } }), null, 'les deux formes à la fois');
+assert.equal(eventAction({}), null);
+assert.equal(eventAction(null), null);
+
+// Le message `action` est celui de la spécification, avec un contexte vide.
+const sent = actionMessage('kex_s1', 'refresh', 'action_refresh', new Date('2026-12-08T10:00:00Z'));
+assert.deepEqual(sent, { version: '1.0', action: { name: 'refresh', surfaceId: 'kex_s1', sourceComponentId: 'action_refresh',
+  timestamp: '2026-12-08T10:00:00.000Z', context: {} } });
+
+// Une vue rafraîchie remplace l'ancienne dans la transcription ; absente, rien n'est réécrit.
+const turns = [{ role: 'user', text: 'q' }, { role: 'agent', surfaces: [{ surfaceId: 'a' }, { surfaceId: 'b' }] }];
+const replaced = replaceSurface(turns, 'b', { surfaceId: 'c' });
+assert.deepEqual(replaced[1].surfaces.map((s) => s.surfaceId), ['a', 'c']);
+assert.deepEqual(turns[1].surfaces.map((s) => s.surfaceId), ['a', 'b'], 'la transcription lue n’est pas modifiée');
+assert.equal(replaceSurface(turns, 'z', { surfaceId: 'c' }), null);
+assert.equal(replaceSurface(null, 'a', {}), null);
+
+// Les nouveaux composants sont pris en charge, chacun dans son catalogue.
+const surfaceKex = { catalogId: KEX_CATALOG };
+assert.ok(isSupported({ component: 'HopTimeline' }, surfaceKex));
+assert.ok(isSupported({ component: 'Freshness' }, surfaceKex));
+assert.ok(isSupported({ component: 'Button', '@catalogId': BASIC_CATALOG }, surfaceKex));
+assert.ok(!isSupported({ component: 'Button' }, surfaceKex), 'Button n’est pas du catalogue Kex');
+
+// Heures : illisible vaut null (jamais « 01/01/1970 »), lisible suit l'heure locale.
+assert.equal(formatTimestamp(null), null);
+assert.equal(formatTimestamp('1765188000000'), null);
+assert.equal(formatTimestamp(1765188000123), new Date(1765188000123).toLocaleString('fr-FR', {
+  day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 }));
+assert.match(formatTimestamp(1765188000123), /123/);
+assert.equal(formatClock('pas une date'), null);
+assert.equal(formatClock(undefined), null);
+assert.match(formatClock('2026-12-08T10:15:30Z'), /^\d{2}:\d{2}:30$/);
+
+// Le catalogue Kex du serveur déclare tout ce que la console dessine sous son identifiant.
+const catalog = JSON.parse(await readFile(new URL('../../main/resources/a2ui/catalogs/kex/v1/catalog.json', import.meta.url), 'utf8'));
+for (const name of ['Title', 'StatusBadge', 'MeasuredValue', 'CoverageBanner', 'DataTable', 'HopTimeline', 'Freshness']) {
+  assert.ok(catalog.components[name], `${name} déclaré dans le catalogue`);
+}

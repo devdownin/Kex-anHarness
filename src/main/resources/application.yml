@@ -206,6 +206,8 @@ kex:
       enabled: ${KEX_UI_A2UI_ENABLED:false}
       max-rows: 50
       max-tables: 5
+      # Durée de vie des boutons d'une vue (rafraîchir, poursuivre une trace), gardés en mémoire.
+      action-ttl: 30m
 
   agent:
     tools:

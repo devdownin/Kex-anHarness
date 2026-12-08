@@ -16,7 +16,8 @@ import org.springframework.test.context.ActiveProfiles;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"kex.agent.api-key=secret", "kex.agent.api-keys.chat=chat-secret", "kex.agent.rate-limit.enabled=false"})
+        properties = {"kex.agent.api-key=secret", "kex.agent.api-keys.chat=chat-secret", "kex.agent.rate-limit.enabled=false",
+                "kex.ui.a2ui.enabled=true"})
 @ActiveProfiles("test")
 class ApiSecurityTest {
 
@@ -125,6 +126,28 @@ class ApiSecurityTest {
             assertThat(client.send(unauthenticated, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
             // Autorisé par la chaîne de sécurité pour le rôle CHAT : le rejet 400 provient bien de @Valid.
             assertThat(client.send(chatRole, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(400);
+        }
+    }
+
+    @Test
+    void les_boutons_des_vues_sont_ouverts_au_role_chat_mais_fermes_sans_jeton() throws Exception {
+        String body = """
+                {"version":"1.0","action":{"name":"refresh","surfaceId":"kex_inconnue","context":{}}}""";
+        var unauthenticated = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/agent/ui/actions"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        var chatRole = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/agent/ui/actions"))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer chat-secret")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            assertThat(client.send(unauthenticated, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
+            // Passé la sécurité, la vue inconnue répond « expirée » (410), pas un refus de rôle (403).
+            HttpResponse<String> answer = client.send(chatRole, HttpResponse.BodyHandlers.ofString());
+            assertThat(answer.statusCode()).isEqualTo(410);
+            assertThat(answer.body()).contains("Vue expirée");
         }
     }
 }

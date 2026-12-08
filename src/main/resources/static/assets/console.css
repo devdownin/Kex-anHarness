@@ -1779,6 +1779,20 @@ table.grid tr.just-changed td, .compact-card.just-changed { animation: change-ar
 .a2ui-table td .mono, .a2ui-table td .unmeasured, .a2ui-table td .state-tag { white-space: nowrap; }
 .a2ui-table .hint { margin: 6px 0 0; }
 .a2ui-origin { margin: 0; font-size: 11px; color: var(--ink-3); }
+/* La chronologie d'une trace : un saut par ligne, le plus lent marqué par sa bordure. */
+.a2ui-hops { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line-soft); display: grid; gap: 10px; }
+.a2ui-hop { position: relative; display: grid; gap: 3px; min-width: 0; }
+.a2ui-hop::before { content: ""; position: absolute; left: -20px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface-2); border: 2px solid var(--ink-3); }
+.a2ui-hop.slowest::before { border-color: var(--warn); background: var(--warn-soft); }
+.a2ui-hop-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; min-width: 0; }
+.a2ui-hop-topic { font-weight: 600; overflow-wrap: anywhere; }
+.a2ui-hop-latency { margin: 0; font-variant-numeric: tabular-nums; }
+.a2ui-hop .hint { margin: 0; overflow-wrap: anywhere; }
+.a2ui-hop-preview { display: block; max-width: 100%; overflow-x: auto; white-space: pre; font-size: 12px; padding: 4px 6px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.a2ui-freshness { margin: 0; }
+/* Cible de 24 px au moins, comme les autres boutons de la console. */
+.a2ui-action { min-height: 28px; }
+.a2ui-action-error { margin: 6px 0 0; }
 
 .inline-code {
   font-family: var(--mono);

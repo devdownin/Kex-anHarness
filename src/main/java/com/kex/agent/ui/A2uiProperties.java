@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Kex Agent AI Contributors
 package com.kex.agent.ui;
 
+import java.time.Duration;
+
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -22,5 +24,17 @@ public record A2uiProperties(
         /** Lignes au plus par tableau ; au-delà, la vue dit combien sont masquées. */
         @DefaultValue("50") @Min(1) @Max(1000) int maxRows,
         /** Tableaux de détail (un par groupe) au plus dans une vue. */
-        @DefaultValue("5") @Min(0) @Max(50) int maxTables) {
+        @DefaultValue("5") @Min(0) @Max(50) int maxTables,
+        /**
+         * Durée pendant laquelle les boutons d'une vue (rafraîchir, poursuivre) restent utilisables.
+         * Ils sont gardés en mémoire : un redémarrage ou une autre instance les oublie, et la vue
+         * répond alors « vue expirée » plutôt que de relancer un appel qu'elle ne connaît plus.
+         */
+        @DefaultValue("30m") Duration actionTtl) {
+
+    public A2uiProperties {
+        if (actionTtl == null || actionTtl.isNegative() || actionTtl.isZero()) {
+            throw new IllegalArgumentException("kex.ui.a2ui.action-ttl doit être positive");
+        }
+    }
 }

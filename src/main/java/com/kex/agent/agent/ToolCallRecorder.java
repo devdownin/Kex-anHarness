@@ -25,6 +25,9 @@ public final class ToolCallRecorder {
      */
     public static final String CONTEXT_KEY = "kex.tool-recorder";
 
+    /** L'espace de la conversation, posé par {@link AgentService} dans le contexte des outils. */
+    private static final String OWNER_KEY = "kex.owner";
+
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(ToolCallRecorder.class);
 
     private final List<AgentEvent.ToolCall> calls = new CopyOnWriteArrayList<>();
@@ -63,10 +66,10 @@ public final class ToolCallRecorder {
     }
 
     public void record(String tool, long durationMillis, boolean failed) {
-        record(tool, durationMillis, failed, null);
+        record(tool, durationMillis, failed, null, null, null);
     }
 
-    private void record(String tool, long durationMillis, boolean failed, Object result) {
+    private void record(String tool, long durationMillis, boolean failed, Object result, String input, String owner) {
         ToolResultSignals signals = ToolResultSignals.from(result);
         AgentEvent.ToolCall call = new AgentEvent.ToolCall(tool, durationMillis, failed,
                 java.time.Instant.now().toString(), ToolResultEvidence.sanitize(result), signals.stopReason(),
@@ -75,7 +78,7 @@ public final class ToolCallRecorder {
         if (sink != null) {
             sink.tryEmitNext(call);
             if (!failed) {
-                surface(tool, result).ifPresent(sink::tryEmitNext);
+                surface(tool, input, result, owner).ifPresent(sink::tryEmitNext);
             }
         }
     }
@@ -84,12 +87,12 @@ public final class ToolCallRecorder {
      * Une vue qui échoue à se composer n'est qu'une vue en moins : la réponse texte reste entière, et
      * l'échange ne doit pas tomber pour un défaut de mise en forme.
      */
-    private java.util.Optional<AgentEvent.Surface> surface(String tool, Object result) {
+    private java.util.Optional<AgentEvent.Surface> surface(String tool, String input, Object result, String owner) {
         if (surfaces == null || !(result instanceof String text)) {
             return java.util.Optional.empty();
         }
         try {
-            return surfaces.compose(tool, text);
+            return surfaces.compose(new SurfaceComposer.ToolOutcome(tool, input, text, owner));
         }
         catch (RuntimeException ex) {
             LOG.warn("Vue A2UI non composée pour {} : {}", tool, ex.toString());
@@ -114,21 +117,29 @@ public final class ToolCallRecorder {
      * l'autre.
      */
     public static <T> T timed(ToolContext toolContext, String tool, Supplier<T> call) {
+        return timed(toolContext, tool, null, call);
+    }
+
+    /**
+     * Même chronométrage, avec les arguments de l'appel : la vue A2UI de son résultat peut alors
+     * proposer de le relancer à l'identique.
+     */
+    public static <T> T timed(ToolContext toolContext, String tool, String input, Supplier<T> call) {
         AgentExecution execution = toolContext == null
                 || !(toolContext.getContext().get(AgentExecution.CONTEXT_KEY) instanceof AgentExecution active)
                 ? null : active;
         if (execution == null) {
-            return recorded(toolContext, tool, call);
+            return recorded(toolContext, tool, input, call);
         }
         execution.toolStarted();
         try {
-            return recorded(toolContext, tool, call);
+            return recorded(toolContext, tool, input, call);
         } finally {
             execution.toolFinished();
         }
     }
 
-    private static <T> T recorded(ToolContext toolContext, String tool, Supplier<T> call) {
+    private static <T> T recorded(ToolContext toolContext, String tool, String input, Supplier<T> call) {
         ToolCallRecorder recorder = toolContext == null ? null
                 : from(toolContext.getContext().get(CONTEXT_KEY));
         if (recorder == null) {
@@ -142,7 +153,9 @@ public final class ToolCallRecorder {
             result = call.get();
             failed = false;
         } finally {
-            recorder.record(tool, (System.nanoTime() - start) / 1_000_000, failed, result);
+            Object owner = toolContext.getContext().get(OWNER_KEY);
+            recorder.record(tool, (System.nanoTime() - start) / 1_000_000, failed, result, input,
+                    owner instanceof String name ? name : null);
         }
         @SuppressWarnings("unchecked")
         T enriched = (T) recorder.withBudgetNotice(result);

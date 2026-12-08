@@ -11,7 +11,8 @@
 import { el, sortable, stateTag } from './core.js';
 import { coverageSentence, stopReasonLabel } from './vocabulary.js';
 import {
-  apply, createStore, formatCount, isSupported, measuredDisplay, resolveDynamic, resolvePath, toneState,
+  actionMessage, apply, createStore, eventAction, formatClock, formatCount, formatDuration, formatTimestamp,
+  isSupported, measuredDisplay, resolveDynamic, resolvePath, toneState,
 } from './a2ui-model.js';
 
 // Un arbre plus profond n'est pas une vue d'exploitation, c'est une boucle ou une erreur.
@@ -20,10 +21,13 @@ const MAX_DEPTH = 24;
 /**
  * Dessine la vue d'un événement `surface` du flux du chat.
  *
+ * @param {object} [options]
+ * @param {(message: object) => Promise<void>} [options.onAction] envoie le message `action` d'un
+ *        bouton ; sans lui, les boutons sont dessinés inactifs (une vue rejouée hors du chat).
  * @returns {{ node: HTMLElement|null, errors: object[] }} `node` vaut null quand rien n'a pu être
  *          dessiné : mieux vaut pas de vue qu'une vue vide qui se lirait « rien à signaler ».
  */
-export function renderSurfaceEvent(event) {
+export function renderSurfaceEvent(event, options = {}) {
   const store = createStore();
   const errors = [];
   for (const message of Array.isArray(event?.messages) ? event.messages : []) errors.push(...apply(store, message));
@@ -32,7 +36,7 @@ export function renderSurfaceEvent(event) {
     errors.push({ code: 'VALIDATION_ERROR', message: 'Surface sans composant racine', surfaceId: event?.surfaceId ?? null });
     return { node: null, errors };
   }
-  const context = { surface, errors };
+  const context = { surface, errors, onAction: options.onAction };
   const content = render(context, 'root', '', 0, new Set());
   if (!content) return { node: null, errors };
   const section = el('section', 'a2ui-surface');
@@ -64,7 +68,8 @@ function render(context, id, scope, depth, ancestors) {
   const nested = new Set(ancestors).add(id);
   const children = () => childNodes(context, component.children, scope, depth + 1, nested);
   const draw = RENDERERS[component.component];
-  const node = draw(component, value, children, () => render(context, component.child, scope, depth + 1, nested));
+  const node = draw(component, value, children, () => render(context, component.child, scope, depth + 1, nested),
+    context);
   if (node && component['@accessibility']?.label) {
     const label = resolveDynamic(component['@accessibility'].label, surface.dataModel, scope);
     if (label) node.setAttribute('aria-label', String(label));
@@ -139,7 +144,99 @@ const RENDERERS = {
   DataTable(component, value) {
     return dataTable(component, value);
   },
+  HopTimeline(component, value) {
+    return hopTimeline(value('hops'), text(value('empty')), text(value('note')));
+  },
+  Freshness(component, value) {
+    const clock = formatClock(value('at'));
+    return el('p', 'hint a2ui-freshness', clock ? `Relevé à ${clock}` : 'Heure du relevé inconnue');
+  },
+  Button(component, value, children, child, context) {
+    const name = eventAction(component);
+    if (!name) {
+      context.errors.push({ code: 'VALIDATION_ERROR', message: `Action non prise en charge : ${component.id}`,
+        surfaceId: context.surface.id });
+      return null;
+    }
+    const label = child()?.textContent?.trim() || name;
+    const button = el('button', 'ghost a2ui-action', label);
+    button.type = 'button';
+    button.dataset.action = name;
+    if (!context.onAction) {
+      button.disabled = true;
+      button.title = 'Action indisponible ici';
+      return button;
+    }
+    const surfaceId = context.surface.id;
+    button.addEventListener('click', async () => {
+      // Tous les boutons de la vue attendent : relancer et poursuivre en même temps produiraient deux
+      // vues dont aucune ne dirait laquelle est la dernière.
+      const section = button.closest('.a2ui-surface');
+      const siblings = section ? [...section.querySelectorAll('.a2ui-action')] : [button];
+      if (siblings.some((candidate) => candidate.disabled)) return;
+      siblings.forEach((candidate) => { candidate.disabled = true; });
+      button.setAttribute('aria-busy', 'true');
+      try {
+        await context.onAction(actionMessage(surfaceId, name, component.id));
+      } finally {
+        button.removeAttribute('aria-busy');
+        siblings.forEach((candidate) => { candidate.disabled = false; });
+      }
+    });
+    return button;
+  },
 };
+
+/**
+ * Le chemin d'une clé, un saut par ligne. Une latence non mesurée dit sa raison ; un nombre
+ * d'occurrences plafonné se lit « au moins », jamais comme un compte exact.
+ */
+function hopTimeline(hops, empty, note) {
+  const box = el('div', 'a2ui-timeline');
+  if (!Array.isArray(hops) || !hops.length) {
+    box.append(el('p', Array.isArray(hops) ? 'banner' : 'hint',
+      Array.isArray(hops) ? empty || 'Aucun saut rendu par l’outil.' : 'Sauts illisibles dans la vue.'));
+    return box;
+  }
+  const list = el('ol', 'a2ui-hops');
+  for (const hop of hops) {
+    if (!hop || typeof hop !== 'object') continue;
+    const item = el('li', hop.slowest === true ? 'a2ui-hop slowest' : 'a2ui-hop');
+    const head = el('div', 'a2ui-hop-head');
+    head.append(el('span', 'mono a2ui-hop-topic', text(hop.topic) || '—'));
+    if (hop.slowest === true) head.append(badge('le plus lent', 'warning'));
+    item.append(head);
+    if (hop.latency !== null && hop.latency !== undefined) {
+      const shown = measuredDisplay(hop.latency, 'duration');
+      const latency = el('p', shown.measured ? 'a2ui-hop-latency' : 'a2ui-hop-latency unmeasured',
+        shown.measured ? `+${shown.text} depuis le saut précédent` : `Latence non mesurée : ${shown.reason}`);
+      item.append(latency);
+    }
+    const facts = [];
+    const first = formatTimestamp(hop.firstSeenMs);
+    if (first) facts.push(`vu à ${first}`);
+    if (typeof hop.occurrences === 'number') {
+      const count = formatCount(hop.occurrences);
+      facts.push(hop.occurrencesCapped === true ? `au moins ${count} occurrences (plafond atteint)`
+        : `${count} occurrence${hop.occurrences > 1 ? 's' : ''}`);
+    }
+    if (typeof hop.firstSeenMs === 'number' && typeof hop.lastSeenMs === 'number' && hop.lastSeenMs > hop.firstSeenMs) {
+      facts.push(`présent ${formatDuration(hop.lastSeenMs - hop.firstSeenMs)}`);
+    }
+    if (typeof hop.partition === 'number' && typeof hop.offset === 'number') {
+      facts.push(`partition ${hop.partition} · offset ${formatCount(hop.offset)}`);
+    }
+    if (facts.length) item.append(el('p', 'hint', facts.join(' · ')));
+    if (hop.preview) {
+      const preview = el('code', 'a2ui-hop-preview', String(hop.preview));
+      item.append(preview);
+    }
+    list.append(item);
+  }
+  box.append(list);
+  if (note) box.append(el('p', 'hint', note));
+  return box;
+}
 
 function badge(word, tone) {
   const tag = stateTag(toneState(tone), word);

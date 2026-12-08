@@ -77,6 +77,29 @@
         }
       },
       "required": ["component", "rows", "columns"]
+    },
+    "HopTimeline": {
+      "type": "object",
+      "description": "Le chemin d'une clé, saut par saut, dans l'ordre où elle a voyagé. Chaque saut : topic, firstSeenMs, lastSeenMs, occurrences (« au moins » si occurrencesCapped), partition, offset, key, preview, latency (une mesure {measured, value, reason}, null au premier saut), slowest. Une latence non mesurée affiche sa raison, jamais 0.",
+      "properties": {
+        "component": { "const": "HopTimeline" },
+        "hops": { "$ref": "common_types.json#/$defs/DataBinding" },
+        "empty": {
+          "description": "La phrase affichée quand aucun saut n'a été trouvé : elle dépend de la couverture du relevé.",
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "note": { "$ref": "common_types.json#/$defs/DynamicString" }
+      },
+      "required": ["component", "hops", "empty"]
+    },
+    "Freshness": {
+      "type": "object",
+      "description": "L'instant du relevé (ISO 8601), affiché à l'heure locale : une vue rafraîchie se distingue de la précédente.",
+      "properties": {
+        "component": { "const": "Freshness" },
+        "at": { "$ref": "common_types.json#/$defs/DynamicString" }
+      },
+      "required": ["component", "at"]
     }
   },
   "$defs": {
@@ -86,7 +109,9 @@
         { "$ref": "#/components/StatusBadge" },
         { "$ref": "#/components/MeasuredValue" },
         { "$ref": "#/components/CoverageBanner" },
-        { "$ref": "#/components/DataTable" }
+        { "$ref": "#/components/DataTable" },
+        { "$ref": "#/components/HopTimeline" },
+        { "$ref": "#/components/Freshness" }
       ]
     }
   }

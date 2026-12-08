@@ -2070,6 +2070,13 @@ un agent de décrire une interface que le client dessine avec un catalogue de co
   catalogue de base, liaisons `@path` — tient en deux modules, l'un sans DOM et testé sous Node.
 - **Éteint par défaut** (`kex.ui.a2ui.enabled`), la spécification venant de paraître.
 
+- **Des boutons qui ne portent que leur nom** (phase 2). Le message `action` du navigateur nomme la vue et
+  l'événement ; l'outil et ses arguments sont ceux que le serveur a retenus en composant la vue
+  (`A2uiActions`), et l'outil doit être en lecture seule à l'offre comme au clic. Une page modifiée ne
+  peut donc ni changer d'outil ni d'arguments, et un modèle qui a écrit les arguments d'origine n'atteint
+  pas d'outil d'écriture par ce chemin. Le registre est en mémoire : une vue rejouée après un redémarrage
+  répond « expirée » plutôt que de relancer un appel qu'il ne connaît plus.
+
 **Conséquences et limites.** Chaque outil à restituer demande un présentateur écrit et testé ; c'est le
 prix de la règle. Le détail des phases suivantes (actions, A2A) est dans [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md).
 

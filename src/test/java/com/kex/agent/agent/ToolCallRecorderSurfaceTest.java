@@ -35,7 +35,7 @@ class ToolCallRecorderSurfaceTest {
 
     @Test
     void la_vue_suit_l_appel_d_outil_qu_elle_met_en_forme() {
-        List<AgentEvent> events = run((tool, result) -> Optional.of(VIEW), () -> "{\"data\":{}}");
+        List<AgentEvent> events = run(outcome -> Optional.of(VIEW), () -> "{\"data\":{}}");
 
         assertThat(events).hasSize(3);
         assertThat(events.get(0)).isInstanceOf(AgentEvent.ToolStart.class);
@@ -46,7 +46,7 @@ class ToolCallRecorderSurfaceTest {
     @Test
     void un_outil_en_echec_n_a_pas_de_vue() {
         AtomicInteger asked = new AtomicInteger();
-        List<AgentEvent> events = run((tool, result) -> {
+        List<AgentEvent> events = run(outcome -> {
             asked.incrementAndGet();
             return Optional.of(VIEW);
         }, () -> { throw new IllegalStateException("MCP indisponible"); });
@@ -57,7 +57,7 @@ class ToolCallRecorderSurfaceTest {
 
     @Test
     void une_vue_qui_echoue_a_se_composer_ne_fait_pas_tomber_l_echange() {
-        List<AgentEvent> events = run((tool, result) -> { throw new IllegalArgumentException("forme inattendue"); },
+        List<AgentEvent> events = run(outcome -> { throw new IllegalArgumentException("forme inattendue"); },
                 () -> "{}");
 
         assertThat(events).hasSize(2).noneMatch(AgentEvent.Surface.class::isInstance);
@@ -66,6 +66,33 @@ class ToolCallRecorderSurfaceTest {
     @Test
     void sans_composeur_le_flux_reste_celui_d_avant() {
         assertThat(run(null, () -> "{}")).hasSize(2);
+    }
+
+    @Test
+    void le_composeur_recoit_les_arguments_et_l_espace_de_l_appel() {
+        var seen = new java.util.concurrent.atomic.AtomicReference<SurfaceComposer.ToolOutcome>();
+        Sinks.Many<AgentEvent> sink = Sinks.many().unicast().onBackpressureBuffer();
+        var recorder = new ToolCallRecorder(sink, null, outcome -> {
+            seen.set(outcome);
+            return Optional.empty();
+        });
+        var context = new ToolContext(Map.of(ToolCallRecorder.CONTEXT_KEY, recorder, "kex.owner", "equipe-a"));
+
+        ToolCallRecorder.timed(context, "kex_consumer_lag", "{\"topic\":\"t\"}", () -> "{}");
+
+        assertThat(seen.get()).isEqualTo(new SurfaceComposer.ToolOutcome("kex_consumer_lag", "{\"topic\":\"t\"}", "{}",
+                "equipe-a"));
+    }
+
+    @Test
+    void un_resultat_seul_se_compose_sans_arguments_ni_espace() {
+        var seen = new java.util.concurrent.atomic.AtomicReference<SurfaceComposer.ToolOutcome>();
+        SurfaceComposer composer = outcome -> {
+            seen.set(outcome);
+            return Optional.empty();
+        };
+        composer.compose("t", "{}");
+        assertThat(seen.get()).isEqualTo(new SurfaceComposer.ToolOutcome("t", null, "{}", null));
     }
 
     @Test

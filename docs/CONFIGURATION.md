@@ -620,12 +620,15 @@ n'est pas une action partagée qui partirait en double.
 
 | Propriété | Défaut | Rôle |
 |---|---|---|
-| `enabled` | `false` (`KEX_UI_A2UI_ENABLED`) | Le chat en flux reçoit un événement `surface` après chaque outil qu'un présentateur connaît (aujourd'hui `kex_consumer_lag`), et la console le dessine sous la réponse. `false` : aucun événement, la réponse reste du texte seul |
-| `max-rows` | `50` | Lignes au plus par tableau (1 à 1000) ; la vue dit combien sont masquées |
+| `enabled` | `false` (`KEX_UI_A2UI_ENABLED`) | Le chat en flux reçoit un événement `surface` après chaque outil qu'un présentateur connaît (aujourd'hui `kex_consumer_lag`, `kex_trace_key` et `kex_resume_trace`), et la console le dessine sous la réponse. `false` : aucun événement, la réponse reste du texte seul |
+| `max-rows` | `50` | Lignes au plus par tableau ou sauts au plus par trace (1 à 1000) ; la vue dit combien sont masqués |
 | `max-tables` | `5` | Tableaux de détail au plus par vue, un par groupe (0 à 50) |
+| `action-ttl` | `30m` | Durée pendant laquelle les boutons d'une vue (rafraîchir, poursuivre une trace) restent utilisables. Gardés en mémoire : après un redémarrage, ou sur une autre instance, la vue répond « expirée » |
 
 La vue est construite par du code à partir du résultat de l'outil ; le modèle n'en écrit aucune valeur,
-et le texte de la réponse reste entier à côté. Le chemin bloquant (`POST /api/agent/chat`) et le serveur
+et le texte de la réponse reste entier à côté. Un bouton ne relance qu'un outil en lecture seule —
+revérifié au clic — avec les arguments que le serveur a retenus, jamais ceux que la page enverrait ; chaque
+clic est audité. Le chemin bloquant (`POST /api/agent/chat`) et le serveur
 A2A n'en portent pas encore — voir [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md).
 
 ### Spring AI

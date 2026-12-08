@@ -17,10 +17,24 @@ import java.util.Optional;
 public interface SurfaceComposer {
 
     /**
-     * @param tool   le nom de l'outil tel que le modèle l'a appelé
-     * @param result son résultat, tel que rendu au modèle ; {@code null} si l'appel a échoué
      * @return la vue, ou vide quand aucun présentateur ne connaît l'outil ou que le résultat n'a pas
      *         la forme attendue — jamais une vue devinée
      */
-    Optional<AgentEvent.Surface> compose(String tool, String result);
+    Optional<AgentEvent.Surface> compose(ToolOutcome outcome);
+
+    /** Un résultat seul : la vue n'aura aucune action, faute de savoir qui l'a demandée et comment. */
+    default Optional<AgentEvent.Surface> compose(String tool, String result) {
+        return compose(new ToolOutcome(tool, null, result, null));
+    }
+
+    /**
+     * Un appel d'outil terminé.
+     *
+     * @param tool   le nom de l'outil tel que le modèle l'a appelé
+     * @param input  ses arguments, en JSON ; {@code null} quand l'appelant ne les a pas transmis
+     * @param result son résultat, tel que rendu au modèle
+     * @param owner  l'espace de l'appelant ({@code kex.owner}) : seul lui pourra déclencher les
+     *               actions de la vue ; {@code null} et la vue n'en a aucune
+     */
+    record ToolOutcome(String tool, String input, String result, String owner) { }
 }
