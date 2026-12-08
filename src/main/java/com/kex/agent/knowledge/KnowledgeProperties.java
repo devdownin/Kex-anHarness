@@ -28,9 +28,21 @@ public record KnowledgeProperties(
         /** Fichier de persistance du magasin en mémoire. Vide : la connaissance meurt avec le processus. */
         @DefaultValue("") String storePath,
         @DefaultValue("default") @jakarta.validation.constraints.NotBlank String environment,
-        @DefaultValue("P30D") java.time.Duration maxAge) {
+        @DefaultValue("P30D") java.time.Duration maxAge,
+
+        /** Taille maximale du texte d'un document, en caractères : l'embedding se paie à l'ingestion. */
+        @DefaultValue("20000") @Positive int maxDocumentChars,
+
+        /** Documents par appel d'ingestion. */
+        @DefaultValue("50") @Positive int maxDocumentsPerCall,
+
+        /** Entrées de métadonnées par document. */
+        @DefaultValue("32") @Positive int maxMetadataEntries,
+
+        /** Taille maximale d'une valeur de métadonnée, en caractères. */
+        @DefaultValue("1000") @Positive int maxMetadataValueChars) {
     public KnowledgeProperties(boolean enabled, int topK, double threshold, String path) {
-        this(enabled, topK, threshold, path, "default", java.time.Duration.ofDays(30));
+        this(enabled, topK, threshold, path, "default", java.time.Duration.ofDays(30), 20000, 50, 32, 1000);
     }
     @org.springframework.boot.context.properties.bind.ConstructorBinding
     public KnowledgeProperties {

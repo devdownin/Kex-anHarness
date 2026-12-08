@@ -18,16 +18,57 @@ public class KnowledgeService {
     private final VectorStore vectorStore;
     private final KnowledgeProperties properties;
     private final Clock clock;
+    private final KnowledgeMetrics metrics;
     public KnowledgeService(VectorStore vectorStore, KnowledgeProperties properties) {
         this(vectorStore, properties, Clock.systemUTC());
     }
     public KnowledgeService(VectorStore vectorStore, KnowledgeProperties properties, Clock clock) {
-        this.vectorStore = vectorStore; this.properties = properties; this.clock = clock;
+        this(vectorStore, properties, clock, KnowledgeMetrics.noop());
+    }
+    public KnowledgeService(VectorStore vectorStore, KnowledgeProperties properties, Clock clock, KnowledgeMetrics metrics) {
+        this.vectorStore = vectorStore; this.properties = properties; this.clock = clock; this.metrics = metrics;
     }
     /** Trusted compatibility entry point for embedded code; HTTP always binds the authenticated owner. */
     public List<String> add(List<KnowledgeDocument> documents) { return add("kex-internal", documents); }
     public List<String> add(String owner, List<KnowledgeDocument> documents) {
-        if (owner == null || owner.isBlank()) throw new IllegalArgumentException("Locataire requis");
+        try {
+            if (owner == null || owner.isBlank()) throw new IllegalArgumentException("Locataire requis");
+            checkBounds(documents);
+            List<String> ids = convertAndStore(owner, documents);
+            metrics.ingested(ids.size());
+            return ids;
+        }
+        catch (IllegalArgumentException ex) {
+            metrics.rejected(ex instanceof BoundsException bounds ? bounds.reason : "invalid");
+            throw ex;
+        }
+    }
+    /** Borne ce que l'ingestion accepte avant tout embedding. */
+    private void checkBounds(List<KnowledgeDocument> documents) {
+        if (documents == null || documents.isEmpty() || documents.size() > properties.maxDocumentsPerCall()) {
+            throw new BoundsException("Entre 1 et " + properties.maxDocumentsPerCall() + " documents par appel", "batch");
+        }
+        for (KnowledgeDocument document : documents) {
+            if (document.text() == null || document.text().length() > properties.maxDocumentChars()) {
+                throw new BoundsException("Texte de document limité à " + properties.maxDocumentChars() + " caractères", "size");
+            }
+            Map<String, Object> metadata = document.metadata();
+            if (metadata == null) continue;
+            if (metadata.size() > properties.maxMetadataEntries()) {
+                throw new BoundsException("Métadonnées limitées à " + properties.maxMetadataEntries() + " entrées", "metadata");
+            }
+            for (Object value : metadata.values()) {
+                if (value != null && String.valueOf(value).length() > properties.maxMetadataValueChars()) {
+                    throw new BoundsException("Valeur de métadonnée limitée à " + properties.maxMetadataValueChars() + " caractères", "metadata");
+                }
+            }
+        }
+    }
+    private static final class BoundsException extends IllegalArgumentException {
+        final String reason;
+        BoundsException(String message, String reason) { super(message); this.reason = reason; }
+    }
+    private List<String> convertAndStore(String owner, List<KnowledgeDocument> documents) {
         Instant now = clock.instant();
         List<Document> converted = documents.stream().map(document -> {
             Map<String, Object> metadata = new HashMap<>(document.metadata() == null ? Map.of() : document.metadata());
@@ -59,6 +100,7 @@ public class KnowledgeService {
     public void delete(String owner, List<String> ids) {
         if (owner == null || owner.isBlank()) throw new IllegalArgumentException("Locataire requis");
         var f = new FilterExpressionBuilder();
+        metrics.deleted(ids.size());
         vectorStore.delete(f.and(f.eq("owner", owner), f.in("docId", ids.toArray())).build());
     }
     /** Une date illisible est une requête invalide (400), pas une panne (500). */
@@ -83,10 +125,12 @@ public class KnowledgeService {
         List<Document> results = vectorStore.similaritySearch(SearchRequest.builder().query(query)
                 .topK(Math.min(100, count * 3)).similarityThreshold(properties.similarityThreshold())
                 .filterExpression(expression).build());
-        if (results == null) return List.of();
-        return results.stream().filter(document -> allowed(document, access, now))
+        if (results == null) { metrics.searched(false); return List.of(); }
+        List<KnowledgeMatch> matches = results.stream().filter(document -> allowed(document, access, now))
                 .sorted(Comparator.<Document>comparingDouble(d -> rank(d, now)).reversed().thenComparing(Document::getId))
                 .limit(count).map(d -> new KnowledgeMatch(d.getId(), d.getText(), d.getMetadata(), d.getScore())).toList();
+        metrics.searched(!matches.isEmpty());
+        return matches;
     }
     private boolean allowed(Document document, KnowledgeAccess access, long now) {
         Map<String, Object> m = document.getMetadata();

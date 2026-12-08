@@ -78,4 +78,49 @@ class KnowledgeServiceTest {
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }
+
+    private static final class Fixture {
+        final io.micrometer.core.instrument.simple.SimpleMeterRegistry registry = new io.micrometer.core.instrument.simple.SimpleMeterRegistry();
+        final KnowledgeService service;
+        Fixture(KnowledgeProperties properties) {
+            VectorStore store = SimpleVectorStore.builder(new DeterministicEmbeddingModel()).build();
+            service = new KnowledgeService(store, properties, java.time.Clock.systemUTC(), new KnowledgeMetrics(registry));
+        }
+        double count(String name, String... tags) { return registry.get(name).tags(tags).counter().count(); }
+    }
+
+    @Test
+    void refuse_ce_qui_depasse_les_bornes_et_le_compte_par_raison() {
+        var properties = new KnowledgeProperties(true, 4, 0.5, "", "default", java.time.Duration.ofDays(30), 20, 2, 2, 5);
+        Fixture f = new Fixture(properties);
+        var ok = new KnowledgeDocument("court", null);
+
+        for (List<KnowledgeDocument> bad : List.of(
+                List.<KnowledgeDocument>of(),
+                List.of(ok, ok, ok),
+                List.of(new KnowledgeDocument("x".repeat(21), null)),
+                List.of(new KnowledgeDocument("ok", Map.of("a", "1", "b", "2", "c", "3"))),
+                List.of(new KnowledgeDocument("ok", Map.of("source", "123456"))))) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> f.service.add(bad))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        assertThat(f.count("kex.knowledge.ingest.rejected", "reason", "batch")).isEqualTo(2);
+        assertThat(f.count("kex.knowledge.ingest.rejected", "reason", "size")).isEqualTo(1);
+        assertThat(f.count("kex.knowledge.ingest.rejected", "reason", "metadata")).isEqualTo(2);
+    }
+
+    @Test
+    void compte_ingestion_retrait_et_recherche() {
+        Fixture f = new Fixture(PROPERTIES);
+        List<String> ids = f.service.add(List.of(new KnowledgeDocument("Le topic demo.orders porte les commandes.", null)));
+        f.service.search("topic", null);
+        f.service.search("certificat tls", null);
+        f.service.delete("kex-internal", ids);
+
+        assertThat(f.count("kex.knowledge.ingest.documents", "outcome", "accepted")).isEqualTo(1);
+        assertThat(f.count("kex.knowledge.search", "outcome", "hit")).isEqualTo(1);
+        assertThat(f.count("kex.knowledge.search", "outcome", "empty")).isEqualTo(1);
+        assertThat(f.count("kex.knowledge.delete.requested")).isEqualTo(1);
+    }
 }

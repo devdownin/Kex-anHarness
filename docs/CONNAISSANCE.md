@@ -133,6 +133,28 @@ base ou le seuil, pas dans le modèle.
 | `similarity-threshold` | `0.6` | Sous ce score, rien n'est injecté : un passage hors sujet oriente le modèle à côté, il vaut moins que pas de passage |
 | `store-path` | *(vide)* | Fichier de persistance. Vide, la connaissance meurt avec le processus |
 
+## Bornes d'ingestion
+
+Un appel d'ingestion hors bornes est refusé en `400` avant tout embedding (qui se paie à l'ingestion).
+
+| Propriété | Défaut | Borne |
+|---|---|---|
+| `max-documents-per-call` | `50` | Documents par appel |
+| `max-document-chars` | `20000` | Caractères du texte d'un document |
+| `max-metadata-entries` | `32` | Entrées de métadonnées par document |
+| `max-metadata-value-chars` | `1000` | Caractères d'une valeur de métadonnée |
+
+## Métriques
+
+| Métrique | Étiquettes | Sens |
+|---|---|---|
+| `kex.knowledge.ingest.documents` | `outcome=accepted` | Documents ingérés |
+| `kex.knowledge.ingest.rejected` | `reason` = `batch`, `size`, `metadata`, `invalid` | Appels refusés |
+| `kex.knowledge.delete.requested` | — | Identifiants dont le retrait est demandé (non ceux effectivement retirés) |
+| `kex.knowledge.search` | `outcome` = `hit`, `empty` | Recherches, avant échange ou manuelles |
+
+Jamais de locataire ni d'identifiant en étiquette : la cardinalité exploserait.
+
 ## Le magasin
 
 `SimpleVectorStore` par défaut — en mémoire, sauvegardé à l'arrêt et rechargé au démarrage si

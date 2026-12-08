@@ -210,7 +210,7 @@ stdio (commande, environnement, limites).
 
 ### 4.9 `knowledge`
 
-`KnowledgeService`, `KnowledgeController`, `KnowledgeConfig` : base vectorielle optionnelle
+`KnowledgeService`, `KnowledgeController`, `KnowledgeConfig`, `KnowledgeMetrics` : base vectorielle optionnelle
 (`kex.agent.knowledge.enabled`) branchée par `QuestionAnswerAdvisor`. Le bean `VectorStore`
 n'existe que sous cette propriété.
 

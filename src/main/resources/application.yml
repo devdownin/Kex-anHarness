@@ -306,6 +306,10 @@ kex:
       store-path: ""
       environment: default
       max-age: 30d
+      max-documents-per-call: 50
+      max-document-chars: 20000
+      max-metadata-entries: 32
+      max-metadata-value-chars: 1000
 
     memory:
       # Mémoire long-terme du modèle (outils remember_fact / recall_facts), distincte de la fenêtre
