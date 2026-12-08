@@ -40,7 +40,7 @@ class KnowledgeServiceTest {
         List<String> ids = service.add(List.of(new KnowledgeDocument("Le topic demo.orders porte les commandes.", null)));
 
         assertThat(ids).hasSize(1);
-        service.delete(ids);
+        service.delete("kex-internal", ids);
 
         assertThat(service.search("topic", null)).isEmpty();
     }
@@ -53,5 +53,29 @@ class KnowledgeServiceTest {
         // Un passage sans rapport vaut moins que pas de passage du tout : il coûte du contexte
         // et oriente le modèle à côté.
         assertThat(service.search("comment renouveler un certificat ?", null)).isEmpty();
+    }
+
+    @Test
+    void un_locataire_ne_retire_pas_les_documents_d_un_autre() {
+        KnowledgeService service = service();
+        List<String> ids = service.add("un", List.of(new KnowledgeDocument("Le topic demo.orders porte les commandes.", null)));
+
+        service.delete("deux", ids);
+        var access = new KnowledgeAccess("un", java.util.Set.of("INTERNAL"));
+        assertThat(service.search("topic", null, access)).hasSize(1);
+
+        service.delete("un", ids);
+        assertThat(service.search("topic", null, access)).isEmpty();
+    }
+
+    @Test
+    void metadonnees_illisibles_sont_refusees_en_requete_invalide() {
+        KnowledgeService service = service();
+        for (Map<String, Object> bad : List.<Map<String, Object>>of(Map.of("observedAt", "hier"),
+                Map.of("validUntil", "demain"), Map.of("source", 42))) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(
+                    () -> service.add(List.of(new KnowledgeDocument("texte", bad))))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
     }
 }

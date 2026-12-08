@@ -52,7 +52,7 @@ class KnowledgeController {
 
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@RequestBody @NotEmpty List<String> ids) {
-        knowledgeService.delete(ids);
+    void delete(@RequestBody @NotEmpty List<String> ids, java.security.Principal principal) {
+        knowledgeService.delete(com.kex.agent.config.ActorIdentity.tenantOf(principal), ids);
     }
 }

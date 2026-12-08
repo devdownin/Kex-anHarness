@@ -36,23 +36,37 @@ public class KnowledgeService {
             metadata.putIfAbsent("readRole", "TENANT");
             metadata.putIfAbsent("source", "ingestion");
             metadata.putIfAbsent("observedAt", now.toString());
-            Instant observed = Instant.parse(metadata.get("observedAt").toString());
+            Instant observed = instant(metadata, "observedAt");
             if (observed.isAfter(now)) throw new IllegalArgumentException("Source datée dans le futur");
-            Instant expires = metadata.containsKey("validUntil") ? Instant.parse(metadata.get("validUntil").toString())
+            Instant expires = metadata.containsKey("validUntil") ? instant(metadata, "validUntil")
                     : observed.plus(properties.maxAge());
             metadata.put("observedEpoch", observed.toEpochMilli());
             metadata.put("validUntilEpoch", Math.min(expires.toEpochMilli(), observed.plus(properties.maxAge()).toEpochMilli()));
             metadata.put("validUntil", Instant.ofEpochMilli(((Number)metadata.get("validUntilEpoch")).longValue()).toString());
-            if (metadata.get("source").toString().isBlank() || metadata.get("environment").toString().isBlank()
-                    || !List.of("TENANT", "CHAT", "OPERATOR", "ADMIN", "INTERNAL").contains(metadata.get("readRole").toString())) {
+            if (!text(metadata.get("source")) || !text(metadata.get("environment"))
+                    || !List.of("TENANT", "CHAT", "OPERATOR", "ADMIN", "INTERNAL").contains(String.valueOf(metadata.get("readRole")))) {
                 throw new IllegalArgumentException("Source, environnement ou droit documentaire invalide");
             }
-            return Document.builder().text(document.text()).metadata(metadata).build();
+            // Identifiant fixé ici et recopié en métadonnée : la suppression filtre dessus avec le propriétaire.
+            String id = java.util.UUID.randomUUID().toString();
+            metadata.put("docId", id);
+            return Document.builder().id(id).text(document.text()).metadata(metadata).build();
         }).toList();
         vectorStore.add(converted);
         return converted.stream().map(Document::getId).toList();
     }
-    public void delete(List<String> ids) { vectorStore.delete(ids); }
+    /** Ne retire que les documents du locataire : un identifiant d'un autre locataire est ignoré. */
+    public void delete(String owner, List<String> ids) {
+        if (owner == null || owner.isBlank()) throw new IllegalArgumentException("Locataire requis");
+        var f = new FilterExpressionBuilder();
+        vectorStore.delete(f.and(f.eq("owner", owner), f.in("docId", ids.toArray())).build());
+    }
+    /** Une date illisible est une requête invalide (400), pas une panne (500). */
+    private static Instant instant(Map<String, Object> metadata, String key) {
+        try { return Instant.parse(String.valueOf(metadata.get(key))); }
+        catch (java.time.format.DateTimeParseException ex) { throw new IllegalArgumentException(key + " doit être une date ISO-8601"); }
+    }
+    private static boolean text(Object value) { return value instanceof String s && !s.isBlank(); }
     public List<KnowledgeMatch> search(String query, Integer topK) {
         return search(query, topK, new KnowledgeAccess("kex-internal", java.util.Set.of("INTERNAL")));
     }

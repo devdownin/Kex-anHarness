@@ -11,7 +11,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 ## Sommaire
 
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
-- [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 12
+- [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 13
 - [Modèle et conversation](#modèle-et-conversation) — 25
 - [Serveurs MCP](#serveurs-mcp) — 16
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
@@ -135,6 +135,11 @@ Authentification, routes publiques, spécification OpenAPI, rappels Slack et Tea
   entrant. Ce n'est pas un manque à combler discrètement plus tard : c'est une limite de la
   plateforme, à dire dans le code et la doc plutôt qu'à contourner par un flux qui semblerait
   fonctionner sans avoir jamais été vérifié contre un vrai tenant Teams.
+
+- **Retirer un document de connaissance se filtre par locataire, pas seulement par identifiant.**
+  `VectorStore.delete(ids)` ignore le propriétaire : un ADMIN d'un locataire pouvait retirer les
+  passages d'un autre. `KnowledgeService.delete(owner, ids)` filtre sur `owner` et `docId`. Dates
+  `observedAt`/`validUntil` illisibles ou `source` non textuelle : `IllegalArgumentException` (400), jamais 500.
 
 ## Modèle et conversation
 
