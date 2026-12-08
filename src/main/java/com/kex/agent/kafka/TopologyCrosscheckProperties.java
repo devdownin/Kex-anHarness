@@ -13,10 +13,15 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param enabled    offre l'outil {@code kafka_topology_crosscheck} aux conversations
  * @param connection la connexion MCP de MyArchitec
  * @param tool       l'outil de MyArchitec qui relève les surfaces du code
+ * @param flowTool   l'outil de MyArchitec qui rend les flux par service et leurs groupes de
+ *                   consommateurs ; vide, le croisement par service est omis
+ * @param maxLagTopics nombre de topics dont les groupes sont relevés dans le cluster, un appel par topic
  */
 @ConfigurationProperties("kex.agent.kafka.topology-crosscheck")
 public record TopologyCrosscheckProperties(
         @DefaultValue("false") boolean enabled,
         @DefaultValue("myarchitec") String connection,
-        @DefaultValue("extract_spec_surfaces") String tool) {
+        @DefaultValue("extract_spec_surfaces") String tool,
+        @DefaultValue("kafka_flow_graph") String flowTool,
+        @DefaultValue("20") int maxLagTopics) {
 }

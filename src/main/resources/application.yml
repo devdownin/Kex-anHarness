@@ -325,6 +325,9 @@ kex:
         enabled: ${KEX_AGENT_KAFKA_TOPOLOGY_CROSSCHECK_ENABLED:false}
         connection: myarchitec
         tool: extract_spec_surfaces
+        # Flux par service et groupes de consommateurs, croisés avec les groupes vus sur chaque topic.
+        flow-tool: kafka_flow_graph
+        max-lag-topics: 20
     knowledge:
       # Éteinte : elle exige un modèle d'embeddings, donc une infrastructure que l'agent n'impose
       # pas pour démarrer. Voir docs/CONNAISSANCE.md pour l'allumer.

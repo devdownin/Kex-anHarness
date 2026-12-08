@@ -1,204 +1,30 @@
 {
-  "components" : [ {
-    "id" : "root",
-    "component" : "Column",
-    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
-    "children" : [ "header", "source", "coverage", "counts", "services", "topics", "unresolved", "diagrams" ]
-  }, {
-    "id" : "header",
-    "component" : "Row",
-    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
-    "children" : [ "title", "verdict" ],
-    "align" : "center"
-  }, {
-    "id" : "title",
-    "component" : "Title",
-    "text" : "Flux Kafka par service"
-  }, {
-    "id" : "verdict",
-    "component" : "StatusBadge",
-    "text" : {
-      "@path" : "/verdict"
-    },
-    "tone" : {
-      "@path" : "/verdictTone"
-    }
-  }, {
-    "id" : "source",
-    "component" : "Text",
-    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
-    "text" : {
-      "@path" : "/source"
-    },
-    "variant" : "caption"
-  }, {
-    "id" : "coverage",
-    "component" : "Text",
-    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
-    "text" : {
-      "@path" : "/coverage"
-    }
-  }, {
-    "id" : "counts",
-    "component" : "Row",
-    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
-    "children" : [ "service_count", "topic_count", "unresolved_count" ]
-  }, {
-    "id" : "service_count",
-    "component" : "MeasuredValue",
-    "label" : "Services",
-    "value" : {
-      "@path" : "/serviceCount"
-    }
-  }, {
-    "id" : "topic_count",
-    "component" : "MeasuredValue",
-    "label" : "Topics nommés",
-    "value" : {
-      "@path" : "/topicCount"
-    }
-  }, {
-    "id" : "unresolved_count",
-    "component" : "MeasuredValue",
-    "label" : "Appels sans nom de topic",
-    "value" : {
-      "@path" : "/unresolvedCount"
-    }
-  }, {
-    "id" : "services",
-    "component" : "DataTable",
-    "caption" : "Services, topics et bases de données",
-    "rows" : {
-      "@path" : "/services"
-    },
-    "note" : {
-      "@path" : "/servicesNote"
-    },
-    "columns" : [ {
-      "label" : "Service",
-      "kind" : "text",
-      "key" : "service"
-    }, {
-      "label" : "Produit",
-      "kind" : "text",
-      "key" : "produces"
-    }, {
-      "label" : "Consomme",
-      "kind" : "text",
-      "key" : "consumes"
-    }, {
-      "label" : "Base de données",
-      "kind" : "text",
-      "key" : "database"
-    }, {
-      "label" : "Appels sans nom",
-      "kind" : "measured",
-      "key" : "unresolved"
-    } ]
-  }, {
-    "id" : "topics",
-    "component" : "DataTable",
-    "caption" : "Topics",
-    "rows" : {
-      "@path" : "/topics"
-    },
-    "note" : {
-      "@path" : "/topicsNote"
-    },
-    "columns" : [ {
-      "label" : "Topic",
-      "kind" : "text",
-      "key" : "topic"
-    }, {
-      "label" : "Producteurs",
-      "kind" : "text",
-      "key" : "producers"
-    }, {
-      "label" : "Consommateurs",
-      "kind" : "text",
-      "key" : "consumers"
-    }, {
-      "label" : "Remarque",
-      "kind" : "text",
-      "key" : "note"
-    } ]
-  }, {
-    "id" : "unresolved",
-    "component" : "DataTable",
-    "caption" : "Appels dont le topic n'a pas pu être lu",
-    "rows" : {
-      "@path" : "/unresolved"
-    },
-    "note" : {
-      "@path" : "/unresolvedNote"
-    },
-    "columns" : [ {
-      "label" : "Fichier",
-      "kind" : "text",
-      "key" : "site"
-    }, {
-      "label" : "Service",
-      "kind" : "text",
-      "key" : "service"
-    }, {
-      "label" : "Nature",
-      "kind" : "text",
-      "key" : "role"
-    }, {
-      "label" : "Pourquoi",
-      "kind" : "text",
-      "key" : "reason"
-    } ]
-  }, {
-    "id" : "diagrams",
-    "component" : "DataTable",
-    "caption" : "Diagrammes",
-    "rows" : {
-      "@path" : "/diagrams"
-    },
-    "note" : {
-      "@path" : "/diagramsNote"
-    },
-    "columns" : [ {
-      "label" : "Livrable",
-      "kind" : "link",
-      "hrefKey" : "href",
-      "key" : "label"
-    }, {
-      "label" : "Fichier",
-      "kind" : "text",
-      "key" : "file"
-    }, {
-      "label" : "Accès",
-      "kind" : "text",
-      "key" : "access"
-    } ]
-  } ],
   "dataModel" : {
     "source" : "Analysé : /target · branche ccr-da4c24aa-k4ukmh · commit c3e3d4ba06e9.",
     "verdict" : "relevé partiel",
     "verdictTone" : "warning",
-    "coverage" : "Un graphe statique partiel ne prouve ni l'absence d'un flux ni celle d'une base. Ici : 13 appel(s) Kafka sans nom de topic lisible.",
+    "coverage" : "Un graphe statique partiel ne prouve ni l'absence d'un flux ni celle d'une base ; un groupe non lu n'est pas une lecture sans groupe. Ici : 13 appel(s) Kafka sans nom de topic lisible ; 2 groupe(s) de consommateurs sans identifiant lisible.",
     "serviceCount" : {
-      "value" : 1,
-      "measured" : true
+      "measured" : true,
+      "value" : 1
     },
     "topicCount" : {
-      "value" : 4,
-      "measured" : true
+      "measured" : true,
+      "value" : 4
     },
     "unresolvedCount" : {
-      "value" : 13,
-      "measured" : true
+      "measured" : true,
+      "value" : 15
     },
     "services" : [ {
       "service" : "Kafkaexplorer",
       "produces" : "internal.audit.history, internal.field.mappings, internal.mcp.audit, internal.metrics.config",
       "consumes" : "internal.audit.history, internal.field.mappings, internal.mcp.audit, internal.metrics.config",
+      "groups" : "non lu",
       "database" : "JDBC (pilote PostgreSQL)",
       "unresolved" : {
-        "value" : 13,
-        "measured" : true
+        "measured" : true,
+        "value" : 15
       }
     } ],
     "servicesNote" : "",
@@ -225,6 +51,16 @@
     } ],
     "topicsNote" : "",
     "unresolved" : [ {
+      "site" : "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/ExplorerConsumerGroups.java:180",
+      "service" : "Kafkaexplorer",
+      "role" : "lecture",
+      "reason" : "identifiant de groupe « transientGroup(purpose) » non résolu"
+    }, {
+      "site" : "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/ExplorerConsumerGroups.java:187",
+      "service" : "Kafkaexplorer",
+      "role" : "lecture",
+      "reason" : "identifiant de groupe « forSession(purpose, sessionId) » non résolu"
+    }, {
       "site" : "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java:2558",
       "service" : "Kafkaexplorer",
       "role" : "envoi",
@@ -303,5 +139,184 @@
       "access" : "ouvrir"
     } ],
     "diagramsNote" : "Les liens ouvrent la route /reports/ du serveur MyArchitec, dans un nouvel onglet."
-  }
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "source", "coverage", "counts", "services", "topics", "unresolved", "diagrams" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "verdict" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Flux Kafka par service"
+  }, {
+    "id" : "verdict",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/verdict"
+    },
+    "tone" : {
+      "@path" : "/verdictTone"
+    }
+  }, {
+    "id" : "source",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/source"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "coverage",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/coverage"
+    }
+  }, {
+    "id" : "counts",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "service_count", "topic_count", "unresolved_count" ]
+  }, {
+    "id" : "service_count",
+    "component" : "MeasuredValue",
+    "label" : "Services",
+    "value" : {
+      "@path" : "/serviceCount"
+    }
+  }, {
+    "id" : "topic_count",
+    "component" : "MeasuredValue",
+    "label" : "Topics nommés",
+    "value" : {
+      "@path" : "/topicCount"
+    }
+  }, {
+    "id" : "unresolved_count",
+    "component" : "MeasuredValue",
+    "label" : "Appels sans nom de topic",
+    "value" : {
+      "@path" : "/unresolvedCount"
+    }
+  }, {
+    "id" : "services",
+    "component" : "DataTable",
+    "caption" : "Services, topics et bases de données",
+    "rows" : {
+      "@path" : "/services"
+    },
+    "note" : {
+      "@path" : "/servicesNote"
+    },
+    "columns" : [ {
+      "key" : "service",
+      "kind" : "text",
+      "label" : "Service"
+    }, {
+      "key" : "produces",
+      "kind" : "text",
+      "label" : "Produit"
+    }, {
+      "key" : "consumes",
+      "kind" : "text",
+      "label" : "Consomme"
+    }, {
+      "key" : "groups",
+      "kind" : "text",
+      "label" : "Groupes"
+    }, {
+      "key" : "database",
+      "kind" : "text",
+      "label" : "Base de données"
+    }, {
+      "key" : "unresolved",
+      "kind" : "measured",
+      "label" : "Appels sans nom"
+    } ]
+  }, {
+    "id" : "topics",
+    "component" : "DataTable",
+    "caption" : "Topics",
+    "rows" : {
+      "@path" : "/topics"
+    },
+    "note" : {
+      "@path" : "/topicsNote"
+    },
+    "columns" : [ {
+      "key" : "topic",
+      "kind" : "text",
+      "label" : "Topic"
+    }, {
+      "key" : "producers",
+      "kind" : "text",
+      "label" : "Producteurs"
+    }, {
+      "key" : "consumers",
+      "kind" : "text",
+      "label" : "Consommateurs"
+    }, {
+      "key" : "note",
+      "kind" : "text",
+      "label" : "Remarque"
+    } ]
+  }, {
+    "id" : "unresolved",
+    "component" : "DataTable",
+    "caption" : "Appels dont le topic n'a pas pu être lu",
+    "rows" : {
+      "@path" : "/unresolved"
+    },
+    "note" : {
+      "@path" : "/unresolvedNote"
+    },
+    "columns" : [ {
+      "key" : "site",
+      "kind" : "text",
+      "label" : "Fichier"
+    }, {
+      "key" : "service",
+      "kind" : "text",
+      "label" : "Service"
+    }, {
+      "key" : "role",
+      "kind" : "text",
+      "label" : "Nature"
+    }, {
+      "key" : "reason",
+      "kind" : "text",
+      "label" : "Pourquoi"
+    } ]
+  }, {
+    "id" : "diagrams",
+    "component" : "DataTable",
+    "caption" : "Diagrammes",
+    "rows" : {
+      "@path" : "/diagrams"
+    },
+    "note" : {
+      "@path" : "/diagramsNote"
+    },
+    "columns" : [ {
+      "key" : "label",
+      "hrefKey" : "href",
+      "kind" : "link",
+      "label" : "Livrable"
+    }, {
+      "key" : "file",
+      "kind" : "text",
+      "label" : "Fichier"
+    }, {
+      "key" : "access",
+      "kind" : "text",
+      "label" : "Accès"
+    } ]
+  } ]
 }
