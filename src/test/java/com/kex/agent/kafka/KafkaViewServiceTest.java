@@ -54,6 +54,30 @@ class KafkaViewServiceTest {
     }
 
     @Test
+    void l_enveloppe_reelle_d_explorer_sans_drapeau_complete_se_lit_par_son_motif_d_arret() {
+        // Forme relevée sur un Explorer réel : `complete` est une méthode de son record Coverage,
+        // jamais sur le fil. Les fixtures portaient le drapeau, et chaque relevé réel s'affichait
+        // « couverture contradictoire » (EXHAUSTED mais incomplet).
+        Map<String, Object> coverage = new java.util.HashMap<>();
+        coverage.put("topicsRequested", 82);
+        coverage.put("topicsScanned", 82);
+        coverage.put("topicsNotReached", List.of());
+        coverage.put("stopReason", "EXHAUSTED");
+        coverage.put("windowStart", null);
+        respondsWith(Map.of("data", List.of(), "coverage", coverage));
+        assertThat(service().topics().coverage().complete()).isTrue();
+
+        // Un sujet nommé comme non lu reste une couverture partielle, même sous EXHAUSTED.
+        respondsWith(Map.of("data", List.of(), "coverage",
+                Map.of("stopReason", "EXHAUSTED", "topicsNotReached", List.of("demo.orders"))));
+        assertThat(service().topics().coverage().complete()).isFalse();
+
+        // Un drapeau présent à false garde le dernier mot.
+        respondsWith(Map.of("data", List.of(), "coverage", Map.of("complete", false, "stopReason", "EXHAUSTED")));
+        assertThat(service().topics().coverage().complete()).isFalse();
+    }
+
+    @Test
     void une_mesure_absente_n_est_jamais_zero() {
         // Le cœur du contrat : un lag à 0 affirme « rattrapé », une mesure absente n'affirme rien.
         // Les confondre fait lire un consumer à l'arrêt comme un consumer à jour.
@@ -278,11 +302,18 @@ class KafkaViewServiceTest {
         respondsWith(Map.of("data", Map.of("changes", List.of())));
 
         service().recentChanges(List.of("demo.orders", "demo.orders", "demo.billing"), "2026-12-04T10:00:00Z");
-        service().recentChanges(List.of("demo.orders"), null);
 
         verify(toolCatalog).call("kafka-explorer", "kex_recent_changes",
                 Map.of("topics", List.of("demo.orders", "demo.billing"), "since", "2026-12-04T10:00:00Z"));
-        verify(toolCatalog).call("kafka-explorer", "kex_recent_changes", Map.of("topics", List.of("demo.orders")));
+    }
+
+    @Test
+    void des_changements_sans_instant_de_depart_ne_partent_pas_vers_explorer() {
+        // Explorer exige `since` : l'appel sans lui revenait en erreur de validation brute.
+        KafkaReading reading = service().recentChanges(List.of("demo.orders"), " ");
+
+        assertThat(reading.unavailable()).contains("Aucun instant de départ");
+        verify(toolCatalog, never()).call(anyString(), anyString(), any());
     }
 
     @Test

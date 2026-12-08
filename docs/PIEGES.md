@@ -364,6 +364,10 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   d'action, postcondition de tâche — sans un test rouge, les fixtures portant le champ imaginaire.
   Pour une enveloppe d'**outil** : `EXHAUSTED` établit la complétude, un `complete` présent doit
   valoir `true`. Une fixture se recopie d'une réponse réelle, jamais de l'idée qu'on s'en fait.
+  La vue Kafka de la console y est tombée à son tour : `Coverage.from` exige le drapeau (il lit
+  aussi des enveloppes écrites par le modèle), si bien que chaque relevé réel s'affichait
+  « couverture contradictoire ». Une réponse d'outil passe par `Coverage.fromExplorer` ; trouvé en
+  branchant la console sur un Explorer réel, que les tests simulés ne remplacent pas.
 
 - **Cacher un outil d'écriture au modèle ne doit pas le retirer à l'action qui en a besoin.** `denied`
   s'appliquait partout, y compris à `McpToolCatalog.call` depuis une décision approuvée : une
