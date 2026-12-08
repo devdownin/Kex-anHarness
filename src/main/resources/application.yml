@@ -295,6 +295,7 @@ kex:
       catch-up-tool: kex_catch_up_estimate
       lag-trend-tool: kex_consumer_lag_trend
       changes-tool: kex_recent_changes
+      deployments-tool: kex_deployment_events
       max-topics: 200
     knowledge:
       # Éteinte : elle exige un modèle d'embeddings, donc une infrastructure que l'agent n'impose

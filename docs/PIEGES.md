@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 44
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 46
 - [Tests](#tests) — 15
 - [CI, image et publication](#ci-image-et-publication) — 9
 - [Protocole A2A](#protocole-a2a) — 19
@@ -858,6 +858,18 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
 - **Le pointeur suspend le sondage de fond.** `paused()` gèle un tableau ou une carte des flux
   survolé ; un test navigateur qui attend un sondage écarte d'abord la souris laissée par le geste
   précédent, sinon un changement de mise en page suffit à le faire échouer.
+
+- **Une source absente ne se dessine pas comme une piste vide.** La fiche incident n'avait ni
+  déploiements ni responsable : Kafka n'en garde aucune trace. Les déploiements viennent désormais
+  du topic que la CI/CD alimente côté Explorer (`kex_deployment_events`) ; sans source déclarée
+  (`NOT_CONFIGURED`, `SOURCE_MISSING`), aucune piste n'est tracée et la légende le dit, car une piste
+  vide se lirait « rien n'a été déployé ». Le « responsable » affiché est l'équipe que la topologie
+  déclare autour du topic choisi, nommée propriétaire, jamais responsable affecté. Test :
+  `src/test/frontend/incident-sources.mjs`, `incidents.mjs`.
+
+- **La topologie est éteinte sur l'agent de la CI.** `topology.load()` rend `{ disabled: true }`
+  dès que `whoami` la déclare éteinte, avant toute requête : simuler `/api/agent/topology` seul ne
+  suffit pas, il faut aussi allumer `features.topology` dans `whoami`. Test : `incidents.mjs`.
 
 ## Tests
 

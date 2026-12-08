@@ -5,6 +5,8 @@
 
 import { changeKindLabel, coverageSentence, stopReasonLabel } from './vocabulary.js';
 import { timeline as correlatedTimeline } from './timeline.js';
+import { declaredOwners, deploymentLane } from './incident-sources.js';
+import * as topology from './topology.js';
 import {
   $, ago, api, busy, circuitBreakersValue, clockTime, confirmAction, cycleAction, definition, dismissDrawer,
   downloadCsv, drawerOpen, duration, el, empty, errorState, frag, freshnessTag, inOperatorPeriod, loading,
@@ -656,9 +658,10 @@ function incidentDecision(decision) {
 }
 
 /**
- * Timeline corrélée de l'incident : symptômes, cycle de l'agent et décisions sur une même bande de
- * temps. Les changements Kafka ne s'y ajoutent qu'à la demande, pour un topic choisi : un incident ne
- * dit pas quels topics il touche, et en deviner un ferait lire une coïncidence comme une cause.
+ * Timeline corrélée de l'incident : symptômes, cycle de l'agent, décisions et déploiements sur une
+ * même bande de temps. Les changements Kafka et les propriétaires déclarés ne s'y ajoutent qu'à la
+ * demande, pour un topic choisi : un incident ne dit pas quels topics il touche, et en deviner un
+ * ferait lire une coïncidence comme une cause.
  */
 function incidentLanes(incident, lastCycle, related) {
   const host = el('div', 'incident-lanes');
@@ -680,11 +683,33 @@ function incidentLanes(incident, lastCycle, related) {
     { label: 'Décisions', events: decisions },
   ];
   const drawn = el('div');
-  const draw = (extra = null, note = null) => drawn.replaceChildren(correlatedTimeline(extra ? [...lanes, extra] : lanes, {
-    note: note || 'Les changements Kafka (configuration, partitions, offsets, membres) s’ajoutent pour un topic choisi ci-dessous.',
-  }));
+  // Chaque source garde sa piste et sa phrase : relire les changements d'un topic n'efface pas les déploiements.
+  const extra = { deployments: null, changes: null };
+  const notes = {
+    deployments: 'Déploiements : lecture en cours.',
+    changes: 'Les changements Kafka (configuration, partitions, offsets, membres) et les propriétaires déclarés s’ajoutent pour un topic choisi ci-dessous.',
+  };
+  const draw = () => drawn.replaceChildren(correlatedTimeline(
+    [...lanes, extra.deployments, extra.changes].filter(Boolean),
+    { note: [notes.deployments, notes.changes].filter(Boolean).join(' ') }));
   draw();
   host.append(drawn);
+
+  const since = incident.alerts.map((alert) => alert.firstSeenAt).filter(Boolean).sort()[0] || incident.detectedAt;
+  // Une heure avant le premier symptôme : un changement qui le précède de peu est celui qu'on cherche.
+  const from = since ? new Date(Date.parse(since) - 3_600_000).toISOString() : '';
+  (async () => {
+    let reading;
+    try {
+      reading = await api(`/api/agent/kafka/deployments?since=${encodeURIComponent(from)}`);
+    } catch (error) {
+      reading = { unavailable: error.message || 'lecture en échec' };
+    }
+    const { lane, note } = deploymentLane(reading);
+    extra.deployments = lane;
+    notes.deployments = note;
+    draw();
+  })();
 
   const form = el('form', 'incident-changes');
   const select = document.createElement('select');
@@ -703,17 +728,21 @@ function incidentLanes(incident, lastCycle, related) {
   });
   const submit = el('button', 'ghost compact', 'Lire les changements Kafka');
   submit.type = 'submit';
-  const since = incident.alerts.map((alert) => alert.firstSeenAt).filter(Boolean).sort()[0] || incident.detectedAt;
+  const owners = el('div', 'incident-owners');
+  owners.setAttribute('aria-live', 'polite');
   form.append(select, submit);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!select.value) return;
     await busy(submit, async () => {
-      // Une heure avant le premier symptôme : un changement qui le précède de peu est celui qu'on cherche.
-      const from = since ? new Date(Date.parse(since) - 3_600_000).toISOString() : '';
+      const topic = select.value;
+      topology.load().catch(() => ({ disabled: true }))
+        .then((declared) => owners.replaceChildren(ownersView(declaredOwners(declared, topic), topic)));
       const reading = await api(`/api/agent/kafka/changes?topic=${encodeURIComponent(select.value)}${from ? `&since=${encodeURIComponent(from)}` : ''}`);
       if (reading.unavailable) {
-        draw(null, `Changements Kafka indisponibles : ${reading.unavailable}`);
+        extra.changes = null;
+        notes.changes = `Changements Kafka indisponibles : ${reading.unavailable}`;
+        draw();
         return;
       }
       const changes = (reading.data?.changes || []).map((change) => ({
@@ -725,11 +754,31 @@ function incidentLanes(incident, lastCycle, related) {
       const note = changes.length
         ? 'Un changement est daté par l’intervalle entre deux relevés de l’Explorer, pas à l’instant où il s’est produit : une corrélation, pas une cause.'
         : 'Aucun changement relevé sur ce topic dans la fenêtre.';
-      draw({ label: `Changements Kafka (${select.value})`, events: changes }, coverage ? `${note} ${coverage.text}` : note);
+      extra.changes = { label: `Changements Kafka (${topic})`, events: changes };
+      notes.changes = coverage ? `${note} ${coverage.text}` : note;
+      draw();
     });
   });
-  host.append(form);
+  host.append(form, owners);
   return host;
+}
+
+/** Les propriétaires déclarés autour d'un topic : une équipe par service, jamais un responsable désigné. */
+function ownersView({ owners, note }, topic) {
+  const box = el('div', 'incident-owners-list');
+  box.append(el('h4', null, `Propriétaires déclarés · ${topic}`));
+  if (owners.length) {
+    const list = el('ul', 'compact-list');
+    owners.forEach((entry) => {
+      const item = el('li');
+      item.append(el('strong', null, entry.owner || 'équipe non déclarée'),
+        el('span', 'muted', ` · ${entry.service} (${entry.roles.join(' et ')})`));
+      list.append(item);
+    });
+    box.append(list);
+  }
+  box.append(el('p', 'hint', note));
+  return box;
 }
 
 function incidentTimeline(incident, lastCycle) {

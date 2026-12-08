@@ -146,6 +146,28 @@ public class KafkaViewService {
         return reading(properties.changesTool(), arguments);
     }
 
+    /**
+     * Déploiements applicatifs entre deux instants, tels que la CI/CD les a publiés. Sans instant de
+     * départ, la fenêtre n'est pas bornée : la lecture le dit au lieu d'en choisir une.
+     */
+    public KafkaReading deployments(String since, String until, List<String> services) {
+        if (!StringUtils.hasText(since)) {
+            return KafkaReading.unavailable(properties.deploymentsTool(),
+                    "Aucun instant de départ : une liste de déploiements se lit sur une fenêtre");
+        }
+        Map<String, Object> arguments = new java.util.LinkedHashMap<>();
+        arguments.put("since", since);
+        if (StringUtils.hasText(until)) {
+            arguments.put("until", until);
+        }
+        List<String> named = services == null ? List.of()
+                : services.stream().filter(StringUtils::hasText).distinct().toList();
+        if (!named.isEmpty()) {
+            arguments.put("services", named);
+        }
+        return reading(properties.deploymentsTool(), arguments);
+    }
+
     private KafkaReading reading(String tool, Map<String, Object> arguments) {
         if (!StringUtils.hasText(properties.connection())) {
             return KafkaReading.unavailable(tool, "Aucune connexion MCP configurée (kex.agent.kafka.connection)");

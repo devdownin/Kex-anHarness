@@ -285,6 +285,30 @@ class KafkaViewServiceTest {
         verify(toolCatalog).call("kafka-explorer", "kex_recent_changes", Map.of("topics", List.of("demo.orders")));
     }
 
+    @Test
+    void des_deploiements_sans_instant_de_depart_ne_se_lisent_pas_et_le_disent() {
+        KafkaReading reading = service().deployments(" ", null, null);
+
+        assertThat(reading.tool()).isEqualTo("kex_deployment_events");
+        assertThat(reading.unavailable()).contains("Aucun instant de départ");
+        verify(toolCatalog, never()).call(anyString(), anyString(), any());
+    }
+
+    @Test
+    void lit_les_deploiements_d_une_fenetre_et_ne_passe_que_les_services_nommes() {
+        respondsWith(Map.of("data", Map.of("status", "NOT_CONFIGURED", "events", List.of())));
+
+        KafkaReading reading = service().deployments("2026-12-04T09:00:00Z", "2026-12-04T10:00:00Z",
+                List.of("billing", " ", "billing"));
+        service().deployments("2026-12-04T09:00:00Z", null, null);
+
+        // NOT_CONFIGURED est relayé tel quel : c'est à la console de dire « aucune source », pas « aucun déploiement ».
+        assertThat(reading.data()).isEqualTo(Map.of("status", "NOT_CONFIGURED", "events", List.of()));
+        verify(toolCatalog).call("kafka-explorer", "kex_deployment_events", Map.of("since", "2026-12-04T09:00:00Z",
+                "until", "2026-12-04T10:00:00Z", "services", List.of("billing")));
+        verify(toolCatalog).call("kafka-explorer", "kex_deployment_events", Map.of("since", "2026-12-04T09:00:00Z"));
+    }
+
     private KafkaViewService service() {
         return new KafkaViewService(toolCatalog,
                 new KafkaProperties("kafka-explorer", "kex_list_topics", "kex_consumer_lag", 200));

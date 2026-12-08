@@ -3183,3 +3183,5 @@ body { background: var(--bg); }
 .timeline-list > summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-caption); }
 .incident-changes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 12px; }
 .incident-changes select { min-width: 220px; }
+.incident-owners-list { margin: 0 0 12px; }
+.incident-owners-list h4 { margin: 0 0 4px; font-size: var(--text-caption); }

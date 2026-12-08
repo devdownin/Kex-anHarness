@@ -832,6 +832,7 @@ anomalie coûte plus cher que les jetons économisés.
 | `kex.agent.kafka.catch-up-tool` | `kex_catch_up_estimate` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/groups/{group}/catch-up` (courbe de rattrapage d'un groupe) ; « pas d'estimation » s'affiche avec sa raison |
 | `kex.agent.kafka.lag-trend-tool` | `kex_consumer_lag_trend` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/groups/{group}/trend` : le lag courant et le relevé complet précédent, deux points et non une série |
 | `kex.agent.kafka.changes-tool` | `kex_recent_changes` | Outil relayé par `GET /api/agent/kafka/changes?topic=…&since=…` (piste « changements Kafka » de la timeline d'incident) ; sans topic, la lecture se déclare indisponible |
+| `kex.agent.kafka.deployments-tool` | `kex_deployment_events` | Outil relayé par `GET /api/agent/kafka/deployments?since=…&until=…&service=…` (piste « déploiements » de la timeline d'incident). Les déploiements viennent du topic que la CI/CD alimente, déclaré côté Explorer (`explorer.mcp.deployments.topic`) ; sans lui l'outil répond `NOT_CONFIGURED`, jamais une liste vide |
 
 Chaque destination a son propre délai (`kex.models.endpoints.<id>.timeout`, 45 s par défaut), et la
 bascule les enchaîne : une route dont la somme dépasse `kex.agent.request-timeout` coupe la dernière
