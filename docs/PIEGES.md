@@ -11,7 +11,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 ## Sommaire
 
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
-- [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 12
+- [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 13
 - [Modèle et conversation](#modèle-et-conversation) — 25
 - [Serveurs MCP](#serveurs-mcp) — 16
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
@@ -85,7 +85,17 @@ Authentification, routes publiques, spécification OpenAPI, rappels Slack et Tea
   au vocabulaire de la documentation, pas à une variable interne — le test de la spécification a
   attrapé un `{server}` là où tout le reste disait `{connection}`.
 
-- **Le rappel de messagerie est la seule route qui décide sans bearer.** Slack et Teams n'en émettent
+- **Le relais des livrables MyArchitec décide sans bearer, sur un ticket signé.** Un onglet ouvert
+  d'un lien n'emporte aucun en-tête : avec `MYARCHITEC_MCP_AUTH_TOKEN`, un lien direct vers
+  `/reports/` répondait 401. `GET /api/agent/ui/audit-reports/{ticket}/…` est donc en `permitAll`,
+  au préfixe exact et en `GET` seul, et c'est le ticket qui autorise : HMAC-SHA256 sur une échéance et
+  un *dossier* (le portail ouvre ses graphiques en relatif), comparé par `MessageDigest.isEqual` avant
+  l'échéance. Le jeton de MyArchitec reste chez Kex, aucune redirection n'est suivie (elle
+  l'emporterait ailleurs), et le contenu, du HTML d'un autre logiciel, est servi sous
+  `Content-Security-Policy: sandbox allow-scripts` sans `allow-same-origin` : ses scripts tournent dans
+  une origine opaque, loin du stockage de la console. `externalHref` n'admet en relatif que ce préfixe.
+
+- **Le rappel de messagerie décide sans bearer, sur une signature HMAC.** Slack et Teams n'en émettent
   pas. Trois verrous cumulés, aucun suffisant seul : HMAC sur le corps brut *avec* l'horodatage
   (signer l'un sans l'autre laisse rejouer ou réécrire), correspondance explicite expéditeur → acteur
   d'audit (un acteur générique ferait dire « approuvé par slack », qui n'est pas une personne), et

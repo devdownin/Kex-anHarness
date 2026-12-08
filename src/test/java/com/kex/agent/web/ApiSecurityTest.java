@@ -130,6 +130,25 @@ class ApiSecurityTest {
     }
 
     @Test
+    void le_relais_des_livrables_s_ouvre_sans_bearer_en_get_seulement() throws Exception {
+        // Passé la sécurité, le relais non configuré répond 404 : c'est le ticket, non le bearer,
+        // qui décide ici, et un onglet ouvert d'un lien n'en porte pas.
+        assertThat(status("/api/agent/ui/audit-reports/1.YQ.c2ln/a/rapport.html", null)).isEqualTo(404);
+        var post = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/agent/ui/audit-reports/x/y"))
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            assertThat(client.send(post, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
+        }
+        // Un chemin qui remonte ou double sa barre est refusé par le pare-feu avant la route (la
+        // page d'erreur, protégée, répond 401) : il n'atteint pas le relais, qui aurait dit 404.
+        assertThat(status("/api/agent/ui/audit-reports/x/a/%2e%2e/b", null)).isIn(400, 401);
+        assertThat(status("/api/agent/ui/audit-reports/x/a//b", null)).isIn(400, 401);
+        // Le permitAll est borné à son préfixe : la route voisine reste fermée.
+        assertThat(status("/api/agent/ui/actions", null)).isEqualTo(401);
+    }
+
+    @Test
     void les_boutons_des_vues_sont_ouverts_au_role_chat_mais_fermes_sans_jeton() throws Exception {
         String body = """
                 {"version":"1.0","action":{"name":"refresh","surfaceId":"kex_inconnue","context":{}}}""";

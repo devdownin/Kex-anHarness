@@ -134,7 +134,12 @@ assert.equal(externalHref('https://audit.example/reports/a%20b.docx'), 'https://
 assert.equal(externalHref('javascript:alert(1)'), null);
 assert.equal(externalHref('JaVaScRiPt:alert(1)'), null);
 assert.equal(externalHref('data:text/html,<script>alert(1)</script>'), null);
-assert.equal(externalHref('/reports/relatif.html'), null, 'une adresse relative n’est pas construite par le serveur');
+assert.equal(externalHref('/reports/relatif.html'), null, 'seul le relais de Kex est admis en relatif');
+assert.equal(externalHref('/api/agent/ui/audit-reports/1.YQ.c2ln/a/audit-dashboard.html'),
+  '/api/agent/ui/audit-reports/1.YQ.c2ln/a/audit-dashboard.html', 'le relais de Kex');
+assert.equal(externalHref('//evil.example/api/agent/ui/audit-reports/x'), null);
+assert.equal(externalHref('/api/agent/ui/audit-reports/x/\\evil.example'), null);
+assert.equal(externalHref('/api/agent/ui/audit-reports/x/\ta'), null, 'caractère de contrôle');
 assert.equal(externalHref(null), null);
 assert.equal(externalHref('http://' + 'a'.repeat(2050)), null, 'trop longue');
 

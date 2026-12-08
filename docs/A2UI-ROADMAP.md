@@ -158,11 +158,20 @@ mettent en forme, chacun reconnu au nom de l'outil :
 | `architecture_map` | `ArchitectureMapPresenter` | Présenter un broker cité dans la configuration comme une connexion vérifiée |
 
 - **Livrables.** Les outils rendent des chemins de leur propre système de fichiers (`/audit-output/…`).
-  `AuditReportLinks` les traduit en adresses de la route `/reports/` que MyArchitec publie avec
-  `--serve-reports`, à partir de `kex.ui.a2ui.audit-reports.base-url`. Sans cette propriété, ou pour un
-  chemin hors du dossier publié ou qui remonte, le fichier est nommé sans lien et la vue dit pourquoi. La
-  cellule `link` du catalogue n'ouvre qu'une adresse http ou https, dans un nouvel onglet sans `opener` ;
-  le navigateur revérifie le schéma (`externalHref`).
+  `AuditReportLinks` les traduit en liens vers la route `/reports/` que MyArchitec publie avec
+  `--serve-reports`, de deux manières :
+  - **relais** (`kex.ui.a2ui.audit-reports.upstream-url`, l'emporte) — le lien mène à
+    `/api/agent/ui/audit-reports/{ticket}/…` sur Kex, qui lit le fichier chez MyArchitec en présentant
+    `MYARCHITEC_MCP_AUTH_TOKEN`. Le ticket (`AuditReportTickets`) signe le dossier du fichier et une
+    échéance (`link-ttl`, 1 h) : les graphiques que le portail ouvre en relatif passent, rien d'autre.
+    Le contenu est servi en bac à sable (`Content-Security-Policy: sandbox allow-scripts`), sans cookie
+    ni en-tête de MyArchitec autre que son type, sans suivre de redirection, sous `max-bytes`. Un
+    lien expiré répond 410 « rouvrez la vue », un jeton refusé par MyArchitec 502 ;
+  - **direct** (`base-url`) — le navigateur joint MyArchitec lui-même, ce qui ne marche que sans jeton.
+
+  Sans l'une ni l'autre, ou pour un chemin hors du dossier publié ou qui remonte, le fichier est nommé
+  sans lien et la vue dit pourquoi. La cellule `link` n'ouvre qu'une adresse http ou https, ou le
+  chemin du relais, dans un nouvel onglet sans `opener` ; le navigateur revérifie (`externalHref`).
 - **Boutons.** `compare_audits`, `dependency_graph`, `analyze_debt_hotspots` et `architecture_map`
   proposent `refresh`, filtré comme les autres par l'annotation en lecture seule que déclare le serveur.
   Les outils qui écrivent (`validate_audit_results` avec `rewrite_summary`, `generate_audit_report`,
@@ -177,9 +186,10 @@ mettent en forme, chacun reconnu au nom de l'outil :
 
 ## Limites connues
 
-- Avec `MYARCHITEC_MCP_AUTH_TOKEN`, la route `/reports/` de MyArchitec exige le même jeton : un lien
-  ouvert dans le navigateur répond alors 401. Il faudrait une route de Kex qui relaie la lecture avec le
-  jeton ; elle n'est pas écrite.
+- Sans `signing-key`, chaque processus tire sa clé : un lien relayé meurt au redémarrage, et une
+  autre instance derrière le même répartiteur ne le reconnaît pas. Plusieurs instances déclarent la clé.
+- Le ticket est dans l'URL : qui détient le lien lit le dossier jusqu'à l'échéance, comme un lien de
+  partage. `Referrer-Policy: no-referrer` l'empêche de fuir par les pages ouvertes depuis le portail.
 - Aucun outil de MyArchitec ne rend la liste complète des constats d'un audit : elle vit dans
   `audit-results.json`. La vue ne montre les constats un par un que dans une comparaison.
 

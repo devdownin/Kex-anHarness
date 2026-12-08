@@ -213,6 +213,13 @@ kex:
       audit-reports:
         base-url: ${KEX_UI_A2UI_AUDIT_REPORTS_BASE_URL:}
         output-root: ${KEX_UI_A2UI_AUDIT_REPORTS_OUTPUT_ROOT:/audit-output}
+        # Relais : Kex lit /reports/ avec le jeton de MyArchitec ; l'emporte sur base-url
+        upstream-url: ${KEX_UI_A2UI_AUDIT_REPORTS_UPSTREAM_URL:}
+        upstream-token: ${MYARCHITEC_MCP_AUTH_TOKEN:}
+        link-ttl: ${KEX_UI_A2UI_AUDIT_REPORTS_LINK_TTL:1h}
+        signing-key: ${KEX_UI_A2UI_AUDIT_REPORTS_SIGNING_KEY:}
+        max-bytes: ${KEX_UI_A2UI_AUDIT_REPORTS_MAX_BYTES:50MB}
+        timeout: ${KEX_UI_A2UI_AUDIT_REPORTS_TIMEOUT:30s}
 
   agent:
     tools:

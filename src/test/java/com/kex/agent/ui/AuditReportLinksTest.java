@@ -50,4 +50,33 @@ class AuditReportLinksTest {
         assertThat(new AuditReportProperties(null, null).outputRoot()).isEqualTo("/audit-output");
         assertThat(new AuditReportProperties(" http://h/reports/ ", "/out").baseUrl()).isEqualTo("http://h/reports/");
     }
+
+    @Test
+    void le_relais_l_emporte_et_signe_le_dossier_du_fichier() {
+        AuditReportProperties properties = new AuditReportProperties("https://audit.example/reports", "/audit-output",
+                "http://myarchitec:8090/reports/", "jeton", null, "cle", null, null);
+        AuditReportTickets tickets = new AuditReportTickets(properties);
+        AuditReportLinks links = new AuditReportLinks(properties, tickets);
+
+        String href = (String) links.row("Portail", "/audit-output/run 1/audit-dashboard.html").get("href");
+
+        assertThat(href).startsWith(AuditReportLinks.RELAY_PATH).endsWith("/run%201/audit-dashboard.html")
+                .doesNotContain("jeton");
+        String ticket = href.substring(AuditReportLinks.RELAY_PATH.length(), href.indexOf('/', AuditReportLinks.RELAY_PATH.length()));
+        assertThat(tickets.verify(ticket)).isEqualTo(new AuditReportTickets.Valid("run 1"));
+        // À la racine du dossier publié, le ticket couvre la racine.
+        String root = (String) links.row("x", "/audit-output/index.html").get("href");
+        String rootTicket = root.substring(AuditReportLinks.RELAY_PATH.length(), root.lastIndexOf('/'));
+        assertThat(tickets.verify(rootTicket)).isEqualTo(new AuditReportTickets.Valid(""));
+        assertThat(links.configured()).isTrue();
+    }
+
+    @Test
+    void une_adresse_amont_qui_n_est_pas_http_ne_fait_pas_de_relais() {
+        AuditReportLinks links = new AuditReportLinks(new AuditReportProperties("", "/audit-output",
+                "file:///etc/", "", null, "", null, null));
+
+        assertThat(links.configured()).isFalse();
+        assertThat(links.row("x", "/audit-output/a.html").get("href")).isNull();
+    }
 }

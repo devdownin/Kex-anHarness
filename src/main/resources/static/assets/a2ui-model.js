@@ -44,13 +44,22 @@ export function navigationHref(name, context) {
   return typeof id === 'string' && DECISION_ID.test(id) ? `/#/decisions?decision=${encodeURIComponent(id)}` : null;
 }
 
+/** Le relais des livrables MyArchitec (AuditReportLinks.RELAY_PATH). */
+export const AUDIT_RELAY = '/api/agent/ui/audit-reports/';
+
 /**
  * L'adresse d'une cellule « link », ou null. Seuls http et https s'ouvrent : un `javascript:` ou un
  * `data:` glissé dans un résultat d'outil resterait du texte. Le serveur construit déjà l'adresse depuis
- * sa configuration ; cette garde ne s'en remet pas à lui.
+ * sa configuration ; cette garde ne s'en remet pas à lui. Seul relatif admis : le relais de Kex.
  */
 export function externalHref(candidate) {
   if (typeof candidate !== 'string' || !candidate || candidate.length > 2048) return null;
+  // Un seul chemin relatif est admis : le relais de Kex, sous son préfixe exact. Un chemin
+  // quelconque ne l'est pas — « //hôte », « /\\hôte » ou une tabulation glissée mènent ailleurs.
+  if (candidate.startsWith('/')) {
+    return candidate.startsWith(AUDIT_RELAY) && /^[\x21-\x7e]+$/.test(candidate) && !candidate.includes('\\')
+      ? candidate : null;
+  }
   let url;
   try {
     url = new URL(candidate);

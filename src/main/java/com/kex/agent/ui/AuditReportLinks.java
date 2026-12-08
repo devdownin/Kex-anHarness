@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -19,15 +20,30 @@ import org.springframework.stereotype.Component;
  * <p>L'adresse vient de la configuration et le chemin du résultat de l'outil, jamais du texte du
  * modèle. Un chemin hors du dossier publié, ou qui remonte ({@code ..}), n'a pas de lien : la vue
  * nomme alors le fichier et dit pourquoi il ne s'ouvre pas d'ici.
+ *
+ * <p>En mode relais ({@code upstream-url}), le lien mène à {@link #RELAY_PATH} avec un ticket signé
+ * pour le dossier du fichier : le jeton de MyArchitec reste chez Kex, et le lien expire.
  */
 @Component
 public class AuditReportLinks {
 
+    /** La route relais de Kex, relative : le navigateur la résout contre l'origine de la console. */
+    public static final String RELAY_PATH = "/api/agent/ui/audit-reports/";
+
     private final AuditReportProperties properties;
+    private final AuditReportTickets tickets;
+    private final boolean relay;
     private final String base;
 
     public AuditReportLinks(AuditReportProperties properties) {
+        this(properties, new AuditReportTickets(properties));
+    }
+
+    @Autowired
+    public AuditReportLinks(AuditReportProperties properties, AuditReportTickets tickets) {
         this.properties = properties;
+        this.tickets = tickets;
+        this.relay = upstream(properties.upstreamUrl()) != null;
         this.base = base(properties.baseUrl());
     }
 
@@ -37,9 +53,9 @@ public class AuditReportLinks {
         String relative = relative(path);
         row.put("label", label);
         row.put("file", relative == null ? path : relative);
-        row.put("href", relative == null || base == null ? null : base + encode(relative));
+        row.put("href", relative == null ? null : href(relative));
         row.put("access", relative == null ? "hors du dossier publié par MyArchitec"
-                : base == null ? "lien non configuré (kex.ui.a2ui.audit-reports.base-url)" : "ouvrir");
+                : configured() ? "ouvrir" : "lien non configuré (kex.ui.a2ui.audit-reports.upstream-url ou base-url)");
         return row;
     }
 
@@ -52,7 +68,17 @@ public class AuditReportLinks {
 
     /** Vrai quand un lien peut être construit : la vue le dit une fois plutôt que ligne par ligne. */
     public boolean configured() {
-        return base != null;
+        return relay || base != null;
+    }
+
+    /** Le relais l'emporte : un lien direct vers une route protégée répondrait 401. */
+    private String href(String relative) {
+        if (relay) {
+            int slash = relative.lastIndexOf('/');
+            String scope = slash < 0 ? "" : relative.substring(0, slash);
+            return RELAY_PATH + tickets.issue(scope) + "/" + encode(relative);
+        }
+        return base == null ? null : base + encode(relative);
     }
 
     String relative(String path) {
@@ -75,6 +101,15 @@ public class AuditReportLinks {
 
     /** Seuls http et https font une adresse : un {@code javascript:} configuré par erreur ne devient pas un lien. */
     private static String base(String configured) {
+        return httpUrl(configured);
+    }
+
+    /** L'adresse amont du relais, sous la même règle que l'adresse directe. */
+    static String upstream(String configured) {
+        return httpUrl(configured);
+    }
+
+    private static String httpUrl(String configured) {
         if (configured == null || configured.isBlank()) return null;
         try {
             URI uri = URI.create(configured);
@@ -87,7 +122,7 @@ public class AuditReportLinks {
         return configured.endsWith("/") ? configured : configured + "/";
     }
 
-    private static String encode(String relative) {
+    static String encode(String relative) {
         List<String> segments = new ArrayList<>();
         for (String segment : relative.split("/")) {
             segments.add(URLEncoder.encode(segment, StandardCharsets.UTF_8).replace("+", "%20"));

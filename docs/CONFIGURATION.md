@@ -624,7 +624,13 @@ n'est pas une action partagée qui partirait en double.
 | `max-rows` | `50` | Lignes au plus par tableau ou sauts au plus par trace (1 à 1000) ; la vue dit combien sont masqués |
 | `max-tables` | `5` | Tableaux de détail au plus par vue, un par groupe (0 à 50) |
 | `action-ttl` | `30m` | Durée pendant laquelle les boutons d'une vue (rafraîchir, poursuivre une trace) restent utilisables. Gardés en mémoire : après un redémarrage, ou sur une autre instance, la vue répond « expirée » |
-| `audit-reports.base-url` | *(vide)* (`KEX_UI_A2UI_AUDIT_REPORTS_BASE_URL`) | L'adresse de la route `/reports/` de MyArchitec telle que le navigateur la joint (par exemple `http://localhost:8090/reports/`). Les livrables d'un audit s'ouvrent alors d'un clic, dans un nouvel onglet. Vide : les fichiers sont nommés sans lien. Seuls http et https sont acceptés |
+| `audit-reports.base-url` | *(vide)* (`KEX_UI_A2UI_AUDIT_REPORTS_BASE_URL`) | L'adresse de la route `/reports/` de MyArchitec telle que le navigateur la joint (par exemple `http://localhost:8090/reports/`). Les livrables d'un audit s'ouvrent alors d'un clic, dans un nouvel onglet — à condition que `/reports/` ne demande pas de jeton ; sinon, `upstream-url`. Vide (et sans relais) : les fichiers sont nommés sans lien. Seuls http et https sont acceptés |
+| `audit-reports.upstream-url` | *(vide)* (`KEX_UI_A2UI_AUDIT_REPORTS_UPSTREAM_URL`) | L'adresse de `/reports/` telle que **Kex** la joint (par exemple `http://myarchitec-mcp:8090/reports/`). Renseignée, elle l'emporte sur `base-url` : les liens passent par le relais `/api/agent/ui/audit-reports/…`, seule manière d'ouvrir les livrables quand MyArchitec exige son jeton. http ou https seulement |
+| `audit-reports.upstream-token` | *(vide)* (`MYARCHITEC_MCP_AUTH_TOKEN`) | Le jeton que Kex présente à MyArchitec (`Authorization: Bearer`). Jamais transmis au navigateur |
+| `audit-reports.link-ttl` | `1h` (`KEX_UI_A2UI_AUDIT_REPORTS_LINK_TTL`) | Durée de validité d'un lien relayé. Au-delà : 410, rouvrir la vue |
+| `audit-reports.signing-key` | *(vide)* (`KEX_UI_A2UI_AUDIT_REPORTS_SIGNING_KEY`) | Clé HMAC des tickets. Vide : une clé aléatoire par processus, donc des liens qui meurent au redémarrage et qu'une autre instance refuse. À déclarer avec plusieurs instances |
+| `audit-reports.max-bytes` | `50MB` (`KEX_UI_A2UI_AUDIT_REPORTS_MAX_BYTES`) | Taille au-delà de laquelle un fichier n'est pas relayé (502), ou est coupé quand MyArchitec n'annonce pas sa taille |
+| `audit-reports.timeout` | `30s` (`KEX_UI_A2UI_AUDIT_REPORTS_TIMEOUT`) | Délai de connexion et de lecture chez MyArchitec ; au-delà, 504 |
 | `audit-reports.output-root` | `/audit-output` (`KEX_UI_A2UI_AUDIT_REPORTS_OUTPUT_ROOT`) | Le dossier que `--serve-reports` publie. Un chemin hors de lui, ou qui remonte (`..`), n'a pas de lien |
 
 La vue est construite par du code à partir du résultat de l'outil ; le modèle n'en écrit aucune valeur,
