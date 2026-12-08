@@ -1793,6 +1793,8 @@ table.grid tr.just-changed td, .compact-card.just-changed { animation: change-ar
 /* Cible de 24 px au moins, comme les autres boutons de la console. */
 .a2ui-action { min-height: 28px; }
 .a2ui-action-error { margin: 6px 0 0; }
+/* Un lien vers la console (examiner une décision) : il ouvre une adresse, n'envoie rien. */
+.a2ui-link { display: inline-flex; align-items: center; min-height: 28px; justify-self: start; }
 
 .inline-code {
   font-family: var(--mono);

@@ -1,0 +1,42 @@
+{
+  "data": {
+    "pending": 2,
+    "decisions": [
+      {
+        "id": "dec-7f3a",
+        "processId": "order-integration",
+        "processName": "Order Integration",
+        "capability": "RESTART_CONSUMER",
+        "action": "Redémarrer le consommateur billing-consumer",
+        "objective": "Résorber le retard de billing-consumer",
+        "estimatedImpact": "Interruption de quelques secondes de la facturation",
+        "confidence": 0.72,
+        "observations": [
+          { "label": "Retard", "value": "40 000 messages", "tool": "kex_consumer_lag" },
+          { "label": "Membres actifs", "value": "0", "tool": "kex_diagnose_consumer" },
+          { "label": "Cause probable", "value": "rééquilibrage bloqué", "tool": null }
+        ],
+        "actionArguments": { "groupId": "billing-consumer", "topic": "orders.created" },
+        "simulation": { "partitions": 6, "membres": 0 },
+        "decidedAt": 1765188000000,
+        "expiresAt": 1765191600000
+      },
+      {
+        "id": "dec-9b21",
+        "processId": "customer-import",
+        "processName": "Customer Import",
+        "capability": "NOTIFY",
+        "action": "Prévenir l'équipe Clients",
+        "objective": "Signaler l'arrêt de l'import",
+        "estimatedImpact": "Aucun effet sur le système",
+        "confidence": 0.9,
+        "observations": [],
+        "actionArguments": {},
+        "simulation": null,
+        "decidedAt": 1765188300000,
+        "expiresAt": null
+      }
+    ]
+  },
+  "truncated": false
+}

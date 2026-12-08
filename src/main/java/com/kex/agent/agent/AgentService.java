@@ -84,6 +84,15 @@ public class AgentService {
         this.harnessProperties = properties;
         this.maxTotalToolCalls = maxTotalToolCalls;
     }
+    private org.springframework.beans.factory.ObjectProvider<com.kex.agent.supervision.SupervisionService> supervision;
+    /**
+     * Les décisions en attente, lisibles par l'agent pour qui peut déjà les lire dans la Control
+     * Center. Fournisseur paresseux : la supervision dépend elle-même de ce service.
+     */
+    @Autowired(required = false)
+    void supervision(org.springframework.beans.factory.ObjectProvider<com.kex.agent.supervision.SupervisionService> provider) {
+        supervision = provider;
+    }
     private SurfaceComposer surfaces;
     /** Vues A2UI des résultats d'outils : absentes tant que {@code kex.ui.a2ui.enabled} est faux. */
     @Autowired
@@ -448,6 +457,10 @@ public class AgentService {
         if (!durable.skills().isEmpty()) {
             tools.add(new SkillReaderTool(durable.skills(), id -> read(conversation, id)));
         }
+        com.kex.agent.supervision.PendingDecisionsTool decisions = decisionsTool(conversation);
+        if (decisions != null && readable) {
+            tools.add(decisions);
+        }
         if (harness != null && readable) {
             tools = new java.util.ArrayList<>(harness.prepare(tools, conversation.allowedTools(), context));
         }
@@ -563,6 +576,20 @@ public class AgentService {
             return new Conversation(id, memoryId, generated, owner, task, allowedTools, knowledgeAccess, evidence,
                     java.util.List.copyOf(skills), false, skillsRead);
         }
+    }
+
+    /**
+     * {@code pending_decisions}, pour une conversation libre d'un appelant qui lit déjà les décisions
+     * ({@code OPERATOR}, {@code ADMIN}). Les rôles sont ceux capturés à la frontière authentifiée ;
+     * sans authentification (cycle interne, flux détaché), l'outil n'est pas offert. Une tâche à
+     * allowlist ne le reçoit pas : sa liste d'outils est celle que le serveur a configurée.
+     */
+    private com.kex.agent.supervision.PendingDecisionsTool decisionsTool(Conversation conversation) {
+        if (supervision == null || conversation.allowedTools() != null) return null;
+        Set<String> roles = conversation.knowledgeAccess().roles();
+        if (!roles.contains("OPERATOR") && !roles.contains("ADMIN")) return null;
+        com.kex.agent.supervision.SupervisionService service = supervision.getIfAvailable();
+        return service == null ? null : new com.kex.agent.supervision.PendingDecisionsTool(service);
     }
 
     private static Conversation conversation(String owner, String conversationId) {

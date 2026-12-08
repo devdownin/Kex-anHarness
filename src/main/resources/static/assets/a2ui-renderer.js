@@ -12,7 +12,7 @@ import { el, sortable, stateTag } from './core.js';
 import { coverageSentence, stopReasonLabel } from './vocabulary.js';
 import {
   actionMessage, apply, createStore, eventAction, formatClock, formatCount, formatDuration, formatTimestamp,
-  isSupported, measuredDisplay, resolveDynamic, resolvePath, toneState,
+  isSupported, measuredDisplay, NAVIGATIONS, navigationHref, resolveDynamic, resolvePath, toneState,
 } from './a2ui-model.js';
 
 // Un arbre plus profond n'est pas une vue d'exploitation, c'est une boucle ou une erreur.
@@ -69,7 +69,7 @@ function render(context, id, scope, depth, ancestors) {
   const children = () => childNodes(context, component.children, scope, depth + 1, nested);
   const draw = RENDERERS[component.component];
   const node = draw(component, value, children, () => render(context, component.child, scope, depth + 1, nested),
-    context);
+    context, scope);
   if (node && component['@accessibility']?.label) {
     const label = resolveDynamic(component['@accessibility'].label, surface.dataModel, scope);
     if (label) node.setAttribute('aria-label', String(label));
@@ -151,13 +151,14 @@ const RENDERERS = {
     const clock = formatClock(value('at'));
     return el('p', 'hint a2ui-freshness', clock ? `Relevé à ${clock}` : 'Heure du relevé inconnue');
   },
-  Button(component, value, children, child, context) {
+  Button(component, value, children, child, context, scope) {
     const name = eventAction(component);
     if (!name) {
       context.errors.push({ code: 'VALIDATION_ERROR', message: `Action non prise en charge : ${component.id}`,
         surfaceId: context.surface.id });
       return null;
     }
+    if (NAVIGATIONS.includes(name)) return navigation(component, name, child, context, scope);
     const label = child()?.textContent?.trim() || name;
     const button = el('button', 'ghost a2ui-action', label);
     button.type = 'button';
@@ -186,6 +187,28 @@ const RENDERERS = {
     return button;
   },
 };
+
+/**
+ * Un lien vers la console (examiner une décision) : rien ne part au serveur, la page ouverte relit
+ * l'état réel. Son contexte se résout dans la portée du gabarit, comme le texte qui l'entoure.
+ */
+function navigation(component, name, child, context, scope) {
+  const raw = component.action.event.context;
+  const resolved = {};
+  if (raw && typeof raw === 'object') {
+    for (const [key, entry] of Object.entries(raw)) resolved[key] = resolveDynamic(entry, context.surface.dataModel, scope);
+  }
+  const href = navigationHref(name, resolved);
+  if (!href) {
+    context.errors.push({ code: 'VALIDATION_ERROR', message: `Lien sans destination valide : ${component.id}`,
+      surfaceId: context.surface.id });
+    return null;
+  }
+  const link = el('a', 'ghost a2ui-link', child()?.textContent?.trim() || name);
+  link.href = href;
+  link.dataset.action = name;
+  return link;
+}
 
 /**
  * Le chemin d'une clé, un saut par ligne. Une latence non mesurée dit sa raison ; un nombre
@@ -275,7 +298,10 @@ function dataTable(component, value) {
   const caption = text(value('caption'));
   if (!Array.isArray(rows) || !rows.length || !columns.length) {
     if (caption) wrap.append(el('p', 'a2ui-caption', caption));
-    wrap.append(el('p', 'hint', Array.isArray(rows) ? 'Aucune ligne rendue par l’outil.' : 'Lignes illisibles dans la vue.'));
+    // Un tableau vide dit pourquoi quand la vue le sait (« aucune clé répétée dans l'échantillon ») :
+    // la phrase générique ferait lire une absence là où l'outil a dit ce qu'il n'avait pas trouvé.
+    const empty = Array.isArray(rows) ? text(value('note')) || 'Aucune ligne rendue par l’outil.' : 'Lignes illisibles dans la vue.';
+    wrap.append(el('p', 'hint', empty));
     return wrap;
   }
   const table = el('table', 'grid');

@@ -203,3 +203,4 @@ dialog::backdrop{background:var(--scrim);backdrop-filter:blur(4px);-webkit-backd
 .turn-surfaces .a2ui-hop-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;min-width:0}
 .turn-surfaces .a2ui-hop-topic{font-weight:600;overflow-wrap:anywhere}
 .turn-surfaces .a2ui-hop-preview{display:block;max-width:100%;overflow-x:auto;white-space:pre;font-size:14px;padding:4px 6px;border-radius:8px;background:var(--soft)}
+.turn-surfaces .a2ui-link{display:inline-flex;align-items:center;min-height:44px;justify-self:start}

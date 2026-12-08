@@ -390,6 +390,39 @@ await check('le chat contextuel dessine les vues et les rejoue à la réouvertur
   } finally { await context.close(); }
 });
 
+await check('les décisions en attente : affirmations marquées, un lien vers la console et aucun bouton d’écriture', async () => {
+  const decisionView = JSON.parse(await readFile(new URL('../resources/a2ui/pending_decisions.view.json', import.meta.url), 'utf8'));
+  const decisions = { tool: 'pending_decisions', surfaceId: 'kex_decisions1',
+    messages: [{ version: '1.0', createSurface: { surfaceId: 'kex_decisions1', catalogId: KEX_CATALOG,
+      ...withFooter(decisionView, '2026-12-08T10:15:30Z', []) } }] };
+  const posted = [];
+  const prepare = (page) => page.route('**/api/agent/ui/actions', (route) => { posted.push(route.request().url()); return route.abort(); });
+  const { context, page, pageErrors } = await chat({ width: 1440, height: 900 }, [
+    ['conversation', 'conv-decisions'],
+    ['tool', { tool: 'pending_decisions', durationMillis: 4, failed: false }],
+    ['surface', decisions],
+    ['token', 'Deux décisions attendent votre validation.'],
+    ['done', 'response-complete'],
+  ], prepare);
+  try {
+    const view = page.locator('#transcript .a2ui-surface').last();
+    await view.waitFor();
+    assert.equal(await view.locator('.a2ui-card').count(), 2);
+    assert.match(await view.innerText(), /affirmation, aucun outil cité/);
+    assert.match(await view.innerText(), /72 %/);
+    assert.match(await view.innerText(), /Aucune simulation prévue pour cette action\./);
+    // Aucun bouton : ni Approuver, ni Refuser, ni rien qui parte au serveur.
+    assert.equal(await view.locator('button.a2ui-action').count(), 0);
+    const links = view.locator('a.a2ui-link');
+    assert.deepEqual(await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href'))),
+      ['/#/decisions?decision=dec-7f3a', '/#/decisions?decision=dec-9b21']);
+    await links.first().click();
+    await page.waitForFunction(() => location.hash.startsWith('#/decisions?decision=dec-7f3a'));
+    assert.deepEqual(posted, [], 'le lien n’envoie aucune action');
+    assert.deepEqual(pageErrors, []);
+  } finally { await context.close(); }
+});
+
 await check('sur téléphone, le tableau et la trace défilent au lieu d’élargir la page', async () => {
   for (const [events, name] of [[streamed, 'a2ui-phone'], [traced, 'a2ui-trace-phone']]) {
     const { context, page } = await chat({ width: 390, height: 844 }, events);

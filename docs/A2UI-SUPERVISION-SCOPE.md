@@ -5,6 +5,8 @@ A2UI, avec Approuver et Refuser. Ce document dit ce qui existe, où une vue aura
 qu'elle ne doit jamais faire, et propose un découpage. **Rien n'est livré tant qu'une option n'est pas
 choisie.**
 
+**Option A retenue ; S1 et S2 livrées** (section « Livré » plus bas). S3 n'est pas écrite.
+
 ## Ce qui existe
 
 - **Les décisions sont des objets du serveur, pas des résultats d'outil.** `Decision` porte l'action, les
@@ -65,6 +67,26 @@ choisie.**
 
 S3 ne s'écrit qu'après S1 et S2 en service : si « Examiner dans la Control Center » suffit, l'approbation
 reste là où elle est déjà gardée.
+
+## Livré : S1 et S2
+
+- **`pending_decisions`** (`PendingDecisionsTool`) — construit par demande, comme `read_skill`. `AgentService`
+  ne l'offre qu'à une conversation libre (sans allowlist) dont les rôles capturés à la frontière
+  authentifiée (`KnowledgeAccess`) comptent `OPERATOR` ou `ADMIN`. Sans authentification (cycle interne,
+  flux détaché du thread de la requête), il n'est pas offert : le défaut est le refus. Il ne lit que
+  `SupervisionService.pending()`, rend au plus 20 décisions avec le compte exact, et ne renvoie pas le
+  `context` libre que le modèle avait écrit.
+- **`DecisionPresenter`** — une carte par décision : processus, capacité, action, impact, confiance (non
+  mesurée si absente, jamais 0 %), expiration, observations avec leur outil (« affirmation, aucun outil
+  cité » sinon), arguments figés, simulation. Le plafond `kex.ui.a2ui.max-tables` borne le nombre de cartes.
+- **« Examiner dans la Control Center »** — l'action `open_decision`, de la liste `NAVIGATIONS` de
+  `a2ui-model.js` : un lien `<a>` vers `/#/decisions?decision=<id>`, dont l'identifiant est résolu dans le
+  modèle de la vue et validé (`navigationHref`). Rien ne part au serveur ; la page ouverte relit l'état réel,
+  ce qui tient la règle 6.
+- **Pas de « Rafraîchir »** : le registre des boutons (`A2uiActions`) ne relance que des outils MCP en
+  lecture seule, et `pending_decisions` est un outil interne. Reposer la question, ou la Control Center,
+  donne l'état du moment.
+- Vers un pair A2A, le lien est retiré avec les autres boutons (`A2ui.withoutActions`).
 
 ## Tests attendus
 

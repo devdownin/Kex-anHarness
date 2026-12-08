@@ -620,7 +620,7 @@ n'est pas une action partagée qui partirait en double.
 
 | Propriété | Défaut | Rôle |
 |---|---|---|
-| `enabled` | `false` (`KEX_UI_A2UI_ENABLED`) | Le chat en flux reçoit un événement `surface` après chaque outil qu'un présentateur connaît (aujourd'hui `kex_consumer_lag`, `kex_trace_key`, `kex_resume_trace` et `kex_dlq_diagnosis`). La console, son assistant contextuel et l'espace utilisateur le dessinent sous la réponse. `false` : aucun événement, la réponse reste du texte seul |
+| `enabled` | `false` (`KEX_UI_A2UI_ENABLED`) | Le chat en flux reçoit un événement `surface` après chaque outil qu'un présentateur connaît (aujourd'hui `kex_consumer_lag`, `kex_trace_key`, `kex_resume_trace`, `kex_dlq_diagnosis`, et l'outil interne `pending_decisions` des opérateurs). La console, son assistant contextuel et l'espace utilisateur le dessinent sous la réponse. `false` : aucun événement, la réponse reste du texte seul |
 | `max-rows` | `50` | Lignes au plus par tableau ou sauts au plus par trace (1 à 1000) ; la vue dit combien sont masqués |
 | `max-tables` | `5` | Tableaux de détail au plus par vue, un par groupe (0 à 50) |
 | `action-ttl` | `30m` | Durée pendant laquelle les boutons d'une vue (rafraîchir, poursuivre une trace) restent utilisables. Gardés en mémoire : après un redémarrage, ou sur une autre instance, la vue répond « expirée » |

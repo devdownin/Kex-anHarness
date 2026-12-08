@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 // Le dépôt n'a pas de package.json : l'URL data conserve le format module sous Node 18 aussi.
 const source = await readFile(new URL('../../main/resources/static/assets/a2ui-model.js', import.meta.url), 'utf8');
 const {
-  A2UI_VERSION, ACTIONS, BASIC_CATALOG, KEX_CATALOG, actionMessage, apply, catalogOf, createStore, eventAction,
+  A2UI_VERSION, ACTIONS, NAVIGATIONS, navigationHref, BASIC_CATALOG, KEX_CATALOG, actionMessage, apply, catalogOf, createStore, eventAction,
   formatClock, formatDuration, formatTimestamp, isSupported, measuredDisplay, parsePointer, replaceSurface,
   resolveDynamic, resolvePath, toneState,
 } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
@@ -117,6 +117,16 @@ assert.equal(eventAction({ action: { functionCall: { '@call': 'openUrl', args: {
 assert.equal(eventAction({ action: { event: { name: 'refresh' }, functionCall: {} } }), null, 'les deux formes à la fois');
 assert.equal(eventAction({}), null);
 assert.equal(eventAction(null), null);
+
+// Une navigation ouvre une adresse de la console, sans requête : seule l'adresse d'une décision existe.
+assert.deepEqual([...NAVIGATIONS], ['open_decision']);
+assert.equal(eventAction({ action: { event: { name: 'open_decision', context: {} } } }), 'open_decision');
+assert.equal(navigationHref('open_decision', { decisionId: 'dec-7f3a' }), '/#/decisions?decision=dec-7f3a');
+assert.equal(navigationHref('open_decision', { decisionId: '../admin' }), null, 'pas de chemin');
+assert.equal(navigationHref('open_decision', { decisionId: 'a&b=c' }), null, 'pas de paramètre ajouté');
+assert.equal(navigationHref('open_decision', { decisionId: 42 }), null);
+assert.equal(navigationHref('open_decision', {}), null);
+assert.equal(navigationHref('refresh', { decisionId: 'dec-1' }), null, 'une action serveur n’est pas un lien');
 
 // Le message `action` est celui de la spécification, avec un contexte vide.
 const sent = actionMessage('kex_s1', 'refresh', 'action_refresh', new Date('2026-12-08T10:00:00Z'));

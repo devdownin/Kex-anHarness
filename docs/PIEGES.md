@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 17
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 47
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 48
 - [Tests](#tests) — 15
 - [CI, image et publication](#ci-image-et-publication) — 9
 - [Protocole A2A](#protocole-a2a) — 19
@@ -877,6 +877,13 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   groupe illisible présenté comme le plus en retard. La vue Kafka (`measuredCell`) avait le même
   motif. Une cellule qui porte `.unmeasured` sans `data-sort` vaut désormais « vide » et reste en
   bas dans les deux sens. Test : `src/test/browser/a2ui.mjs`.
+
+- **Un tableau A2UI vide dit pourquoi quand sa vue le sait.** Le rendu affichait « Aucune ligne
+  rendue par l'outil » et ignorait la `note` du `DataTable` : la vue de la file de rejets, qui écrit
+  « Aucune clé répétée dans l'échantillon », et la carte de décision, qui écrit « Aucune simulation
+  prévue pour cette action », se lisaient comme si l'outil n'avait rien rendu. Les tests des
+  présentateurs ne lisaient que le modèle de données, où la phrase était juste. Test :
+  `src/test/browser/a2ui.mjs`.
 
 ## Tests
 

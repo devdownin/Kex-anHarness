@@ -27,7 +27,7 @@ Conséquences :
 | 1 | Présentateur `kex_consumer_lag`, événement SSE `surface`, catalogue Kex, rendu dans la console, `kex.ui.a2ui.enabled` | **Livrée** |
 | 2 | Actions en lecture seule (liste blanche : rafraîchir, poursuivre une trace), `kex_trace_key` et `kex_resume_trace` en chronologie, heure du relevé | **Livrée** |
 | 3 | `DataPart` `application/a2ui+json` sur le serveur A2A, déclarée dans l'AgentCard, texte seul pour un client qui ne l'annonce pas ; vues aussi sur le chemin bloquant | **Livrée** |
-| — | Vues de supervision (décisions, Approuver / Refuser) : cadrage dans [`A2UI-SUPERVISION-SCOPE.md`](A2UI-SUPERVISION-SCOPE.md) | À décider |
+| — | Vues de supervision : `pending_decisions` et sa carte, lien vers la Control Center (option A, S1–S2) ; trancher depuis la vue (S3) reste à décider — [`A2UI-SUPERVISION-SCOPE.md`](A2UI-SUPERVISION-SCOPE.md) | **Livrée** (S1–S2) |
 | 4 | Explorer produit lui-même les vues (extension MCP d'A2UI) — seulement si un second client en a besoin | Option |
 
 ## Phase 1, telle que livrée
@@ -159,6 +159,8 @@ Le serveur A2A suit l'[extension A2A d'A2UI 1.0](https://a2ui.org/a2a-extension/
 | Ce qui est vérifié | Où |
 |---|---|
 | Présentateur : mesures, tri, couverture, plafonds, forme inconnue, conformité aux catalogues | `ConsumerLagPresenterTest` |
+| Décisions : affirmation marquée, arguments figés, confiance jamais 0 %, un seul bouton et c'est un lien | `DecisionPresenterTest`, `PendingDecisionsToolTest` |
+| `pending_decisions` offert aux seuls `OPERATOR` / `ADMIN` | `AgentServiceTest` |
 | File de rejets : part jamais 0 %, tableaux de l'échantillon, tendance de l'outil, plafonds | `DeadLetterPresenterTest` |
 | Trace : latence jamais zéro, trace vide sur relevé partiel, plafond d'occurrences, actions offertes | `TracePresenterTest` |
 | Enveloppe A2UI, pied de vue, boutons admis seulement, bean éteint par défaut | `A2uiSurfaceComposerTest` |
@@ -168,7 +170,7 @@ Le serveur A2A suit l'[extension A2A d'A2UI 1.0](https://a2ui.org/a2a-extension/
 | A2A : carte, négociation, `DataPart` sans boutons, `GetTask`, flux, texte seul sinon | `A2aViewsTest`, `A2uiTest` |
 | Événement SSE `surface` | `AgentControllerTest` |
 | Messages, pointeurs, prototype protégé, mesures, liste blanche d'actions, remplacement dans la transcription | `src/test/frontend/a2ui-model.mjs` |
-| Rendu réel, tri, rejeu, hors catalogue, chronologie, cycle d'un bouton, vue expirée, chemin bloquant, file de rejets, assistant contextuel, téléphone | `src/test/browser/a2ui.mjs` |
+| Rendu réel, tri, rejeu, hors catalogue, chronologie, cycle d'un bouton, vue expirée, chemin bloquant, file de rejets, décisions et leur lien, assistant contextuel, téléphone | `src/test/browser/a2ui.mjs` |
 | Espace utilisateur : vue sous la réponse, bouton, rejeu, 390 px sans débordement | `src/test/browser/user-workspace.mjs` |
 
 Les vues que dessine le test navigateur sont figées dans `src/test/resources/a2ui/*.view.json` et

@@ -27,6 +27,23 @@ export const SUPPORTED_COMPONENTS = Object.freeze({
  */
 export const ACTIONS = Object.freeze(['refresh', 'resume']);
 
+/**
+ * Les événements qu'un bouton traite sans le serveur : ils ouvrent une adresse de la console et
+ * n'envoient rien. Un lien, pas une action — d'où leur rendu en `<a>`.
+ */
+export const NAVIGATIONS = Object.freeze(['open_decision']);
+
+// L'identifiant vient du résultat d'un outil du serveur ; un caractère de plus et l'adresse cesse
+// d'être celle d'une décision.
+const DECISION_ID = /^[A-Za-z0-9._:-]{1,128}$/;
+
+/** L'adresse qu'ouvre une navigation, ou null si son contexte ne la permet pas. */
+export function navigationHref(name, context) {
+  if (name !== 'open_decision') return null;
+  const id = context?.decisionId;
+  return typeof id === 'string' && DECISION_ID.test(id) ? `/#/decisions?decision=${encodeURIComponent(id)}` : null;
+}
+
 const MESSAGE_TYPES = ['createSurface', 'updateComponents', 'updateDataModel', 'deleteSurface'];
 // UAX #31, comme l'exige la spécification pour un identifiant de composant.
 const COMPONENT_ID = /^[\p{XID_Start}_][\p{XID_Continue}]*$/u;
@@ -202,7 +219,7 @@ export function eventAction(component) {
   const action = component?.action;
   if (!action || typeof action !== 'object' || Object.hasOwn(action, 'functionCall')) return null;
   const name = action.event?.name;
-  return typeof name === 'string' && ACTIONS.includes(name) ? name : null;
+  return typeof name === 'string' && (ACTIONS.includes(name) || NAVIGATIONS.includes(name)) ? name : null;
 }
 
 /**

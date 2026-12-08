@@ -518,6 +518,46 @@ class AgentServiceTest {
         verify(longTermMemory, org.mockito.Mockito.times(1)).recordSkillRead(any());
     }
 
+    /**
+     * {@code pending_decisions} n'est offert qu'à qui lit déjà les décisions dans la Control Center :
+     * un rôle CHAT, ou un appel sans authentification (cycle interne), ne le reçoit pas.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void les_decisions_en_attente_ne_sont_offertes_qu_aux_operateurs() {
+        ObjectProvider<com.kex.agent.supervision.SupervisionService> supervision = mock(ObjectProvider.class);
+        given(supervision.getIfAvailable()).willReturn(mock(com.kex.agent.supervision.SupervisionService.class));
+        for (String role : List.of("OPERATOR", "ADMIN", "CHAT", "")) {
+            org.mockito.Mockito.reset(requestSpec, callSpec);
+            blockingCall();
+            given(callSpec.chatResponse()).willReturn(response("pong"));
+            org.springframework.ai.tool.ToolCallback[][] offered = { new org.springframework.ai.tool.ToolCallback[0] };
+            given(requestSpec.toolCallbacks(any(org.springframework.ai.tool.ToolCallback[].class))).willAnswer(invocation -> {
+                offered[0] = java.util.Arrays.stream(invocation.getArguments())
+                        .map(org.springframework.ai.tool.ToolCallback.class::cast)
+                        .toArray(org.springframework.ai.tool.ToolCallback[]::new);
+                return requestSpec;
+            });
+            if (!role.isEmpty()) {
+                org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                        new org.springframework.security.authentication.UsernamePasswordAuthenticationToken("ops", null,
+                                List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + role))));
+            }
+            try {
+                AgentService service = service(Duration.ofSeconds(10));
+                service.supervision(supervision);
+                service.ask("ops", "conv-1", "Qu'est-ce qui attend ma validation ?");
+            }
+            finally {
+                org.springframework.security.core.context.SecurityContextHolder.clearContext();
+            }
+            boolean expected = role.equals("OPERATOR") || role.equals("ADMIN");
+            assertThat(java.util.Arrays.stream(offered[0]).map(tool -> tool.getToolDefinition().name()).toList())
+                    .as("rôle « %s »", role)
+                    .satisfies(names -> assertThat(names.contains("pending_decisions")).isEqualTo(expected));
+        }
+    }
+
     /** Une allowlist vide interdit tout appel : les procédures sont recopiées, jamais indexées. */
     @Test
     void sans_outil_permis_aucun_index_ni_lecteur() {
