@@ -151,6 +151,7 @@ public class KafkaFlowPresenter implements SurfacePresenter {
             row.put("service", textOr(service, "name", "—"));
             row.put("produces", joined(service.get("produces")));
             row.put("consumes", joined(service.get("consumes")));
+            row.put("groups", groups(service));
             row.put("database", database(service.path("database")));
             row.put("unresolved", service.path("unresolved").isNumber()
                     ? Map.of("measured", true, "value", service.get("unresolved").intValue())
@@ -162,8 +163,19 @@ public class KafkaFlowPresenter implements SurfacePresenter {
 
     static List<Map<String, Object>> serviceColumns() {
         return List.of(column("service", "Service", "text"), column("produces", "Produit", "text"),
-                column("consumes", "Consomme", "text"), column("database", "Base de données", "text"),
+                column("consumes", "Consomme", "text"), column("groups", "Groupes", "text"),
+                column("database", "Base de données", "text"),
                 Map.of("key", "unresolved", "label", "Appels sans nom", "kind", "measured"));
+    }
+
+    /** Les groupes de consommateurs lus ; un consommateur sans groupe lu est « non lu », pas « sans groupe ». */
+    static String groups(JsonNode service) {
+        JsonNode groups = service.get("consumer_groups");
+        if (groups == null || !groups.isArray()) return "non rendu par l'outil";
+        List<String> names = new ArrayList<>();
+        groups.forEach(group -> names.add(group.path("group").asText()));
+        if (!names.isEmpty()) return String.join(", ", names);
+        return service.path("consumes").isEmpty() ? "—" : "non lu";
     }
 
     /** « PostgreSQL / JPA », « JDBC (pilote PostgreSQL) », ou « aucun accès lu » — jamais « aucune base ». */

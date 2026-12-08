@@ -13,7 +13,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 13
 - [Modèle et conversation](#modèle-et-conversation) — 25
-- [Serveurs MCP](#serveurs-mcp) — 16
+- [Serveurs MCP](#serveurs-mcp) — 17
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 18
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
@@ -437,6 +437,13 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   est fermé (`additionalProperties: false`) : le champ `business` du lot 6, absent du schéma, faisait
   rejeter toute la vue d'ensemble par le SDK MCP officiel. `KexMcpServerControllerTest` compare
   désormais le schéma aux composants du record.
+
+- **Un nouveau `kind` de MyArchitec n'est pas un client Kafka sans nom.** `TopologyCrosscheckService`
+  rangeait tout `kafka_*` inconnu parmi les « clients sans nom de topic lisible » : les groupes de
+  consommateurs (`kafka_consumer_group`, `kafka_group_config`), qui ne nomment aucun topic, auraient
+  gonflé les références non résolues et rendu la colonne « non retrouvés dans le code » à jamais non
+  conclusive. Ils sont ignorés là et servent au croisement par service. Test :
+  `TopologyCrosscheckServiceTest` (fixture d'Explorer, qui en porte deux).
 
 ## Supervision, décisions et mesures
 

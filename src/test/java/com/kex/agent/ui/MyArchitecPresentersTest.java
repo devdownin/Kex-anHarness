@@ -256,10 +256,14 @@ class MyArchitecPresentersTest {
         JsonNode explorer = model.get("services").get(0);
         assertThat(explorer.get("produces").asText()).contains("internal.audit.history", "internal.mcp.audit");
         assertThat(explorer.get("database").asText()).isEqualTo("JDBC (pilote PostgreSQL)");
-        assertThat(explorer.get("unresolved")).isEqualTo(JSON.readTree("{\"measured\":true,\"value\":13}"));
-        assertThat(model.get("unresolved")).hasSize(13);
+        // 13 appels sans nom de topic, et 2 groupes calculés (préfixe + usage) que MyArchitec ne devine pas.
+        assertThat(explorer.get("unresolved")).isEqualTo(JSON.readTree("{\"measured\":true,\"value\":15}"));
+        assertThat(explorer.get("groups").asText()).isEqualTo("non lu");
+        assertThat(model.get("unresolved")).hasSize(15);
+        assertThat(model.get("unresolved").findValuesAsText("reason"))
+                .contains("identifiant de groupe « transientGroup(purpose) » non résolu");
         assertThat(model.get("unresolved").findValuesAsText("reason")).contains("« topicName » non résolu");
-        assertThat(model.get("coverage").asText()).contains("ne prouve ni l'absence", "13 appel(s) Kafka sans nom");
+        assertThat(model.get("coverage").asText()).contains("ne prouve ni l'absence", "13 appel(s) Kafka sans nom", "2 groupe(s) de consommateurs");
         assertThat(model.get("diagrams").findValuesAsText("file")).contains("evidence/diagrams/kafka-flow.png", "evidence/diagrams/kafka-flow.mmd");
     }
 

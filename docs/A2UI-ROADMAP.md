@@ -231,6 +231,19 @@ lecture ; restent quatorze références — douze lectures et un envoi vers un t
 l'utilisateur, et le pool de consommateurs : la colonne « non retrouvés dans le code » reste non
 conclusive, à juste titre pour un explorateur générique.
 
+**Par service, avec les groupes de consommateurs.** Le groupe est le seul lien entre une classe et ce que
+le cluster montre. Le croisement appelle aussi `kafka_flow_graph` de MyArchitec
+(`kex.agent.kafka.topology-crosscheck.flow-tool`) — qui lit les `groupId` des écouteurs, les `group.id`
+posés dans le code et `spring.kafka.consumer.group-id` — puis, pour au plus `max-lag-topics` topics du
+code, les groupes qu'Explorer voit dessus (`kex_consumer_lag`). `FlowClusterCrosscheck` en tire, par arête
+du graphe : groupe actif, connu sans membre, **non vu** (seulement si les groupes du topic ont tous été
+examinés ; sinon « non retrouvé dans un relevé partiel », compte examiné/existant cité), groupe non lu dans
+le code (comparaison impossible, pas négative) ; pour un envoi, topic vide sur un nombre d'enregistrements
+**mesuré** seulement. Les groupes vus qu'aucun service ne déclare sont listés à part, titrés « relevé du
+code partiel » tant qu'un identifiant de groupe du code reste illisible. Un échec de `kafka_flow_graph` est
+dit sous les tableaux par topic, qu'il ne retire pas. Sur Explorer, les deux groupes sont calculés
+(préfixe + usage) : MyArchitec ne les devine pas, et chaque lecture y est « groupe non lu ».
+
 ## Limites connues
 
 - Sans `signing-key`, chaque processus tire sa clé : un lien relayé meurt au redémarrage, et une

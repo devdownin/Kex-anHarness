@@ -23,7 +23,8 @@
         "internal.metrics.config"
       ],
       "configures": [],
-      "unresolved": 13,
+      "consumer_groups": [],
+      "unresolved": 15,
       "database": {
         "detected": true,
         "technologies": [
@@ -122,7 +123,8 @@
       "kind": "consumes",
       "sites": [
         "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/AuditHistoryService.java:144"
-      ]
+      ],
+      "groups": []
     },
     {
       "service": "Kafkaexplorer",
@@ -138,7 +140,8 @@
       "kind": "consumes",
       "sites": [
         "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/FieldMappingStore.java:290"
-      ]
+      ],
+      "groups": []
     },
     {
       "service": "Kafkaexplorer",
@@ -155,7 +158,8 @@
       "kind": "consumes",
       "sites": [
         "src/main/java/com/compagnonsdudev/kafkasqlexplorer/mcp/console/McpAuditReplayService.java:114"
-      ]
+      ],
+      "groups": []
     },
     {
       "service": "Kafkaexplorer",
@@ -171,7 +175,8 @@
       "kind": "consumes",
       "sites": [
         "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/MetricService.java:3231"
-      ]
+      ],
+      "groups": []
     },
     {
       "service": "Kafkaexplorer",
@@ -184,6 +189,22 @@
     }
   ],
   "unresolved": [
+    {
+      "service": "Kafkaexplorer",
+      "role": "groupe",
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/ExplorerConsumerGroups.java",
+      "line": 180,
+      "call": "group.id",
+      "reason": "identifiant de groupe « transientGroup(purpose) » non résolu"
+    },
+    {
+      "service": "Kafkaexplorer",
+      "role": "groupe",
+      "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/ExplorerConsumerGroups.java",
+      "line": 187,
+      "call": "group.id",
+      "reason": "identifiant de groupe « forSession(purpose, sessionId) » non résolu"
+    },
     {
       "service": "Kafkaexplorer",
       "role": "produces",
@@ -292,9 +313,10 @@
   "coverage": {
     "complete": false,
     "reasons": [
-      "13 appel(s) Kafka sans nom de topic lisible"
+      "13 appel(s) Kafka sans nom de topic lisible",
+      "2 groupe(s) de consommateurs sans identifiant lisible"
     ],
-    "note": "Un graphe statique partiel ne prouve ni l'absence d'un flux ni celle d'une base."
+    "note": "Un graphe statique partiel ne prouve ni l'absence d'un flux ni celle d'une base ; un groupe non lu n'est pas une lecture sans groupe."
   },
   "mermaid": "flowchart LR\n    classDef service fill:#EEF2FF,stroke:#4338CA,color:#111827\n    classDef topic fill:#FEF3C7,stroke:#B45309,color:#111827\n    classDef db fill:#ECFDF5,stroke:#047857,color:#111827\n    svc_Kafkaexplorer[\"Kafkaexplorer\"]:::service\n    db_Kafkaexplorer[(\"JDBC (pilote PostgreSQL)\")]:::db\n    svc_Kafkaexplorer -.-|BDD| db_Kafkaexplorer\n    topic_internal_audit_history{{\"internal.audit.history\"}}:::topic\n    topic_internal_field_mappings{{\"internal.field.mappings\"}}:::topic\n    topic_internal_mcp_audit{{\"internal.mcp.audit\"}}:::topic\n    topic_internal_metrics_config{{\"internal.metrics.config\"}}:::topic\n    topic_internal_audit_history -->|consomme| svc_Kafkaexplorer\n    svc_Kafkaexplorer -->|produit| topic_internal_audit_history\n    topic_internal_field_mappings -->|consomme| svc_Kafkaexplorer\n    svc_Kafkaexplorer -->|produit| topic_internal_field_mappings\n    topic_internal_mcp_audit -->|consomme| svc_Kafkaexplorer\n    svc_Kafkaexplorer -->|produit| topic_internal_mcp_audit\n    topic_internal_metrics_config -->|consomme| svc_Kafkaexplorer\n    svc_Kafkaexplorer -->|produit| topic_internal_metrics_config\n",
   "artifacts": {

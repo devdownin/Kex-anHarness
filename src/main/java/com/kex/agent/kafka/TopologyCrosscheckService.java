@@ -87,7 +87,29 @@ public class TopologyCrosscheckService {
                     + (surfaces != null && surfaces.has("error") ? " : " + surfaces.get("error").path("message").asText("") : ""));
             return result;
         }
-        return compare(surfaces, kafka.topics());
+        KafkaTopics cluster = kafka.topics();
+        Map<String, Object> compared = compare(surfaces, cluster);
+        compared.put("flows", flows(arguments, cluster));
+        return compared;
+    }
+
+    /** Le croisement par service ; son échec est dit à côté du croisement par topic, qu'il ne retire pas. */
+    private Map<String, Object> flows(Map<String, Object> arguments, KafkaTopics cluster) {
+        if (!StringUtils.hasText(properties.flowTool())) {
+            return Map.of("read", false, "reason", "croisement par service désactivé (flow-tool vide)");
+        }
+        JsonNode flow;
+        try {
+            flow = body(tools.call(properties.connection(), properties.flowTool(), arguments));
+        }
+        catch (RuntimeException ex) {
+            return Map.of("read", false, "reason", "MyArchitec n'a pas rendu les flux par service : " + ex.getMessage());
+        }
+        if (flow == null || flow.has("error") || !flow.path("edges").isArray()) {
+            return Map.of("read", false, "reason", "MyArchitec n'a pas rendu les flux par service"
+                    + (flow != null && flow.has("error") ? " : " + flow.get("error").path("message").asText("") : ""));
+        }
+        return FlowClusterCrosscheck.compare(flow, cluster, kafka::lag, Math.max(0, properties.maxLagTopics()));
     }
 
     /** Le croisement lui-même, sans appel : ce que les tests exercent. */
@@ -139,6 +161,10 @@ public class TopologyCrosscheckService {
                 }
                 named(details, site, declared, unresolved,
                         "propriété " + property + " = « " + details.path("topic_expression").asText("") + " », non résolue");
+            }
+            else if (kind.equals("kafka_consumer_group") || kind.equals("kafka_group_config")) {
+                // Un groupe de consommateurs ne nomme aucun topic : le croisement par service s'en sert.
+                continue;
             }
             else if (kind.startsWith("kafka")) {
                 // Un client dont les envois et lectures du même fichier sont relevés n'ajoute rien : chacun
