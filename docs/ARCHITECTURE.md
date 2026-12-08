@@ -2077,6 +2077,10 @@ un agent de décrire une interface que le client dessine avec un catalogue de co
   pas d'outil d'écriture par ce chemin. Le registre est en mémoire : une vue rejouée après un redémarrage
   répond « expirée » plutôt que de relancer un appel qu'il ne connaît plus.
 
+- **Vers un pair A2A, seulement s'il les demande** (phase 3). L'extension A2UI est déclarée non requise ;
+  une vue ne part qu'à un message annonçant les deux catalogues de Kex, et sans ses boutons : un pair ne
+  peut pas les honorer, et un client qui n'annonce rien garde exactement le texte d'avant.
+
 **Conséquences et limites.** Chaque outil à restituer demande un présentateur écrit et testé ; c'est le
 prix de la règle. Le détail des phases suivantes (actions, A2A) est dans [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md).
 

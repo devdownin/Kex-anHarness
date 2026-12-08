@@ -272,7 +272,7 @@ assistant Flink SQL gouverné (`KafkaSqlAssistController`, `KafkaSqlAssistServic
 
 ### 4.17 `ui` — vues A2UI des résultats d'outils
 
-Phases 1 et 2 de [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md), éteintes par défaut (`kex.ui.a2ui.enabled`). Un
+Phases 1 à 3 de [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md), éteintes par défaut (`kex.ui.a2ui.enabled`). Un
 présentateur par outil met le résultat en forme en code ; le modèle n'écrit aucune valeur de la vue. Les
 boutons d'une vue ne relancent qu'un outil en lecture seule, avec l'appel que le serveur a retenu.
 
@@ -281,6 +281,7 @@ boutons d'une vue ne relancent qu'un outil en lecture seule, avec l'appel que le
 | Contrat (paquet `agent`) | `SurfaceComposer`, appelé par `ToolCallRecorder` juste après l'enregistrement d'un appel réussi ; l'événement `AgentEvent.Surface` part dans le flux SSE sous le nom `surface` |
 | Composition | `A2uiSurfaceComposer` (bean conditionnel, pied de vue : heure du relevé et boutons), `A2uiProperties`, `A2ui` (version, catalogues, forme des messages) ; `SurfaceComposer.ToolOutcome` porte outil, arguments, résultat et espace de l'appel |
 | Présentateurs | `SurfacePresenter`, `ToolResultFields` (enveloppe d'Explorer), `ConsumerLagPresenter` (`kex_consumer_lag`), `TracePresenter` (`kex_trace_key`, `kex_resume_trace`) |
+| A2A | `A2uiNegotiation` (capacités annoncées par le message), `A2aServerService` (artefacts `application/a2ui+json`, extension dans la carte), `A2ui.withoutActions` (vues sans boutons pour un pair) |
 | Actions | `SurfaceAction` (liste blanche : `refresh`, `resume`), `A2uiActions` (registre en mémoire, borné, par espace ; lecture seule revérifiée au clic), `A2uiActionController` (`POST /api/agent/ui/actions`, message `action` A2UI 1.0, audité) |
 | Console | `a2ui-model.js` (messages, liaisons, mesures, sans DOM), `a2ui-renderer.js` (rendu), branchés dans `chat.js` |
 

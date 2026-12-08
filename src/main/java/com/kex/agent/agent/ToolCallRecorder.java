@@ -31,6 +31,7 @@ public final class ToolCallRecorder {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(ToolCallRecorder.class);
 
     private final List<AgentEvent.ToolCall> calls = new CopyOnWriteArrayList<>();
+    private final List<AgentEvent.Surface> views = new CopyOnWriteArrayList<>();
     private final Sinks.Many<AgentEvent> sink;
     private final com.kex.agent.harness.ToolBudgetReminder reminder;
     private final SurfaceComposer surfaces;
@@ -77,9 +78,13 @@ public final class ToolCallRecorder {
         calls.add(call);
         if (sink != null) {
             sink.tryEmitNext(call);
-            if (!failed) {
-                surface(tool, input, result, owner).ifPresent(sink::tryEmitNext);
-            }
+        }
+        if (!failed) {
+            // Gardée aussi sans flux : le chemin bloquant (chat, SendMessage A2A) rend ses vues avec la réponse.
+            surface(tool, input, result, owner).ifPresent(view -> {
+                views.add(view);
+                if (sink != null) sink.tryEmitNext(view);
+            });
         }
     }
 
@@ -102,6 +107,11 @@ public final class ToolCallRecorder {
 
     public List<AgentEvent.ToolCall> calls() {
         return List.copyOf(calls);
+    }
+
+    /** Les vues A2UI composées pendant l'échange, dans l'ordre des outils ; vide sans composeur. */
+    public List<AgentEvent.Surface> surfaces() {
+        return List.copyOf(views);
     }
 
     public static ToolCallRecorder from(Object candidate) {

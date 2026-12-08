@@ -292,6 +292,30 @@ await check('une vue expirée le dit et garde ses boutons', async () => {
   } finally { await context.close(); }
 });
 
+await check('sans le flux, la réponse bloquante porte aussi ses vues et les rejoue', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  try {
+    await page.addInitScript((token) => sessionStorage.setItem('kex.agent.api-key', token), TOKEN);
+    await page.route('**/api/agent/chat', (route) => route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ conversationId: 'conv-a2ui-bloquant', content: 'Réponse sans flux.', tools: [],
+        sources: [], surfaces: [traceSurface('kex_trace_bloquant', '2026-12-08T10:15:30Z')] }) }));
+    await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#credentials').evaluate((dialog) => { if (dialog.open) dialog.close(); });
+    await page.waitForSelector('#view-chat:not([hidden])');
+    if (await page.isChecked('#stream-mode')) await page.uncheck('#stream-mode');
+    await page.fill('#prompt', 'Où est ORD-1042 ?');
+    await page.click('#send');
+    await page.locator('#transcript .a2ui-surface[data-surface-id="kex_trace_bloquant"]').waitFor();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('#credentials').evaluate((dialog) => { if (dialog.open) dialog.close(); });
+    await page.click('#open-history');
+    await page.click('#drawer-body .card button.primary');
+    await page.locator('#transcript .a2ui-surface[data-surface-id="kex_trace_bloquant"]').waitFor();
+  } finally { await context.close(); }
+});
+
 await check('sur téléphone, le tableau et la trace défilent au lieu d’élargir la page', async () => {
   for (const [events, name] of [[streamed, 'a2ui-phone'], [traced, 'a2ui-trace-phone']]) {
     const { context, page } = await chat({ width: 390, height: 844 }, events);

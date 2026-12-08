@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.agent.AgentService;
 import com.kex.agent.mcp.McpToolCatalog;
 import com.kex.agent.supervision.SupervisionService;
+import com.kex.agent.ui.A2uiProperties;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.ObjectProvider;
@@ -128,10 +129,14 @@ class A2aConfig {
                                       SupervisionService supervisionService,
                                       A2aServerTaskStore taskStore,
                                       A2aMetrics metrics,
-                                      ObjectProvider<BuildProperties> build) {
+                                      ObjectProvider<BuildProperties> build,
+                                      ObjectProvider<A2uiProperties> a2ui) {
         // La carte publie la version de l'agent, pas celle du protocole, que porte son interface.
         String version = build.getIfAvailable() == null ? null : build.getIfAvailable().getVersion();
-        return new A2aServerService(serverProperties, clientProperties, agentService,
+        A2aServerService server = new A2aServerService(serverProperties, clientProperties, agentService,
                 supervisionService, taskStore, Clock.systemUTC(), metrics, version);
+        A2uiProperties views = a2ui.getIfAvailable();
+        server.views(views != null && views.enabled());
+        return server;
     }
 }

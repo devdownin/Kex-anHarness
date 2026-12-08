@@ -26,7 +26,7 @@ Conséquences :
 |---|---|---|
 | 1 | Présentateur `kex_consumer_lag`, événement SSE `surface`, catalogue Kex, rendu dans la console, `kex.ui.a2ui.enabled` | **Livrée** |
 | 2 | Actions en lecture seule (liste blanche : rafraîchir, poursuivre une trace), `kex_trace_key` et `kex_resume_trace` en chronologie, heure du relevé | **Livrée** |
-| 3 | `DataPart` `application/a2ui+json` sur le serveur A2A, déclarée dans l'AgentCard, texte seul pour un client qui ne l'annonce pas | À faire |
+| 3 | `DataPart` `application/a2ui+json` sur le serveur A2A, déclarée dans l'AgentCard, texte seul pour un client qui ne l'annonce pas ; vues aussi sur le chemin bloquant | **Livrée** |
 | 4 | Explorer produit lui-même les vues (extension MCP d'A2UI) — seulement si un second client en a besoin | Option |
 
 ## Phase 1, telle que livrée
@@ -99,17 +99,39 @@ sequenceDiagram
 - **Console** — un clic désactive les boutons de la vue le temps de l'appel ; la vue neuve remplace
   l'ancienne à l'écran et dans la transcription locale ; un refus s'affiche sous la vue, qui reste.
 
+## Phase 3, telle que livrée
+
+Le serveur A2A suit l'[extension A2A d'A2UI 1.0](https://a2ui.org/a2a-extension/a2ui/v1.0) :
+
+- **Déclarée, jamais imposée** — la carte d'agent porte l'extension dans `capabilities.extensions`
+  (`required: false`, `supportedCatalogIds` : le catalogue de base et celui de Kex,
+  `acceptsInlineCatalogs: false`) quand `kex.ui.a2ui.enabled` est vrai.
+- **Négociée tour par tour** (`A2uiNegotiation`) — une vue ne part que si le message reçu annonce, dans
+  `metadata.a2uiRendererCapabilities["1.0"].supportedCatalogIds` (ou dans les métadonnées d'une partie),
+  **les deux** catalogues. Sinon, texte seul, comme avant : l'en-tête `X-A2A-Extensions` n'offre aucun
+  catalogue, une autre version est ignorée, et une vue privée de la moitié de ses composants se lirait
+  comme complète.
+- **Encodée en `DataPart`** — un artefact par vue (`view:<outil>`), `data` = la liste des messages A2UI,
+  `metadata.mimeType` = `application/a2ui+json`. `SendMessage` les joint à la tâche, `GetTask` les relit,
+  `SendStreamingMessage` envoie chaque vue en `artifactUpdate` dès que son outil a répondu.
+- **Sans boutons** (`A2ui.withoutActions`) — un pair A2A ne peut pas rappeler la route de la console, et
+  un message `action` entrant n'est pas traité : un bouton serait une promesse qu'aucun clic ne tient.
+- **Chemin bloquant** — `AgentAnswer.surfaces` porte les vues de `POST /api/agent/chat`, que la console
+  dessine et rejoue comme celles du flux.
+
 ## Limites connues
 
 - Les boutons sont gardés en mémoire : après un redémarrage ou sur une autre instance, ils répondent
   « vue expirée ». Reposer la question donne une vue neuve.
 - Un outil d'un serveur ajouté à chaud depuis la console porte un nom préfixé : aucun présentateur ne le
   reconnaît encore.
-- Seul le chat en flux porte les vues ; le chemin bloquant, l'assistant contextuel et l'espace
-  utilisateur (qui reçoit l'événement sans le dessiner) suivront.
+- L'assistant contextuel et l'espace utilisateur (qui reçoit l'événement sans le dessiner) n'affichent pas
+  encore les vues.
+- Un pair A2A reçoit les vues sans boutons : les actions A2UI entrantes (`action` en `DataPart`) ne sont
+  pas traitées.
 - Un résultat que le harnais a stocké parce qu'il était trop long n'est plus du JSON : il n'a pas de vue.
-- Le catalogue Kex n'est pas publié à son identifiant : la spécification ne l'exige pas, et un client
-  tiers n'en a pas besoin avant la phase 3.
+- Le catalogue Kex n'est pas publié à son identifiant (la spécification ne l'exige pas) : un client A2A
+  tiers doit l'embarquer pour l'annoncer, sinon il reçoit le texte seul.
 
 ## Tests
 
@@ -120,10 +142,11 @@ sequenceDiagram
 | Enveloppe A2UI, pied de vue, boutons admis seulement, bean éteint par défaut | `A2uiSurfaceComposerTest` |
 | Registre : lecture seule à l'offre et au clic, espace, expiration, borne | `A2uiActionsTest` |
 | Message `action`, contexte du client ignoré, audit, erreurs expliquées | `A2uiActionControllerTest` |
-| Vue émise après l'outil avec ses arguments et son espace, jamais sur un échec | `ToolCallRecorderSurfaceTest` |
+| Vue émise après l'outil avec ses arguments et son espace, jamais sur un échec, gardée sans flux | `ToolCallRecorderSurfaceTest` |
+| A2A : carte, négociation, `DataPart` sans boutons, `GetTask`, flux, texte seul sinon | `A2aViewsTest`, `A2uiTest` |
 | Événement SSE `surface` | `AgentControllerTest` |
 | Messages, pointeurs, prototype protégé, mesures, liste blanche d'actions, remplacement dans la transcription | `src/test/frontend/a2ui-model.mjs` |
-| Rendu réel, tri, rejeu, hors catalogue, chronologie, cycle d'un bouton, vue expirée, téléphone | `src/test/browser/a2ui.mjs` |
+| Rendu réel, tri, rejeu, hors catalogue, chronologie, cycle d'un bouton, vue expirée, chemin bloquant, téléphone | `src/test/browser/a2ui.mjs` |
 
 Les vues que dessine le test navigateur sont figées dans `src/test/resources/a2ui/*.view.json` et
 comparées à la sortie de leur présentateur (`-Da2ui.regenerate=true` la réécrit après un changement voulu).

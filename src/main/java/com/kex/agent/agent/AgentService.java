@@ -241,7 +241,7 @@ public class AgentService {
         }
         return new AgentAnswer(conversation.id(), content, recorder.calls(), usage, reason,
                 conversation.sources(), AnswerEvidence.check(content, message, recorder.calls(), conversation.sources()),
-                execution.routingDecision().get());
+                execution.routingDecision().get(), recorder.surfaces());
     }
 
     public AgentStructuredAnswer askStructured(String conversationId, String message,

@@ -456,6 +456,7 @@ async function sendContextual(question) {
     text: answer.content,
     tools: answer.tools,
     sources: answer.sources,
+    surfaces: storableSurfaces(surfaces),
     evidence: answer.evidence,
     finishReason: answer.finishReason,
     usage: answer.usage,
@@ -856,6 +857,9 @@ async function sendBlocking(message) {
   touchIndex(answer.conversationId, message.slice(0, 48));
   const { turn } = addTurn('agent', answer.content);
   renderToolChips(turn, answer.tools || []);
+  const surfaces = Array.isArray(answer.surfaces) ? [...answer.surfaces] : [];
+  const conversation = answer.conversationId;
+  surfaces.forEach((surface) => renderSurface(turn, surface, { conversationId: () => conversation, surfaces }));
   renderSources(turn, answer.sources);
   renderFinishReason(turn, answer.finishReason);
   renderEvidence(turn, answer.evidence);
@@ -868,6 +872,7 @@ async function sendBlocking(message) {
     text: answer.content,
     tools: answer.tools,
     sources: answer.sources,
+    surfaces: storableSurfaces(surfaces),
     evidence: answer.evidence,
     finishReason: answer.finishReason,
     usage: answer.usage,

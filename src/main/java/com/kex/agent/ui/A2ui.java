@@ -28,6 +28,12 @@ public final class A2ui {
     /** Le type de contenu d'un message A2UI, pour le transport A2A (phase 3). */
     public static final String MEDIA_TYPE = "application/a2ui+json";
 
+    /** L'extension A2A d'A2UI, déclarée dans la carte d'agent quand les vues sont actives. */
+    public static final String A2A_EXTENSION = "https://a2ui.org/a2a-extension/a2ui/v1.0";
+
+    /** Les catalogues dont une vue de Kex a besoin, tous les deux : un client doit les annoncer tous. */
+    public static final List<String> CATALOGS = List.of(BASIC_CATALOG, KEX_CATALOG);
+
     private A2ui() { }
 
     /**
@@ -75,5 +81,50 @@ public final class A2ui {
             component.put((String) properties[i], properties[i + 1]);
         }
         return component;
+    }
+
+    /**
+     * Les messages d'une vue sans ses boutons : pour un client qui ne peut pas les renvoyer à la
+     * console (un pair A2A), un bouton serait une promesse qu'aucun clic ne tient. Les composants
+     * {@code Button}, leurs libellés, et leurs mentions dans les listes d'enfants disparaissent ; le
+     * reste est recopié tel quel.
+     */
+    public static List<Map<String, Object>> withoutActions(List<Map<String, Object>> messages) {
+        List<Map<String, Object>> copy = new java.util.ArrayList<>();
+        for (Map<String, Object> message : messages) {
+            if (!(message.get("createSurface") instanceof Map<?, ?> body)
+                    || !(body.get("components") instanceof List<?> components)) {
+                copy.add(message);
+                continue;
+            }
+            java.util.Set<Object> removed = new java.util.HashSet<>();
+            for (Object component : components) {
+                if (component instanceof Map<?, ?> map && "Button".equals(map.get("component"))) {
+                    removed.add(map.get("id"));
+                    if (map.get("child") != null) removed.add(map.get("child"));
+                }
+            }
+            List<Object> kept = new java.util.ArrayList<>();
+            for (Object component : components) {
+                if (!(component instanceof Map<?, ?> map) || removed.contains(map.get("id"))) {
+                    if (!(component instanceof Map<?, ?>)) kept.add(component);
+                    continue;
+                }
+                if (map.get("children") instanceof List<?> children) {
+                    Map<Object, Object> trimmed = new LinkedHashMap<>(map);
+                    trimmed.put("children", children.stream().filter(child -> !removed.contains(child)).toList());
+                    kept.add(trimmed);
+                }
+                else {
+                    kept.add(map);
+                }
+            }
+            Map<Object, Object> newBody = new LinkedHashMap<>(body);
+            newBody.put("components", kept);
+            Map<String, Object> newMessage = new LinkedHashMap<>(message);
+            newMessage.put("createSurface", newBody);
+            copy.add(newMessage);
+        }
+        return copy;
     }
 }

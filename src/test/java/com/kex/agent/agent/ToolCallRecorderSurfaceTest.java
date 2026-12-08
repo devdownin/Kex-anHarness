@@ -64,6 +64,17 @@ class ToolCallRecorderSurfaceTest {
     }
 
     @Test
+    void sans_flux_la_vue_est_gardee_pour_la_reponse_bloquante() {
+        var recorder = new ToolCallRecorder(null, null, outcome -> Optional.of(VIEW));
+        var context = new ToolContext(Map.of(ToolCallRecorder.CONTEXT_KEY, recorder));
+
+        ToolCallRecorder.timed(context, "kex_consumer_lag", () -> "{}");
+
+        assertThat(recorder.surfaces()).containsExactly(VIEW);
+        assertThat(new ToolCallRecorder().surfaces()).isEmpty();
+    }
+
+    @Test
     void sans_composeur_le_flux_reste_celui_d_avant() {
         assertThat(run(null, () -> "{}")).hasSize(2);
     }

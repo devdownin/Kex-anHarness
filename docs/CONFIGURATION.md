@@ -628,8 +628,9 @@ n'est pas une action partagée qui partirait en double.
 La vue est construite par du code à partir du résultat de l'outil ; le modèle n'en écrit aucune valeur,
 et le texte de la réponse reste entier à côté. Un bouton ne relance qu'un outil en lecture seule —
 revérifié au clic — avec les arguments que le serveur a retenus, jamais ceux que la page enverrait ; chaque
-clic est audité. Le chemin bloquant (`POST /api/agent/chat`) et le serveur
-A2A n'en portent pas encore — voir [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md).
+clic est audité. Le chemin bloquant (`POST /api/agent/chat`) en porte aussi ; le serveur A2A
+(`kex.a2a.server.enabled`) déclare l'extension A2UI dans sa carte et joint les vues, sans boutons, à
+un pair qui annonce les catalogues de Kex — voir [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md).
 
 ### Spring AI
 
