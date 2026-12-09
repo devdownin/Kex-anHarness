@@ -176,7 +176,9 @@ public class SupervisionService {
             throw new ProcessDefinitionConflict(id);
         }
         MonitoredProcess process = new MonitoredProcess(id, request.name().trim(),
-                request.description() == null ? null : request.description().trim(), request.hint().trim(), null);
+                request.description() == null ? null : request.description().trim(),
+                request.hint() == null || request.hint().isBlank() ? null : request.hint().trim(), null,
+                null, null, request.observation());
         processDefinitions.create(process);
         record(actor, "Processus créé : " + process.name(), id, null, process.description(), "Déclaré");
         return process;
@@ -1018,7 +1020,15 @@ public class SupervisionService {
             if (StringUtils.hasText(process.description())) {
                 prompt.append(" — ").append(process.description());
             }
-            if (StringUtils.hasText(process.hint())) {
+            // Une déclaration typée passe avant la note libre : c'est elle que les outils attendent
+            // en arguments. Un processus ancien garde son hint tel quel, sans relecture interprétée.
+            if (process.observation() != null) {
+                prompt.append(" — où regarder : ").append(process.observation().summary());
+                if (StringUtils.hasText(process.hint())) {
+                    prompt.append(" — note : ").append(process.hint());
+                }
+            }
+            else if (StringUtils.hasText(process.hint())) {
                 prompt.append(" — où regarder : ").append(process.hint());
             }
             // Un processus à faible trafic et un à fort débit ne devraient pas partager le même

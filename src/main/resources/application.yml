@@ -404,6 +404,16 @@ kex:
         #   # mesure la part DLQ/source sans deviner l'appariement.
         #   # kex_compare_windows compare deux fenêtres d'activité consécutives ; les valeurs
         #   # non mesurées restent UNKNOWN et ne doivent pas être remplacées par zéro.
+        #   # Ou, en champs typés (lus par la réconciliation et la conformité, pas seulement par le
+        #   # modèle) ; le hint devient alors une note facultative. Un processus déclaré avec le seul
+        #   # hint reste lu : sa forme documentée ci-dessus en donne les topics, groupes et clé métier.
+        #   observation:
+        #     topics: [integration.received, integration.validated]
+        #     consumer-groups: [integration-consumer]
+        #     business-key: $.orderId
+        #     dlq-topic: integration.dlq
+        #     dlq-source-topic: integration.received
+        #     component-id: order-service    # nom du catalog-info.yaml, jamais déduit
       # Le mode ne peut que restreindre l'autonomie déclarée d'une capacité, jamais l'élargir.
       mode: SUPERVISED
       # En deçà, une action autonome repasse en validation humaine plutôt que de s'exécuter.

@@ -20,6 +20,10 @@ class ProcessDefinitionRepositoryTest {
     private static final MonitoredProcess ORDERS = new MonitoredProcess("orders", "Commandes",
             "Flux vers ERP", "topics [orders.in, orders.out], consumer group orders-worker", null);
 
+    private static final MonitoredProcess TYPED = new MonitoredProcess("invoices", "Factures", null, null, null,
+            null, null, new ProcessObservation(java.util.List.of("invoices.in"), java.util.List.of("billing"),
+                    "$.invoiceId", "invoices.dlq", "invoices.in", "billing-service"));
+
     @TempDir Path directory;
 
     @Test
@@ -27,11 +31,12 @@ class ProcessDefinitionRepositoryTest {
         Path path = directory.resolve("processes.json");
         FileProcessDefinitionRepository first = new FileProcessDefinitionRepository(new ObjectMapper(), path);
         first.create(ORDERS);
+        first.create(TYPED);
 
         FileProcessDefinitionRepository reopened = new FileProcessDefinitionRepository(new ObjectMapper(), path);
-        assertThat(reopened.all()).containsExactly(ORDERS);
+        assertThat(reopened.all()).containsExactly(ORDERS, TYPED);
         assertThatThrownBy(() -> reopened.create(ORDERS)).isInstanceOf(ProcessDefinitionConflict.class);
-        assertThat(new FileProcessDefinitionRepository(new ObjectMapper(), path).all()).containsExactly(ORDERS);
+        assertThat(new FileProcessDefinitionRepository(new ObjectMapper(), path).all()).containsExactly(ORDERS, TYPED);
     }
 
     @Test
@@ -45,8 +50,9 @@ class ProcessDefinitionRepositoryTest {
         ProcessDefinitionRepository second = new JdbcProcessDefinitionRepository(jdbc);
 
         first.create(ORDERS);
+        first.create(TYPED);
 
-        assertThat(second.all()).containsExactly(ORDERS);
+        assertThat(second.all()).containsExactly(TYPED, ORDERS);
         assertThatThrownBy(() -> second.create(ORDERS)).isInstanceOf(ProcessDefinitionConflict.class);
     }
 }

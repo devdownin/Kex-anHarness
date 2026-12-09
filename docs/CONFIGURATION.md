@@ -205,6 +205,33 @@ Une échéance ou un fuseau illisible empêche l'agent de démarrer plutôt que 
 dans `business` de `GET /api/agent/supervision/overview`, avec `deadlineAt`, l'échéance du jour en
 instant absolu. Les processus créés depuis la console n'en ont pas : il se déclare en configuration.
 
+### `kex.agent.supervision.processes[].observation`
+
+Où observer un processus, en champs typés plutôt que dans la phrase du `hint` : c'est ce que liront la
+réconciliation et la conformité, qui ne peuvent pas reposer sur une phrase. Déclarée, elle passe
+avant le `hint` dans le prompt du cycle, et le `hint` devient une note facultative.
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `topics` | *(aucun)* | Topics à relever, dans l'ordre du flux s'il est connu |
+| `consumer-groups` | *(aucun)* | Groupes de consommateurs du processus |
+| `business-key` | *(aucune)* | Chemin de la clé métier (`$.orderId`) ; sans lui, l'agent compte des clés Kafka |
+| `dlq-topic` | *(aucun)* | File de rejets du processus |
+| `dlq-source-topic` | *(aucun)* | Topic dont la file de rejets reçoit les échecs ; refusé sans `dlq-topic` |
+| `component-id` | *(aucun)* | Composant au sens de `catalog-info.yaml` ; jamais déduit d'un nom |
+
+```yaml
+kex.agent.supervision.processes[0].observation.topics: [orders.in, orders.validated]
+kex.agent.supervision.processes[0].observation.consumer-groups: [orders-worker]
+kex.agent.supervision.processes[0].observation.business-key: $.orderId
+```
+
+**Un processus déclaré avec le seul `hint` reste lu tel quel.** `MonitoredProcess.observed()` en
+tire topics, groupes et clé métier quand il suit la forme documentée (`topics [a, b], consumer group
+g, business key $.id`) ; rien n'est réécrit dans ce qui est stocké, et une phrase libre n'est pas
+interprétée. La file de rejets et le composant ne sont jamais tirés d'un `hint`. `POST
+/api/agent/supervision/processes` accepte `observation` à côté du `hint` et exige l'un des deux.
+
 ### Créer un processus depuis la conversation
 
 Dans **Conversation → Créer avec l’assistant guidé**, renseigner le nom, l’objectif et au moins le

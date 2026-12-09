@@ -101,6 +101,14 @@ class SupervisionControllerTest {
                 .content("{\"id\":\"INVALID ID\",\"name\":\"Commandes\",\"hint\":\"topics [orders.in]\"}"))
                 .hasStatus(HttpStatus.BAD_REQUEST);
 
+        // Sans hint, une observation typée suffit ; sans l'un ni l'autre, rien à relever.
+        assertThat(mvc.post().uri("/api/agent/supervision/processes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":\"typed\",\"name\":\"Typé\",\"observation\":{\"topics\":[\"a\"]}}"))
+                .hasStatus(HttpStatus.CREATED);
+        assertThat(mvc.post().uri("/api/agent/supervision/processes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":\"blind\",\"name\":\"Aveugle\",\"observation\":{\"topics\":[]}}"))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+
         given(supervision.createProcess(any(), anyString())).willThrow(new ProcessDefinitionConflict("orders"));
         assertThat(mvc.post().uri("/api/agent/supervision/processes").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"id\":\"orders\",\"name\":\"Commandes\",\"hint\":\"topics [orders.in]\"}"))
