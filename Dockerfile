@@ -29,8 +29,17 @@ COPY --from=build /build/target/*.jar /app/app.jar
 # n'appelle — les sondes passent par `/dev/tcp`. Seul `curl` dépend de `libcurl4t64`. Une CVE
 # HIGH sur ce `curl` a bloqué le scan sans qu'aucune ligne de notre code ne soit en cause.
 # `dpkg --purge` ne fait qu'avertir pour un paquet déjà absent.
+#
+# La glibc, elle, ne se retire pas : quand le scan la trouve vulnérable avec un correctif publié
+# (CVE-2026-136270, `libc-bin` 2.43-2ubuntu2.8), on met à niveau ses seuls paquets plutôt
+# qu'attendre une image amont reconstruite. `--only-upgrade` n'installe rien de nouveau, et la
+# liste apt part dans la même couche.
 RUN rm -f /usr/bin/pebble \
-    && dpkg --purge curl libcurl4t64
+    && dpkg --purge curl libcurl4t64 \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends --only-upgrade \
+        libc-bin libc6 libc-gconv-modules-extra locales \
+    && rm -rf /var/lib/apt/lists/*
 
 # Tout ce que l'agent retient hors base : souvenirs long terme, compétences approuvées, charte,
 # et les connexions MCP chiffrées créées dans la console. Le chemin est posé explicitement plutôt

@@ -92,6 +92,21 @@ class SupervisionServiceTest {
     }
 
     @Test
+    void un_processus_type_donne_ses_champs_au_cycle_et_garde_le_hint_comme_note() {
+        SupervisionService service = service(properties(List.of(), Map.of(), Map.of()));
+        service.createProcess(new ProcessCreationRequest("invoices", "Factures", null, "lot de nuit",
+                new ProcessObservation(List.of("invoices.in"), List.of("billing"), "$.invoiceId", null, null,
+                        "billing-service")), "opérateur");
+
+        analysisReturns(Map.of("processes", List.of()));
+        service.runCycle("opérateur");
+
+        verify(agentService).askStructured(anyString(), org.mockito.ArgumentMatchers.contains(
+                "où regarder : topics [invoices.in], consumer groups [billing], business key $.invoiceId, "
+                        + "composant billing-service — note : lot de nuit"), any());
+    }
+
+    @Test
     void une_anomalie_sur_une_capacite_supervisee_attend_une_validation() {
         analysisReturns(anomalyPayload("RESTART_CONSUMER", 0.96));
         SupervisionService service = service(properties(List.of(ORDERS),

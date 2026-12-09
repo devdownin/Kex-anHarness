@@ -19,7 +19,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Persistance et migrations](#persistance-et-migrations) — 3
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 48
 - [Tests](#tests) — 15
-- [CI, image et publication](#ci-image-et-publication) — 9
+- [CI, image et publication](#ci-image-et-publication) — 10
 - [Protocole A2A](#protocole-a2a) — 19
 
 ## Démarrage et configuration
@@ -1053,6 +1053,11 @@ Workflows, cache, image Docker, scan, versions publiées.
   viennent d'`eclipse-temurin:21-jre` ; les sondes passent par `/dev/tcp`. Une CVE HIGH sur ce `curl`
   a bloqué le scan Trivy sans qu'aucune ligne du projet ne soit en cause — même raisonnement que
   `pebble`, mais par `dpkg --purge` : Trivy lit la base `dpkg`, pas le système de fichiers.
+- **Un paquet de l'image de base qu'on appelle se met à niveau, il ne se purge pas.** La glibc
+  d'`eclipse-temurin:21-jre` portait une CVE HIGH corrigée côté Ubuntu (CVE-2026-136270) : le job
+  `docker` était rouge sur `main` sans aucune ligne du projet en cause. Le `Dockerfile` met à niveau
+  ces seuls paquets (`apt-get install --only-upgrade`) ; un `apt-get upgrade` complet changerait
+  l'image à chaque construction sans que personne l'ait décidé.
 
 - **Le cache Maven de setup-java appartient au premier job qui finit, pas au plus complet.** Tous les
   workflows partageaient la clé `cache: maven` ; CodeQL ou `mcp-browser`, qui compilent sans tester,
