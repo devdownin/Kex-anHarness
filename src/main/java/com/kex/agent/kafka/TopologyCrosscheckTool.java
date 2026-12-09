@@ -29,6 +29,8 @@ public final class TopologyCrosscheckTool implements ToolCallback {
                     + "cluster contient (Kafka SQL Explorer) : déclarés et présents, déclarés mais non retrouvés, "
                     + "présents mais non retrouvés dans le code. Puis, service par service : consommateur du code dont le "
                     + "groupe n'est pas vu, groupe vu qu'aucun code ne déclare, topic produit mais vide. "
+                    + "Chaque service porte son composant (componentId, lu dans catalog-info.yaml, null s'il n'est "
+                    + "pas déclaré : ne jamais le déduire du nom du service). "
                     + "Dit ce qu'il n'a pas pu résoudre. Lecture seule.",
             "{\"type\":\"object\",\"properties\":{"
                     + "\"source_path\":{\"type\":\"string\",\"description\":\"Dépôt à lire, tel que MyArchitec le voit (ex. /target)\"},"

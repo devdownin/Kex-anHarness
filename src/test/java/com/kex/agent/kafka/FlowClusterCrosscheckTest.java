@@ -124,4 +124,56 @@ class FlowClusterCrosscheckTest {
         assertThat(byEdge(capped).get("notifier>consomme>invoices.issued").get("verdict").asText()).isEqualTo("GROUPS_NOT_READ");
         assertThat(capped.at("/conclusive/groupsRead").asBoolean()).isFalse();
     }
+
+    private static void identity(JsonNode flow, String service, String json) throws IOException {
+        for (JsonNode node : flow.get("services")) {
+            if (node.get("name").asText().equals(service)) ((ObjectNode) node).set("identity", JSON.readTree(json));
+        }
+    }
+
+    @Test
+    void les_lignes_portent_le_composant_declare_et_deux_modules_n_en_font_qu_un() throws IOException {
+        JsonNode flow = fixture("myarchitec/kafka_flow_graph_shop.json").deepCopy();
+        identity(flow, "billing", """
+                {"status":"declared","component_id":"billing-service","system":"shop","owner":"group:billing",
+                 "previous_ids":["billing"],"source_file":"billing/catalog-info.yaml"}""");
+        identity(flow, "notifier", """
+                {"status":"declared","component_id":"billing-service","system":"shop","owner":"group:billing",
+                 "previous_ids":["billing"],"source_file":"catalog-info.yaml"}""");
+        identity(flow, "orders", """
+                {"status":"absent","note":"aucun catalog-info.yaml"}""");
+
+        JsonNode result = compare(flow, cluster(topic("orders.created", 12), topic("invoices.issued", 3)),
+                topic -> lag(topic, 1, 1), 20);
+        Map<String, JsonNode> rows = byEdge(result);
+
+        assertThat(rows.get("billing>consomme>orders.created").get("componentId").asText()).isEqualTo("billing-service");
+        assertThat(rows.get("notifier>consomme>invoices.issued").get("componentId").asText()).isEqualTo("billing-service");
+        // Le nom du répertoire ne tient jamais lieu d'identité.
+        assertThat(rows.get("orders>produit>orders.created").get("componentId").isNull()).isTrue();
+        assertThat(rows.get("orders>produit>orders.created").get("identity").asText()).isEqualTo("absent");
+
+        assertThat(result.get("components")).hasSize(1);
+        JsonNode component = result.get("components").get(0);
+        assertThat(component.get("componentId").asText()).isEqualTo("billing-service");
+        assertThat(component.get("services")).isEqualTo(JSON.readTree("[\"billing\",\"notifier\"]"));
+        assertThat(component.get("previousIds")).isEqualTo(JSON.readTree("[\"billing\"]"));
+        assertThat(result.get("unidentifiedServices").findValuesAsText("service")).containsExactly("orders");
+        assertThat(result.at("/conclusive/identified").asBoolean()).isFalse();
+    }
+
+    @Test
+    void une_identite_ambigue_ou_non_rendue_ne_donne_aucun_composant() throws IOException {
+        JsonNode flow = fixture("myarchitec/kafka_flow_graph_shop.json").deepCopy();
+        identity(flow, "billing", """
+                {"status":"ambiguous","candidates":["a","b"],"component_id":"a"}""");
+
+        JsonNode result = compare(flow, cluster(topic("orders.created", 12), topic("invoices.issued", 3)),
+                topic -> lag(topic, 1, 1), 20);
+
+        assertThat(result.get("components")).isEmpty();
+        assertThat(byEdge(result).get("billing>consomme>orders.created").get("identity").asText()).isEqualTo("ambiguous");
+        // Un MyArchitec antérieur au catalogue ne rend pas d'identité : dit tel quel, pas « absent ».
+        assertThat(byEdge(result).get("orders>produit>orders.created").get("identity").asText()).isEqualTo("not_read");
+    }
 }

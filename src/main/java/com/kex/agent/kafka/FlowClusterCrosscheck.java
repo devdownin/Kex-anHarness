@@ -30,6 +30,11 @@ import com.fasterxml.jackson.databind.JsonNode;
  *       mesuré ; une taille non mesurée n'est jamais zéro.</li>
  * </ul>
  * Les groupes ne sont relevés que sur un nombre borné de topics ; les autres sont dits « non relevés ».
+ *
+ * <p>Chaque ligne porte le composant du service, tel que MyArchitec l'a lu dans {@code catalog-info.yaml}
+ * ({@code services[].identity}) : c'est par ce {@code component_id} que le reste d'ARGOS rapproche un
+ * service du manifeste et des déploiements. Une identité non déclarée reste {@code null} avec son statut
+ * ({@code absent}, {@code ambiguous}, {@code invalid}) : le nom du répertoire n'en tient jamais lieu.
  */
 public final class FlowClusterCrosscheck {
 
@@ -70,11 +75,22 @@ public final class FlowClusterCrosscheck {
             else lags.put(topic, lagReader.apply(topic));
         }
 
+        Map<String, JsonNode> identities = new LinkedHashMap<>();
+        flow.path("services").forEach(service -> identities.put(service.path("name").asText(),
+                service.path("identity")));
+
         List<Map<String, Object>> rows = new ArrayList<>();
         for (JsonNode edge : flow.path("edges")) {
             String kind = edge.path("kind").asText();
-            if (kind.equals("consumes")) rows.add(consumes(edge, inCluster, clusterRead, clusterComplete, lags));
-            else if (kind.equals("produces")) rows.add(produces(edge, inCluster, clusterRead, clusterComplete));
+            Map<String, Object> row = null;
+            if (kind.equals("consumes")) row = consumes(edge, inCluster, clusterRead, clusterComplete, lags);
+            else if (kind.equals("produces")) row = produces(edge, inCluster, clusterRead, clusterComplete);
+            if (row != null) {
+                JsonNode identity = identities.get(edge.path("service").asText());
+                row.put("componentId", componentId(identity));
+                row.put("identity", identityStatus(identity));
+                rows.add(row);
+            }
         }
 
         List<Map<String, Object>> undeclared = new ArrayList<>();
@@ -99,7 +115,13 @@ public final class FlowClusterCrosscheck {
         result.put("lagTopicsRead", lags.size());
         result.put("lagTopicsNotRead", notRead);
         result.put("unnamedGroups", unnamedGroups);
+        Map<String, Map<String, Object>> components = components(identities);
+        List<Map<String, Object>> unidentified = unidentified(identities);
+        result.put("components", List.copyOf(components.values()));
+        result.put("unidentifiedServices", unidentified);
         result.put("conclusive", Map.of(
+                // Un rapprochement par composant n'est complet que si chaque service a déclaré le sien.
+                "identified", unidentified.isEmpty(),
                 // Un groupe vu sur un topic n'est « non déclaré » que si le code a livré tous ses groupes.
                 "undeclared", unnamedGroups == 0 && codeComplete,
                 "groupsRead", notRead.isEmpty()));
@@ -157,6 +179,63 @@ public final class FlowClusterCrosscheck {
         if (!clusterRead) return verdict(row, "CLUSTER_NOT_READ", "cluster non lu");
         return clusterComplete ? verdict(row, "TOPIC_NOT_SEEN", "topic non vu dans le cluster (relevé complet)")
                 : verdict(row, "TOPIC_NOT_FOUND_PARTIAL", "topic non retrouvé dans un relevé partiel du cluster");
+    }
+
+    /** Le composant déclaré, {@code null} sinon : jamais le nom du service à sa place. */
+    static String componentId(JsonNode identity) {
+        if (identity == null || !"declared".equals(identity.path("status").asText())) return null;
+        String id = identity.path("component_id").asText("");
+        return id.isBlank() ? null : id;
+    }
+
+    /** {@code not_read} quand MyArchitec ne rend pas d'identité : une version antérieure au catalogue. */
+    private static String identityStatus(JsonNode identity) {
+        if (identity == null || identity.isMissingNode() || identity.isNull()) return "not_read";
+        return identity.path("status").asText("not_read");
+    }
+
+    /** Les services regroupés par composant déclaré : deux modules d'un même composant n'en font qu'un. */
+    private static Map<String, Map<String, Object>> components(Map<String, JsonNode> identities) {
+        Map<String, Map<String, Object>> components = new java.util.TreeMap<>();
+        identities.forEach((service, identity) -> {
+            String id = componentId(identity);
+            if (id == null) return;
+            Map<String, Object> component = components.computeIfAbsent(id, key -> {
+                Map<String, Object> created = new LinkedHashMap<>();
+                created.put("componentId", key);
+                created.put("system", text(identity, "system"));
+                created.put("owner", text(identity, "owner"));
+                List<String> previous = new ArrayList<>();
+                identity.path("previous_ids").forEach(value -> previous.add(value.asText()));
+                created.put("previousIds", previous);
+                created.put("services", new ArrayList<String>());
+                return created;
+            });
+            @SuppressWarnings("unchecked")
+            List<String> services = (List<String>) component.get("services");
+            services.add(service);
+        });
+        return components;
+    }
+
+    private static List<Map<String, Object>> unidentified(Map<String, JsonNode> identities) {
+        List<Map<String, Object>> unidentified = new ArrayList<>();
+        identities.forEach((service, identity) -> {
+            if (componentId(identity) != null) return;
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("service", service);
+            row.put("identity", identityStatus(identity));
+            String note = text(identity, "note");
+            if (note != null) row.put("note", note);
+            unidentified.add(row);
+        });
+        return unidentified;
+    }
+
+    private static String text(JsonNode node, String field) {
+        if (node == null) return null;
+        JsonNode value = node.path(field);
+        return value.isTextual() && !value.asText().isBlank() ? value.asText() : null;
     }
 
     private static boolean isActive(KafkaGroupLag group) {
