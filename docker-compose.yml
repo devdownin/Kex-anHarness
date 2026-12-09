@@ -78,6 +78,9 @@ services:
       # l'exigence TLS active et terminer TLS devant.
       EXPLORER_MCP_REQUIRETLS: "false"
       EXPLORER_MCP_READONLY: "${EXPLORER_MCP_READONLY:-true}"
+      # Réconciliation des métriques d'ARGOS (POST /api/mcp/metrics/reconcile) : éteinte par défaut,
+      # allumée par le job explorer-contract pour en jouer le contrat.
+      EXPLORER_MCP_METRICRECONCILIATION: "${EXPLORER_MCP_METRIC_RECONCILIATION:-false}"
     volumes:
       - explorer_logs:/app/logs
       - explorer_data:/app/data

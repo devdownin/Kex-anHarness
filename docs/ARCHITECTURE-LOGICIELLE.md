@@ -269,6 +269,10 @@ assistant Flink SQL gouverné (`KafkaSqlAssistController`, `KafkaSqlAssistServic
 `KafkaSqlAssistRequest`, `KafkaSqlAssistResponse`),
 `ForecastViewService`, `ForecastResourceService`, `ForecastReadinessService`,
 `ForecastAssociationService` (`File…`/`Jdbc…` repository).
+`MetricReconciliationContract` fixe les champs de la réconciliation des métriques d'ARGOS
+(`POST /api/mcp/metrics/reconcile` d'Explorer) que Kex envoie et lit ; un contrat vivant des tests
+les rejoue contre l'Explorer du job `explorer-contract`
+et saute tant que l'image épinglée ne sert pas ce point d'entrée.
 
 ### 4.17 `ui` — vues A2UI des résultats d'outils
 

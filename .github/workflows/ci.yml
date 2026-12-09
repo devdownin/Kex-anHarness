@@ -558,6 +558,7 @@ jobs:
       EXPLORER_IMAGE_NAMESPACE: ghcr.io/devdownin
       EXPLORER_MCP_AUTH_TOKEN: contract-token
       KEX_AGENT_API_KEY: contract-secret
+      EXPLORER_MCP_METRIC_RECONCILIATION: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
 
@@ -609,12 +610,13 @@ jobs:
           KAFKA_EXPLORER_MCP_URL: http://localhost:8080
           KAFKA_EXPLORER_MCP_TOKEN: contract-token
         run: |
-          ./mvnw -B --no-transfer-progress -Dtest='KafkaExplorerLiveContractTest,KafkaExplorerImpactContractTest' \
+          ./mvnw -B --no-transfer-progress -Dtest='KafkaExplorerLiveContractTest,KafkaExplorerImpactContractTest,KafkaExplorerMetricReconciliationContractTest' \
             -Dsurefire.failIfNoSpecifiedTests=false test
 
       # Un test qui se saute passe au vert : la sortie le dit, ce pas l'interdit. Le contrat des outils
-      # d'impact (KafkaExplorerImpactContractTest) peut, lui, sauter tant que l'image épinglée ne les
-      # sert pas : il n'est pas compté ici.
+      # d'impact (KafkaExplorerImpactContractTest) et celui de la réconciliation des métriques
+      # (KafkaExplorerMetricReconciliationContractTest) peuvent, eux, sauter tant que l'image épinglée
+      # ne les sert pas : ils ne sont pas comptés ici.
       - name: The contract must have run, not been skipped
         run: |
           set -euo pipefail
