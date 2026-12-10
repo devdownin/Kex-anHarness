@@ -6,8 +6,13 @@ import java.nio.file.Path;
 import java.time.Clock;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kex.agent.manifest.ManifestStore;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -26,8 +31,18 @@ class ProposalConfig {
 
     @Bean
     ProposalService proposalService(ProposalRepository repository, ProposalProperties properties,
-                                    ObjectMapper objectMapper, Clock clock) {
-        return new ProposalService(repository, properties, objectMapper, clock);
+                                    ObjectMapper objectMapper, Clock clock, ApplicationEventPublisher events) {
+        return new ProposalService(repository, properties, objectMapper, clock, events);
+    }
+
+    /**
+     * Le registre de l'actuator quand il est là ; un {@code @ConditionalOnBean} serait évalué avant
+     * l'autoconfiguration qui le crée, et les indicateurs disparaîtraient sans bruit.
+     */
+    @Bean
+    ArgosMetrics argosMetrics(ObjectProvider<MeterRegistry> registry, ManifestStore manifests,
+                              ProposalService proposals, Clock clock) {
+        return new ArgosMetrics(registry.getIfAvailable(SimpleMeterRegistry::new), manifests, proposals, clock);
     }
 
     @Configuration(proxyBeanMethods = false)

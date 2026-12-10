@@ -335,7 +335,9 @@ avec leur acteur. Valide un ADMIN ou un représentant déclaré du propriétaire
 appliqué. Persistance à révision (`ProposalConflictException` sur une révision périmée) :
 `FileProposalRepository`, ou `JdbcProposalRepository` sous `shared-memory`. Pas sur `TaskService` :
 une tâche durable est un plan d'appels d'outils approuvé par un ADMIN, la proposition est un état de
-configuration que le propriétaire du composant peut trancher.
+configuration que le propriétaire du composant peut trancher. Chaque transition publie
+`ProposalTransitioned`, que `ArgosMetrics` lit avec `ManifestReceivedEvent` pour les indicateurs
+d'A2.9 (fraîcheur, délais, réussite des réconciliations ; voir `docs/OBSERVABILITE.md`).
 
 ### 4.21 `metricsync` — réconciliation ARGOS vers Explorer
 

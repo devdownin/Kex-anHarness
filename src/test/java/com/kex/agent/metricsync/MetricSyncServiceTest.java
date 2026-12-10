@@ -30,6 +30,7 @@ import com.kex.agent.proposal.ProposalRepositoryTestSupport;
 import com.kex.agent.proposal.ProposalService;
 import com.kex.agent.proposal.ProposalState;
 import com.kex.agent.proposal.SupervisionProposal;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -135,6 +136,22 @@ class MetricSyncServiceTest {
         assertThat(explorer.authorizations).containsOnly("Bearer s3cret");
         assertThat(sync.drift()).singleElement().extracting(MetricSyncService.DriftReport::status)
                 .isEqualTo(MetricSyncService.DriftStatus.CONFORM);
+    }
+
+    @Test
+    void la_derive_se_lit_en_indicateurs_et_l_inconnu_reste_a_part() throws IOException {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        new MetricSyncConfig().argosDriftMetrics(sync, CLOCK).bindTo(registry);
+        assertThat(registry.get("kex.argos.drift.check.age").gauge().value()).isNaN();
+
+        sync.apply(approved("c1", true), "bob");
+        assertThat(registry.get("kex.argos.drift.components").tag("status", "CONFORM").gauge().value()).isEqualTo(1d);
+        assertThat(registry.get("kex.argos.drift.check.age").gauge().value()).isZero();
+
+        explorer.down = true;
+        sync.checkDrift();
+        assertThat(registry.get("kex.argos.drift.components").tag("status", "UNKNOWN").gauge().value()).isEqualTo(1d);
+        assertThat(registry.get("kex.argos.drift.components").tag("status", "CONFORM").gauge().value()).isZero();
     }
 
     @Test

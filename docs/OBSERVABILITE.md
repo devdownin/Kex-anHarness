@@ -128,6 +128,24 @@ fournies par Spring Boot.
 | `GET /api/agent/llm` | Synthèse console sans secret : endpoints, disjoncteurs, Canary actif (`canary`) et Shadow Mode A (`shadow`) | Rôle `OPERATOR` / `ADMIN` (affiché dans Configuration) |
 | Événement de cycle `"Routage d'analyse"` | Trace du chemin utilisé lorsque `kex.agent.supervision.two-phase-reasoning=true` | Phase 1 `DIAGNOSTIC` (collecte MCP) + Phase 2 `REASONING` (synthèse JSON) |
 
+### ARGOS (manifestes, propositions, réconciliation)
+
+Sous `kex.agent.argos.manifests.enabled` ; les deux dernières lignes demandent aussi
+`kex.agent.argos.sync.enabled`. Jamais de composant ni de commit en étiquette. Une mesure absente vaut
+`NaN`, pas zéro.
+
+| Métrique | Couvre | Étiquettes |
+|---|---|---|
+| `kex_argos_manifest_last_received_age_seconds` | Fraîcheur : temps depuis le dernier manifeste en vigueur reçu (`NaN` sans manifeste) | — |
+| `kex_argos_manifest_delivery_delay_seconds` | De la publication d'un manifeste à sa réception (quand la date de publication est connue) | — |
+| `kex_argos_proposals` | Propositions par état | `state` |
+| `kex_argos_proposal_approval_delay_seconds` | De la proposition à son approbation | — |
+| `kex_argos_reconciliations_total` | Réconciliations vers Explorer terminées : la réussite est `verified / (verified + failed)` | `outcome` (`verified`, `failed`) |
+| `kex_argos_reconciliation_duration_seconds` | D'un essai d'application à sa vérification ou à son échec | `outcome` |
+| `kex_argos_proposal_lead_time_seconds` | De l'approbation à la supervision vérifiée, reprises comprises | — |
+| `kex_argos_drift_components` | Composants par statut de dérive dans Explorer (`UNKNOWN` : Explorer illisible) | `status` (`CONFORM`, `DRIFTED`, `UNKNOWN`) |
+| `kex_argos_drift_check_age_seconds` | Âge du plus ancien contrôle de dérive (`NaN` sans contrôle) | — |
+
 ### Protocole A2A v1.0.1
 
 | Métrique | Couvre | Étiquettes |
