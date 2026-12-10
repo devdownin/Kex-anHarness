@@ -5,6 +5,7 @@ package com.kex.agent.manifest;
 import com.kex.agent.architecture.ArchitectureReconciliation;
 import com.kex.agent.metricsync.MetricSyncService;
 import com.kex.agent.proposal.ProposalService;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,6 +55,8 @@ class ManifestWiringTest {
             assertThat(context.getBeansOfType(ManifestEventListener.class)).isEmpty();
             assertThat(context.getBeansOfType(ArchitectureReconciliation.class)).hasSize(1);
             assertThat(context.getBeansOfType(ProposalService.class)).hasSize(1);
+            assertThat(context.getBean(MeterRegistry.class).find("kex.argos.proposals").gauges())
+                    .as("les indicateurs ARGOS sont sur le registre de l'actuator").hasSize(8);
         }
     }
 

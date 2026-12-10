@@ -16,6 +16,7 @@ import com.kex.agent.manifest.ManifestStatus;
 import com.kex.agent.manifest.ReceivedManifest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 
 /**
@@ -40,13 +41,20 @@ public class ProposalService {
     private final ProposalProperties properties;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public ProposalService(ProposalRepository repository, ProposalProperties properties, ObjectMapper objectMapper,
                            Clock clock) {
+        this(repository, properties, objectMapper, clock, event -> { });
+    }
+
+    public ProposalService(ProposalRepository repository, ProposalProperties properties, ObjectMapper objectMapper,
+                           Clock clock, ApplicationEventPublisher events) {
         this.repository = repository;
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.clock = clock;
+        this.events = events;
     }
 
     static String idOf(String componentId, String commit) {
@@ -154,6 +162,7 @@ public class ProposalService {
         if (!repository.replace(moved, proposal.revision())) {
             throw new ProposalConflictException("La proposition " + proposal.id() + " a changé entre-temps ; relire");
         }
+        events.publishEvent(new ProposalTransitioned(moved, moved.history().get(moved.history().size() - 1)));
         return moved;
     }
 
