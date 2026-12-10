@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0.0",
+  "content_hash": "sha256:5f4ac75d2a652467086046f14829b991fe5609af133d24c76b45dc36d56cf8a6",
+  "component": {
+    "component_id": "order-service",
+    "system": "shop",
+    "previous_ids": [
+      "orders"
+    ],
+    "owner": "team-orders",
+    "version": "2.3.0"
+  },
+  "source": {
+    "repository": "https://example.invalid/shop/order-service.git",
+    "commit": "3f2a9c1",
+    "source_file": "catalog-info.yaml"
+  },
+  "kafka": {
+    "produces": [
+      {
+        "logical_topic": "orders.created",
+        "event_type": "OrderCreated",
+        "business_key_path": "$.orderId",
+        "source": "src/main/java/shop/OrderPublisher.java:42"
+      }
+    ],
+    "consumes": [
+      {
+        "logical_topic": "payments.confirmed",
+        "consumer_group": "order-service",
+        "event_type": "PaymentConfirmed",
+        "source": "src/main/java/shop/PaymentListener.java:18-25"
+      }
+    ]
+  },
+  "flow_links": [
+    {
+      "process_id": "order-to-invoice",
+      "step_name": "order-created",
+      "step_order": 1,
+      "output_topic": "orders.created",
+      "business_key_path": "$.orderId"
+    }
+  ],
+  "nfrs": [
+    {
+      "id": "NFR-LAT-01",
+      "type": "kafka",
+      "scope": "component",
+      "metric": "transit_latency",
+      "unit": "ms",
+      "aggregation": "p95",
+      "window": "5m",
+      "data_source": "kafka_explorer",
+      "threshold": {
+        "comparator": "lte",
+        "value": 2000
+      },
+      "criticality": "high",
+      "applies_to": [
+        "prod"
+      ],
+      "min_coverage": {
+        "min_messages": 100,
+        "min_keys": 50
+      }
+    },
+    {
+      "id": "NFR-CPU-01",
+      "type": "infrastructure",
+      "scope": "component",
+      "metric": "cpu_usage",
+      "unit": "ratio",
+      "aggregation": "avg",
+      "window": "15m",
+      "threshold": {
+        "comparator": "lt",
+        "value": 0.8
+      },
+      "criticality": "medium",
+      "applies_to": []
+    },
+    {
+      "id": "NFR-O2I-01",
+      "type": "business",
+      "scope": "process",
+      "process_id": "order-to-invoice",
+      "metric": "order_to_invoice_delay",
+      "unit": "s",
+      "aggregation": "p99",
+      "window": "1h",
+      "data_source": "business_events",
+      "threshold": {
+        "comparator": "lte",
+        "value": 3600
+      },
+      "criticality": "critical",
+      "applies_to": []
+    }
+  ],
+  "environments": {
+    "prod": {
+      "topic_prefix": "prod.",
+      "topics": {
+        "payments.confirmed": "legacy.payments-confirmed"
+      }
+    },
+    "staging": {
+      "topic_prefix": "stg.",
+      "topics": {}
+    }
+  }
+}

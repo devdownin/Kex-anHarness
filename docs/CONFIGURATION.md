@@ -153,6 +153,28 @@ qu'un cycle puisse partir sans qu'un humain clique :
 | `actions.<CAPACITÉ>.verification.read-before-action` | `false` | Appelle le vérificateur une fois juste avant l'action, sans rien en conclure : le relevé de référence d'un serveur qui mesure entre deux de ses relevés |
 | `two-phase-reasoning` | `false` | Sépare la collecte MCP (`DIAGNOSTIC`) de la synthèse structurée JSON sans outil routée vers `REASONING` (mode deux temps pour isoler le raisonnement du tool calling) |
 
+### `kex.agent.argos.manifests.*` — manifestes de supervision ARGOS
+
+Réception des manifestes exportés par MyArchitect (`myarchitec supervision-manifest`, publiés par
+`publish-manifests`). Éteinte par défaut. Un manifeste reçu reste `PENDING` : il n'est ni appliqué
+ni validé, et le plus récemment publié de son composant remplace les autres (`SUPERSEDED`).
+L'empreinte `content_hash` est recalculée et doit être celle du document ; la signature Sigstore
+est notée si le dépôt en a une, pas vérifiée.
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `enabled` (`KEX_ARGOS_MANIFESTS_ENABLED`) | `false` | `POST /api/agent/supervision/manifests` (rôle `OPERATOR` ou `ADMIN`), lecture et rattrapage |
+| `repository-url` (`KEX_ARGOS_MANIFESTS_REPOSITORY_URL`) | *(vide)* | Dépôt des manifestes (`http://manifests:8080` dans la pile Argos). Vide : seul le `POST` reçoit |
+| `repository-timeout` | `10s` | Connexion et lecture d'un appel au dépôt |
+| `catch-up-on-startup` | `true` | Relit le dépôt au démarrage, hors du fil de démarrage : un merge publié pendant un arrêt de Kex est rattrapé. Aussi à la demande : `POST /api/agent/supervision/manifests/catch-up` |
+| `lock-at-most-for` | `10m` | Plafond du verrou du rattrapage (`kex_supervision_lock`, ligne `argos-manifest-catch-up` sous `shared-memory`) |
+| `events.enabled` (`KEX_ARGOS_MANIFESTS_EVENTS_ENABLED`) | `false` | Consommateur du topic ; exige `repository-url` et `events.bootstrap-servers`, sinon le démarrage échoue en le disant |
+| `events.bootstrap-servers` (`KEX_ARGOS_KAFKA_BOOTSTRAP`) | *(vide)* | Cluster qui porte le topic |
+| `events.topic` | `argos.manifests.published` | Topic compacté, clé `component_id` |
+| `events.group-id` | `kex-argos-manifests` | Groupe : chaque partition va à une seule réplique, sans verrou de plus |
+| `events.poll-timeout` | `5s` | Attente d'un `poll` |
+| `events.retry-backoff` | `30s` | Pause avant de relire un événement dont le manifeste n'a pas pu être lu (dépôt injoignable) ; un événement ou un manifeste invalide est écarté et journalisé |
+
 ### `kex.agent.supervision.processes[].thresholds`
 
 Seuils propres à un processus précis, en plus des seuils globaux ci-dessus. Chaque champ omis
