@@ -11,6 +11,7 @@ import com.kex.agent.manifest.ManifestReceivedEvent;
 import com.kex.agent.manifest.ManifestService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 
 /**
@@ -27,13 +28,20 @@ public class ArchitectureReconciliation {
     private final ArchitectureSnapshotStore store;
     private final ArchitectureAssembler assembler;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public ArchitectureReconciliation(ManifestService manifests, ArchitectureSnapshotStore store,
                                       ObjectMapper objectMapper, Clock clock) {
+        this(manifests, store, objectMapper, clock, event -> { });
+    }
+
+    public ArchitectureReconciliation(ManifestService manifests, ArchitectureSnapshotStore store,
+                                      ObjectMapper objectMapper, Clock clock, ApplicationEventPublisher events) {
         this.manifests = manifests;
         this.store = store;
         this.assembler = new ArchitectureAssembler(objectMapper);
         this.clock = clock;
+        this.events = events;
     }
 
     /**
@@ -59,9 +67,9 @@ public class ArchitectureReconciliation {
      * {@code POST …/snapshots} réassemble.
      */
     @EventListener
-    void onManifestReceived(ManifestReceivedEvent event) {
+    public void onManifestReceived(ManifestReceivedEvent event) {
         try {
-            snapshot();
+            snapshot().ifPresent(taken -> events.publishEvent(new ArchitectureSnapshotTaken(taken, event.manifest())));
         } catch (RuntimeException e) {
             log.warn("Instantané d'architecture non assemblé après {}@{} : {}", event.manifest().componentId(),
                     event.manifest().commit(), e.getMessage());

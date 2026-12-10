@@ -179,6 +179,18 @@ et écarts entre déclarations, dont un topic consommé qu'aucun composant décl
 | `events.poll-timeout` | `5s` | Attente d'un `poll` |
 | `events.retry-backoff` | `30s` | Pause avant de relire un événement dont le manifeste n'a pas pu être lu (dépôt injoignable) ; un événement ou un manifeste invalide est écarté et journalisé |
 
+### `kex.agent.argos.proposals.*` — validation des propositions ARGOS
+
+Chaque manifeste en vigueur devient une proposition `PROPOSED` (`GET /api/agent/supervision/proposals`).
+Elle se tranche par `POST …/proposals/{id}/approve` ou `…/reject` (corps `{"reason": "…"}`, motif
+obligatoire pour refuser). Décision D2, version de départ : un ADMIN, ou un principal déclaré pour le
+propriétaire du composant ; celui qui approuve ne peut pas exécuter (passage à `APPLYING` refusé).
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `owners` | *(vide)* | Pour chaque `spec.owner` des catalog-info (`team-orders`), les principaux Kex qui le représentent (`[alice, bob]`). Sans entrée, seul un ADMIN tranche. Le principal doit aussi avoir le rôle OPERATOR pour atteindre l'API |
+| `store-path` | `${user.home}/.kex-agent-ai/argos-proposals` | Dossier des propositions hors `shared-memory` ; sous ce profil, table `kex_argos_proposal` |
+
 ### `kex.agent.supervision.processes[].thresholds`
 
 Seuils propres à un processus précis, en plus des seuils globaux ci-dessus. Chaque champ omis

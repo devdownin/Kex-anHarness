@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.manifest.ManifestService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -29,8 +30,9 @@ class ArchitectureConfig {
 
     @Bean
     ArchitectureReconciliation architectureReconciliation(ManifestService manifests, ArchitectureSnapshotStore store,
-                                                          ObjectMapper objectMapper, Clock clock) {
-        return new ArchitectureReconciliation(manifests, store, objectMapper, clock);
+                                                          ObjectMapper objectMapper, Clock clock,
+                                                          ApplicationEventPublisher events) {
+        return new ArchitectureReconciliation(manifests, store, objectMapper, clock, events);
     }
 
     @Configuration(proxyBeanMethods = false)

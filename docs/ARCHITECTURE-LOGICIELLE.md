@@ -321,6 +321,22 @@ producteurs et consommateurs déclarés, et les écarts entre déclarations (`In
 `InMemoryArchitectureSnapshotStore`, ou `JdbcArchitectureSnapshotStore` sous `shared-memory`. Il ne
 lit pas le cluster et ne change rien à la supervision.
 
+### 4.20 `proposal` — configuration de la supervision ARGOS
+
+Domaine Supervision Configuration (action A2.3), sous la même propriété. À chaque
+`ArchitectureSnapshotTaken`, `ProposalService` tire du manifeste en vigueur une `SupervisionProposal`
+(contenu `ProposalContent` recopié par `ProposalContentBuilder` : processus des liens de flux, ENF
+mesurables, ENF sans source, écarts de l'instantané qui touchent le composant), une par couple
+(composant, commit). Les transitions suivent la seule table de `ProposalState` (`PROPOSED`,
+`APPROVED`, `REJECTED`, `SUPERSEDED`, `APPLYING`, `APPLIED`, `VERIFIED`, `FAILED`) et sont inscrites
+avec leur acteur. Valide un ADMIN ou un représentant déclaré du propriétaire
+(`ProposalProperties`, décision D2) ; l'approbateur ne peut pas passer la proposition en
+`APPLYING` (`ProposalForbiddenException`). Un manifeste plus récent remplace ce qui n'a rien
+appliqué. Persistance à révision (`ProposalConflictException` sur une révision périmée) :
+`FileProposalRepository`, ou `JdbcProposalRepository` sous `shared-memory`. Pas sur `TaskService` :
+une tâche durable est un plan d'appels d'outils approuvé par un ADMIN, la proposition est un état de
+configuration que le propriétaire du composant peut trancher.
+
 ## 5. Surface HTTP
 
 Surface exposée sous le préfixe commun `/api/agent` :
@@ -331,6 +347,7 @@ Surface exposée sous le préfixe commun `/api/agent` :
 | `SupervisionController` | `/supervision` | `overview`, `status`, `processes` (+ `definitions`, POST), `alerts`, `performance`, `cycles` (GET, POST, `current`), `decisions` (+ `{decision}`, `pending`, `approve`, `reject`), `processes/{process}/maintenance` (POST, DELETE), `processes/{process}/history`, `audit` (+ `integrity`), `policy` (GET, PUT), `pause`, `resume`, `notify/test` |
 | `ManifestController` | `/supervision/manifests` | POST (manifeste exporté : `201` neuf, `200` déjà reçu, `400` refusé avec ses raisons, `409` autre contrat pour ce commit), GET (le `PENDING` de chaque composant), `{componentId}` (historique), `POST catch-up` (`503` sans dépôt) — si `kex.agent.argos.manifests.enabled` |
 | `ArchitectureController` | `/supervision/architecture` | `snapshots` (GET, POST : réassemble ; `404` sans manifeste en vigueur), `snapshots/latest`, `snapshots/{id}` — si `kex.agent.argos.manifests.enabled` |
+| `ProposalController` | `/supervision/proposals` | GET (`?state=`), `{id}`, `{id}/approve`, `{id}/reject` (motif obligatoire) : `403` hors ADMIN et représentants du propriétaire, `409` transition hors table — si `kex.agent.argos.manifests.enabled` |
 | `SkillsController` | `/skills` | GET, POST, `available`, `review-queue`, `curation`, `{id}/retire`, `{id}/probe-suggestion`, `{id}/precedents`, `{id}/probe`, `probe-together`, `{id}/approve`, `{id}/reject` |
 | `McpSkillImportController` | `/skills/import` | `POST /{connection}` (`?name=` répétable) : importe les compétences publiées par un serveur MCP, en revue `PENDING` |
 | `CharterController` | `/charter` | GET, PUT, `versions` |
@@ -574,6 +591,7 @@ outil est permis.
 | Définitions de processus | `FileProcessDefinitionRepository` | `JdbcProcessDefinitionRepository` (`kex_supervision_process`) |
 | Manifestes ARGOS | `InMemoryManifestStore` (rempli par le rattrapage) | `JdbcManifestStore` (`kex_argos_manifest`) |
 | Instantanés d'architecture ARGOS | `InMemoryArchitectureSnapshotStore` (100 derniers) | `JdbcArchitectureSnapshotStore` (`kex_argos_architecture_snapshot`) |
+| Propositions ARGOS | `FileProposalRepository` | `JdbcProposalRepository` (`kex_argos_proposal`) |
 | Verrou de cycle | `LocalCycleLock` | `JdbcCycleLock` (`kex_supervision_lock`) |
 | Limite de débit | `InMemoryRateLimiter` | `JdbcRateLimiter` (`kex_rate_limit`) |
 | Budget de jetons | `FileBudgetRepository` | `JdbcBudgetRepository` (`kex_budget_counter`, `kex_budget_reservation`) |
@@ -602,6 +620,7 @@ outil est permis.
 | `V11__audit_chain` | Chaîne de l'audit : rang, empreinte précédente, empreinte de l'entrée |
 | `V19__argos_manifests` | Manifestes de supervision ARGOS reçus, un par couple (composant, commit) |
 | `V20__argos_architecture_snapshots` | Instantanés du graphe d'architecture attendu |
+| `V21__argos_proposals` | Propositions de configuration ARGOS et leur machine à états |
 
 Flyway n'est actif que sous `shared-memory` ; hors de ce profil, `DataSourceAutoConfiguration`
 et `FlywayAutoConfiguration` sont exclus. Les tests de dépôt JDBC rejouent la vraie migration
