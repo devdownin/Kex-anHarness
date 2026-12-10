@@ -406,6 +406,12 @@ kex:
           poll-timeout: 5s
           # Pause avant de relire un événement dont le manifeste n'a pas pu être lu.
           retry-backoff: 30s
+      proposals:
+        # Validation des propositions tirées des manifestes (décision D2) : un ADMIN, ou un principal
+        # déclaré ici pour le propriétaire du composant (spec.owner du catalog-info). Jamais déduit.
+        owners: {}
+          # team-orders: [alice, bob]
+        store-path: ${user.home}/.kex-agent-ai/argos-proposals
 
     supervision:
       # Le Control Center : observer, comprendre, décider, agir, vérifier. Allumé par défaut — il
