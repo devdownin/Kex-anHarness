@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Kex Agent AI Contributors
+package com.kex.agent.manifest;
+
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
+import org.springframework.test.context.ActiveProfiles;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** Éteint par défaut ; allumé, le domaine monte sans base, avec ou sans dépôt. */
+class ManifestWiringTest {
+
+    @Nested
+    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+    @ActiveProfiles("test")
+    class ParDefaut {
+
+        @Autowired
+        ApplicationContext context;
+
+        @Test
+        void rien_n_est_monte() {
+            assertThat(context.getBeansOfType(ManifestService.class)).isEmpty();
+            assertThat(context.getBeansOfType(ManifestController.class)).isEmpty();
+        }
+    }
+
+    @Nested
+    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
+            properties = {"kex.agent.argos.manifests.enabled=true",
+                    "kex.agent.argos.manifests.repository-url=http://127.0.0.1:9/",
+                    "kex.agent.argos.manifests.catch-up-on-startup=false"})
+    @ActiveProfiles("test")
+    class AvecDepot {
+
+        @Autowired
+        ApplicationContext context;
+
+        @Test
+        void le_service_le_rattrapage_et_le_point_d_entree_sont_montes_sans_consommateur() {
+            assertThat(context.getBean(ManifestStore.class)).isInstanceOf(InMemoryManifestStore.class);
+            assertThat(context.getBeansOfType(ManifestCatchUp.class)).hasSize(1);
+            assertThat(context.getBeansOfType(ManifestController.class)).hasSize(1);
+            assertThat(context.getBeansOfType(ManifestEventListener.class)).isEmpty();
+        }
+    }
+
+    @Nested
+    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
+            properties = "kex.agent.argos.manifests.enabled=true")
+    @ActiveProfiles("test")
+    class SansDepot {
+
+        @Autowired
+        ApplicationContext context;
+
+        @Test
+        void seul_le_post_recoit() {
+            assertThat(context.getBeansOfType(ManifestService.class)).hasSize(1);
+            assertThat(context.getBeansOfType(ManifestCatchUp.class)).isEmpty();
+        }
+    }
+}

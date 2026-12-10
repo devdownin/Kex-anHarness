@@ -202,6 +202,14 @@
       <scope>runtime</scope>
     </dependency>
 
+    <!-- Le client Kafka seul, sans spring-kafka : un unique consommateur (l'événement « manifeste
+         publié » d'ARGOS), éteint par défaut. Une autoconfiguration entière pour un topic serait
+         plus de surface que de service ; la version est celle que gère Spring Boot. -->
+    <dependency>
+      <groupId>org.apache.kafka</groupId>
+      <artifactId>kafka-clients</artifactId>
+    </dependency>
+
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-configuration-processor</artifactId>

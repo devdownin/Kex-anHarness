@@ -47,6 +47,7 @@ JDK 21 au minimum (la CI et l'image tournent en 21).
 | `investigation/` | Évolution 3 : contrats (états, hypothèses, enveloppe d'outil, risque N0–N3, rôles SRE) et moteur à checkpoints, score d'hypothèse calculé, budgets, boucle agent unique `InvestigationRunner`, mémoire épisodique, procédurale et topologique, corrélation d'alertes (Phases 1 et 2, opt-in) |
 | `supervision/` | Cycle d'analyse, politique d'autonomie, décisions, validation humaine, audit |
 | `execution/` | Tâches durables |
+| `manifest/` | Manifestes de supervision ARGOS : réception, empreinte recalculée, versionnement, rattrapage depuis le dépôt, événement (opt-in) |
 | `memory/`, `skills/` | Mémoire long terme, compétences, charte |
 | `kafka/` | Vue technique du cluster : traduit les outils MCP d'Explorer, ne recalcule rien |
 | `ui/` | Vues A2UI 1.0 des résultats d'outils, construites en code, jamais par le modèle (opt-in) |

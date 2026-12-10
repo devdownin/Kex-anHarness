@@ -14,7 +14,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 13
 - [Modèle et conversation](#modèle-et-conversation) — 25
 - [Serveurs MCP](#serveurs-mcp) — 17
-- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 19
+- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 20
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
 - [Persistance et migrations](#persistance-et-migrations) — 3
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 48
@@ -544,6 +544,13 @@ Cycle d'analyse, états, preuves, autonomie, verrous, vérification après actio
   vrai cluster, `billing.dlq`, bien présent, ressortait « déclaré, non retrouvé dans le cluster » sur un
   relevé dit complet — une absence affirmée à tort. Le croisement demande désormais les files de rebut
   (`KafkaViewService.topics(true)`). Tests : `KafkaViewServiceTest`, `TopologyCrosscheckServiceTest`.
+
+- **`Double.toString` n'est pas la forme JCS d'un nombre.** L'empreinte d'un manifeste ARGOS doit
+  être celle de MyArchitect à l'octet près ; la tentation est de partir de `Double.toString`, qui
+  rend bien les chiffres les plus courts depuis le JDK 19 — sauf que sa spécification en garde au
+  moins deux, et rend `4.9E-324` là où ECMAScript et Python écrivent `5e-324`. `ManifestHash`
+  cherche la plus petite précision qui relit le même double. Les vecteurs de `ManifestHashTest`
+  viennent de `manifest_hash.py` : un changement d'un côté se vérifie contre l'autre.
 
 ## Compétences et mémoire long terme
 

@@ -384,6 +384,29 @@ kex:
           # éteint. N'y lister que des outils sans effet.
           read-only-tools: []
 
+    argos:
+      manifests:
+        # Réception des manifestes de supervision ARGOS (A2.1) : POST /api/agent/supervision/manifests,
+        # rattrapage depuis le dépôt, événement « manifeste publié ». Éteinte par défaut. Un manifeste
+        # reçu reste PENDING : rien n'en découle sans réconciliation ni validation humaine.
+        enabled: ${KEX_ARGOS_MANIFESTS_ENABLED:false}
+        # Dépôt des manifestes (service manifests de la pile Argos). Vide : seul le POST reçoit.
+        repository-url: ${KEX_ARGOS_MANIFESTS_REPOSITORY_URL:}
+        repository-timeout: 10s
+        # Relire le dépôt au démarrage : c'est ce qui rattrape un merge publié pendant un arrêt.
+        catch-up-on-startup: true
+        lock-at-most-for: 10m
+        events:
+          # Consommateur de argos.manifests.published. L'événement ne porte qu'un chemin : le
+          # manifeste est relu dans le dépôt, qui doit donc être configuré.
+          enabled: ${KEX_ARGOS_MANIFESTS_EVENTS_ENABLED:false}
+          bootstrap-servers: ${KEX_ARGOS_KAFKA_BOOTSTRAP:}
+          topic: argos.manifests.published
+          group-id: kex-argos-manifests
+          poll-timeout: 5s
+          # Pause avant de relire un événement dont le manifeste n'a pas pu être lu.
+          retry-backoff: 30s
+
     supervision:
       # Le Control Center : observer, comprendre, décider, agir, vérifier. Allumé par défaut — il
       # n'exige aucune infrastructure de plus que l'agent lui-même.

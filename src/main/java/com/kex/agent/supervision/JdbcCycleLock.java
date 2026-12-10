@@ -15,10 +15,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * s'attache à la connexion qui l'a pris, or {@code JdbcTemplate} en emprunte une par appel à un pool.
  * Une réplique qui tombe pendant un cycle libère le verrou d'elle-même à l'expiration.
  */
-final class JdbcCycleLock implements CycleLock {
+public final class JdbcCycleLock implements CycleLock {
 
-    private static final String LOCK_NAME = "supervision-cycle";
+    private static final String CYCLE_LOCK_NAME = "supervision-cycle";
 
+    private final String lockName;
     private final JdbcTemplate jdbcTemplate;
     private final Clock clock;
     private final Duration lockAtMostFor;
@@ -27,6 +28,12 @@ final class JdbcCycleLock implements CycleLock {
     private final String owner = UUID.randomUUID().toString();
 
     JdbcCycleLock(JdbcTemplate jdbcTemplate, Clock clock, Duration lockAtMostFor) {
+        this(CYCLE_LOCK_NAME, jdbcTemplate, clock, lockAtMostFor);
+    }
+
+    /** Un verrou à son nom (64 caractères au plus) : une ligne par départ autonome. */
+    public JdbcCycleLock(String lockName, JdbcTemplate jdbcTemplate, Clock clock, Duration lockAtMostFor) {
+        this.lockName = lockName;
         this.jdbcTemplate = jdbcTemplate;
         this.clock = clock;
         this.lockAtMostFor = lockAtMostFor;
@@ -36,7 +43,7 @@ final class JdbcCycleLock implements CycleLock {
         jdbcTemplate.update("""
                 INSERT INTO kex_supervision_lock (name, locked_until, locked_by)
                 SELECT ?, ?, '' WHERE NOT EXISTS (SELECT 1 FROM kex_supervision_lock WHERE name = ?)""",
-                LOCK_NAME, Timestamp.from(Instant.EPOCH), LOCK_NAME);
+                lockName, Timestamp.from(Instant.EPOCH), lockName);
     }
 
     @Override
@@ -44,7 +51,7 @@ final class JdbcCycleLock implements CycleLock {
         Instant now = clock.instant();
         int rows = jdbcTemplate.update(
                 "UPDATE kex_supervision_lock SET locked_until = ?, locked_by = ? WHERE name = ? AND locked_until < ?",
-                Timestamp.from(now.plus(lockAtMostFor)), owner, LOCK_NAME, Timestamp.from(now));
+                Timestamp.from(now.plus(lockAtMostFor)), owner, lockName, Timestamp.from(now));
         return rows == 1;
     }
 
@@ -57,6 +64,6 @@ final class JdbcCycleLock implements CycleLock {
     @Override
     public void release() {
         jdbcTemplate.update("UPDATE kex_supervision_lock SET locked_until = ? WHERE name = ? AND locked_by = ?",
-                Timestamp.from(clock.instant()), LOCK_NAME, owner);
+                Timestamp.from(clock.instant()), lockName, owner);
     }
 }
