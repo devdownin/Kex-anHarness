@@ -5,7 +5,7 @@ package com.kex.agent.proposal;
 /** Transition absente de la table, ou proposition modifiée entre la lecture et l'écriture. */
 public class ProposalConflictException extends RuntimeException {
 
-    ProposalConflictException(String message) {
+    public ProposalConflictException(String message) {
         super(message);
     }
 }

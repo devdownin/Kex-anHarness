@@ -11,9 +11,9 @@ import java.util.Set;
  * APPLIED → VERIFIED}, avec refus, remplacement et échec. La table des transitions est ici et nulle
  * part ailleurs : une transition qui n'y est pas est refusée, quel que soit l'appelant.
  *
- * <p>L'application à Explorer ({@code APPLYING} et au-delà) vient avec l'action A2.6 ; ses
- * transitions sont déjà dans la table pour que les règles (approbateur distinct de l'exécutant,
- * reprise après échec) soient posées une fois, avant le code qui les emprunte.
+ * <p>L'application à Explorer ({@code APPLYING} et au-delà) est l'affaire de {@code metricsync}
+ * (A2.6), qui n'emprunte que cette table : les règles (approbateur distinct de l'exécutant, reprise
+ * après échec) sont posées ici une fois.
  */
 public enum ProposalState {
     PROPOSED, APPROVED, REJECTED, SUPERSEDED, APPLYING, APPLIED, VERIFIED, FAILED;

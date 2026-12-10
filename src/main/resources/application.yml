@@ -412,6 +412,21 @@ kex:
         owners: {}
           # team-orders: [alice, bob]
         store-path: ${user.home}/.kex-agent-ai/argos-proposals
+      sync:
+        # Réconciliation des propositions approuvées vers Kafka SQL Explorer (A2.6) : APPLYING →
+        # APPLIED → VERIFIED, reprise après panne sous le même identifiant de commande, dérive.
+        # Éteinte par défaut (elle écrit dans Explorer) ; demande aussi manifests.enabled.
+        enabled: ${KEX_ARGOS_SYNC_ENABLED:false}
+        explorer-url: ${KAFKA_EXPLORER_URL:http://localhost:8080}
+        # Le bearer MCP d'Explorer : son point d'entrée de réconciliation est sous /api/mcp/**.
+        token: ${EXPLORER_MCP_AUTH_TOKEN:}
+        managed-by: argos
+        # L'environnement que cet Explorer observe (prod, staging…) : topics physiques et ENF
+        # applicables. Obligatoire quand la réconciliation est allumée, jamais deviné.
+        environment: ${KEX_ARGOS_SYNC_ENVIRONMENT:}
+        timeout: 10s
+        interval: 5m
+        lock-at-most-for: 10m
 
     supervision:
       # Le Control Center : observer, comprendre, décider, agir, vérifier. Allumé par défaut — il

@@ -5,7 +5,7 @@ package com.kex.agent.proposal;
 /** L'acteur n'a pas le droit de cette transition (D2 : ADMIN ou propriétaire ; jamais l'approbateur qui exécute). */
 public class ProposalForbiddenException extends RuntimeException {
 
-    ProposalForbiddenException(String message) {
+    public ProposalForbiddenException(String message) {
         super(message);
     }
 }
