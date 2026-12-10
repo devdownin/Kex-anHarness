@@ -46,6 +46,20 @@
         <type>pom</type>
         <scope>import</scope>
       </dependency>
+      <!-- Compression du client Kafka (consommateur des manifestes ARGOS) : les versions que
+           kafka-clients tire portent des CVE que Trivy bloque dans l'image (lz4-java
+           CVE-2026-106451, snappy-java CVE-2026-108106 et CVE-2026-93451). À retirer quand le
+           kafka-clients géré par Spring Boot tirera une version corrigée. -->
+      <dependency>
+        <groupId>at.yawk.lz4</groupId>
+        <artifactId>lz4-java</artifactId>
+        <version>1.11.4</version>
+      </dependency>
+      <dependency>
+        <groupId>org.xerial.snappy</groupId>
+        <artifactId>snappy-java</artifactId>
+        <version>1.1.10.12</version>
+      </dependency>
     </dependencies>
   </dependencyManagement>
 
