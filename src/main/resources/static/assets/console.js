@@ -19,6 +19,7 @@ import * as investigations from './investigations.js';
 import * as kafka from './kafka.js';
 import * as llm from './llm.js';
 import * as mcpServer from './mcp-server.js';
+import * as proposals from './proposals.js';
 import * as skills from './skills.js';
 import * as supervision from './supervision.js';
 import * as tools from './tools.js';
@@ -48,7 +49,8 @@ const VIEWS = {
   agent: { title: 'Agent & MCP', load: () => Promise.all([supervision.agent(), skills.governance(),
     automations.panel(), channels.status()]) },
   processes: { title: 'Applications & services', load: () => Promise.all([supervision.processes(), topology.services()]), scoped: true },
-  decisions: { title: 'Décisions & approbations', load: supervision.decisions, scoped: true },
+  decisions: { title: 'Décisions & approbations', load: () => Promise.all([supervision.decisions(), proposals.view()]),
+    scoped: true },
   // La configuration réunit deux lectures indépendantes : les seuils, modifiables, et le modèle,
   // qui ne l'est pas. Un seul écran, deux requêtes — celle du modèle ne doit pas retarder les seuils.
   settings: {
@@ -1405,6 +1407,7 @@ skills.wire();
 automations.wire();
 investigations.wire();
 tasks.wire();
+proposals.wire();
 $('#refresh-tasks')?.addEventListener('click', () => { a2a.delegations().catch(() => {}); });
 chat.wire(openCredentials);
 wireOperatorContext();

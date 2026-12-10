@@ -34,7 +34,8 @@ class WhoAmIController {
     private static final java.util.Map<String, String> OPTIONAL_FEATURES = java.util.Map.of(
             "tasks", "taskController", "automations", "automationController",
             "suggestions", "chatSuggestionController", "investigations", "investigationController",
-            "topology", "topologyController");
+            "topology", "topologyController", "proposals", "proposalController",
+            "metricSync", "metricSyncController");
 
     private final org.springframework.context.ApplicationContext context;
 
