@@ -20,6 +20,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -45,8 +46,9 @@ class ManifestConfig {
     }
 
     @Bean
-    ManifestService manifestService(ManifestStore store, ObjectMapper objectMapper, Clock clock) {
-        return new ManifestService(store, objectMapper, clock);
+    ManifestService manifestService(ManifestStore store, ObjectMapper objectMapper, Clock clock,
+                                    ApplicationEventPublisher events) {
+        return new ManifestService(store, objectMapper, clock, events);
     }
 
     /** Absent sans adresse de dépôt : le rattrapage et l'événement en dépendent, le {@code POST} non. */

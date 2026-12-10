@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * Domaine Manifest Management d'ARGOS : réception, validation, versionnement. Un manifeste reçu
@@ -39,10 +40,18 @@ public class ManifestService {
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
+    private final ApplicationEventPublisher events;
+
     public ManifestService(ManifestStore store, ObjectMapper objectMapper, Clock clock) {
+        this(store, objectMapper, clock, event -> { });
+    }
+
+    public ManifestService(ManifestStore store, ObjectMapper objectMapper, Clock clock,
+                           ApplicationEventPublisher events) {
         this.store = store;
         this.objectMapper = objectMapper;
         this.clock = clock;
+        this.events = events;
     }
 
     /** Ce qu'a donné une réception : neuf, ou déjà connu à l'identique. */
@@ -112,7 +121,9 @@ public class ManifestService {
         }
         settleStatuses(componentId);
         log.info("Manifeste ARGOS reçu ({}) : {}@{} {}", origin, componentId, commit, declaredHash);
-        return new Receipt(true, store.find(componentId, commit).orElse(received));
+        ReceivedManifest settled = store.find(componentId, commit).orElse(received);
+        events.publishEvent(new ManifestReceivedEvent(settled));
+        return new Receipt(true, settled);
     }
 
     public boolean knows(String componentId, String commit) {
