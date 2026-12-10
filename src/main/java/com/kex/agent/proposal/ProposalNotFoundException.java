@@ -4,7 +4,7 @@ package com.kex.agent.proposal;
 
 public class ProposalNotFoundException extends RuntimeException {
 
-    ProposalNotFoundException(String id) {
+    public ProposalNotFoundException(String id) {
         super("Proposition inconnue : " + id);
     }
 }

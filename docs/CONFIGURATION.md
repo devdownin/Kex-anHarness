@@ -191,6 +191,27 @@ propriétaire du composant ; celui qui approuve ne peut pas exécuter (passage �
 | `owners` | *(vide)* | Pour chaque `spec.owner` des catalog-info (`team-orders`), les principaux Kex qui le représentent (`[alice, bob]`). Sans entrée, seul un ADMIN tranche. Le principal doit aussi avoir le rôle OPERATOR pour atteindre l'API |
 | `store-path` | `${user.home}/.kex-agent-ai/argos-proposals` | Dossier des propositions hors `shared-memory` ; sous ce profil, table `kex_argos_proposal` |
 
+### `kex.agent.argos.sync.*` — réconciliation des propositions vers Explorer
+
+Une proposition approuvée est appliquée à Kafka SQL Explorer (`POST /api/mcp/metrics/reconcile`,
+qui doit être allumé là-bas par `explorer.mcp.metric-reconciliation`), puis vérifiée par relecture
+de `GET /api/metrics`. Le cycle reprend ce qu'une panne a interrompu, sous le même identifiant de
+commande, et compare ensuite Explorer à la dernière proposition vérifiée (`GET
+/api/agent/supervision/sync/drift`). `GET …/proposals/{id}/plan` montre ce qui serait envoyé ;
+`POST …/proposals/{id}/apply` applique à la main, jamais par l'approbateur. Demande aussi
+`kex.agent.argos.manifests.enabled`.
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `enabled` (`KEX_ARGOS_SYNC_ENABLED`) | `false` | Allume la réconciliation et son cycle |
+| `explorer-url` (`KAFKA_EXPLORER_URL`) | `http://localhost:8080` | L'Explorer qui mesure |
+| `token` (`EXPLORER_MCP_AUTH_TOKEN`) | *(vide)* | Son bearer MCP : le point d'entrée est sous `/api/mcp/**` |
+| `managed-by` | `argos` | Marque des métriques gérées ; seules celles-là sont dépréciées ou comparées |
+| `environment` (`KEX_ARGOS_SYNC_ENVIRONMENT`) | *(vide)* | Environnement observé (`prod`) : topics physiques et ENF applicables. Obligatoire, le démarrage échoue sans |
+| `timeout` | `10s` | Délai d'un appel à Explorer |
+| `interval` | `5m` | Cadence du cycle (appliquer, reprendre, vérifier, dérive) |
+| `lock-at-most-for` | `10m` | Plafond du verrou du cycle |
+
 ### `kex.agent.supervision.processes[].thresholds`
 
 Seuils propres à un processus précis, en plus des seuils globaux ci-dessus. Chaque champ omis

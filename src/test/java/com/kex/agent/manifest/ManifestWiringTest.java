@@ -3,6 +3,7 @@
 package com.kex.agent.manifest;
 
 import com.kex.agent.architecture.ArchitectureReconciliation;
+import com.kex.agent.metricsync.MetricSyncService;
 import com.kex.agent.proposal.ProposalService;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,7 @@ class ManifestWiringTest {
             assertThat(context.getBeansOfType(ArchitectureReconciliation.class)).isEmpty();
             assertThat(context.getBeansOfType(ProposalService.class)).isEmpty();
             assertThat(context.getBeansOfType(ManifestController.class)).isEmpty();
+            assertThat(context.getBeansOfType(MetricSyncService.class)).isEmpty();
         }
     }
 
@@ -68,6 +70,25 @@ class ManifestWiringTest {
         void seul_le_post_recoit() {
             assertThat(context.getBeansOfType(ManifestService.class)).hasSize(1);
             assertThat(context.getBeansOfType(ManifestCatchUp.class)).isEmpty();
+            assertThat(context.getBeansOfType(MetricSyncService.class)).as("la réconciliation a sa propre propriété")
+                    .isEmpty();
+        }
+    }
+
+    @Nested
+    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
+            properties = {"kex.agent.argos.manifests.enabled=true", "kex.agent.argos.sync.enabled=true",
+                    "kex.agent.argos.sync.environment=prod", "kex.agent.argos.sync.interval=1h"})
+    @ActiveProfiles("test")
+    class AvecReconciliation {
+
+        @Autowired
+        ApplicationContext context;
+
+        @Test
+        void la_reconciliation_et_son_cycle_sont_montes() {
+            assertThat(context.getBeansOfType(MetricSyncService.class)).hasSize(1);
+            assertThat(context.containsBean("metricSyncScheduler")).isTrue();
         }
     }
 }

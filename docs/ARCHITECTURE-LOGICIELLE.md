@@ -337,6 +337,27 @@ appliqué. Persistance à révision (`ProposalConflictException` sur une révisi
 une tâche durable est un plan d'appels d'outils approuvé par un ADMIN, la proposition est un état de
 configuration que le propriétaire du composant peut trancher.
 
+### 4.21 `metricsync` — réconciliation ARGOS vers Explorer
+
+Action A2.6, sous `kex.agent.argos.manifests.enabled` **et** `kex.agent.argos.sync.enabled`
+(`MetricSyncProperties`), puisqu'elle écrit dans Kafka SQL Explorer. `MetricTranslation` traduit,
+pour l'environnement que cet Explorer observe, les ENF `data_source: kafka_explorer` du manifeste
+en commandes de `POST /api/mcp/metrics/reconcile` (`MetricReconciliationContract`), vers un modèle
+seulement : `consumer_time_lag` → `CONSUMER_TIME_LAG`, `latest_record_age` → `KAFKA_CLUSTER_COUNT`.
+Clé `component_id/nfr_id/environnement`, état `NOT_APPLICABLE` hors `applies_to`, topic physique
+résolu par l'environnement. Ce qui ne se traduit pas sans choisir (plusieurs topics candidats,
+unité, agrégation, métrique inconnue) est écarté avec sa raison, jamais approché.
+`MetricSyncService` mène `APPROVED → APPLYING → APPLIED → VERIFIED` par `ProposalService.transition`,
+sous un identifiant de commande propre à la proposition (`argos-<id>`) : une panne pendant
+`APPLYING` donne `FAILED`, et la reprise renvoie le même identifiant, qu'Explorer reconnaît
+(`UNCHANGED`) — rien n'est créé deux fois. Ce que le manifeste ne déclare plus est déprécié, jamais
+supprimé. `ExplorerMetricsClient` sépare la panne (reprise seule) du refus (attend un humain).
+`MetricSyncScheduler` lance le cycle derrière un `JdbcCycleLock` à son nom : appliquer, reprendre,
+revérifier, puis comparer Explorer à la dernière proposition `VERIFIED` de chaque composant
+(`DriftReport` : `CONFORM`, `DRIFTED`, ou `UNKNOWN` si Explorer n'a pas pu être lu). Une dérive est
+signalée, pas corrigée en silence. `MetricSyncController` sert le plan, l'application manuelle
+(refusée à l'approbateur) et la dérive.
+
 ## 5. Surface HTTP
 
 Surface exposée sous le préfixe commun `/api/agent` :
@@ -348,6 +369,7 @@ Surface exposée sous le préfixe commun `/api/agent` :
 | `ManifestController` | `/supervision/manifests` | POST (manifeste exporté : `201` neuf, `200` déjà reçu, `400` refusé avec ses raisons, `409` autre contrat pour ce commit), GET (le `PENDING` de chaque composant), `{componentId}` (historique), `POST catch-up` (`503` sans dépôt) — si `kex.agent.argos.manifests.enabled` |
 | `ArchitectureController` | `/supervision/architecture` | `snapshots` (GET, POST : réassemble ; `404` sans manifeste en vigueur), `snapshots/latest`, `snapshots/{id}` — si `kex.agent.argos.manifests.enabled` |
 | `ProposalController` | `/supervision/proposals` | GET (`?state=`), `{id}`, `{id}/approve`, `{id}/reject` (motif obligatoire) : `403` hors ADMIN et représentants du propriétaire, `409` transition hors table — si `kex.agent.argos.manifests.enabled` |
+| `MetricSyncController` | `/supervision` | `proposals/{id}/plan` (commandes et ENF écartées, rien n'est envoyé), `POST proposals/{id}/apply` (`403` pour l'approbateur, `409` hors `APPROVED`/`FAILED`/`APPLYING`/`APPLIED`), `sync/drift` — si `kex.agent.argos.sync.enabled` |
 | `SkillsController` | `/skills` | GET, POST, `available`, `review-queue`, `curation`, `{id}/retire`, `{id}/probe-suggestion`, `{id}/precedents`, `{id}/probe`, `probe-together`, `{id}/approve`, `{id}/reject` |
 | `McpSkillImportController` | `/skills/import` | `POST /{connection}` (`?name=` répétable) : importe les compétences publiées par un serveur MCP, en revue `PENDING` |
 | `CharterController` | `/charter` | GET, PUT, `versions` |
