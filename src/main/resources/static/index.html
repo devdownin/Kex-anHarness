@@ -569,6 +569,24 @@
         </div>
         <div id="decisions-list" data-skeleton="list"></div>
       </section>
+      <!-- Caché tant que le serveur ne monte pas les propositions ARGOS : voir proposals.js. -->
+      <section class="panel" id="proposals-panel" aria-labelledby="proposals-title" hidden>
+        <div class="panel-head">
+          <div><span class="panel-kicker">ARGOS</span><h2 id="proposals-title">Configuration de la supervision</h2></div>
+          <button type="button" class="ghost" id="refresh-proposals">Actualiser</button>
+        </div>
+        <p class="hint">Chaque manifeste publié par un dépôt devient une proposition : l’ADMIN ou le propriétaire déclaré du composant la tranche, puis un autre qu’eux l’applique à Explorer.</p>
+        <div class="filters" role="group" aria-label="Filtrer les propositions">
+          <button type="button" class="chip-toggle" data-proposal-filter="ACTION" aria-pressed="true">À traiter</button>
+          <button type="button" class="chip-toggle" data-proposal-filter="CURRENT" aria-pressed="false">En vigueur</button>
+          <button type="button" class="chip-toggle" data-proposal-filter="ALL" aria-pressed="false">Toutes</button>
+        </div>
+        <p class="hint" id="proposals-note" role="status"></p>
+        <div id="proposals-list" class="cards wide"></div>
+        <section id="proposal-detail" aria-live="polite"></section>
+        <h3>Synchronisation avec Explorer</h3>
+        <div id="proposals-drift"></div>
+      </section>
     </section>
 
     <!-- ══ Configuration ══ -->

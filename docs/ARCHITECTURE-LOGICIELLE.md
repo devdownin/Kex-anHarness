@@ -703,6 +703,7 @@ build. Modules ES natifs :
 | `tools.js`, `mcp-services.js`, `mcp-ux.js`, `mcp-ux-guard.js`, `mcp-server.js` | Serveurs MCP, invocation, Kex serveur |
 | `skills.js`, `blind-review.js`, `memory.js`, `summaries.js`, `knowledge.js` | Gouvernance de l'apprentissage |
 | `tasks.js`, `automations.js`, `channels.js`, `kafka.js`, `kafka-sql-assist.js`, `kafka-sql-assist-view.js`, `forecasts.js`, `llm.js` | Fonctions dédiées |
+| `proposals.js`, `proposal-model.js` | Propositions ARGOS dans Décisions & approbations : trancher, appliquer à Explorer, plan, dérive (A2.8) ; panneau caché quand `whoami.features.proposals` vaut false, application et dérive absentes sans `metricSync` |
 | `user-*.js`, `user-workspace.css` | Espace de travail utilisateur (`CHAT`) |
 
 `mcp-services.js` et les autres modules de fonctions pures n'importent aucun module d'interface :

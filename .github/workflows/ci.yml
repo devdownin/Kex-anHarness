@@ -238,6 +238,7 @@ jobs:
           node src/test/browser/mcp-services.mjs
           node src/test/browser/mcp-skills.mjs
           node src/test/browser/tasks.mjs
+          node src/test/browser/proposals.mjs
           node src/test/browser/investigations.mjs
           node src/test/browser/shell.mjs
           node src/test/browser/flux.mjs
@@ -266,6 +267,7 @@ jobs:
           node src/test/frontend/investigation-model.mjs
           node src/test/frontend/incident-sources.mjs
           node src/test/frontend/risk-scale.mjs
+          node src/test/frontend/proposal-model.mjs
           node src/test/frontend/business.mjs
           node src/test/frontend/blind-review.mjs
           node src/test/frontend/throttle.mjs
