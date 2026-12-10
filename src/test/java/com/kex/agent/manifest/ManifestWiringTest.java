@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kex Agent AI Contributors
 package com.kex.agent.manifest;
 
+import com.kex.agent.architecture.ArchitectureReconciliation;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,7 @@ class ManifestWiringTest {
         @Test
         void rien_n_est_monte() {
             assertThat(context.getBeansOfType(ManifestService.class)).isEmpty();
+            assertThat(context.getBeansOfType(ArchitectureReconciliation.class)).isEmpty();
             assertThat(context.getBeansOfType(ManifestController.class)).isEmpty();
         }
     }
@@ -46,6 +48,7 @@ class ManifestWiringTest {
             assertThat(context.getBeansOfType(ManifestCatchUp.class)).hasSize(1);
             assertThat(context.getBeansOfType(ManifestController.class)).hasSize(1);
             assertThat(context.getBeansOfType(ManifestEventListener.class)).isEmpty();
+            assertThat(context.getBeansOfType(ArchitectureReconciliation.class)).hasSize(1);
         }
     }
 

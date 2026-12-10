@@ -48,6 +48,7 @@ JDK 21 au minimum (la CI et l'image tournent en 21).
 | `supervision/` | Cycle d'analyse, politique d'autonomie, décisions, validation humaine, audit |
 | `execution/` | Tâches durables |
 | `manifest/` | Manifestes de supervision ARGOS : réception, empreinte recalculée, versionnement, rattrapage depuis le dépôt, événement (opt-in) |
+| `architecture/` | Réconciliation d'architecture ARGOS : graphe attendu des manifestes en vigueur, instantanés, incompatibilités |
 | `memory/`, `skills/` | Mémoire long terme, compétences, charte |
 | `kafka/` | Vue technique du cluster : traduit les outils MCP d'Explorer, ne recalcule rien |
 | `ui/` | Vues A2UI 1.0 des résultats d'outils, construites en code, jamais par le modèle (opt-in) |

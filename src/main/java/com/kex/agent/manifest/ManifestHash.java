@@ -35,7 +35,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * partout les citations {@code source}, normalise en NFC, retire absents, nuls et vides, et trie les
  * tableaux sans ordre métier sur leur clé naturelle.
  */
-final class ManifestHash {
+public final class ManifestHash {
 
     /** Tableaux sans ordre métier et leur clé naturelle ; une liste de chaînes est triée et dédoublonnée. */
     private static final Map<List<String>, List<String>> NATURAL_KEYS = Map.of(
@@ -65,7 +65,7 @@ final class ManifestHash {
     private ManifestHash() {
     }
 
-    static String contentHash(JsonNode manifest) {
+    public static String contentHash(JsonNode manifest) {
         String canonical = canonicalize(projection(manifest));
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));

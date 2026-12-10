@@ -161,6 +161,10 @@ ni validé, et le plus récemment publié de son composant remplace les autres (
 L'empreinte `content_hash` est recalculée et doit être celle du document ; la signature Sigstore
 est notée si le dépôt en a une, pas vérifiée.
 
+Chaque manifeste neuf réassemble aussi le graphe d'architecture attendu (`GET
+/api/agent/supervision/architecture/snapshots/latest`) : topics logiques, producteurs, consommateurs
+et écarts entre déclarations, dont un topic consommé qu'aucun composant déclaré ne produit.
+
 | Propriété | Défaut | Rôle |
 |---|---|---|
 | `enabled` (`KEX_ARGOS_MANIFESTS_ENABLED`) | `false` | `POST /api/agent/supervision/manifests` (rôle `OPERATOR` ou `ADMIN`), lecture et rattrapage |

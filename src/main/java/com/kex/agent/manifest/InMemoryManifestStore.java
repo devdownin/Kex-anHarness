@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Défaut mono-instance. Vide au démarrage : le rattrapage depuis le dépôt le remplit. */
-final class InMemoryManifestStore implements ManifestStore {
+public final class InMemoryManifestStore implements ManifestStore {
 
     static final Comparator<ReceivedManifest> NEWEST_FIRST = Comparator
             .comparing(ReceivedManifest::publishedAt).thenComparing(ReceivedManifest::receivedAt).reversed();

@@ -309,6 +309,18 @@ pour le même commit (`ManifestConflictException`). Un manifeste reçu (`Receive
 `POST …/manifests/catch-up`, derrière un `JdbcCycleLock` à son nom). Magasin
 `InMemoryManifestStore`, ou `JdbcManifestStore` sous `shared-memory`.
 
+### 4.19 `architecture` — réconciliation d'architecture ARGOS
+
+Domaine Architecture Reconciliation (action A2.2), sous la même propriété que la réception. À
+chaque `ManifestReceivedEvent`, `ArchitectureReconciliation` réassemble le graphe attendu depuis les
+manifestes en vigueur (`ArchitectureAssembler`, pur et ordonné) : chaque topic logique avec ses
+producteurs et consommateurs déclarés, et les écarts entre déclarations (`Incompatibility` :
+`CONSUMER_WITHOUT_PRODUCER`, `EVENT_TYPE_NOT_PRODUCED`, `SHARED_CONSUMER_GROUP`,
+`FLOW_STEP_CONFLICT`, et `PRODUCER_WITHOUT_CONSUMER` en simple information). L'instantané
+(`ArchitectureSnapshot`) est identifié par l'empreinte des versions de manifestes lues et gardé par
+`InMemoryArchitectureSnapshotStore`, ou `JdbcArchitectureSnapshotStore` sous `shared-memory`. Il ne
+lit pas le cluster et ne change rien à la supervision.
+
 ## 5. Surface HTTP
 
 Surface exposée sous le préfixe commun `/api/agent` :
@@ -318,6 +330,7 @@ Surface exposée sous le préfixe commun `/api/agent` :
 | `AgentController` | `/api/agent` | `POST /chat`, `/chat/structured`, `/chat/stream` (SSE) ; `DELETE /conversations/{conversationId}` ; `/mcp/servers` (GET, POST, `test`), `/mcp/runtime-servers`, `/mcp/servers/{connection}` (PUT, DELETE, `enabled`, `secret`, `refresh`, `diagnostics`, `preview`, `resources`, `resource`), `POST /mcp/servers/{connection}/tools/{tool}`, `POST /mcp/servers/{connection}/prompts/{name}` (rend un prompt du serveur, n'exécute rien), `/mcp/configuration` (GET, POST), `/mcp/storage`, `/mcp/metrics` |
 | `SupervisionController` | `/supervision` | `overview`, `status`, `processes` (+ `definitions`, POST), `alerts`, `performance`, `cycles` (GET, POST, `current`), `decisions` (+ `{decision}`, `pending`, `approve`, `reject`), `processes/{process}/maintenance` (POST, DELETE), `processes/{process}/history`, `audit` (+ `integrity`), `policy` (GET, PUT), `pause`, `resume`, `notify/test` |
 | `ManifestController` | `/supervision/manifests` | POST (manifeste exporté : `201` neuf, `200` déjà reçu, `400` refusé avec ses raisons, `409` autre contrat pour ce commit), GET (le `PENDING` de chaque composant), `{componentId}` (historique), `POST catch-up` (`503` sans dépôt) — si `kex.agent.argos.manifests.enabled` |
+| `ArchitectureController` | `/supervision/architecture` | `snapshots` (GET, POST : réassemble ; `404` sans manifeste en vigueur), `snapshots/latest`, `snapshots/{id}` — si `kex.agent.argos.manifests.enabled` |
 | `SkillsController` | `/skills` | GET, POST, `available`, `review-queue`, `curation`, `{id}/retire`, `{id}/probe-suggestion`, `{id}/precedents`, `{id}/probe`, `probe-together`, `{id}/approve`, `{id}/reject` |
 | `McpSkillImportController` | `/skills/import` | `POST /{connection}` (`?name=` répétable) : importe les compétences publiées par un serveur MCP, en revue `PENDING` |
 | `CharterController` | `/charter` | GET, PUT, `versions` |
@@ -560,6 +573,7 @@ outil est permis.
 | Audit | `InMemoryAuditRepository` | `JdbcAuditRepository` (`kex_supervision_audit`) |
 | Définitions de processus | `FileProcessDefinitionRepository` | `JdbcProcessDefinitionRepository` (`kex_supervision_process`) |
 | Manifestes ARGOS | `InMemoryManifestStore` (rempli par le rattrapage) | `JdbcManifestStore` (`kex_argos_manifest`) |
+| Instantanés d'architecture ARGOS | `InMemoryArchitectureSnapshotStore` (100 derniers) | `JdbcArchitectureSnapshotStore` (`kex_argos_architecture_snapshot`) |
 | Verrou de cycle | `LocalCycleLock` | `JdbcCycleLock` (`kex_supervision_lock`) |
 | Limite de débit | `InMemoryRateLimiter` | `JdbcRateLimiter` (`kex_rate_limit`) |
 | Budget de jetons | `FileBudgetRepository` | `JdbcBudgetRepository` (`kex_budget_counter`, `kex_budget_reservation`) |
@@ -587,6 +601,7 @@ outil est permis.
 | `V10__harness_context` | Résultats d'outils, verrou de conversation |
 | `V11__audit_chain` | Chaîne de l'audit : rang, empreinte précédente, empreinte de l'entrée |
 | `V19__argos_manifests` | Manifestes de supervision ARGOS reçus, un par couple (composant, commit) |
+| `V20__argos_architecture_snapshots` | Instantanés du graphe d'architecture attendu |
 
 Flyway n'est actif que sous `shared-memory` ; hors de ce profil, `DataSourceAutoConfiguration`
 et `FlywayAutoConfiguration` sont exclus. Les tests de dépôt JDBC rejouent la vraie migration
@@ -620,7 +635,7 @@ et `FlywayAutoConfiguration` sont exclus. Les tests de dépôt JDBC rejouent la 
 | `kex.mcp.health-check.enabled` | `true` | Sondes périodiques des serveurs MCP |
 | `kex.models.enabled` | `false` | Routage multi-modèle |
 | `kex.ui.a2ui.enabled` | `false` | Vues A2UI des résultats d'outils sous une réponse du chat |
-| `kex.agent.argos.manifests.enabled` | `false` | Réception des manifestes ARGOS, rattrapage depuis le dépôt ; `.events.enabled` ajoute le consommateur Kafka |
+| `kex.agent.argos.manifests.enabled` | `false` | Réception des manifestes ARGOS, rattrapage depuis le dépôt, instantanés d'architecture ; `.events.enabled` ajoute le consommateur Kafka |
 
 Contrôles de cohérence au démarrage (avertissements, pas échecs) : `LlmProviderCheck`,
 `SupervisionScheduleConsistencyCheck`, `AutomationTimeoutConsistencyCheck`,
