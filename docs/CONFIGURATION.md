@@ -153,6 +153,65 @@ qu'un cycle puisse partir sans qu'un humain clique :
 | `actions.<CAPACITÉ>.verification.read-before-action` | `false` | Appelle le vérificateur une fois juste avant l'action, sans rien en conclure : le relevé de référence d'un serveur qui mesure entre deux de ses relevés |
 | `two-phase-reasoning` | `false` | Sépare la collecte MCP (`DIAGNOSTIC`) de la synthèse structurée JSON sans outil routée vers `REASONING` (mode deux temps pour isoler le raisonnement du tool calling) |
 
+### `kex.agent.argos.manifests.*` — manifestes de supervision ARGOS
+
+Réception des manifestes exportés par MyArchitect (`myarchitec supervision-manifest`, publiés par
+`publish-manifests`). Éteinte par défaut. Un manifeste reçu reste `PENDING` : il n'est ni appliqué
+ni validé, et le plus récemment publié de son composant remplace les autres (`SUPERSEDED`).
+L'empreinte `content_hash` est recalculée et doit être celle du document ; la signature Sigstore
+est notée si le dépôt en a une, pas vérifiée.
+
+Chaque manifeste neuf réassemble aussi le graphe d'architecture attendu (`GET
+/api/agent/supervision/architecture/snapshots/latest`) : topics logiques, producteurs, consommateurs
+et écarts entre déclarations, dont un topic consommé qu'aucun composant déclaré ne produit.
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `enabled` (`KEX_ARGOS_MANIFESTS_ENABLED`) | `false` | `POST /api/agent/supervision/manifests` (rôle `OPERATOR` ou `ADMIN`), lecture et rattrapage |
+| `repository-url` (`KEX_ARGOS_MANIFESTS_REPOSITORY_URL`) | *(vide)* | Dépôt des manifestes (`http://manifests:8080` dans la pile Argos). Vide : seul le `POST` reçoit |
+| `repository-timeout` | `10s` | Connexion et lecture d'un appel au dépôt |
+| `catch-up-on-startup` | `true` | Relit le dépôt au démarrage, hors du fil de démarrage : un merge publié pendant un arrêt de Kex est rattrapé. Aussi à la demande : `POST /api/agent/supervision/manifests/catch-up` |
+| `lock-at-most-for` | `10m` | Plafond du verrou du rattrapage (`kex_supervision_lock`, ligne `argos-manifest-catch-up` sous `shared-memory`) |
+| `events.enabled` (`KEX_ARGOS_MANIFESTS_EVENTS_ENABLED`) | `false` | Consommateur du topic ; exige `repository-url` et `events.bootstrap-servers`, sinon le démarrage échoue en le disant |
+| `events.bootstrap-servers` (`KEX_ARGOS_KAFKA_BOOTSTRAP`) | *(vide)* | Cluster qui porte le topic |
+| `events.topic` | `argos.manifests.published` | Topic compacté, clé `component_id` |
+| `events.group-id` | `kex-argos-manifests` | Groupe : chaque partition va à une seule réplique, sans verrou de plus |
+| `events.poll-timeout` | `5s` | Attente d'un `poll` |
+| `events.retry-backoff` | `30s` | Pause avant de relire un événement dont le manifeste n'a pas pu être lu (dépôt injoignable) ; un événement ou un manifeste invalide est écarté et journalisé |
+
+### `kex.agent.argos.proposals.*` — validation des propositions ARGOS
+
+Chaque manifeste en vigueur devient une proposition `PROPOSED` (`GET /api/agent/supervision/proposals`).
+Elle se tranche par `POST …/proposals/{id}/approve` ou `…/reject` (corps `{"reason": "…"}`, motif
+obligatoire pour refuser). Décision D2, version de départ : un ADMIN, ou un principal déclaré pour le
+propriétaire du composant ; celui qui approuve ne peut pas exécuter (passage à `APPLYING` refusé).
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `owners` | *(vide)* | Pour chaque `spec.owner` des catalog-info (`team-orders`), les principaux Kex qui le représentent (`[alice, bob]`). Sans entrée, seul un ADMIN tranche. Le principal doit aussi avoir le rôle OPERATOR pour atteindre l'API |
+| `store-path` | `${user.home}/.kex-agent-ai/argos-proposals` | Dossier des propositions hors `shared-memory` ; sous ce profil, table `kex_argos_proposal` |
+
+### `kex.agent.argos.sync.*` — réconciliation des propositions vers Explorer
+
+Une proposition approuvée est appliquée à Kafka SQL Explorer (`POST /api/mcp/metrics/reconcile`,
+qui doit être allumé là-bas par `explorer.mcp.metric-reconciliation`), puis vérifiée par relecture
+de `GET /api/metrics`. Le cycle reprend ce qu'une panne a interrompu, sous le même identifiant de
+commande, et compare ensuite Explorer à la dernière proposition vérifiée (`GET
+/api/agent/supervision/sync/drift`). `GET …/proposals/{id}/plan` montre ce qui serait envoyé ;
+`POST …/proposals/{id}/apply` applique à la main, jamais par l'approbateur. Demande aussi
+`kex.agent.argos.manifests.enabled`.
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `enabled` (`KEX_ARGOS_SYNC_ENABLED`) | `false` | Allume la réconciliation et son cycle |
+| `explorer-url` (`KAFKA_EXPLORER_URL`) | `http://localhost:8080` | L'Explorer qui mesure |
+| `token` (`EXPLORER_MCP_AUTH_TOKEN`) | *(vide)* | Son bearer MCP : le point d'entrée est sous `/api/mcp/**` |
+| `managed-by` | `argos` | Marque des métriques gérées ; seules celles-là sont dépréciées ou comparées |
+| `environment` (`KEX_ARGOS_SYNC_ENVIRONMENT`) | *(vide)* | Environnement observé (`prod`) : topics physiques et ENF applicables. Obligatoire, le démarrage échoue sans |
+| `timeout` | `10s` | Délai d'un appel à Explorer |
+| `interval` | `5m` | Cadence du cycle (appliquer, reprendre, vérifier, dérive) |
+| `lock-at-most-for` | `10m` | Plafond du verrou du cycle |
+
 ### `kex.agent.supervision.processes[].thresholds`
 
 Seuils propres à un processus précis, en plus des seuils globaux ci-dessus. Chaque champ omis
@@ -204,6 +263,33 @@ kex.agent.supervision.processes[0].business.impact: Commandes clients non expéd
 Une échéance ou un fuseau illisible empêche l'agent de démarrer plutôt que d'être ignoré. Servi
 dans `business` de `GET /api/agent/supervision/overview`, avec `deadlineAt`, l'échéance du jour en
 instant absolu. Les processus créés depuis la console n'en ont pas : il se déclare en configuration.
+
+### `kex.agent.supervision.processes[].observation`
+
+Où observer un processus, en champs typés plutôt que dans la phrase du `hint` : c'est ce que liront la
+réconciliation et la conformité, qui ne peuvent pas reposer sur une phrase. Déclarée, elle passe
+avant le `hint` dans le prompt du cycle, et le `hint` devient une note facultative.
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `topics` | *(aucun)* | Topics à relever, dans l'ordre du flux s'il est connu |
+| `consumer-groups` | *(aucun)* | Groupes de consommateurs du processus |
+| `business-key` | *(aucune)* | Chemin de la clé métier (`$.orderId`) ; sans lui, l'agent compte des clés Kafka |
+| `dlq-topic` | *(aucun)* | File de rejets du processus |
+| `dlq-source-topic` | *(aucun)* | Topic dont la file de rejets reçoit les échecs ; refusé sans `dlq-topic` |
+| `component-id` | *(aucun)* | Composant au sens de `catalog-info.yaml` ; jamais déduit d'un nom |
+
+```yaml
+kex.agent.supervision.processes[0].observation.topics: [orders.in, orders.validated]
+kex.agent.supervision.processes[0].observation.consumer-groups: [orders-worker]
+kex.agent.supervision.processes[0].observation.business-key: $.orderId
+```
+
+**Un processus déclaré avec le seul `hint` reste lu tel quel.** `MonitoredProcess.observed()` en
+tire topics, groupes et clé métier quand il suit la forme documentée (`topics [a, b], consumer group
+g, business key $.id`) ; rien n'est réécrit dans ce qui est stocké, et une phrase libre n'est pas
+interprétée. La file de rejets et le composant ne sont jamais tirés d'un `hint`. `POST
+/api/agent/supervision/processes` accepte `observation` à côté du `hint` et exige l'un des deux.
 
 ### Créer un processus depuis la conversation
 
@@ -616,6 +702,30 @@ prochaine ouverture de la vue technique, ou le prochain outil que le modèle cho
 Chaque réplique retente ses propres clients, sans verrou : contrairement au cycle de supervision, ce
 n'est pas une action partagée qui partirait en double.
 
+### `kex.ui.a2ui.*` — vues A2UI sous une réponse
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `enabled` | `false` (`KEX_UI_A2UI_ENABLED`) | Le chat en flux reçoit un événement `surface` après chaque outil qu'un présentateur connaît (aujourd'hui `kex_consumer_lag`, `kex_trace_key`, `kex_resume_trace`, `kex_dlq_diagnosis`, l'outil interne `pending_decisions` des opérateurs, et sept outils de MyArchitec : `validate_audit_results`, `compare_audits`, `generate_audit_report`, `bootstrap_audit`, `dependency_graph`, `analyze_debt_hotspots`, `architecture_map`). La console, son assistant contextuel et l'espace utilisateur le dessinent sous la réponse. `false` : aucun événement, la réponse reste du texte seul |
+| `max-rows` | `50` | Lignes au plus par tableau ou sauts au plus par trace (1 à 1000) ; la vue dit combien sont masqués |
+| `max-tables` | `5` | Tableaux de détail au plus par vue, un par groupe (0 à 50) |
+| `action-ttl` | `30m` | Durée pendant laquelle les boutons d'une vue (rafraîchir, poursuivre une trace) restent utilisables. Gardés en mémoire : après un redémarrage, ou sur une autre instance, la vue répond « expirée » |
+| `audit-reports.base-url` | *(vide)* (`KEX_UI_A2UI_AUDIT_REPORTS_BASE_URL`) | L'adresse de la route `/reports/` de MyArchitec telle que le navigateur la joint (par exemple `http://localhost:8090/reports/`). Les livrables d'un audit s'ouvrent alors d'un clic, dans un nouvel onglet — à condition que `/reports/` ne demande pas de jeton ; sinon, `upstream-url`. Vide (et sans relais) : les fichiers sont nommés sans lien. Seuls http et https sont acceptés |
+| `audit-reports.upstream-url` | *(vide)* (`KEX_UI_A2UI_AUDIT_REPORTS_UPSTREAM_URL`) | L'adresse de `/reports/` telle que **Kex** la joint (par exemple `http://myarchitec-mcp:8090/reports/`). Renseignée, elle l'emporte sur `base-url` : les liens passent par le relais `/api/agent/ui/audit-reports/…`, seule manière d'ouvrir les livrables quand MyArchitec exige son jeton. http ou https seulement |
+| `audit-reports.upstream-token` | *(vide)* (`MYARCHITEC_MCP_AUTH_TOKEN`) | Le jeton que Kex présente à MyArchitec (`Authorization: Bearer`). Jamais transmis au navigateur |
+| `audit-reports.link-ttl` | `1h` (`KEX_UI_A2UI_AUDIT_REPORTS_LINK_TTL`) | Durée de validité d'un lien relayé. Au-delà : 410, rouvrir la vue |
+| `audit-reports.signing-key` | *(vide)* (`KEX_UI_A2UI_AUDIT_REPORTS_SIGNING_KEY`) | Clé HMAC des tickets. Vide : une clé aléatoire par processus, donc des liens qui meurent au redémarrage et qu'une autre instance refuse. À déclarer avec plusieurs instances |
+| `audit-reports.max-bytes` | `50MB` (`KEX_UI_A2UI_AUDIT_REPORTS_MAX_BYTES`) | Taille au-delà de laquelle un fichier n'est pas relayé (502), ou est coupé quand MyArchitec n'annonce pas sa taille |
+| `audit-reports.timeout` | `30s` (`KEX_UI_A2UI_AUDIT_REPORTS_TIMEOUT`) | Délai de connexion et de lecture chez MyArchitec ; au-delà, 504 |
+| `audit-reports.output-root` | `/audit-output` (`KEX_UI_A2UI_AUDIT_REPORTS_OUTPUT_ROOT`) | Le dossier que `--serve-reports` publie. Un chemin hors de lui, ou qui remonte (`..`), n'a pas de lien |
+
+La vue est construite par du code à partir du résultat de l'outil ; le modèle n'en écrit aucune valeur,
+et le texte de la réponse reste entier à côté. Un bouton ne relance qu'un outil en lecture seule —
+revérifié au clic — avec les arguments que le serveur a retenus, jamais ceux que la page enverrait ; chaque
+clic est audité. Le chemin bloquant (`POST /api/agent/chat`) en porte aussi ; le serveur A2A
+(`kex.a2a.server.enabled`) déclare l'extension A2UI dans sa carte et joint les vues, sans boutons, à
+un pair qui annonce les catalogues de Kex — voir [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md).
+
 ### Spring AI
 
 | Propriété | Valeur ici | Rôle |
@@ -828,10 +938,16 @@ anomalie coûte plus cher que les jetons économisés.
 | `kex.agent.kafka.sql-validate-tool` | *(vide)* | Outil MCP en lecture seule utilisé par `POST /api/agent/kafka/sql/assist` (profil `SQL`, au plus deux corrections). Vide, la validation répond `UNAVAILABLE` sans jamais se déclarer valide |
 | `kex.agent.kafka.activity-tool` | `kex_topic_activity` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/activity` (tiroir d'un topic), sans verdict ajouté |
 | `kex.agent.kafka.dlq-tool` | `kex_dlq_diagnosis` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/dlq?source=` ; sans source, la lecture se déclare indisponible au lieu de deviner |
+| `kex.agent.kafka.topology-crosscheck.enabled` | `false` (`KEX_AGENT_KAFKA_TOPOLOGY_CROSSCHECK_ENABLED`) | Offre l'outil interne `kafka_topology_crosscheck` : topics nommés dans le code d'un dépôt (lus par MyArchitec) contre topics du cluster. Éteint sans serveur MyArchitec |
+| `kex.agent.kafka.topology-crosscheck.connection` | `myarchitec` | Connexion MCP de MyArchitec |
+| `kex.agent.kafka.topology-crosscheck.tool` | `extract_spec_surfaces` | Outil de MyArchitec qui relève les surfaces du code |
+| `kex.agent.kafka.topology-crosscheck.flow-tool` | `kafka_flow_graph` | Outil de MyArchitec qui rend les flux par service et leurs groupes de consommateurs ; vide, le croisement par service est omis |
+| `kex.agent.kafka.topology-crosscheck.max-lag-topics` | `20` | Topics dont les groupes sont relevés dans le cluster (un appel `kex_consumer_lag` chacun) ; au-delà, « groupes non relevés » |
 | `kex.agent.kafka.cluster-health-tool` | `kex_cluster_health` | Outil relayé par `GET /api/agent/kafka/cluster` (bandeau santé du cluster du Centre d'opérations) |
 | `kex.agent.kafka.catch-up-tool` | `kex_catch_up_estimate` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/groups/{group}/catch-up` (courbe de rattrapage d'un groupe) ; « pas d'estimation » s'affiche avec sa raison |
 | `kex.agent.kafka.lag-trend-tool` | `kex_consumer_lag_trend` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/groups/{group}/trend` : le lag courant et le relevé complet précédent, deux points et non une série |
 | `kex.agent.kafka.changes-tool` | `kex_recent_changes` | Outil relayé par `GET /api/agent/kafka/changes?topic=…&since=…` (piste « changements Kafka » de la timeline d'incident) ; sans topic, la lecture se déclare indisponible |
+| `kex.agent.kafka.deployments-tool` | `kex_deployment_events` | Outil relayé par `GET /api/agent/kafka/deployments?since=…&until=…&service=…` (piste « déploiements » de la timeline d'incident). Les déploiements viennent du topic que la CI/CD alimente, déclaré côté Explorer (`explorer.mcp.deployments.topic`) ; sans lui l'outil répond `NOT_CONFIGURED`, jamais une liste vide |
 
 Chaque destination a son propre délai (`kex.models.endpoints.<id>.timeout`, 45 s par défaut), et la
 bascule les enchaîne : une route dont la somme dépasse `kex.agent.request-timeout` coupe la dernière

@@ -101,6 +101,14 @@ class SupervisionControllerTest {
                 .content("{\"id\":\"INVALID ID\",\"name\":\"Commandes\",\"hint\":\"topics [orders.in]\"}"))
                 .hasStatus(HttpStatus.BAD_REQUEST);
 
+        // Sans hint, une observation typée suffit ; sans l'un ni l'autre, rien à relever.
+        assertThat(mvc.post().uri("/api/agent/supervision/processes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":\"typed\",\"name\":\"Typé\",\"observation\":{\"topics\":[\"a\"]}}"))
+                .hasStatus(HttpStatus.CREATED);
+        assertThat(mvc.post().uri("/api/agent/supervision/processes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"id\":\"blind\",\"name\":\"Aveugle\",\"observation\":{\"topics\":[]}}"))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+
         given(supervision.createProcess(any(), anyString())).willThrow(new ProcessDefinitionConflict("orders"));
         assertThat(mvc.post().uri("/api/agent/supervision/processes").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"id\":\"orders\",\"name\":\"Commandes\",\"hint\":\"topics [orders.in]\"}"))
@@ -154,6 +162,23 @@ class SupervisionControllerTest {
         willThrow(new UnknownDecisionException("x")).given(supervision).decision("x");
 
         assertThat(mvc.get().uri("/api/agent/supervision/decisions/x")).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void l_appel_exact_d_une_decision_se_lit_et_sans_outil_lie_rend_204() {
+        Decision decision = org.mockito.Mockito.mock(Decision.class);
+        given(supervision.decision("d1")).willReturn(decision);
+        given(supervision.plannedCall(decision)).willReturn(java.util.Optional.of(new PlannedCall("myarchitec",
+                "run_static_analysis", true, "N2",
+                List.of(new PlannedCall.Argument("source_path", "/target", PlannedCall.BINDING)),
+                List.of(new PlannedCall.Highlight("Commit", "non figé", true)))));
+
+        assertThat(mvc.get().uri("/api/agent/supervision/decisions/d1/call")).hasStatusOk().bodyJson()
+                .extractingPath("$.arguments[0].origin").isEqualTo(PlannedCall.BINDING);
+
+        given(supervision.decision("d2")).willReturn(decision);
+        given(supervision.plannedCall(decision)).willReturn(java.util.Optional.empty());
+        assertThat(mvc.get().uri("/api/agent/supervision/decisions/d2/call")).hasStatus(HttpStatus.NO_CONTENT);
     }
 
     @Test

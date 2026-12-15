@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Compose à une seule instance de l'agent n'avait sinon aucun moyen de superviser seule sans monter
  * une base PostgreSQL pour un verrou que personne ne lui dispute.
  */
-final class LocalCycleLock implements CycleLock {
+public final class LocalCycleLock implements CycleLock {
 
     private final AtomicBoolean held = new AtomicBoolean();
 

@@ -92,6 +92,21 @@ class SupervisionServiceTest {
     }
 
     @Test
+    void un_processus_type_donne_ses_champs_au_cycle_et_garde_le_hint_comme_note() {
+        SupervisionService service = service(properties(List.of(), Map.of(), Map.of()));
+        service.createProcess(new ProcessCreationRequest("invoices", "Factures", null, "lot de nuit",
+                new ProcessObservation(List.of("invoices.in"), List.of("billing"), "$.invoiceId", null, null,
+                        "billing-service")), "opérateur");
+
+        analysisReturns(Map.of("processes", List.of()));
+        service.runCycle("opérateur");
+
+        verify(agentService).askStructured(anyString(), org.mockito.ArgumentMatchers.contains(
+                "où regarder : topics [invoices.in], consumer groups [billing], business key $.invoiceId, "
+                        + "composant billing-service — note : lot de nuit"), any());
+    }
+
+    @Test
     void une_anomalie_sur_une_capacite_supervisee_attend_une_validation() {
         analysisReturns(anomalyPayload("RESTART_CONSUMER", 0.96));
         SupervisionService service = service(properties(List.of(ORDERS),
@@ -142,6 +157,29 @@ class SupervisionServiceTest {
             assertThat(decision.status()).isEqualTo(DecisionStatus.EXECUTED_UNVERIFIED);
             assertThat(decision.result()).startsWith("lag 850").contains("Objectif non vérifié");
         });
+    }
+
+    @Test
+    void l_appel_montre_a_l_approbation_est_celui_qui_part() {
+        analysisReturns(anomalyPayload("RESTART_CONSUMER", 0.42));
+        when(toolCatalog.isGovernedOnly("kafka-explorer", "restart")).thenReturn(true);
+        when(toolCatalog.callGoverned(eq("kafka-explorer"), eq("restart"), any()))
+                .thenReturn(new McpToolResult("kafka-explorer", "restart", false, List.of("ok"), null));
+        SupervisionService service = service(properties(ExecutionMode.AUTOMATIC, List.of(ORDERS),
+                Map.of(Capability.RESTART_CONSUMER, Autonomy.AUTOMATIC),
+                Map.of(Capability.RESTART_CONSUMER, new ActionBinding("kafka-explorer", "restart",
+                        Map.of("groupId", "billing")))));
+        service.runCycle("test");
+        Decision pending = service.pending().getFirst();
+
+        PlannedCall call = service.plannedCall(pending).orElseThrow();
+        service.approve(pending.id(), "alice");
+
+        assertThat(call.governedOnly()).isTrue();
+        verify(toolCatalog).callGoverned("kafka-explorer", "restart", call.effectiveArguments());
+        assertThat(service.plannedCall(new Decision("x", "c", "a", "p", "P", Capability.NOTIFY, "o", "c", "a",
+                List.of(), "i", 0.5, DecisionStatus.PENDING_APPROVAL, null, "v", "c", null, null, null, null,
+                Map.of(), null))).isEmpty();
     }
 
     @Test

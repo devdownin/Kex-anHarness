@@ -1,0 +1,250 @@
+{
+  "dataModel" : {
+    "queue" : "orders.payment.dlq",
+    "trend" : "INCREASING",
+    "trendTone" : "danger",
+    "source" : "Source : orders.payment",
+    "arrivals" : {
+      "measured" : true,
+      "value" : 42
+    },
+    "share" : {
+      "measured" : true,
+      "value" : 2.5
+    },
+    "previousHalf" : {
+      "measured" : true,
+      "value" : 9
+    },
+    "recentHalf" : {
+      "measured" : true,
+      "value" : 33
+    },
+    "lastMessageAt" : {
+      "measured" : true,
+      "value" : 1765188897000
+    },
+    "sample" : "Échantillon : 20 messages récents, plafond de lecture atteint. Les tableaux ci-dessous ne décrivent que cet échantillon, ni toute la fenêtre ni une cause.",
+    "signatures" : [ {
+      "value" : "PaymentGatewayTimeout: no answer within 3000 ms",
+      "occurrences" : 14
+    }, {
+      "value" : "Motif non lisible dans le message",
+      "occurrences" : 4
+    }, {
+      "value" : "InvalidCurrency: XAF not supported",
+      "occurrences" : 2
+    } ],
+    "signaturesNote" : "",
+    "keys" : [ {
+      "value" : "ORD-1042",
+      "occurrences" : 3
+    }, {
+      "value" : "ORD-1077",
+      "occurrences" : 2
+    } ],
+    "keysNote" : "",
+    "partitions" : [ {
+      "partition" : 0,
+      "occurrences" : 2
+    }, {
+      "partition" : 3,
+      "occurrences" : 17
+    }, {
+      "partition" : 5,
+      "occurrences" : 1
+    } ],
+    "partitionsNote" : "",
+    "caveats" : "Réserves de l'outil : arrival counts are produced offsets, not a count of pending records ; signatures, keys and partitions describe only the recent record sample.",
+    "coverage" : {
+      "complete" : false,
+      "notReached" : [ ],
+      "topicsRequested" : 2,
+      "topicsScanned" : 2,
+      "topicsNotReached" : [ ],
+      "recordsScanned" : 20,
+      "elapsedMs" : 412,
+      "stopReason" : "RECORD_LIMIT",
+      "windowStart" : "2025-12-08T10:00:00Z",
+      "windowEnd" : "2025-12-08T10:15:00Z"
+    },
+    "warnings" : [ ],
+    "truncated" : true
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "source", "measures", "halves", "coverage", "sample", "signatures_table", "keys_table", "partitions_table", "caveats" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "queue", "trend" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "File de rejets"
+  }, {
+    "id" : "queue",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/queue"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "trend",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/trend"
+    },
+    "tone" : {
+      "@path" : "/trendTone"
+    }
+  }, {
+    "id" : "source",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/source"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "measures",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "arrivals", "share", "last" ]
+  }, {
+    "id" : "arrivals",
+    "component" : "MeasuredValue",
+    "label" : "Arrivées dans la fenêtre",
+    "value" : {
+      "@path" : "/arrivals"
+    },
+    "unit" : "messages"
+  }, {
+    "id" : "share",
+    "component" : "MeasuredValue",
+    "label" : "Part du trafic source",
+    "value" : {
+      "@path" : "/share"
+    },
+    "unit" : "%"
+  }, {
+    "id" : "last",
+    "component" : "MeasuredValue",
+    "label" : "Dernière arrivée",
+    "value" : {
+      "@path" : "/lastMessageAt"
+    },
+    "format" : "timestamp"
+  }, {
+    "id" : "halves",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "previous", "recent" ]
+  }, {
+    "id" : "previous",
+    "component" : "MeasuredValue",
+    "label" : "Première moitié de la fenêtre",
+    "value" : {
+      "@path" : "/previousHalf"
+    },
+    "unit" : "messages"
+  }, {
+    "id" : "recent",
+    "component" : "MeasuredValue",
+    "label" : "Seconde moitié de la fenêtre",
+    "value" : {
+      "@path" : "/recentHalf"
+    },
+    "unit" : "messages"
+  }, {
+    "id" : "coverage",
+    "component" : "CoverageBanner",
+    "coverage" : {
+      "@path" : "/coverage"
+    },
+    "warnings" : {
+      "@path" : "/warnings"
+    },
+    "truncated" : {
+      "@path" : "/truncated"
+    }
+  }, {
+    "id" : "sample",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/sample"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "signatures_table",
+    "component" : "DataTable",
+    "caption" : "Signatures d'erreur (échantillon)",
+    "rows" : {
+      "@path" : "/signatures"
+    },
+    "note" : {
+      "@path" : "/signaturesNote"
+    },
+    "columns" : [ {
+      "key" : "value",
+      "kind" : "text",
+      "label" : "Signature"
+    }, {
+      "key" : "occurrences",
+      "kind" : "number",
+      "label" : "Occurrences"
+    } ]
+  }, {
+    "id" : "keys_table",
+    "component" : "DataTable",
+    "caption" : "Clés répétées (échantillon)",
+    "rows" : {
+      "@path" : "/keys"
+    },
+    "note" : {
+      "@path" : "/keysNote"
+    },
+    "columns" : [ {
+      "key" : "value",
+      "kind" : "text",
+      "label" : "Clé"
+    }, {
+      "key" : "occurrences",
+      "kind" : "number",
+      "label" : "Occurrences"
+    } ]
+  }, {
+    "id" : "partitions_table",
+    "component" : "DataTable",
+    "caption" : "Partitions touchées (échantillon)",
+    "rows" : {
+      "@path" : "/partitions"
+    },
+    "note" : {
+      "@path" : "/partitionsNote"
+    },
+    "columns" : [ {
+      "key" : "partition",
+      "kind" : "number",
+      "label" : "Partition"
+    }, {
+      "key" : "occurrences",
+      "kind" : "number",
+      "label" : "Occurrences"
+    } ]
+  }, {
+    "id" : "caveats",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/caveats"
+    },
+    "variant" : "caption"
+  } ]
+}

@@ -1,0 +1,236 @@
+{
+  "baseline": {
+    "audit_id": "AUD-20261208-132759",
+    "commit": "c3e3d4ba06e955bb6cdf58e7b0cfb5ad814c28f2",
+    "audit_date": "2026-12-08"
+  },
+  "current": {
+    "audit_id": "AUD-20261215-101500",
+    "commit": "9b1e0c7d2a4f6e8b0c1d3e5f7a9b2c4d6e8f0a1b",
+    "audit_date": "2026-12-15"
+  },
+  "comparable": true,
+  "comparability_warnings": [],
+  "maturity_delta": {
+    "baseline_score": 50.0,
+    "current_score": 50.0,
+    "score_delta": 0.0,
+    "baseline_level": "medium",
+    "current_level": "medium",
+    "not_verifiable_rate_delta": 0.0
+  },
+  "requirements_diff": {
+    "improved": [
+      {
+        "req_id": "STD-004",
+        "baseline_status": "partially_compliant",
+        "current_status": "compliant"
+      }
+    ],
+    "regressed": [
+      {
+        "req_id": "STD-005",
+        "baseline_status": "partially_compliant",
+        "current_status": "non_compliant"
+      }
+    ],
+    "unchanged": [
+      {
+        "req_id": "STD-001",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-002",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-003",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-006",
+        "status": "partially_compliant"
+      },
+      {
+        "req_id": "STD-007",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-008",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-009",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-010",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-011",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-012",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-013",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-014",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-015",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-016",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-017",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-018",
+        "status": "partially_compliant"
+      },
+      {
+        "req_id": "STD-019",
+        "status": "partially_compliant"
+      },
+      {
+        "req_id": "STD-020",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-021",
+        "status": "partially_compliant"
+      },
+      {
+        "req_id": "STD-022",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-023",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-024",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-025",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-026",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-027",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-028",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-029",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-030",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-031",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-032",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-033",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-034",
+        "status": "not_verifiable"
+      },
+      {
+        "req_id": "STD-035",
+        "status": "not_verifiable"
+      }
+    ],
+    "status_changed_non_comparable": [],
+    "added": [],
+    "removed": []
+  },
+  "findings_diff": {
+    "resolved": [
+      {
+        "finding_id": "F-AUTO-001",
+        "title": "[Indice automatique] Injection sur champ (@Autowired)",
+        "severity": "medium"
+      }
+    ],
+    "new": [
+      {
+        "finding_id": "F-AUTO-009",
+        "title": "[Indice automatique] Secret en clair dans la configuration",
+        "severity": "high"
+      }
+    ],
+    "persisting": [
+      {
+        "finding_id": "F-AUTO-006",
+        "baseline_finding_id": "F-AUTO-006",
+        "title": "[Indice automatique] AST-COMPLEXITY : 195 occurrence(s) détectée(s) par AST",
+        "severity": "medium"
+      },
+      {
+        "finding_id": "F-AUTO-007",
+        "baseline_finding_id": "F-AUTO-007",
+        "title": "[Indice automatique] AST-EMPTY-CATCH : 18 occurrence(s) détectée(s) par AST",
+        "severity": "medium"
+      },
+      {
+        "finding_id": "F-AUTO-005",
+        "baseline_finding_id": "F-AUTO-005",
+        "title": "[Indice automatique] AST-GOD-CLASS : 37 occurrence(s) détectée(s) par AST",
+        "severity": "medium"
+      },
+      {
+        "finding_id": "F-AUTO-008",
+        "baseline_finding_id": "F-AUTO-008",
+        "title": "[Indice automatique] AST-LONG-METHOD : 49 occurrence(s) détectée(s) par AST",
+        "severity": "medium"
+      },
+      {
+        "finding_id": "F-AUTO-002",
+        "baseline_finding_id": "F-AUTO-002",
+        "title": "[Indice automatique] Traitement asynchrone/planifié (@Async / @Scheduled)",
+        "severity": "medium"
+      },
+      {
+        "finding_id": "F-AUTO-003",
+        "baseline_finding_id": "F-AUTO-003",
+        "title": "[Indice automatique] Dockerfile sans directive USER non-root",
+        "severity": "high"
+      },
+      {
+        "finding_id": "F-AUTO-004",
+        "baseline_finding_id": "F-AUTO-004",
+        "title": "[Indice automatique] Secret potentiel détecté (extrait masqué)",
+        "severity": "high"
+      }
+    ],
+    "waived_or_contested": []
+  }
+}

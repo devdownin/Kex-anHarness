@@ -152,6 +152,7 @@ jusqu'à la 0.43 et les garde en compatibilité.
 | `ListTasks` | — | — | `-32004` | Non pris en charge |
 | `GetExtendedAgentCard` | — | — | `-32007` | Aucune carte étendue |
 | `*TaskPushNotificationConfig` | — | — | `-32003` | `capabilities.pushNotifications: false` ; exige signature HMAC et protection SSRF de retour avant toute ouverture |
+| `capabilities.extensions` | — | Lu (ignoré) | Extension A2UI `https://a2ui.org/a2a-extension/a2ui/v1.0`, non requise, si `kex.ui.a2ui.enabled` | Vues A2UI en `DataPart` `application/a2ui+json`, seulement pour un message qui annonce les deux catalogues de Kex dans `metadata.a2uiRendererCapabilities` — voir [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md) |
 | Transports gRPC / HTTP+JSON | — | Non supportés | Non supportés | JSON-RPC + SSE |
 
 Boucle ou profondeur de délégation (en-têtes `X-Kex-A2A-*`) : code `-31001`, propre à Kex, hors de

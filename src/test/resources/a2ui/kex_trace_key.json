@@ -1,0 +1,62 @@
+{
+  "data": {
+    "criterion": "EXACT_KEY = ORD-1042",
+    "hops": [
+      {
+        "topic": "orders.created",
+        "occurrences": 1,
+        "firstTimestampMs": 1765188000000,
+        "lastTimestampMs": 1765188000000,
+        "partition": 3,
+        "offset": 120044,
+        "key": "ORD-1042",
+        "preview": "{\"orderId\":\"ORD-1042\",\"amount\":129.9,\"card\":\"****\"}",
+        "latencyFromPreviousMs": null,
+        "slowest": false,
+        "occurrencesCapped": false
+      },
+      {
+        "topic": "payments.authorized",
+        "occurrences": 2,
+        "firstTimestampMs": 1765188004200,
+        "lastTimestampMs": 1765188004900,
+        "partition": 1,
+        "offset": 88012,
+        "key": "ORD-1042",
+        "preview": "{\"orderId\":\"ORD-1042\",\"status\":\"AUTHORIZED\"}",
+        "latencyFromPreviousMs": 4200,
+        "slowest": true,
+        "occurrencesCapped": false
+      },
+      {
+        "topic": "orders.shipped",
+        "occurrences": 50,
+        "firstTimestampMs": 1765188003900,
+        "lastTimestampMs": 1765188009000,
+        "partition": 0,
+        "offset": 5021,
+        "key": "ORD-1042",
+        "preview": "{\"orderId\":\"ORD-1042\",\"carrier\":\"<script>alert(1)</script>\"}",
+        "latencyFromPreviousMs": null,
+        "slowest": false,
+        "occurrencesCapped": true
+      }
+    ],
+    "clockSkew": "orders.shipped appears 300 ms before payments.authorized: the brokers disagree about the time."
+  },
+  "coverage": {
+    "topicsRequested": 4,
+    "topicsScanned": 3,
+    "topicsNotReached": ["orders.archive"],
+    "recordsScanned": 182400,
+    "elapsedMs": 10012,
+    "stopReason": "TIME_BUDGET",
+    "windowStart": null,
+    "windowEnd": null,
+    "resumeToken": "rt-7f3a9c"
+  },
+  "warnings": [
+    {"severity": "WARN", "code": "TIME_BUDGET", "message": "Stopped after 10 s: orders.archive was not read."}
+  ],
+  "truncated": false
+}

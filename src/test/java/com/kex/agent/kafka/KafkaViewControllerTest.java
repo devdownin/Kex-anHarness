@@ -102,5 +102,11 @@ class KafkaViewControllerTest {
                 .bodyJson().extractingPath("$.unavailable").isEqualTo("premier relevé");
         mvc.get().uri("/api/agent/kafka/changes?topic=demo.orders&topic=demo.billing&since=2026-12-04T10:00:00Z")
                 .assertThat().hasStatusOk().bodyJson().extractingPath("$.tool").isEqualTo("kex_recent_changes");
+
+        given(kafka.deployments("2026-12-04T09:00:00Z", null, List.of("billing", "shipping"))).willReturn(
+                new KafkaReading("kex_deployment_events", java.util.Map.of("status", "READ", "events", List.of()),
+                        Coverage.notReported(), List.of(), false, null));
+        mvc.get().uri("/api/agent/kafka/deployments?since=2026-12-04T09:00:00Z&service=billing&service=shipping")
+                .assertThat().hasStatusOk().bodyJson().extractingPath("$.data.status").isEqualTo("READ");
     }
 }

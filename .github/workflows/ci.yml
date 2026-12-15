@@ -238,6 +238,7 @@ jobs:
           node src/test/browser/mcp-services.mjs
           node src/test/browser/mcp-skills.mjs
           node src/test/browser/tasks.mjs
+          node src/test/browser/proposals.mjs
           node src/test/browser/investigations.mjs
           node src/test/browser/operational-memory.mjs
           node src/test/browser/shell.mjs
@@ -245,9 +246,12 @@ jobs:
           node src/test/browser/incidents.mjs
           node src/test/browser/risk.mjs
           node src/test/browser/lecture-metier.mjs
+          node src/test/browser/a2ui.mjs
           node src/test/frontend/user-stream.mjs
           node src/test/frontend/markdown-table.mjs
           node src/test/frontend/markdown.mjs
+          node src/test/frontend/a2ui-model.mjs
+          node src/test/frontend/user-audit.mjs
           node src/test/frontend/user-experience.mjs
           node src/test/frontend/user-results.mjs
           node src/test/frontend/user-presentation.mjs
@@ -262,7 +266,9 @@ jobs:
           node src/test/frontend/vocabulary.mjs
           node src/test/frontend/flow-graph.mjs
           node src/test/frontend/investigation-model.mjs
+          node src/test/frontend/incident-sources.mjs
           node src/test/frontend/risk-scale.mjs
+          node src/test/frontend/proposal-model.mjs
           node src/test/frontend/business.mjs
           node src/test/frontend/blind-review.mjs
           node src/test/frontend/throttle.mjs
@@ -555,6 +561,7 @@ jobs:
       EXPLORER_IMAGE_NAMESPACE: ghcr.io/devdownin
       EXPLORER_MCP_AUTH_TOKEN: contract-token
       KEX_AGENT_API_KEY: contract-secret
+      EXPLORER_MCP_METRIC_RECONCILIATION: 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
 
@@ -606,12 +613,13 @@ jobs:
           KAFKA_EXPLORER_MCP_URL: http://localhost:8080
           KAFKA_EXPLORER_MCP_TOKEN: contract-token
         run: |
-          ./mvnw -B --no-transfer-progress -Dtest='KafkaExplorerLiveContractTest,KafkaExplorerImpactContractTest' \
+          ./mvnw -B --no-transfer-progress -Dtest='KafkaExplorerLiveContractTest,KafkaExplorerImpactContractTest,KafkaExplorerMetricReconciliationContractTest' \
             -Dsurefire.failIfNoSpecifiedTests=false test
 
       # Un test qui se saute passe au vert : la sortie le dit, ce pas l'interdit. Le contrat des outils
-      # d'impact (KafkaExplorerImpactContractTest) peut, lui, sauter tant que l'image épinglée ne les
-      # sert pas : il n'est pas compté ici.
+      # d'impact (KafkaExplorerImpactContractTest) et celui de la réconciliation des métriques
+      # (KafkaExplorerMetricReconciliationContractTest) peuvent, eux, sauter tant que l'image épinglée
+      # ne les sert pas : ils ne sont pas comptés ici.
       - name: The contract must have run, not been skipped
         run: |
           set -euo pipefail

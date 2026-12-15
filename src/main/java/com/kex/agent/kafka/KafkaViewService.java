@@ -45,10 +45,22 @@ public class KafkaViewService {
     }
 
     public KafkaTopics topics() {
+        return topics(false);
+    }
+
+    /**
+     * La liste des topics. Explorer écarte les files de rebut ({@code *.dlq}, {@code *.dlt}) sauf demande,
+     * et sa couverture « épuisée » ne vaut que pour ce qu'il a accepté de lister : qui compare cette liste
+     * à des noms venus d'ailleurs doit demander les files de rebut, ou il les dira absentes.
+     */
+    public KafkaTopics topics(boolean includeDeadLetters) {
         if (!StringUtils.hasText(properties.connection())) {
             return KafkaTopics.unavailable("Aucune connexion MCP configurée (kex.agent.kafka.connection)");
         }
-        Envelope envelope = call(properties.topicsTool(), Map.of("limit", properties.maxTopics()));
+        Map<String, Object> arguments = includeDeadLetters
+                ? Map.of("limit", properties.maxTopics(), "includeDeadLetters", true)
+                : Map.of("limit", properties.maxTopics());
+        Envelope envelope = call(properties.topicsTool(), arguments);
         if (envelope.failure() != null) {
             return KafkaTopics.unavailable(envelope.failure());
         }
@@ -138,12 +150,36 @@ public class KafkaViewService {
             return KafkaReading.unavailable(properties.changesTool(),
                     "Aucun topic indiqué : un changement ne se lit que sur les topics surveillés");
         }
-        Map<String, Object> arguments = new java.util.LinkedHashMap<>();
-        arguments.put("topics", watched);
-        if (StringUtils.hasText(since)) {
-            arguments.put("since", since);
+        // `since` est obligatoire côté Explorer (relevé sur un serveur réel : l'appel sans lui est
+        // refusé à la validation d'entrée). Un défaut inventé ici déciderait à la place de
+        // l'opérateur de la fenêtre lue ; l'absence se dit plutôt qu'elle ne se comble.
+        if (!StringUtils.hasText(since)) {
+            return KafkaReading.unavailable(properties.changesTool(),
+                    "Aucun instant de départ : les changements se lisent depuis un instant donné (since, ISO-8601)");
         }
-        return reading(properties.changesTool(), arguments);
+        return reading(properties.changesTool(), Map.of("topics", watched, "since", since));
+    }
+
+    /**
+     * Déploiements applicatifs entre deux instants, tels que la CI/CD les a publiés. Sans instant de
+     * départ, la fenêtre n'est pas bornée : la lecture le dit au lieu d'en choisir une.
+     */
+    public KafkaReading deployments(String since, String until, List<String> services) {
+        if (!StringUtils.hasText(since)) {
+            return KafkaReading.unavailable(properties.deploymentsTool(),
+                    "Aucun instant de départ : une liste de déploiements se lit sur une fenêtre");
+        }
+        Map<String, Object> arguments = new java.util.LinkedHashMap<>();
+        arguments.put("since", since);
+        if (StringUtils.hasText(until)) {
+            arguments.put("until", until);
+        }
+        List<String> named = services == null ? List.of()
+                : services.stream().filter(StringUtils::hasText).distinct().toList();
+        if (!named.isEmpty()) {
+            arguments.put("services", named);
+        }
+        return reading(properties.deploymentsTool(), arguments);
     }
 
     private KafkaReading reading(String tool, Map<String, Object> arguments) {
@@ -195,7 +231,7 @@ public class KafkaViewService {
         // Un outil sans enveloppe rend directement sa charge utile : on la prend telle quelle
         // plutôt que d'exiger une forme que seul Kafka SQL Explorer produit.
         Object data = payload.containsKey("data") ? payload.get("data") : payload;
-        return new Envelope(data, Coverage.from(payload.get("coverage")), warnings(payload.get("warnings")),
+        return new Envelope(data, Coverage.fromExplorer(payload.get("coverage")), warnings(payload.get("warnings")),
                 payload.get("truncated") instanceof Boolean flag && flag, null);
     }
 

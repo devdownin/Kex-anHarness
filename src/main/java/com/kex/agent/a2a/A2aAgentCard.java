@@ -129,13 +129,28 @@ public record A2aAgentCard(
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Capabilities(boolean streaming, boolean pushNotifications, boolean extendedAgentCard) {
+    public record Capabilities(boolean streaming, boolean pushNotifications, boolean extendedAgentCard,
+                               List<Extension> extensions) {
         @JsonCreator
         public Capabilities {
+            extensions = extensions == null ? List.of() : List.copyOf(extensions);
+        }
+
+        public Capabilities(boolean streaming, boolean pushNotifications, boolean extendedAgentCard) {
+            this(streaming, pushNotifications, extendedAgentCard, List.of());
         }
 
         public Capabilities(boolean streaming, boolean pushNotifications) {
             this(streaming, pushNotifications, false);
+        }
+    }
+
+    /** Une extension A2A déclarée ({@code AgentExtension}) : son URI, et ce qu'elle annonce. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Extension(String uri, String description, boolean required, Map<String, Object> params) {
+        @JsonCreator
+        public Extension {
+            params = params == null ? Map.of() : Map.copyOf(params);
         }
     }
 

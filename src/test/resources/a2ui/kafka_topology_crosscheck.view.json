@@ -1,0 +1,282 @@
+{
+  "dataModel" : {
+    "source" : "Dépôt /target, commit 4f2a9c1e0b7d — lu par MyArchitec ; cluster lu par Kafka SQL Explorer.",
+    "partial" : "Un relevé partiel ne prouve pas une absence. Ici : 4 référence(s) du code n'ont pas de nom de topic lisible.",
+    "declaredCount" : {
+      "measured" : true,
+      "value" : 3
+    },
+    "unresolvedCount" : {
+      "measured" : true,
+      "value" : 4
+    },
+    "clusterCount" : {
+      "measured" : true,
+      "value" : 3
+    },
+    "present" : [ {
+      "topic" : "orders.created",
+      "sites" : "src/main/java/shop/OrderListener.java:21 (écouteur)"
+    }, {
+      "topic" : "payments.settled",
+      "sites" : "src/main/java/shop/PaymentListener.java:18 (écouteur)"
+    } ],
+    "presentNote" : "",
+    "missing" : [ {
+      "topic" : "payments.refunded",
+      "sites" : "src/main/java/shop/PaymentListener.java:18 (écouteur)"
+    } ],
+    "missingCaption" : "Déclarés, non retrouvés dans le cluster",
+    "missingNote" : "",
+    "unreferenced" : [ {
+      "topic" : "inventory.snapshots",
+      "sites" : ""
+    } ],
+    "unreferencedCaption" : "Présents, non retrouvés dans le code lu (des références n'ont pas pu être résolues)",
+    "unreferencedNote" : "",
+    "unresolved" : [ {
+      "site" : "src/main/java/shop/AuditListener.java:12",
+      "symbol" : "onAudit",
+      "reason" : "nom paramétré « ${shop.audit-topic} », non résolu"
+    }, {
+      "site" : "src/main/java/shop/RetryListener.java:30",
+      "symbol" : "onAny",
+      "reason" : "motif de topics (topicPattern), non résolu"
+    }, {
+      "site" : "src/main/java/shop/StockListener.java:9",
+      "symbol" : "onConst",
+      "reason" : "topics donnés par une constante (Topics.STOCK), non résolue"
+    }, {
+      "site" : "src/main/java/shop/OrderPublisher.java:40",
+      "symbol" : "OrderPublisher",
+      "reason" : "client Kafka sans nom de topic lisible"
+    } ],
+    "unresolvedNote" : "",
+    "flows" : [ {
+      "service" : "billing",
+      "groups" : "—",
+      "finding" : "produit dans le code, vide dans le cluster (rétention comprise)",
+      "role" : "produit",
+      "topic" : "invoices.issued"
+    }, {
+      "service" : "billing",
+      "groups" : "billing",
+      "finding" : "groupe billing actif",
+      "role" : "consomme",
+      "topic" : "orders.created"
+    }, {
+      "service" : "notifier",
+      "groups" : "notifier",
+      "finding" : "aucun groupe déclaré ne lit ce topic dans le cluster",
+      "role" : "consomme",
+      "topic" : "invoices.issued"
+    }, {
+      "service" : "notifier",
+      "groups" : "notifier",
+      "finding" : "aucun groupe déclaré ne lit ce topic dans le cluster",
+      "role" : "consomme",
+      "topic" : "orders.created"
+    }, {
+      "service" : "orders",
+      "groups" : "—",
+      "finding" : "12 enregistrement(s) dans le cluster",
+      "role" : "produit",
+      "topic" : "orders.created"
+    } ],
+    "undeclared" : [ {
+      "state" : "STABLE",
+      "group" : "legacy-reporting",
+      "topic" : "orders.created"
+    } ],
+    "flowsNote" : "",
+    "undeclaredCaption" : "Groupes vus, non déclarés dans le code lu (relevé du code partiel)",
+    "undeclaredNote" : ""
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "source", "partial", "counts", "present", "missing", "unreferenced", "unresolved", "flows", "undeclared" ]
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Topologie déclarée et topologie observée"
+  }, {
+    "id" : "source",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/source"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "partial",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/partial"
+    }
+  }, {
+    "id" : "counts",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "declared_count", "cluster_count", "unresolved_count" ]
+  }, {
+    "id" : "declared_count",
+    "component" : "MeasuredValue",
+    "label" : "Topics nommés dans le code",
+    "value" : {
+      "@path" : "/declaredCount"
+    }
+  }, {
+    "id" : "cluster_count",
+    "component" : "MeasuredValue",
+    "label" : "Topics dans le cluster",
+    "value" : {
+      "@path" : "/clusterCount"
+    }
+  }, {
+    "id" : "unresolved_count",
+    "component" : "MeasuredValue",
+    "label" : "Références non résolues",
+    "value" : {
+      "@path" : "/unresolvedCount"
+    }
+  }, {
+    "id" : "present",
+    "component" : "DataTable",
+    "caption" : "Déclarés et présents",
+    "rows" : {
+      "@path" : "/present"
+    },
+    "note" : {
+      "@path" : "/presentNote"
+    },
+    "columns" : [ {
+      "key" : "topic",
+      "kind" : "text",
+      "label" : "Topic"
+    }, {
+      "key" : "sites",
+      "kind" : "text",
+      "label" : "Nommé dans"
+    } ]
+  }, {
+    "id" : "missing",
+    "component" : "DataTable",
+    "caption" : {
+      "@path" : "/missingCaption"
+    },
+    "rows" : {
+      "@path" : "/missing"
+    },
+    "note" : {
+      "@path" : "/missingNote"
+    },
+    "columns" : [ {
+      "key" : "topic",
+      "kind" : "text",
+      "label" : "Topic"
+    }, {
+      "key" : "sites",
+      "kind" : "text",
+      "label" : "Nommé dans"
+    } ]
+  }, {
+    "id" : "unreferenced",
+    "component" : "DataTable",
+    "caption" : {
+      "@path" : "/unreferencedCaption"
+    },
+    "rows" : {
+      "@path" : "/unreferenced"
+    },
+    "note" : {
+      "@path" : "/unreferencedNote"
+    },
+    "columns" : [ {
+      "key" : "topic",
+      "kind" : "text",
+      "label" : "Topic"
+    } ]
+  }, {
+    "id" : "unresolved",
+    "component" : "DataTable",
+    "caption" : "Références que le croisement n'a pas pu lire",
+    "rows" : {
+      "@path" : "/unresolved"
+    },
+    "note" : {
+      "@path" : "/unresolvedNote"
+    },
+    "columns" : [ {
+      "key" : "site",
+      "kind" : "text",
+      "label" : "Fichier"
+    }, {
+      "key" : "symbol",
+      "kind" : "text",
+      "label" : "Classe"
+    }, {
+      "key" : "reason",
+      "kind" : "text",
+      "label" : "Pourquoi"
+    } ]
+  }, {
+    "id" : "flows",
+    "component" : "DataTable",
+    "caption" : "Flux du code face au cluster, par service",
+    "rows" : {
+      "@path" : "/flows"
+    },
+    "note" : {
+      "@path" : "/flowsNote"
+    },
+    "columns" : [ {
+      "key" : "service",
+      "kind" : "text",
+      "label" : "Service"
+    }, {
+      "key" : "role",
+      "kind" : "text",
+      "label" : "Rôle"
+    }, {
+      "key" : "topic",
+      "kind" : "text",
+      "label" : "Topic"
+    }, {
+      "key" : "groups",
+      "kind" : "text",
+      "label" : "Groupe(s) du code"
+    }, {
+      "key" : "finding",
+      "kind" : "text",
+      "label" : "Constat"
+    } ]
+  }, {
+    "id" : "undeclared",
+    "component" : "DataTable",
+    "caption" : {
+      "@path" : "/undeclaredCaption"
+    },
+    "rows" : {
+      "@path" : "/undeclared"
+    },
+    "note" : {
+      "@path" : "/undeclaredNote"
+    },
+    "columns" : [ {
+      "key" : "topic",
+      "kind" : "text",
+      "label" : "Topic"
+    }, {
+      "key" : "group",
+      "kind" : "text",
+      "label" : "Groupe"
+    }, {
+      "key" : "state",
+      "kind" : "text",
+      "label" : "État"
+    } ]
+  } ]
+}

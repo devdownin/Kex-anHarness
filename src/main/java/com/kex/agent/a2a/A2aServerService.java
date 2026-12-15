@@ -18,6 +18,7 @@ import com.kex.agent.agent.AgentEvent;
 import com.kex.agent.agent.AgentService;
 import com.kex.agent.agent.AgentStream;
 import com.kex.agent.supervision.SupervisionService;
+import com.kex.agent.ui.A2ui;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
@@ -43,6 +44,7 @@ public final class A2aServerService {
     private final String agentVersion;
     private final Map<String, RunningTask> running = new ConcurrentHashMap<>();
     private Duration resubscribePoll = Duration.ofSeconds(1);
+    private boolean views;
 
     public A2aServerService(A2aServerProperties serverProperties,
                             A2aClientProperties clientProperties,
@@ -94,13 +96,30 @@ public final class A2aServerService {
                         serverProperties.publicBaseUrl() + "/api/agent/a2a/v1",
                         "JSONRPC",
                         PROTOCOL_VERSION)),
-                new A2aAgentCard.Capabilities(true, false, false),
+                new A2aAgentCard.Capabilities(true, false, false, extensions()),
                 skills(),
                 List.of("text/plain"),
                 List.of("text/markdown"),
                 // Clé d'API Kex ou jeton OIDC : l'un et l'autre voyagent en Authorization: Bearer.
                 Map.of("bearer", Map.of("httpAuthSecurityScheme", Map.of("scheme", "Bearer"))),
                 List.of(Map.of("schemes", Map.of("bearer", Map.of("list", List.of()))))).validated();
+    }
+
+    /**
+     * Les vues A2UI (phase 3 de {@code docs/A2UI-ROADMAP.md}) ne partent vers un pair que si
+     * {@code kex.ui.a2ui.enabled} est vrai et que le pair les demande, tour par tour.
+     */
+    public void views(boolean enabled) {
+        this.views = enabled;
+    }
+
+    /** Non requise : un client qui l'ignore reçoit le texte seul, comme avant. */
+    private List<A2aAgentCard.Extension> extensions() {
+        if (!views) return List.of();
+        return List.of(new A2aAgentCard.Extension(A2ui.A2A_EXTENSION,
+                "Vues A2UI 1.0 des résultats d'outils, composées par du code et jamais par le modèle ; "
+                        + "envoyées seulement si le message annonce les deux catalogues.",
+                false, Map.of("supportedCatalogIds", A2ui.CATALOGS, "acceptsInlineCatalogs", false)));
     }
 
     /**
@@ -133,6 +152,16 @@ public final class A2aServerService {
      */
     public A2aTask handleMessageSend(String tenant, String actor, String message, String contextId,
                                      String hopCountHeader, String maxDepthHeader, String visitedHeader) {
+        return handleMessageSend(tenant, actor, message, contextId, hopCountHeader, maxDepthHeader, visitedHeader, false);
+    }
+
+    /**
+     * @param withViews le client a annoncé les catalogues A2UI de Kex pour ce tour : les vues des
+     *                  résultats d'outils sont jointes comme artefacts {@code application/a2ui+json}
+     */
+    public A2aTask handleMessageSend(String tenant, String actor, String message, String contextId,
+                                     String hopCountHeader, String maxDepthHeader, String visitedHeader,
+                                     boolean withViews) {
         if (message == null || message.isBlank()) {
             throw new IllegalArgumentException("Le message A2A ne peut pas être vide");
         }
@@ -153,8 +182,9 @@ public final class A2aServerService {
                     serverProperties.readOnlyTools());
             String content = answer.content() == null ? "" : answer.content();
             String conversation = answer.conversationId() != null ? answer.conversationId() : effectiveContextId;
+            List<A2aTask.Artifact> attached = withViews ? viewArtifacts(taskId, answer.surfaces()) : List.of();
             A2aTask kept = taskStore.complete(tenant, outcome(taskId, conversation, content,
-                    AgentService.isTruncated(answer.finishReason())));
+                    AgentService.isTruncated(answer.finishReason()), attached));
             supervision.auditAction(actor, "Tâche A2A " + label(kept) + " (message/send)", "Tâche " + taskId);
             metrics.recordServerRequest("message/send", kept.state() == A2aTaskState.TASK_STATE_COMPLETED ? "ok" : "error",
                     (System.nanoTime() - startNanos) / 1_000_000);
@@ -186,6 +216,14 @@ public final class A2aServerService {
      */
     public Flux<A2aStreamEvent> handleMessageStream(String tenant, String actor, String message, String contextId,
                                                     String hopCountHeader, String maxDepthHeader, String visitedHeader) {
+        return handleMessageStream(tenant, actor, message, contextId, hopCountHeader, maxDepthHeader, visitedHeader,
+                false);
+    }
+
+    /** @param withViews comme pour {@code message/send} ; chaque vue part dès que son outil a répondu. */
+    public Flux<A2aStreamEvent> handleMessageStream(String tenant, String actor, String message, String contextId,
+                                                    String hopCountHeader, String maxDepthHeader, String visitedHeader,
+                                                    boolean withViews) {
         if (message == null || message.isBlank()) {
             throw new IllegalArgumentException("Le message A2A ne peut pas être vide");
         }
@@ -201,6 +239,7 @@ public final class A2aServerService {
                 serverProperties.readOnlyTools());
         String finalContextId = stream.conversationId() != null ? stream.conversationId() : effectiveContextId;
         StringBuilder accumulated = new StringBuilder();
+        List<A2aTask.Artifact> attached = new java.util.concurrent.CopyOnWriteArrayList<>();
         AtomicReference<String> finishReason = new AtomicReference<>();
         RunningTask run = RunningTask.streaming();
 
@@ -213,6 +252,12 @@ public final class A2aServerService {
                     if (event instanceof AgentEvent.Metadata metadata) {
                         finishReason.set(metadata.finishReason());
                     }
+                    else if (event instanceof AgentEvent.Surface surface && withViews && views) {
+                        A2aTask.Artifact view = viewArtifact(taskId, attached.size(), surface);
+                        attached.add(view);
+                        sink.next(new A2aStreamEvent(taskId, A2aTaskState.TASK_STATE_WORKING, "", false,
+                                clock.instant().toString(), clientProperties.selfAgentId(), finalContextId, view));
+                    }
                     else if (event instanceof AgentEvent.Token token && token.text() != null && !token.text().isEmpty()) {
                         accumulated.append(token.text());
                         sink.next(new A2aStreamEvent(taskId, A2aTaskState.TASK_STATE_WORKING,
@@ -223,7 +268,7 @@ public final class A2aServerService {
 
         Flux<A2aStreamEvent> completion = Flux.defer(() -> {
             A2aTask kept = taskStore.complete(tenant, outcome(taskId, finalContextId, accumulated.toString(),
-                    AgentService.isTruncated(finishReason.get())));
+                    AgentService.isTruncated(finishReason.get()), List.copyOf(attached)));
             supervision.auditAction(actor, "Tâche A2A " + label(kept) + " (message/stream)", "Tâche " + taskId);
             return Flux.just(finalEvent(kept));
         });
@@ -282,8 +327,37 @@ public final class A2aServerService {
         this.resubscribePoll = interval;
     }
 
-    private A2aTask outcome(String taskId, String contextId, String content, boolean truncated) {
-        List<A2aTask.Artifact> artifacts = List.of(new A2aTask.Artifact("art-" + taskId, "response", "text/markdown", content));
+    /**
+     * Une vue par artefact, sans ses boutons : un pair A2A ne peut pas les renvoyer à la console, et
+     * un bouton qu'aucun clic n'honore serait une promesse fausse. Désactivé côté serveur, rien.
+     */
+    private List<A2aTask.Artifact> viewArtifacts(String taskId, List<AgentEvent.Surface> surfaces) {
+        if (!views) return List.of();
+        List<A2aTask.Artifact> artifacts = new java.util.ArrayList<>();
+        for (AgentEvent.Surface surface : surfaces) {
+            artifacts.add(viewArtifact(taskId, artifacts.size(), surface));
+        }
+        return artifacts;
+    }
+
+    private static A2aTask.Artifact viewArtifact(String taskId, int index, AgentEvent.Surface surface) {
+        try {
+            return new A2aTask.Artifact("ui-" + taskId + "-" + index, "view:" + surface.tool(), A2ui.MEDIA_TYPE,
+                    VIEW_JSON.writeValueAsString(A2ui.withoutActions(surface.messages())));
+        }
+        catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+            throw new IllegalStateException("Vue A2UI non sérialisable", ex);
+        }
+    }
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper VIEW_JSON =
+            new com.fasterxml.jackson.databind.ObjectMapper();
+
+    private A2aTask outcome(String taskId, String contextId, String content, boolean truncated,
+                            List<A2aTask.Artifact> views) {
+        List<A2aTask.Artifact> artifacts = new java.util.ArrayList<>();
+        artifacts.add(new A2aTask.Artifact("art-" + taskId, "response", "text/markdown", content));
+        artifacts.addAll(views);
         if (truncated) {
             // Une réponse coupée au plafond de jetons n'est pas une réponse complète : la déclarer
             // COMPLETED la ferait passer pour entière. Le texte partiel reste joint.

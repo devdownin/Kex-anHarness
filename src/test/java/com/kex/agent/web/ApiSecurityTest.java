@@ -16,7 +16,8 @@ import org.springframework.test.context.ActiveProfiles;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"kex.agent.api-key=secret", "kex.agent.api-keys.chat=chat-secret", "kex.agent.rate-limit.enabled=false"})
+        properties = {"kex.agent.api-key=secret", "kex.agent.api-keys.chat=chat-secret", "kex.agent.rate-limit.enabled=false",
+                "kex.ui.a2ui.enabled=true"})
 @ActiveProfiles("test")
 class ApiSecurityTest {
 
@@ -125,6 +126,47 @@ class ApiSecurityTest {
             assertThat(client.send(unauthenticated, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
             // Autorisé par la chaîne de sécurité pour le rôle CHAT : le rejet 400 provient bien de @Valid.
             assertThat(client.send(chatRole, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(400);
+        }
+    }
+
+    @Test
+    void le_relais_des_livrables_s_ouvre_sans_bearer_en_get_seulement() throws Exception {
+        // Passé la sécurité, le relais non configuré répond 404 : c'est le ticket, non le bearer,
+        // qui décide ici, et un onglet ouvert d'un lien n'en porte pas.
+        assertThat(status("/api/agent/ui/audit-reports/1.YQ.c2ln/a/rapport.html", null)).isEqualTo(404);
+        var post = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/agent/ui/audit-reports/x/y"))
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            assertThat(client.send(post, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
+        }
+        // Un chemin qui remonte ou double sa barre est refusé par le pare-feu avant la route (la
+        // page d'erreur, protégée, répond 401) : il n'atteint pas le relais, qui aurait dit 404.
+        assertThat(status("/api/agent/ui/audit-reports/x/a/%2e%2e/b", null)).isIn(400, 401);
+        assertThat(status("/api/agent/ui/audit-reports/x/a//b", null)).isIn(400, 401);
+        // Le permitAll est borné à son préfixe : la route voisine reste fermée.
+        assertThat(status("/api/agent/ui/actions", null)).isEqualTo(401);
+    }
+
+    @Test
+    void les_boutons_des_vues_sont_ouverts_au_role_chat_mais_fermes_sans_jeton() throws Exception {
+        String body = """
+                {"version":"1.0","action":{"name":"refresh","surfaceId":"kex_inconnue","context":{}}}""";
+        var unauthenticated = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/agent/ui/actions"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        var chatRole = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/agent/ui/actions"))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer chat-secret")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            assertThat(client.send(unauthenticated, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
+            // Passé la sécurité, la vue inconnue répond « expirée » (410), pas un refus de rôle (403).
+            HttpResponse<String> answer = client.send(chatRole, HttpResponse.BodyHandlers.ofString());
+            assertThat(answer.statusCode()).isEqualTo(410);
+            assertThat(answer.body()).contains("Vue expirée");
         }
     }
 }

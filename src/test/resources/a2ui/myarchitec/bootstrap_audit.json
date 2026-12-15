@@ -1,0 +1,213 @@
+{
+  "audit_id": "AUD-20261208-132905",
+  "output_dir": "/audit-output",
+  "files": {
+    "manifest": "/audit-output/audit-manifest.json",
+    "discovery_bundle": "/audit-output/work/discovery-bundle.json",
+    "audit_results": "/audit-output/audit-results.json",
+    "diagrams_mmd": [
+      "/audit-output/evidence/diagrams/context.mmd",
+      "/audit-output/evidence/diagrams/containers.mmd",
+      "/audit-output/evidence/diagrams/sequence-assistantcontroller-status.mmd",
+      "/audit-output/evidence/diagrams/sequence-assistantcontroller-test.mmd",
+      "/audit-output/evidence/diagrams/sequence-assistantcontroller-sql.mmd"
+    ]
+  },
+  "overview": {
+    "source_kind": "git_local",
+    "commit": "c3e3d4ba06e955bb6cdf58e7b0cfb5ad814c28f2",
+    "directory_sha256": null,
+    "requirements_count": 35,
+    "pre_evaluated_requirements": 6,
+    "candidate_findings": 8,
+    "active_packs": [
+      "core",
+      "enterprise-vap"
+    ],
+    "cat_blocking_count": 10,
+    "languages": [
+      {
+        "name": "Java",
+        "files": 560,
+        "lines": 108956
+      },
+      {
+        "name": "TypeScript",
+        "files": 332,
+        "lines": 82949
+      },
+      {
+        "name": "Markdown",
+        "files": 80,
+        "lines": 24084
+      },
+      {
+        "name": "YAML",
+        "files": 71,
+        "lines": 7689
+      },
+      {
+        "name": "Python",
+        "files": 55,
+        "lines": 8146
+      },
+      {
+        "name": "Shell",
+        "files": 20,
+        "lines": 4452
+      },
+      {
+        "name": "JSON",
+        "files": 18,
+        "lines": 9089
+      },
+      {
+        "name": "Dockerfile",
+        "files": 10,
+        "lines": 481
+      },
+      {
+        "name": "PowerShell",
+        "files": 5,
+        "lines": 1835
+      },
+      {
+        "name": "JavaScript",
+        "files": 4,
+        "lines": 462
+      },
+      {
+        "name": "XML",
+        "files": 2,
+        "lines": 479
+      }
+    ],
+    "frameworks": [
+      "Micrometer",
+      "React",
+      "Spring Boot"
+    ],
+    "module_cycles": [],
+    "package_cycles": [
+      [
+        "com.compagnonsdudev.kafkasqlexplorer",
+        "com.compagnonsdudev.kafkasqlexplorer.config",
+        "com.compagnonsdudev.kafkasqlexplorer.domain",
+        "com.compagnonsdudev.kafkasqlexplorer.forecast",
+        "com.compagnonsdudev.kafkasqlexplorer.mcp",
+        "com.compagnonsdudev.kafkasqlexplorer.mcp.console",
+        "com.compagnonsdudev.kafkasqlexplorer.mcp.guard",
+        "com.compagnonsdudev.kafkasqlexplorer.mcp.observability",
+        "com.compagnonsdudev.kafkasqlexplorer.mcp.resources",
+        "com.compagnonsdudev.kafkasqlexplorer.mcp.security",
+        "com.compagnonsdudev.kafkasqlexplorer.mcp.skills",
+        "com.compagnonsdudev.kafkasqlexplorer.mcp.tools",
+        "com.compagnonsdudev.kafkasqlexplorer.parser",
+        "com.compagnonsdudev.kafkasqlexplorer.service",
+        "com.compagnonsdudev.kafkasqlexplorer.web"
+      ]
+    ],
+    "heuristics_by_requirement": {
+      "ECO-001": [
+        "ECO-H01"
+      ],
+      "FE-002": [
+        "FE-H01"
+      ],
+      "STD-005": [
+        "JAVA-001"
+      ],
+      "STD-018": [
+        "JAVA-010"
+      ],
+      "STD-019": [
+        "SEC-001"
+      ],
+      "STD-021": [
+        "CONTAINER-002"
+      ]
+    },
+    "heuristics_total_hits": 44,
+    "ast_total_issues": 299,
+    "ast_issues_by_rule": {
+      "AST-COMPLEXITY": 195,
+      "AST-EMPTY-CATCH": 18,
+      "AST-GOD-CLASS": 37,
+      "AST-LONG-METHOD": 49
+    },
+    "top_debt_hotspots": [
+      {
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/FlinkSqlService.java",
+        "lines": 4690,
+        "git_touches": 11,
+        "max_complexity": 81,
+        "ast_issues": 22,
+        "heuristic_hits": 1,
+        "total_alerts": 23,
+        "package_coupling": 15,
+        "line_coverage_pct": null,
+        "debt_risk_score": 100.0,
+        "rationale": "complexité=81, alertes=23, churn=11, couplage=15, lignes=4690"
+      },
+      {
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/MetricService.java",
+        "lines": 3288,
+        "git_touches": 10,
+        "max_complexity": 43,
+        "ast_issues": 22,
+        "heuristic_hits": 1,
+        "total_alerts": 23,
+        "package_coupling": 15,
+        "line_coverage_pct": null,
+        "debt_risk_score": 100.0,
+        "rationale": "complexité=43, alertes=23, churn=10, couplage=15, lignes=3288"
+      },
+      {
+        "path": "src/main/java/com/compagnonsdudev/kafkasqlexplorer/service/KafkaAdminService.java",
+        "lines": 2854,
+        "git_touches": 11,
+        "max_complexity": 22,
+        "ast_issues": 21,
+        "heuristic_hits": 1,
+        "total_alerts": 22,
+        "package_coupling": 15,
+        "line_coverage_pct": null,
+        "debt_risk_score": 100.0,
+        "rationale": "complexité=22, alertes=22, churn=11, couplage=15, lignes=2854"
+      }
+    ],
+    "context_signals_summary": {
+      "adrs_count": 1,
+      "cross_cutting_count": 19,
+      "api_specs_count": 0,
+      "api_issues_count": 0,
+      "migrations_count": 0,
+      "db_issues_count": 0,
+      "vap_dat_docs_count": 0,
+      "vap_dat_issues_count": 0,
+      "rgpd_issues_count": 0,
+      "batch_legacy_issues_count": 0
+    },
+    "vap_dat_docs_count": 0,
+    "vap_dat_issues_count": 0,
+    "legacy_components_count": 0,
+    "eol_counts": {
+      "eol": 0,
+      "approaching_eol": 0,
+      "supported": 1,
+      "unknown": 1,
+      "legacy_risk": 0
+    },
+    "available_tools": [
+      "git",
+      "mvn",
+      "gradle",
+      "soffice"
+    ],
+    "limitations": [
+      "Contrôles dynamiques/externes non exécutés lors du bootstrap ; analyse statique en lecture seule effectuée.",
+      "Clone Git superficiel (shallow) : historique incomplet, churn et couplage co-change des hotspots non représentatifs.",
+      "Aucun rapport de couverture (JaCoCo/Cobertura) trouvé : couverture de tests non mesurée."
+    ]
+  }
+}

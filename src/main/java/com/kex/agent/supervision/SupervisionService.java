@@ -176,7 +176,9 @@ public class SupervisionService {
             throw new ProcessDefinitionConflict(id);
         }
         MonitoredProcess process = new MonitoredProcess(id, request.name().trim(),
-                request.description() == null ? null : request.description().trim(), request.hint().trim(), null);
+                request.description() == null ? null : request.description().trim(),
+                request.hint() == null || request.hint().isBlank() ? null : request.hint().trim(), null,
+                null, null, request.observation());
         processDefinitions.create(process);
         record(actor, "Processus créé : " + process.name(), id, null, process.description(), "Déclaré");
         return process;
@@ -344,6 +346,19 @@ public class SupervisionService {
     public Decision decision(String id) {
         expireStalePendings();
         return state.decision(id).orElseThrow(() -> new UnknownDecisionException(id));
+    }
+
+    /**
+     * L'appel qu'enverrait l'approbation de cette décision ; vide quand aucun outil n'est lié à sa
+     * capacité (la carte le dit alors, plutôt que d'en décrire un).
+     */
+    public java.util.Optional<PlannedCall> plannedCall(Decision decision) {
+        ActionBinding binding = properties.actions().get(decision.capability());
+        if (binding == null || !StringUtils.hasText(binding.connection()) || !StringUtils.hasText(binding.tool())) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of(PlannedCall.of(decision, binding,
+                toolCatalog.isGovernedOnly(binding.connection(), binding.tool())));
     }
 
     public List<Decision> pending() {
@@ -1005,7 +1020,15 @@ public class SupervisionService {
             if (StringUtils.hasText(process.description())) {
                 prompt.append(" — ").append(process.description());
             }
-            if (StringUtils.hasText(process.hint())) {
+            // Une déclaration typée passe avant la note libre : c'est elle que les outils attendent
+            // en arguments. Un processus ancien garde son hint tel quel, sans relecture interprétée.
+            if (process.observation() != null) {
+                prompt.append(" — où regarder : ").append(process.observation().summary());
+                if (StringUtils.hasText(process.hint())) {
+                    prompt.append(" — note : ").append(process.hint());
+                }
+            }
+            else if (StringUtils.hasText(process.hint())) {
                 prompt.append(" — où regarder : ").append(process.hint());
             }
             // Un processus à faible trafic et un à fort débit ne devraient pas partager le même
@@ -1334,17 +1357,9 @@ public class SupervisionService {
                     "Aucune simulation approuvée pour cette décision : l'action se redemande", actor, at);
         }
         // Ce que le modèle a proposé passe d'abord : un argument fixe de la liaison, puis ce que la
-        // simulation a rendu, puis l'identité de la décision, l'emportent toujours dessus.
-        Map<String, Object> arguments = new HashMap<>(decision.actionArguments());
-        arguments.putAll(binding.arguments());
-        if (decision.simulation() != null) {
-            arguments.putAll(decision.simulation().carried());
-        }
-        if (binding.simulation() != null && StringUtils.hasText(binding.simulation().decisionIdArgument())) {
-            arguments.put(binding.simulation().decisionIdArgument(), decision.id());
-        }
-        arguments.put("processId", decision.processId());
-        arguments.put("decisionId", decision.id());
+        // simulation a rendu, puis l'identité de la décision, l'emportent toujours dessus. Le même
+        // calcul nourrit la carte d'approbation (plannedCall) : elle ne peut décrire un autre appel.
+        Map<String, Object> arguments = new HashMap<>(PlannedCall.of(decision, binding, false).effectiveArguments());
         ActionVerification.readBeforeAction(decision, binding, at, toolCatalog)
                 .ifPresent(reason -> log.info("Décision {} : {}", decision.id(), reason));
         try {

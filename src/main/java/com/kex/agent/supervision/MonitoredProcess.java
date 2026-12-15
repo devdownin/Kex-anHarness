@@ -14,14 +14,32 @@ package com.kex.agent.supervision;
  * @param business   criticité, échéance et impact déclarés par le métier, {@code null} si rien n'est
  *                   déclaré — voir {@link BusinessContext}. Pas transmis au modèle non plus : il ne
  *                   doit pas durcir son diagnostic parce qu'un processus est déclaré critique
+ * @param observation où l'observer, en champs typés — voir {@link ProcessObservation}. {@code null}
+ *                    pour un processus déclaré avant ces champs : {@link #observed()} lit alors son hint
  */
 public record MonitoredProcess(String id, String name, String description, String hint,
                                ThresholdOverrides thresholds, java.util.List<ProcessLink> links,
-                               BusinessContext business) {
+                               BusinessContext business, ProcessObservation observation) {
 
     @org.springframework.boot.context.properties.bind.ConstructorBinding
     public MonitoredProcess {
         links = links == null ? java.util.List.of() : java.util.List.copyOf(links);
+        observation = observation == null || observation.isEmpty() ? null : observation;
+    }
+
+    public MonitoredProcess(String id, String name, String description, String hint, ThresholdOverrides thresholds,
+                            java.util.List<ProcessLink> links, BusinessContext business) {
+        this(id, name, description, hint, thresholds, links, business, null);
+    }
+
+    /**
+     * Ce qu'on sait de l'endroit où observer ce processus : la déclaration typée si elle existe,
+     * sinon ce que le hint dit selon sa forme documentée, sinon {@code null}. C'est la migration
+     * depuis le hint : rien n'est réécrit dans ce qui est stocké, un processus ancien est lu tel
+     * qu'il a été déclaré, et le hint n'est jamais mélangé à une déclaration typée.
+     */
+    public ProcessObservation observed() {
+        return observation != null ? observation : ProcessObservation.fromHint(hint);
     }
 
     public MonitoredProcess(String id, String name, String description, String hint, ThresholdOverrides thresholds) {

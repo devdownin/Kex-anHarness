@@ -26,6 +26,9 @@ import org.springframework.validation.annotation.Validated;
  * @param catchUpTool     outil qui projette l'instant de rattrapage d'un groupe aux débits mesurés
  * @param lagTrendTool    outil qui compare le lag d'un groupe à son relevé complet précédent
  * @param changesTool     outil qui liste les changements Kafka observés sur des topics depuis un instant
+ * @param deploymentsTool outil qui liste les déploiements applicatifs que la CI/CD publie dans un topic
+ *                        déclaré côté serveur MCP. Kafka n'en tient aucune trace : sans source déclarée,
+ *                        l'outil répond {@code NOT_CONFIGURED} et la console le dit
  */
 @ConfigurationProperties("kex.agent.kafka")
 @Validated
@@ -52,7 +55,9 @@ public record KafkaProperties(
 
         @DefaultValue("kex_consumer_lag_trend") String lagTrendTool,
 
-        @DefaultValue("kex_recent_changes") String changesTool) {
+        @DefaultValue("kex_recent_changes") String changesTool,
+
+        @DefaultValue("kex_deployment_events") String deploymentsTool) {
 
     @ConstructorBinding
     public KafkaProperties {
@@ -69,6 +74,7 @@ public record KafkaProperties(
     public KafkaProperties(String connection, String topicsTool, String lagTool, int maxTopics, String sqlValidateTool,
                            String activityTool, String dlqTool) {
         this(connection, topicsTool, lagTool, maxTopics, sqlValidateTool, activityTool, dlqTool,
-                "kex_cluster_health", "kex_catch_up_estimate", "kex_consumer_lag_trend", "kex_recent_changes");
+                "kex_cluster_health", "kex_catch_up_estimate", "kex_consumer_lag_trend", "kex_recent_changes",
+                "kex_deployment_events");
     }
 }

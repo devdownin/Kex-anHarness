@@ -54,6 +54,30 @@ class KafkaViewServiceTest {
     }
 
     @Test
+    void l_enveloppe_reelle_d_explorer_sans_drapeau_complete_se_lit_par_son_motif_d_arret() {
+        // Forme relevée sur un Explorer réel : `complete` est une méthode de son record Coverage,
+        // jamais sur le fil. Les fixtures portaient le drapeau, et chaque relevé réel s'affichait
+        // « couverture contradictoire » (EXHAUSTED mais incomplet).
+        Map<String, Object> coverage = new java.util.HashMap<>();
+        coverage.put("topicsRequested", 82);
+        coverage.put("topicsScanned", 82);
+        coverage.put("topicsNotReached", List.of());
+        coverage.put("stopReason", "EXHAUSTED");
+        coverage.put("windowStart", null);
+        respondsWith(Map.of("data", List.of(), "coverage", coverage));
+        assertThat(service().topics().coverage().complete()).isTrue();
+
+        // Un sujet nommé comme non lu reste une couverture partielle, même sous EXHAUSTED.
+        respondsWith(Map.of("data", List.of(), "coverage",
+                Map.of("stopReason", "EXHAUSTED", "topicsNotReached", List.of("demo.orders"))));
+        assertThat(service().topics().coverage().complete()).isFalse();
+
+        // Un drapeau présent à false garde le dernier mot.
+        respondsWith(Map.of("data", List.of(), "coverage", Map.of("complete", false, "stopReason", "EXHAUSTED")));
+        assertThat(service().topics().coverage().complete()).isFalse();
+    }
+
+    @Test
     void une_mesure_absente_n_est_jamais_zero() {
         // Le cœur du contrat : un lag à 0 affirme « rattrapé », une mesure absente n'affirme rien.
         // Les confondre fait lire un consumer à l'arrêt comme un consumer à jour.
@@ -189,6 +213,10 @@ class KafkaViewServiceTest {
         service.lag("commandes");
 
         verify(toolCatalog).call(eq("autre-serveur"), eq("list_topics"), eq(Map.of("limit", 50)));
+        // Un croisement avec des noms venus du code demande aussi les files de rebut.
+        service.topics(true);
+        verify(toolCatalog).call(eq("autre-serveur"), eq("list_topics"),
+                eq(Map.of("limit", 50, "includeDeadLetters", true)));
         verify(toolCatalog).call(eq("autre-serveur"), eq("group_lag"), eq(Map.of("topic", "commandes")));
     }
 
@@ -278,11 +306,42 @@ class KafkaViewServiceTest {
         respondsWith(Map.of("data", Map.of("changes", List.of())));
 
         service().recentChanges(List.of("demo.orders", "demo.orders", "demo.billing"), "2026-12-04T10:00:00Z");
-        service().recentChanges(List.of("demo.orders"), null);
 
         verify(toolCatalog).call("kafka-explorer", "kex_recent_changes",
                 Map.of("topics", List.of("demo.orders", "demo.billing"), "since", "2026-12-04T10:00:00Z"));
-        verify(toolCatalog).call("kafka-explorer", "kex_recent_changes", Map.of("topics", List.of("demo.orders")));
+    }
+
+    @Test
+    void des_changements_sans_instant_de_depart_ne_partent_pas_vers_explorer() {
+        // Explorer exige `since` : l'appel sans lui revenait en erreur de validation brute.
+        KafkaReading reading = service().recentChanges(List.of("demo.orders"), " ");
+
+        assertThat(reading.unavailable()).contains("Aucun instant de départ");
+        verify(toolCatalog, never()).call(anyString(), anyString(), any());
+    }
+
+    @Test
+    void des_deploiements_sans_instant_de_depart_ne_se_lisent_pas_et_le_disent() {
+        KafkaReading reading = service().deployments(" ", null, null);
+
+        assertThat(reading.tool()).isEqualTo("kex_deployment_events");
+        assertThat(reading.unavailable()).contains("Aucun instant de départ");
+        verify(toolCatalog, never()).call(anyString(), anyString(), any());
+    }
+
+    @Test
+    void lit_les_deploiements_d_une_fenetre_et_ne_passe_que_les_services_nommes() {
+        respondsWith(Map.of("data", Map.of("status", "NOT_CONFIGURED", "events", List.of())));
+
+        KafkaReading reading = service().deployments("2026-12-04T09:00:00Z", "2026-12-04T10:00:00Z",
+                List.of("billing", " ", "billing"));
+        service().deployments("2026-12-04T09:00:00Z", null, null);
+
+        // NOT_CONFIGURED est relayé tel quel : c'est à la console de dire « aucune source », pas « aucun déploiement ».
+        assertThat(reading.data()).isEqualTo(Map.of("status", "NOT_CONFIGURED", "events", List.of()));
+        verify(toolCatalog).call("kafka-explorer", "kex_deployment_events", Map.of("since", "2026-12-04T09:00:00Z",
+                "until", "2026-12-04T10:00:00Z", "services", List.of("billing")));
+        verify(toolCatalog).call("kafka-explorer", "kex_deployment_events", Map.of("since", "2026-12-04T09:00:00Z"));
     }
 
     private KafkaViewService service() {

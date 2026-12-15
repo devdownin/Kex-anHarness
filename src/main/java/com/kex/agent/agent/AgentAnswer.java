@@ -16,10 +16,18 @@ import java.util.List;
  *                     {@code null} quand le contrôle n'a pas eu lieu (rejeu, sortie structurée) ;
  *                     une alerte, jamais un refus — voir {@link AnswerEvidence}
  * @param routing      décision de routage multi-modèles retenue, ou {@code null} hors routeur
+ * @param surfaces     les vues A2UI des résultats d'outils, vide quand {@code kex.ui.a2ui.enabled}
+ *                     est faux — voir {@link SurfaceComposer}
  */
 public record AgentAnswer(String conversationId, String content, List<AgentEvent.ToolCall> tools,
                           AgentUsage usage, String finishReason, List<com.kex.agent.knowledge.KnowledgeSource> sources,
-                          AnswerEvidence.Evidence evidence, com.kex.agent.config.RoutingDecision routing) {
+                          AnswerEvidence.Evidence evidence, com.kex.agent.config.RoutingDecision routing,
+                          List<AgentEvent.Surface> surfaces) {
+    public AgentAnswer(String conversationId, String content, List<AgentEvent.ToolCall> tools,
+            AgentUsage usage, String finishReason, List<com.kex.agent.knowledge.KnowledgeSource> sources,
+            AnswerEvidence.Evidence evidence, com.kex.agent.config.RoutingDecision routing) {
+        this(conversationId, content, tools, usage, finishReason, sources, evidence, routing, List.of());
+    }
     public AgentAnswer(String conversationId, String content, List<AgentEvent.ToolCall> tools,
             AgentUsage usage, String finishReason, List<com.kex.agent.knowledge.KnowledgeSource> sources,
             AnswerEvidence.Evidence evidence) {
@@ -33,5 +41,8 @@ public record AgentAnswer(String conversationId, String content, List<AgentEvent
             AgentUsage usage, String finishReason) {
         this(conversationId, content, tools, usage, finishReason, List.of(), null, null);
     }
-    public AgentAnswer { sources = List.copyOf(sources); }
+    public AgentAnswer {
+        sources = List.copyOf(sources);
+        surfaces = surfaces == null ? List.of() : List.copyOf(surfaces);
+    }
 }

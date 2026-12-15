@@ -217,6 +217,24 @@ Pour vérifier, dans l'ordre où les choses peuvent casser :
    requêtes dont l'origine et le chemin commencent par ce préfixe, pour ne jamais fuiter vers un
    autre serveur.
 
+### MyArchitec
+
+[MyArchitec](https://github.com/devdownin/myarchitect) est déclaré **par défaut** sous la connexion
+`myarchitec` (`MYARCHITEC_MCP_URL`, défaut `http://localhost:8090/mcp`, ou `http://myarchitec-mcp:8090`
+dans `docker-compose.yml`). Il apporte l'audit d'architecture logiciel, l'AST `tree-sitter`, la détection
+des dettes/cycles/EOL et la découverte des spécifications fonctionnelles et techniques (`01`/`02`/`03`).
+
+- **Gouvernance par défaut :** `run_static_analysis`, `run_architecture_rules` (`KEX_GOVERN_MYARCHITEC_EXEC=true`)
+  et `apply_human_review` (`KEX_GOVERN_MYARCHITEC_REVIEW=true`) restent soumis à validation explicite
+  (`governed-only: true`). Les outils d'analyse en lecture seule (`bootstrap_audit`, `discover_topology`,
+  `extract_spec_surfaces`, `repository_inventory`, etc.) restent accessibles à l'agent.
+- **Surcouche externe :** pour pointer vers un serveur MyArchitec déjà lancé sur l'hôte et activer
+  son cache lecture seule, utiliser `docker compose -f docker-compose.yml -f compose/myarchitec.yml up -d agent`
+  avec `MYARCHITEC_MCP_URL` et `MYARCHITEC_MCP_AUTH_TOKEN`.
+- **Compétences nativement importables :** `myarchitec-mcp` expose les 8 compétences (`software-architecture-audit`,
+  `software-specification-discovery` et les 6 `spec-*`) via `kex://skills` et `skill://{name}/SKILL.md`
+  (`POST /api/agent/skills/import/myarchitec`, toujours en file `PENDING`).
+
 ### Administrer les serveurs depuis la console
 
 La vue **Intégrations** de la console ajoute des connexions sans redémarrer. L'assistant teste le
@@ -266,13 +284,13 @@ export KEX_MCP_STDIO_ALLOWED_COMMANDS=npx,uvx
 Les arguments ne passent jamais par un shell et l'environnement transmis est limité aux valeurs
 configurées, en plus de la liste minimale héritée par le SDK MCP.
 
-### Compétences Agent Skills de KafkaExplorer
+### Compétences Agent Skills de KafkaExplorer et MyArchitec
 
-Depuis la 2.9, Kafka SQL Explorer publie ses compétences en ressources MCP : un catalogue
-`kex://skills` (nom, description, URI et empreinte SHA-256 de chaque `SKILL.md`) et un gabarit
-`skill://{name}/SKILL.md` qui rend les octets publiés. La fiche de chaque connexion propose
-**Compétences KafkaExplorer** : **Découvrir** lit le catalogue, **Lire le SKILL.md** affiche un texte,
-**Proposer à Kex** (ou **Proposer toutes les compétences Kafka**) l'importe.
+Kafka SQL Explorer (depuis la 2.9) et **MyArchitec** publient leurs compétences en ressources MCP : un
+catalogue `kex://skills` (nom, description, URI et empreinte SHA-256 de chaque `SKILL.md`) et un gabarit
+`skill://{name}/SKILL.md` qui rend les octets publiés. La fiche de la connexion propose
+**Découvrir les compétences** : **Lire le SKILL.md** affiche le texte, **Proposer à Kex** (ou le bouton
+d'import groupé) l'importe en revue `PENDING`.
 
 L'import se fait côté serveur — `POST /api/agent/skills/import/{connection}`, réservé à `ADMIN`,
 `?name=…` répétable pour n'en prendre que certaines (`McpSkillImporter`). Pour chaque entrée, Kex :

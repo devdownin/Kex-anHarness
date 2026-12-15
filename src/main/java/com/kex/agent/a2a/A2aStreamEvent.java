@@ -12,7 +12,8 @@ public record A2aStreamEvent(
         boolean terminal,
         String observedAt,
         String remoteAgentId,
-        String contextId) {
+        String contextId,
+        A2aTask.Artifact view) {
 
     public A2aStreamEvent {
         taskId = taskId == null ? "" : taskId;
@@ -21,6 +22,16 @@ public record A2aStreamEvent(
         observedAt = observedAt == null ? "" : observedAt;
         remoteAgentId = remoteAgentId == null ? "" : remoteAgentId;
         contextId = contextId == null ? "" : contextId;
+    }
+
+    public A2aStreamEvent(String taskId, A2aTaskState state, String chunk, boolean terminal, String observedAt,
+                          String remoteAgentId, String contextId) {
+        this(taskId, state, chunk, terminal, observedAt, remoteAgentId, contextId, null);
+    }
+
+    /** Une vue A2UI à transmettre telle quelle, entre deux fragments de texte. */
+    public boolean carriesView() {
+        return view != null;
     }
 
     public A2aStreamEvent(String taskId, A2aTaskState state, String chunk, boolean terminal, String observedAt,

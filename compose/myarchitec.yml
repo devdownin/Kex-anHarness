@@ -1,0 +1,20 @@
+# Surcouche pour raccorder un serveur MCP MyArchitec déjà démarré sur l'hôte ou un autre service.
+#
+#   MYARCHITEC_MCP_URL=http://host.docker.internal:8090 MYARCHITEC_MCP_AUTH_TOKEN=... \
+#     docker compose -f docker-compose.yml -f compose/myarchitec.yml up -d agent
+services:
+  agent:
+    environment:
+      MYARCHITEC_MCP_URL: ${MYARCHITEC_MCP_URL:-http://host.docker.internal:8090}
+      MYARCHITEC_MCP_AUTH_TOKEN: ${MYARCHITEC_MCP_AUTH_TOKEN:-}
+      KEX_GOVERN_MYARCHITEC_EXEC: ${KEX_GOVERN_MYARCHITEC_EXEC:-true}
+      KEX_GOVERN_MYARCHITEC_REVIEW: ${KEX_GOVERN_MYARCHITEC_REVIEW:-true}
+      KEX_AGENT_TOOLS_READ_CACHE_ENABLED: ${KEX_AGENT_TOOLS_READ_CACHE_ENABLED:-true}
+      KEX_AGENT_TOOLS_READ_CACHE_TTL_REPOSITORY_INVENTORY: 5m
+      KEX_AGENT_TOOLS_READ_CACHE_TTL_DEPENDENCY_GRAPH: 5m
+      KEX_AGENT_TOOLS_READ_CACHE_TTL_ANALYZE_AST: 5m
+      KEX_AGENT_TOOLS_READ_CACHE_TTL_ANALYZE_CONTEXT_SIGNALS: 5m
+      KEX_AGENT_TOOLS_READ_CACHE_TTL_DISCOVER_TOPOLOGY: 5m
+      KEX_AGENT_TOOLS_READ_CACHE_TTL_EXTRACT_SPEC_SURFACES: 5m
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
