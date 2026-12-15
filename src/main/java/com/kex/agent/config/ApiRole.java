@@ -12,5 +12,11 @@ public enum ApiRole {
      * la clé {@code ADMIN} pour lire les métriques, et la garder dans sa configuration lui donnait
      * aussi le droit de changer la politique de supervision.
      */
-    METRICS
+    METRICS,
+    /**
+     * Dépôt d'alertes sur {@code POST /api/agent/investigations/alerts} et rien d'autre : un
+     * Alertmanager n'a pas à lire les investigations ni à piloter la supervision, et la clé
+     * {@code OPERATOR} qu'il aurait sinon gardée dans sa configuration lui en donnait le droit.
+     */
+    ALERTS
 }

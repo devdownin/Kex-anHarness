@@ -575,7 +575,7 @@ Ce que 2c a tranché :
 
 | Lot | Contenu |
 |---|---|
-| **3a** | Ingestion webhook authentifiée : HMAC sur le corps brut et horodatage (comme `slack/interactivity`), au-dessus de `POST /api/agent/investigations` qui déduplique et corrèle déjà ; lancement automatique de `InvestigationRunner` derrière un interrupteur |
+| **3a** ✅ | Ingestion webhook authentifiée au-dessus du moteur qui déduplique et corrèle déjà : `POST /api/agent/investigations/alerts`, format webhook Alertmanager v4, rôle `ALERTS` dédié ; lancement automatique de `InvestigationRunner` derrière `ingestion.auto-run`, borné par `auto-run-cooldown`. **Écart au découpage initial** : pas de HMAC, Alertmanager ne sait pas signer un corps ; il présente un bearer (clé nommée ou jeton OIDC `client_credentials`) |
 | **3b** | Profils spécialistes `kafka`, `app`, `database`, `kubernetes` : sous-catalogue N0 et budget propres, délégation d'une hypothèse par `delegate_diagnostic` ; suite `bench-multi` (variante *Multi-Agent* de l'annexe A.1) |
 | **3c** | Déduplication des logs et stacktraces dans `ContextCompactor`, routage FinOps par étape (hypothèses, collecte, évaluation) via `RoutingChatModel`, coût par investigation dans la fiche |
 

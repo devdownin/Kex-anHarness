@@ -135,6 +135,24 @@ public final class InvestigationEngine {
         return new Ingestion(created, false);
     }
 
+    /**
+     * La source annonce la fin d'une alerte. Une investigation encore à l'état reçu est annulée : rien
+     * n'a été dépensé, et l'ouvrir ensuite chercherait la cause d'un symptôme disparu. Une
+     * investigation déjà triée ou en cours est laissée telle quelle — un symptôme qui cesse
+     * n'explique pas sa cause, et c'est à l'opérateur de clore.
+     *
+     * @return l'investigation ouverte qui couvrait l'alerte, annulée ou non ; vide si aucune
+     */
+    public synchronized Optional<Investigation> resolved(String tenant, String source, String alertName,
+                                                         Map<String, String> scope, String reason) {
+        requireText(tenant, "locataire");
+        requireText(alertName, "nom d'alerte");
+        // La clé porte le locataire : une alerte d'un autre locataire ne peut pas être trouvée ici.
+        Optional<Investigation> open = repository.findOpen(dedupKey(tenant, source, alertName, scope));
+        if (open.isEmpty() || open.get().state() != InvestigationState.INGESTED) return open;
+        return Optional.of(save(open.get().transition(InvestigationState.CANCELLED, clock.instant(), reason)));
+    }
+
     /** Périmètre et budget initialisés : l'horloge du budget part d'ici. */
     public synchronized Investigation triage(String tenant, String id) {
         return save(load(tenant, id).transition(InvestigationState.TRIAGED, clock.instant(), "périmètre et budget initialisés"));

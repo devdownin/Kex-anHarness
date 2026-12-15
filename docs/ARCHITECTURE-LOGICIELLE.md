@@ -417,16 +417,17 @@ flowchart LR
 
 ### 6.2 Matrice d'autorisation (extrait de `SecurityConfig.securityFilterChain`)
 
-| Ressource | `CHAT` | `OPERATOR` | `ADMIN` | `METRICS` | Anonyme |
-|---|:-:|:-:|:-:|:-:|:-:|
-| `GET` console, `/actuator/health`, OpenAPI | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `POST /channels/callback`, `/channels/slack/interactivity` (signature HMAC) | | | | | ✓ |
-| `GET /ui/audit-reports/{ticket}/**` (relais des livrables MyArchitec, ticket HMAC à échéance) | | | | | ✓ |
-| `POST /chat*`, `POST /ui/actions` (boutons des vues A2UI), `DELETE /conversations/**`, `GET /whoami`, `/skills/available`, espace de travail (lecture, flux) | ✓ | ✓ | ✓ | | |
-| `POST /workspace/requests/*/plan`, `/tasks/**`, cycle, pause/reprise, maintenance, tout autre `/api/agent/**` | | ✓ | ✓ | | |
-| Appel direct d'outil MCP, inscription/édition/suppression de serveur, politique, charte, associations de prévision, file de revue, retrait de compétence, import de compétences d'un serveur MCP, contradiction de résumé, suppression de mémoire | | | ✓ | | |
-| `/actuator/prometheus` | | | ✓ | ✓ | |
-| Autres endpoints actuator | | | ✓ | | |
+| Ressource | `CHAT` | `OPERATOR` | `ADMIN` | `METRICS` | `ALERTS` | Anonyme |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `GET` console, `/actuator/health`, OpenAPI | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `POST /channels/callback`, `/channels/slack/interactivity` (signature HMAC) | | | | | | ✓ |
+| `GET /ui/audit-reports/{ticket}/**` (relais des livrables MyArchitec, ticket HMAC à échéance) | | | | | | ✓ |
+| `POST /chat*`, `POST /ui/actions` (boutons des vues A2UI), `DELETE /conversations/**`, `GET /whoami`, `/skills/available`, espace de travail (lecture, flux) | ✓ | ✓ | ✓ | | | |
+| `POST /investigations/alerts` (webhook Alertmanager, lot 3a) | | ✓ | ✓ | | ✓ | |
+| `POST /workspace/requests/*/plan`, `/tasks/**`, cycle, pause/reprise, maintenance, tout autre `/api/agent/**` | | ✓ | ✓ | | | |
+| Appel direct d'outil MCP, inscription/édition/suppression de serveur, politique, charte, associations de prévision, file de revue, retrait de compétence, import de compétences d'un serveur MCP, contradiction de résumé, suppression de mémoire | | | ✓ | | | |
+| `/actuator/prometheus` | | | ✓ | ✓ | | |
+| Autres endpoints actuator | | | ✓ | | | |
 
 L'ordre des `requestMatchers` est significatif : la règle générique `/api/agent/**` vient après
 toutes les exceptions.
