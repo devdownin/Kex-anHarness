@@ -4,7 +4,9 @@ package com.kex.agent.metricsync;
 
 import java.time.Duration;
 
+import com.kex.agent.config.McpAuthProperties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
@@ -13,7 +15,12 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param explorerUrl   l'Explorer qui mesure ; son point d'entrée {@code POST /api/mcp/metrics/reconcile}
  *                      doit être allumé ({@code explorer.mcp.metric-reconciliation})
- * @param token         le bearer MCP de cet Explorer, celui que le client MCP présente déjà
+ * @param token         le bearer MCP statique de cet Explorer, celui que le client MCP présente déjà
+ * @param clientCredentials à la place de {@code token} : jeton de courte durée obtenu par
+ *                      {@code client_credentials} (A4.1), pour un Explorer en {@code auth-mode: oauth2}.
+ *                      La réconciliation est un appel non-GET sous {@code /api/mcp/**} : la portée
+ *                      demandée doit être celle d'administration d'Explorer ({@code mcp.admin}).
+ *                      Exclusif de {@code token}
  * @param managedBy     le nom sous lequel Explorer marque les métriques gérées ; les dépréciations ne
  *                      touchent que les siennes
  * @param environment   l'environnement que cet Explorer observe ({@code prod}) : il choisit les topics
@@ -30,5 +37,28 @@ public record MetricSyncProperties(
         @DefaultValue("") String environment,
         @DefaultValue("10s") Duration timeout,
         @DefaultValue("5m") Duration interval,
-        @DefaultValue("10m") Duration lockAtMostFor) {
+        @DefaultValue("10m") Duration lockAtMostFor,
+        McpAuthProperties.ClientCredentials clientCredentials) {
+
+    @ConstructorBinding
+    public MetricSyncProperties {
+        if (clientCredentials != null && token != null && !token.isBlank()) {
+            // Deux sources de jeton : laquelle part dépendrait de l'ordre du code, pas de l'exploitant.
+            throw new IllegalArgumentException(
+                    "kex.agent.argos.sync : token et client-credentials sont exclusifs, n'en garder qu'un");
+        }
+        if (clientCredentials != null && (isBlank(clientCredentials.tokenUri()) || isBlank(clientCredentials.clientId()))) {
+            throw new IllegalArgumentException(
+                    "kex.agent.argos.sync.client-credentials : token-uri et client-id sont obligatoires");
+        }
+    }
+
+    public MetricSyncProperties(boolean enabled, String explorerUrl, String token, String managedBy,
+                                String environment, Duration timeout, Duration interval, Duration lockAtMostFor) {
+        this(enabled, explorerUrl, token, managedBy, environment, timeout, interval, lockAtMostFor, null);
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
 }

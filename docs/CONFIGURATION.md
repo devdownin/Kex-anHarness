@@ -240,6 +240,7 @@ commande, et compare ensuite Explorer à la dernière proposition vérifiée (`G
 | `enabled` (`KEX_ARGOS_SYNC_ENABLED`) | `false` | Allume la réconciliation et son cycle |
 | `explorer-url` (`KAFKA_EXPLORER_URL`) | `http://localhost:8080` | L'Explorer qui mesure |
 | `token` (`EXPLORER_MCP_AUTH_TOKEN`) | *(vide)* | Son bearer MCP : le point d'entrée est sous `/api/mcp/**` |
+| `client-credentials.token-uri`, `.client-id`, `.client-secret`, `.scope` | *(absent)* | À la place de `token`, pour un Explorer en `auth-mode: oauth2` (ARGOS A4.1) : jeton de courte durée obtenu par `client_credentials`, renouvelé avant expiration. La réconciliation est un appel non-GET sous `/api/mcp/**`, donc la portée est celle d'administration d'Explorer (`mcp.admin`). Exclusif de `token` : les deux posés, le démarrage échoue. Un jeton non obtenu est une panne reprise au cycle suivant, pas un refus |
 | `managed-by` | `argos` | Marque des métriques gérées ; seules celles-là sont dépréciées ou comparées |
 | `environment` (`KEX_ARGOS_SYNC_ENVIRONMENT`) | *(vide)* | Environnement observé (`prod`) : topics physiques et ENF applicables. Obligatoire, le démarrage échoue sans |
 | `timeout` | `10s` | Délai d'un appel à Explorer |

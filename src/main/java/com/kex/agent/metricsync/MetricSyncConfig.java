@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kex.agent.config.ClientCredentialsTokenSource;
 import com.kex.agent.manifest.ManifestStore;
 import com.kex.agent.proposal.ProposalService;
 import com.kex.agent.supervision.CycleLock;
@@ -35,8 +36,13 @@ class MetricSyncConfig {
     @Bean
     MetricSyncService metricSyncService(ProposalService proposals, ManifestStore manifests,
                                         MetricSyncProperties properties, ObjectMapper objectMapper, Clock clock) {
+        java.util.function.Supplier<String> token = properties.clientCredentials() == null
+                ? properties::token
+                : new ClientCredentialsTokenSource(properties.clientCredentials(),
+                        java.net.http.HttpClient.newBuilder().connectTimeout(properties.timeout()).build(),
+                        objectMapper, clock);
         return new MetricSyncService(proposals, manifests, new ExplorerMetricsClient(properties.explorerUrl(),
-                properties.token(), properties.timeout(), objectMapper), properties, objectMapper, clock);
+                token, properties.timeout(), objectMapper), properties, objectMapper, clock);
     }
 
     /**
