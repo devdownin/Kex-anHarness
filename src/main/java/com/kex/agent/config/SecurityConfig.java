@@ -146,6 +146,10 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/agent/memory/*",
                                 "/api/agent/memory/summaries/*", "/api/agent/knowledge")
                                 .hasRole("ADMIN")
+                        // Le dépôt d'alertes n'existe que si kex.agent.investigation.ingestion.enabled ; la
+                        // règle est posée sans condition, pour qu'un rôle ALERTS n'atteigne rien d'autre.
+                        .requestMatchers(HttpMethod.POST, "/api/agent/investigations/alerts")
+                                .hasAnyRole("ALERTS", "OPERATOR", "ADMIN")
                         .requestMatchers("/api/agent/tasks/**", "/api/agent/tasks").hasAnyRole("OPERATOR", "ADMIN")
                         .requestMatchers("/api/agent/**").hasAnyRole("OPERATOR", "ADMIN")
                         .requestMatchers(EndpointRequest.to("prometheus")).hasAnyRole("METRICS", "ADMIN")

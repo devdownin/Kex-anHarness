@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
                 "kex.agent.api-key-roles.ops-console=OPERATOR", "kex.agent.api-key-roles.ci-pipeline=OPERATOR",
                 "kex.agent.api-key-roles.admin=ADMIN",
                 "kex.agent.api-keys.scraper=jeton-metriques", "kex.agent.api-key-roles.scraper=METRICS",
+                "kex.agent.api-keys.alertmanager=jeton-alertes", "kex.agent.api-key-roles.alertmanager=ALERTS",
                 "kex.agent.rate-limit.enabled=false"})
 @ActiveProfiles("test")
 class ApiKeyPrincipalTest {
@@ -262,6 +263,23 @@ class ApiKeyPrincipalTest {
         assertThat(status("/api/agent/whoami", "Bearer jeton-metriques")).isEqualTo(403);
         // Une clé de conversation, elle, ne lit toujours pas les métriques.
         assertThat(status("/actuator/prometheus", "Bearer jeton-chat")).isEqualTo(403);
+    }
+
+    /**
+     * Une clé d'Alertmanager dépose des alertes et rien d'autre. Le dépôt n'est pas allumé ici : 404
+     * dit que la règle de sécurité a laissé passer, 403 qu'elle a refusé.
+     */
+    @Test
+    void une_cle_alerts_depose_des_alertes_et_rien_d_autre() throws IOException, InterruptedException {
+        assertThat(postJsonStatus("/api/agent/investigations/alerts", "Bearer jeton-alertes", "{\"alerts\":[]}"))
+                .isEqualTo(404);
+        assertThat(postJsonStatus("/api/agent/investigations", "Bearer jeton-alertes", "{}")).isEqualTo(403);
+        assertThat(status("/api/agent/investigations", "Bearer jeton-alertes")).isEqualTo(403);
+        assertThat(status("/api/agent/whoami", "Bearer jeton-alertes")).isEqualTo(403);
+        assertThat(status("/actuator/prometheus", "Bearer jeton-alertes")).isEqualTo(403);
+        // Une clé de conversation ne dépose pas d'alertes.
+        assertThat(postJsonStatus("/api/agent/investigations/alerts", "Bearer jeton-chat", "{\"alerts\":[]}"))
+                .isEqualTo(403);
     }
 
     private int status(String path, String authorization) throws IOException, InterruptedException {
