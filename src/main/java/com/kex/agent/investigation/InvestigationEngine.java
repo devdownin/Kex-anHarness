@@ -245,7 +245,7 @@ public final class InvestigationEngine {
     /** Prévenu quand une investigation atteint {@code CLOSED} ; c'est là que la mémoire épisodique écrit. */
     @FunctionalInterface
     public interface ClosedListener {
-        void closed(Investigation investigation, String runbookId, String resolution);
+        void closed(Investigation investigation, String runbookId, String resolution, String actor);
     }
 
     private volatile ClosedListener closedListener;
@@ -259,7 +259,13 @@ public final class InvestigationEngine {
      * close et capitalisée ; infirmé, elle est escaladée avec la fiche telle qu'elle est. Le motif est
      * exigé dans les deux cas, et le runbook que l'opérateur désigne est retenu avec l'incident.
      */
-    public synchronized Investigation confirm(String tenant, String id, boolean confirmed, String reason, String runbookId) {
+    public Investigation confirm(String tenant, String id, boolean confirmed, String reason, String runbookId) {
+        return confirm(tenant, id, confirmed, reason, runbookId, null);
+    }
+
+    /** @param actor opérateur authentifié qui tranche ; transmis à la mémoire épisodique comme validateur */
+    public synchronized Investigation confirm(String tenant, String id, boolean confirmed, String reason, String runbookId,
+                                              String actor) {
         if (reason == null || reason.isBlank()) throw new IllegalArgumentException("Un motif est requis");
         Investigation current = load(tenant, id);
         if (current.state() != InvestigationState.CONFIRMING) {
@@ -270,7 +276,7 @@ public final class InvestigationEngine {
         ClosedListener listener = closedListener;
         if (listener != null) {
             try {
-                listener.closed(closed, runbookId, reason.strip());
+                listener.closed(closed, runbookId, reason.strip(), actor);
             }
             catch (RuntimeException ex) {
                 // La clôture est écrite ; une mémoire indisponible ne la défait pas, elle se dit.

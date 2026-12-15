@@ -64,6 +64,15 @@ public final class EpisodicMemory {
      * retenir (pas close, sans diagnostic, ou déjà retenue).
      */
     public IncidentRecord capture(Investigation investigation, String runbookId, String resolution) {
+        return capture(investigation, runbookId, resolution, null);
+    }
+
+    /**
+     * Comme {@link #capture(Investigation, String, String)}, en retenant l'opérateur qui a confirmé :
+     * la console sépare ainsi ce qu'un humain a validé de ce que l'agent a seulement proposé, sans
+     * relire le motif libre pour en extraire un nom.
+     */
+    public IncidentRecord capture(Investigation investigation, String runbookId, String resolution, String validatedBy) {
         if (investigation.state() != InvestigationState.CLOSED || investigation.diagnosis() == null) return null;
         Hypothesis retained = investigation.hypotheses().stream()
                 .filter(h -> h.hypothesisId().equals(investigation.diagnosis())).findFirst().orElse(null);
@@ -77,7 +86,8 @@ public final class EpisodicMemory {
         IncidentRecord incident = new IncidentRecord(incidentId(investigation.id()), investigation.tenant(),
                 investigation.id(), closedAt, scrub(text(investigation.alert().get("alert_name"))),
                 scope(investigation.alert()), scrub(symptoms(investigation.alert())), scrub(retained.statement()), tools,
-                runbookId == null || runbookId.isBlank() ? null : runbookId.strip(), scrub(resolution));
+                runbookId == null || runbookId.isBlank() ? null : runbookId.strip(), scrub(resolution),
+                validatedBy == null || validatedBy.isBlank() ? null : validatedBy.strip());
         // La purge suit les écritures plutôt qu'un @Scheduled nu (ADR-07) : sans écriture, rien de
         // nouveau ne vieillit, et la lecture filtre déjà ce qui a dépassé la rétention.
         purge();

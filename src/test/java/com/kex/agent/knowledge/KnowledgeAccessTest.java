@@ -37,6 +37,16 @@ class KnowledgeAccessTest {
         assertThat(service.search("retention topic", 10, new KnowledgeAccess("one", Set.of("ADMIN")))).hasSize(2);
         assertThatThrownBy(() -> service.search("retention topic", 0, access)).isInstanceOf(IllegalArgumentException.class);
     }
+    @Test void le_serveur_signe_qui_verse_un_document_et_ecrase_une_signature_fournie() {
+        var service = service();
+        String text = "La DLQ billing se rejoue par lots de 500.";
+        service.add("one", "alice", List.of(new KnowledgeDocument(text, Map.of("ingestedBy", "mallory"))));
+        service.add("one", List.of(new KnowledgeDocument(text, Map.of("ingestedBy", "mallory", "source", "interne"))));
+        var matches = service.search("DLQ billing rejoue lots", 10, new KnowledgeAccess("one", Set.of("CHAT")));
+        assertThat(matches).hasSize(2);
+        assertThat(matches).extracting(match -> match.metadata().get("ingestedBy")).containsExactlyInAnyOrder("alice", null);
+        assertThat(matches).allSatisfy(match -> assertThat(match.metadata()).containsEntry("ingestedAt", NOW.toString()));
+    }
     @Test void rejects_future_dated_evidence() {
         assertThatThrownBy(() -> service().add("one", List.of(new KnowledgeDocument("topic", Map.of(
                 "observedAt", "2027-01-01T00:00:00Z"))))).isInstanceOf(IllegalArgumentException.class);

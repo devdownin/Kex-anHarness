@@ -6,7 +6,7 @@
 // jamais énumérer. La recherche ici est donc le seul moyen de voir ce qui existe, avec les mêmes
 // seuils que ceux appliqués avant un échange réel (KnowledgeController.search).
 
-import { $, api, busy, confirmAction, el, empty, report, toast } from './core.js';
+import { $, api, busy, confirmAction, el, empty, report, stamp, toast } from './core.js';
 
 const BASE = '/api/agent/knowledge';
 
@@ -85,6 +85,7 @@ function matchCard(match, list) {
   if (match.score != null) header.append(el('span', 'time', match.score.toFixed(2)));
   card.append(header);
   card.append(el('p', null, match.text));
+  card.append(el('p', 'hint provenance', provenance(match.metadata ?? {})));
   if (match.metadata && Object.keys(match.metadata).length) {
     const chips = el('div', 'chips');
     Object.entries(match.metadata).forEach(([key, value]) => chips.append(el('code', 'chip', `${key} : ${value}`)));
@@ -193,6 +194,18 @@ function closeButton(panelEl) {
   close.type = 'button';
   close.addEventListener('click', () => panelEl.remove());
   return close;
+}
+
+/**
+ * Un document versé l'est par un opérateur authentifié, que le serveur nomme ; il n'est pas vérifié
+ * pour autant. Un document antérieur à cette traçabilité le dit au lieu d'inventer un auteur.
+ */
+export function provenance(metadata) {
+  const who = metadata.ingestedBy
+    ? `Versé par ${metadata.ingestedBy}${metadata.ingestedAt ? ` le ${stamp(metadata.ingestedAt)}` : ''}`
+    : 'Versé avant la traçabilité : auteur non enregistré';
+  const observed = metadata.observedAt ? `observé le ${stamp(metadata.observedAt)}` : 'date d’observation non rendue';
+  return `${who} · ${observed} · document d’opérateur, contenu non vérifié`;
 }
 
 const excerpt = (text, max) => (text.length > max ? `${text.slice(0, max)}…` : text);
