@@ -10,6 +10,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -45,15 +46,25 @@ public class ExplorerMetricsClient {
 
     private final HttpClient http;
     private final String baseUrl;
-    private final String token;
+    private final Supplier<String> token;
     private final Duration timeout;
     private final ObjectMapper objectMapper;
 
     public ExplorerMetricsClient(String baseUrl, String token, Duration timeout, ObjectMapper objectMapper) {
+        this(baseUrl, () -> token, timeout, objectMapper);
+    }
+
+    /** @param token lu à chaque requête : un jeton {@code client_credentials} se renouvelle entre deux appels */
+    public ExplorerMetricsClient(String baseUrl, Supplier<String> token, Duration timeout, ObjectMapper objectMapper) {
         this(HttpClient.newBuilder().connectTimeout(timeout).build(), baseUrl, token, timeout, objectMapper);
     }
 
     ExplorerMetricsClient(HttpClient http, String baseUrl, String token, Duration timeout, ObjectMapper objectMapper) {
+        this(http, baseUrl, () -> token, timeout, objectMapper);
+    }
+
+    ExplorerMetricsClient(HttpClient http, String baseUrl, Supplier<String> token, Duration timeout,
+                          ObjectMapper objectMapper) {
         this.http = http;
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.token = token;
@@ -111,8 +122,15 @@ public class ExplorerMetricsClient {
 
     private HttpRequest.Builder request(String path) {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + path)).timeout(timeout);
-        if (token != null && !token.isBlank()) {
-            builder.header("Authorization", "Bearer " + token);
+        String bearer;
+        try {
+            bearer = token.get();
+        } catch (RuntimeException e) {
+            // Le fournisseur d'identité est tombé, pas Explorer : la commande se reprend au cycle suivant.
+            throw new Unavailable("jeton d'accès à Explorer non obtenu : " + e.getMessage(), e);
+        }
+        if (bearer != null && !bearer.isBlank()) {
+            builder.header("Authorization", "Bearer " + bearer);
         }
         return builder;
     }

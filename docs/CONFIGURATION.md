@@ -56,7 +56,7 @@ arrive.
 | `log-interactions` | `false` | Journalise prompts et réponses — le niveau `DEBUG` que `SimpleLoggerAdvisor` exige est déjà posé, la propriété suffit. Debug uniquement : données sensibles |
 | `api-key` | *(vide)* | Bearer de l'API sous le principal anonyme `kex-agent-api`. Vide = API fermée (`503`) |
 | `api-keys.<nom>` | *(vide)* | Bearers nommés, en plus ou à la place d'`api-key` : chaque nom devient le principal authentifié, donc l'acteur inscrit à l'audit de supervision |
-| `api-key-roles.<nom>` | `CHAT` | Rôle d'un bearer nommé : `CHAT`, `OPERATOR`, `ADMIN`, ou `METRICS` (lecture de `/actuator/prometheus` seulement, pour un collecteur). La clé historique `api-key` reste administrateur |
+| `api-key-roles.<nom>` | `CHAT` | Rôle d'un bearer nommé : `CHAT`, `OPERATOR`, `ADMIN`, `METRICS` (lecture de `/actuator/prometheus` seulement, pour un collecteur) ou `ALERTS` (dépôt d'alertes sur `POST /api/agent/investigations/alerts` seulement, pour un Alertmanager). La clé historique `api-key` reste administrateur |
 | `api-key-tenants.<nom>` | *(le nom)* | Locataire d'une clé : l'espace où vivent ses souvenirs, compétences, charte et automatisations. Deux clés du même locataire travaillent au même endroit tout en restant deux acteurs distincts à l'audit |
 | `oidc.username-claim` | `preferred_username` | Claim porteur de l'acteur inscrit à l'audit. Repli sur `sub` |
 | `oidc.roles-claim` | `roles` | Claim des rôles, liste de chaînes ou chaîne séparée par des espaces |
@@ -113,6 +113,40 @@ Moteur d'investigation à checkpoints ([feuille de route](EVOLUTION-3-AIOPS-ROAD
 | `topology.correlation` | `true` | Une alerte voisine d'une investigation ouverte devient un signal de celle-ci (ADR-08) |
 | `topology.correlation-window` | `15m` | Fenêtre de ce rattachement, depuis l'ouverture de l'investigation |
 | `topology.correlation-keys` | `consumer_group`, `database`, `deployment`, `service`, `topic` | Labels qui désignent un nœud. Un label d'environnement (`env=prod`) n'y est pas : il rattacherait toutes les alertes de production à la première ouverte |
+
+#### `kex.agent.investigation.ingestion.*` (lot 3a)
+
+Dépôt d'alertes au format webhook d'Alertmanager (version 4) sur `POST /api/agent/investigations/alerts`.
+Exige `kex.agent.investigation.enabled`. L'authentification est celle du reste de l'API : une clé nommée
+de rôle `ALERTS` (qui n'ouvre que cette route), ou un jeton OIDC obtenu par `client_credentials` dont le
+rôle se traduit en `ALERTS`. Alertmanager ne signe pas ses corps, d'où l'absence de HMAC ici.
+
+| Clé | Défaut | Rôle |
+|---|---|---|
+| `enabled` | `false` | Expose la route |
+| `source` | `alertmanager` | Source inscrite dans la clé de déduplication |
+| `auto-run` | `false` | Lance la boucle sur chaque investigation **nouvelle** ; un doublon ou un signal corrélé ne relance rien |
+| `auto-run-cooldown` | `6h` | Pas de lancement automatique si la même alerte a déjà ouvert une investigation dans cette fenêtre : une investigation escaladée est close, et une alerte toujours active en rouvrirait une — avec sa boucle — à chaque `repeat_interval` |
+| `max-alerts` | `50` | Au-delà, le lot est refusé en entier (413) : Alertmanager rejoue un lot refusé, une partie ignorée serait perdue. Régler `max_alerts` du récepteur en dessous |
+| `ignored-labels` | *(vide)* | Labels retirés du périmètre, donc de la clé de déduplication (un identifiant de réplique Prometheus, par exemple) |
+
+Chaque alerte du lot reçoit un résultat : `OPENED`, `DUPLICATE` (renvoi d'une alerte active),
+`CORRELATED`, `CANCELLED` (résolue avant le triage), `KEPT` (résolue alors que l'investigation avance :
+laissée à l'opérateur), `IGNORED` ou `REJECTED` (sans `alertname`, statut inconnu) avec sa raison. Le lot
+répond 200 même si une alerte est écartée, pour qu'Alertmanager ne rejoue pas indéfiniment une alerte
+illisible.
+
+```yaml
+# alertmanager.yml
+receivers:
+  - name: kex
+    webhook_configs:
+      - url: http://kex:8081/api/agent/investigations/alerts
+        max_alerts: 50
+        http_config:
+          authorization:
+            credentials_file: /etc/alertmanager/kex-alerts-token
+```
 
 ```yaml
 kex.agent.investigation.topology.services:
@@ -206,6 +240,7 @@ commande, et compare ensuite Explorer à la dernière proposition vérifiée (`G
 | `enabled` (`KEX_ARGOS_SYNC_ENABLED`) | `false` | Allume la réconciliation et son cycle |
 | `explorer-url` (`KAFKA_EXPLORER_URL`) | `http://localhost:8080` | L'Explorer qui mesure |
 | `token` (`EXPLORER_MCP_AUTH_TOKEN`) | *(vide)* | Son bearer MCP : le point d'entrée est sous `/api/mcp/**` |
+| `client-credentials.token-uri`, `.client-id`, `.client-secret`, `.scope` | *(absent)* | À la place de `token`, pour un Explorer en `auth-mode: oauth2` (ARGOS A4.1) : jeton de courte durée obtenu par `client_credentials`, renouvelé avant expiration. La réconciliation est un appel non-GET sous `/api/mcp/**`, donc la portée est celle d'administration d'Explorer (`mcp.admin`). Exclusif de `token` : les deux posés, le démarrage échoue. Un jeton non obtenu est une panne reprise au cycle suivant, pas un refus |
 | `managed-by` | `argos` | Marque des métriques gérées ; seules celles-là sont dépréciées ou comparées |
 | `environment` (`KEX_ARGOS_SYNC_ENVIRONMENT`) | *(vide)* | Environnement observé (`prod`) : topics physiques et ENF applicables. Obligatoire, le démarrage échoue sans |
 | `timeout` | `10s` | Délai d'un appel à Explorer |

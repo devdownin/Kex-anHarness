@@ -20,7 +20,7 @@ import org.springframework.util.StringUtils;
  * d'{@code AgentService}, donc du même {@code ChatClient} — une dépendance ici fermerait le cycle.
  * L'audit d'une suppression est donc écrit par {@link MemoryController}, hors de ce graphe.
  */
-class MemoryService {
+public class MemoryService {
 
     private final MemoryRepository repository;
     private final MemoryProperties properties;
@@ -78,7 +78,7 @@ class MemoryService {
     /** Pour le Control Center : plus de champs que {@link #recall()}, rien pour le modèle. */
     List<MemoryView> list() { return list("kex-internal"); }
 
-    List<MemoryView> list(String owner) {
+    public List<MemoryView> list(String owner) {
         MemoryIdentity.require(owner);
         Instant since = clock.instant().minus(properties.retention());
         return repository.active(since).stream()

@@ -35,7 +35,8 @@ class KnowledgeController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     List<String> add(@RequestBody @Valid @NotEmpty List<KnowledgeDocument> documents, java.security.Principal principal) {
-        return knowledgeService.add(com.kex.agent.config.ActorIdentity.tenantOf(principal), documents);
+        return knowledgeService.add(com.kex.agent.config.ActorIdentity.tenantOf(principal),
+                principal == null ? null : principal.getName(), documents);
     }
 
     /** Même recherche que celle faite avant chaque échange : permet de voir ce que le modèle verra. */

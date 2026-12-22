@@ -29,7 +29,7 @@ import org.springframework.util.StringUtils;
  * diagnostique, un jeton expiré servi en silence fait chercher la panne au mauvais endroit. Après
  * un échec, la prochaine requête retente ; il n'y a pas de repli à attendre.
  */
-class ClientCredentialsTokenSource implements Supplier<String> {
+public class ClientCredentialsTokenSource implements Supplier<String> {
 
     private static final Logger log = LoggerFactory.getLogger(ClientCredentialsTokenSource.class);
 
@@ -46,7 +46,7 @@ class ClientCredentialsTokenSource implements Supplier<String> {
     private String accessToken;
     private Instant renewAt = Instant.MIN;
 
-    ClientCredentialsTokenSource(McpAuthProperties.ClientCredentials credentials, HttpClient http,
+    public ClientCredentialsTokenSource(McpAuthProperties.ClientCredentials credentials, HttpClient http,
                                  ObjectMapper mapper, Clock clock) {
         this.credentials = credentials;
         this.http = http;

@@ -9,7 +9,11 @@ COPY mvnw pom.xml ./
 COPY src/ src/
 # Cache BuildKit du dépôt local : une reconstruction après modification du code ne
 # retélécharge pas les dépendances, sans étape dependency:go-offline distincte.
+#
+# La boucle d'abord : le `wget` de `mvnw` ne réessaie pas, et .mvn/maven.config ne vaut qu'une fois
+# Maven lancé. Un refus passager de repo.maven.apache.org faisait échouer l'image en 0,2 s.
 RUN --mount=type=cache,target=/root/.m2 \
+    for attempt in 1 2 3 4; do ./mvnw -q -v > /dev/null && break; sleep $((attempt * 15)); done; \
     ./mvnw -B --no-transfer-progress -DskipTests package
 
 FROM eclipse-temurin:21-jre
@@ -34,11 +38,13 @@ COPY --from=build /build/target/*.jar /app/app.jar
 # (CVE-2026-136270, `libc-bin` 2.43-2ubuntu2.8), on met à niveau ses seuls paquets plutôt
 # qu'attendre une image amont reconstruite. `--only-upgrade` n'installe rien de nouveau, et la
 # liste apt part dans la même couche.
+# `passwd` et `login.defs` (shadow-utils) suivent la même règle depuis CVE-2026-150246 : ce sont des
+# paquets essentiels du système, qui ne se purgent pas sans casser `dpkg`.
 RUN rm -f /usr/bin/pebble \
     && dpkg --purge curl libcurl4t64 \
     && apt-get update \
     && apt-get install -y --no-install-recommends --only-upgrade \
-        libc-bin libc6 libc-gconv-modules-extra locales \
+        libc-bin libc6 libc-gconv-modules-extra locales passwd login.defs \
     && rm -rf /var/lib/apt/lists/*
 
 # Tout ce que l'agent retient hors base : souvenirs long terme, compétences approuvées, charte,

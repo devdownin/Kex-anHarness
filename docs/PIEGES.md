@@ -15,7 +15,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Modèle et conversation](#modèle-et-conversation) — 25
 - [Serveurs MCP](#serveurs-mcp) — 17
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 20
-- [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 11
+- [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 3
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 48
 - [Tests](#tests) — 15
@@ -556,6 +556,13 @@ Cycle d'analyse, états, preuves, autonomie, verrous, vérification après actio
 
 Revue, classement, rejeu, règles tirées des refus, charte.
 
+- **Le nom d'un validateur ne se relit pas dans un motif libre.** L'incident retenu ne gardait que
+  la résolution « Confirmée par alice : … » : afficher qui avait validé aurait demandé de parser une
+  phrase. L'acteur authentifié est transmis jusqu'à `IncidentRecord.validatedBy` ; un incident plus
+  ancien reste validé par construction, mais son validateur s'affiche « non enregistré ». De même,
+  une compétence retirée ne garde dans sa fiche que celui qui l'a retirée : son approbateur ne vient
+  que de l'audit, et reste `null` hors de la fenêtre d'audit lue (`investigation.OperationalMemory`).
+
 - **L'empreinte d'un `SKILL.md` ne prouve pas que l'entrée le décrit.** L'import vérifiait que les
   octets reçus étaient ceux du manifeste, jamais que le nom et la description du catalogue étaient
   ceux du fichier : un texte pouvait entrer en revue sous l'étiquette d'un autre. L'extension Skills
@@ -1065,6 +1072,7 @@ Workflows, cache, image Docker, scan, versions publiées.
   `docker` était rouge sur `main` sans aucune ligne du projet en cause. Le `Dockerfile` met à niveau
   ces seuls paquets (`apt-get install --only-upgrade`) ; un `apt-get upgrade` complet changerait
   l'image à chaque construction sans que personne l'ait décidé.
+  `passwd` et `login.defs` ont rejoint la liste avec CVE-2026-150246, pour la même raison.
 
 - **Le cache Maven de setup-java appartient au premier job qui finit, pas au plus complet.** Tous les
   workflows partageaient la clé `cache: maven` ; CodeQL ou `mcp-browser`, qui compilent sans tester,
@@ -1083,6 +1091,8 @@ Workflows, cache, image Docker, scan, versions publiées.
   Le cache ne couvre pas sa propre première exécution : la PR qui l'a ajouté a échoué de la même
   façon, cache vide. L'étape `Fetch Maven` (`./mvnw -v`, quatre essais espacés) suit donc chaque cache
   Maven. `scripts/tests/test_workflow_maven_cache.py` impose les deux.
+  La construction de l'image avait gardé le même trou : son `mvnw` tourne sans ce cache, et un seul
+  refus de `wget` la faisait échouer. Le `Dockerfile` porte désormais la même boucle.
 
 - **Une variable d'environnement de job l'emporte sur le défaut d'un script.** `explorer-contract`
   déclare `KEX_AGENT_API_KEY: contract-secret` pour tout le job, mais démarrait l'agent avec

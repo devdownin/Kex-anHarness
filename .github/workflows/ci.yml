@@ -240,6 +240,7 @@ jobs:
           node src/test/browser/tasks.mjs
           node src/test/browser/proposals.mjs
           node src/test/browser/investigations.mjs
+          node src/test/browser/operational-memory.mjs
           node src/test/browser/shell.mjs
           node src/test/browser/flux.mjs
           node src/test/browser/incidents.mjs

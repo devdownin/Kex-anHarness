@@ -135,6 +135,24 @@ public final class InvestigationEngine {
         return new Ingestion(created, false);
     }
 
+    /**
+     * La source annonce la fin d'une alerte. Une investigation encore à l'état reçu est annulée : rien
+     * n'a été dépensé, et l'ouvrir ensuite chercherait la cause d'un symptôme disparu. Une
+     * investigation déjà triée ou en cours est laissée telle quelle — un symptôme qui cesse
+     * n'explique pas sa cause, et c'est à l'opérateur de clore.
+     *
+     * @return l'investigation ouverte qui couvrait l'alerte, annulée ou non ; vide si aucune
+     */
+    public synchronized Optional<Investigation> resolved(String tenant, String source, String alertName,
+                                                         Map<String, String> scope, String reason) {
+        requireText(tenant, "locataire");
+        requireText(alertName, "nom d'alerte");
+        // La clé porte le locataire : une alerte d'un autre locataire ne peut pas être trouvée ici.
+        Optional<Investigation> open = repository.findOpen(dedupKey(tenant, source, alertName, scope));
+        if (open.isEmpty() || open.get().state() != InvestigationState.INGESTED) return open;
+        return Optional.of(save(open.get().transition(InvestigationState.CANCELLED, clock.instant(), reason)));
+    }
+
     /** Périmètre et budget initialisés : l'horloge du budget part d'ici. */
     public synchronized Investigation triage(String tenant, String id) {
         return save(load(tenant, id).transition(InvestigationState.TRIAGED, clock.instant(), "périmètre et budget initialisés"));
@@ -245,7 +263,7 @@ public final class InvestigationEngine {
     /** Prévenu quand une investigation atteint {@code CLOSED} ; c'est là que la mémoire épisodique écrit. */
     @FunctionalInterface
     public interface ClosedListener {
-        void closed(Investigation investigation, String runbookId, String resolution);
+        void closed(Investigation investigation, String runbookId, String resolution, String actor);
     }
 
     private volatile ClosedListener closedListener;
@@ -259,7 +277,13 @@ public final class InvestigationEngine {
      * close et capitalisée ; infirmé, elle est escaladée avec la fiche telle qu'elle est. Le motif est
      * exigé dans les deux cas, et le runbook que l'opérateur désigne est retenu avec l'incident.
      */
-    public synchronized Investigation confirm(String tenant, String id, boolean confirmed, String reason, String runbookId) {
+    public Investigation confirm(String tenant, String id, boolean confirmed, String reason, String runbookId) {
+        return confirm(tenant, id, confirmed, reason, runbookId, null);
+    }
+
+    /** @param actor opérateur authentifié qui tranche ; transmis à la mémoire épisodique comme validateur */
+    public synchronized Investigation confirm(String tenant, String id, boolean confirmed, String reason, String runbookId,
+                                              String actor) {
         if (reason == null || reason.isBlank()) throw new IllegalArgumentException("Un motif est requis");
         Investigation current = load(tenant, id);
         if (current.state() != InvestigationState.CONFIRMING) {
@@ -270,7 +294,7 @@ public final class InvestigationEngine {
         ClosedListener listener = closedListener;
         if (listener != null) {
             try {
-                listener.closed(closed, runbookId, reason.strip());
+                listener.closed(closed, runbookId, reason.strip(), actor);
             }
             catch (RuntimeException ex) {
                 // La clôture est écrite ; une mémoire indisponible ne la défait pas, elle se dit.
