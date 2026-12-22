@@ -1072,6 +1072,7 @@ Workflows, cache, image Docker, scan, versions publiées.
   `docker` était rouge sur `main` sans aucune ligne du projet en cause. Le `Dockerfile` met à niveau
   ces seuls paquets (`apt-get install --only-upgrade`) ; un `apt-get upgrade` complet changerait
   l'image à chaque construction sans que personne l'ait décidé.
+  `passwd` et `login.defs` ont rejoint la liste avec CVE-2026-150246, pour la même raison.
 
 - **Le cache Maven de setup-java appartient au premier job qui finit, pas au plus complet.** Tous les
   workflows partageaient la clé `cache: maven` ; CodeQL ou `mcp-browser`, qui compilent sans tester,
@@ -1090,6 +1091,8 @@ Workflows, cache, image Docker, scan, versions publiées.
   Le cache ne couvre pas sa propre première exécution : la PR qui l'a ajouté a échoué de la même
   façon, cache vide. L'étape `Fetch Maven` (`./mvnw -v`, quatre essais espacés) suit donc chaque cache
   Maven. `scripts/tests/test_workflow_maven_cache.py` impose les deux.
+  La construction de l'image avait gardé le même trou : son `mvnw` tourne sans ce cache, et un seul
+  refus de `wget` la faisait échouer. Le `Dockerfile` porte désormais la même boucle.
 
 - **Une variable d'environnement de job l'emporte sur le défaut d'un script.** `explorer-contract`
   déclare `KEX_AGENT_API_KEY: contract-secret` pour tout le job, mais démarrait l'agent avec
