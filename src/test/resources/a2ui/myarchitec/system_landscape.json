@@ -1,0 +1,141 @@
+{
+  "summary": {
+    "repositories_count": 3,
+    "applications_count": 3,
+    "edges_count": 4,
+    "edges_by_kind": {
+      "kafka": 2,
+      "shared_db": 2
+    },
+    "shared_datastores_count": 1,
+    "shared_tables_count": 0,
+    "findings_count": 3
+  },
+  "applications": [
+    {
+      "name": "orders",
+      "repository": "orders",
+      "path": "/target/orders",
+      "system": null,
+      "owner": null,
+      "backstage_depends_on": [],
+      "provides_apis": [],
+      "consumes_apis": [],
+      "datastores": [],
+      "engines": [
+        "PostgreSQL"
+      ],
+      "http_targets_raw": []
+    },
+    {
+      "name": "billing",
+      "repository": "billing",
+      "path": "/target/billing",
+      "system": null,
+      "owner": null,
+      "backstage_depends_on": [],
+      "provides_apis": [],
+      "consumes_apis": [],
+      "datastores": [
+        "shop"
+      ],
+      "engines": [
+        "PostgreSQL"
+      ],
+      "http_targets_raw": []
+    },
+    {
+      "name": "shipping",
+      "repository": "shipping",
+      "path": "/target/shipping",
+      "system": null,
+      "owner": null,
+      "backstage_depends_on": [],
+      "provides_apis": [],
+      "consumes_apis": [],
+      "datastores": [
+        "shop"
+      ],
+      "engines": [
+        "PostgreSQL"
+      ],
+      "http_targets_raw": []
+    }
+  ],
+  "edges": [
+    {
+      "source": "orders",
+      "target": "billing",
+      "kind": "kafka",
+      "detail": "topic:orders.created"
+    },
+    {
+      "source": "orders",
+      "target": "shipping",
+      "kind": "kafka",
+      "detail": "topic:orders.created"
+    },
+    {
+      "source": "billing",
+      "target": "db:shop",
+      "kind": "shared_db",
+      "detail": "shop"
+    },
+    {
+      "source": "shipping",
+      "target": "db:shop",
+      "kind": "shared_db",
+      "detail": "shop"
+    }
+  ],
+  "shared_datastores": [
+    {
+      "datastore": "shop",
+      "applications": [
+        "billing",
+        "shipping"
+      ],
+      "tables": [],
+      "applications_without_tables_read": [
+        "billing",
+        "shipping"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "KL-GROUP-SHARED-TOPIC",
+      "severity": "élevée",
+      "subject": "billing",
+      "message": "Le groupe « billing » est utilisé par 2 applications distinctes qui lisent le même topic (orders.created ← billing, shipping) : Kafka répartit les partitions entre elles, chacune ne reçoit qu'une partie des messages. Voulu seulement s'il s'agit d'instances d'une même application.",
+      "applications": [
+        "billing",
+        "shipping"
+      ],
+      "topics": [
+        "orders.created"
+      ]
+    },
+    {
+      "code": "KL-NO-PRODUCER",
+      "severity": "moyenne",
+      "subject": "orders.cancelled",
+      "message": "Topic lu par shipping sans producteur dans les dépôts analysés (producteur hors périmètre, externe, ou appel non résolu). Relevé partiel dans 1 dépôt(s) : ce constat peut venir d'un appel non résolu."
+    },
+    {
+      "code": "SL-SHARED-DB",
+      "severity": "élevée",
+      "subject": "shop",
+      "message": "Base/schéma 'shop' partagé directement par 2 applications : billing, shipping. Tables non lues pour billing, shipping : le partage n'y est pas vérifié.",
+      "tables": []
+    }
+  ],
+  "mermaid": "flowchart LR\n    orders[\"orders\"]\n    billing[\"billing\"]\n    shipping[\"shipping\"]\n    db_shop[(\"shop\")]\n    orders -->|\"kafka: topic:orders.created\"| billing\n    orders -->|\"kafka: topic:orders.created\"| shipping\n    billing -->|\"shared_db: shop\"| db_shop\n    shipping -->|\"shared_db: shop\"| db_shop\n",
+  "written_files": {
+    "mmd": "/audit-output/portfolio/system-landscape.mmd",
+    "md": "/audit-output/portfolio/system-landscape.md",
+    "json": "/audit-output/portfolio/system-landscape.json",
+    "html": "/audit-output/portfolio/system-landscape.html",
+    "docx": "/audit-output/portfolio/system-landscape.docx"
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "dataModel" : {
+    "title" : "Dossier d'exploitation",
+    "status" : "Non conforme",
+    "statusTone" : "warning",
+    "facts" : "Complétude : 12.4 sur 100 (Insuffisant) · 142 champ(s) à renseigner · 1 réserve(s).",
+    "reserves" : "",
+    "todo" : [ {
+      "item" : "OPS-001 « Démarrage complet » est absente."
+    }, {
+      "item" : "OPS-002 « Arrêt normal » est absente."
+    }, {
+      "item" : "OPS-003 « Redémarrage d'un composant » est absente."
+    }, {
+      "item" : "OPS-004 « Contrôle de disponibilité » est absente."
+    }, {
+      "item" : "OPS-005 « Déploiement d'une version » est absente."
+    }, {
+      "item" : "OPS-006 « Retour arrière » est absente."
+    }, {
+      "item" : "OPS-010 « Diagnostic indisponibilité base » est absente."
+    }, {
+      "item" : "OPS-013 « Restauration des données » est absente."
+    }, {
+      "item" : "OPS-014 « Reprise après incident majeur » est absente."
+    }, {
+      "item" : "OPS-020 « Bascule vers environnement de secours » est absente."
+    }, {
+      "item" : "Aucune restauration réussie depuis moins d'un an : la restauration n'est pas maîtrisée."
+    }, {
+      "item" : "Secret écrit en clair dans `k8s/db.yml:2`."
+    } ],
+    "todoNote" : "",
+    "files" : [ {
+      "label" : "Page HTML",
+      "file" : "dex/dex.html",
+      "href" : "http://localhost:8090/reports/dex/dex.html",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Document Word",
+      "file" : "dex/dex.docx",
+      "href" : "http://localhost:8090/reports/dex/dex.docx",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Texte Markdown",
+      "file" : "dex/dex.md",
+      "href" : "http://localhost:8090/reports/dex/dex.md",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Données (JSON)",
+      "file" : "dex/dex-knowledge.json",
+      "href" : "http://localhost:8090/reports/dex/dex-knowledge.json",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Fichier à compléter (YAML)",
+      "file" : "dex/myarchitec.dex.yml",
+      "href" : "http://localhost:8090/reports/dex/myarchitec.dex.yml",
+      "access" : "ouvrir"
+    } ],
+    "filesNote" : "",
+    "access" : "Les liens ouvrent la route /reports/ du serveur MyArchitec, dans un nouvel onglet."
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "facts", "reserves", "files", "access", "todo" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "status" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : {
+      "@path" : "/title"
+    }
+  }, {
+    "id" : "status",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/status"
+    },
+    "tone" : {
+      "@path" : "/statusTone"
+    }
+  }, {
+    "id" : "facts",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/facts"
+    }
+  }, {
+    "id" : "reserves",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/reserves"
+    }
+  }, {
+    "id" : "files",
+    "component" : "DataTable",
+    "caption" : "Fichiers",
+    "rows" : {
+      "@path" : "/files"
+    },
+    "note" : {
+      "@path" : "/filesNote"
+    },
+    "columns" : [ {
+      "key" : "label",
+      "hrefKey" : "href",
+      "kind" : "link",
+      "label" : "Livrable"
+    }, {
+      "key" : "file",
+      "kind" : "text",
+      "label" : "Fichier"
+    }, {
+      "key" : "access",
+      "kind" : "text",
+      "label" : "Accès"
+    } ]
+  }, {
+    "id" : "access",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/access"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "todo",
+    "component" : "DataTable",
+    "caption" : "À traiter avant la production",
+    "rows" : {
+      "@path" : "/todo"
+    },
+    "note" : {
+      "@path" : "/todoNote"
+    },
+    "columns" : [ {
+      "key" : "item",
+      "kind" : "text",
+      "label" : "Point"
+    } ]
+  } ]
+}

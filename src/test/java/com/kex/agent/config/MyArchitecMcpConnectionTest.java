@@ -69,6 +69,12 @@ class MyArchitecMcpConnectionTest {
         assertThat(defaultPolicy.isGovernedOnly("myarchitec__run_static_analysis")).isTrue();
         assertThat(defaultPolicy.isGovernedOnly("myarchitec__run_architecture_rules")).isTrue();
         assertThat(defaultPolicy.isGovernedOnly("myarchitec__apply_human_review")).isTrue();
+        // Toute décision humaine de MyArchitec, pas seulement la fiche : sinon le modèle déroge seul à un constat.
+        assertThat(List.of("set_human_review", "apply_batch_review", "review_dat_decision", "manage_dat_mapping"))
+                .allSatisfy(tool -> {
+                    assertThat(defaultPolicy.isGovernedOnly("myarchitec__" + tool)).isTrue();
+                    assertThat(defaultPolicy.isDenied("myarchitec__" + tool)).isTrue();
+                });
         assertThat(defaultPolicy.isDenied("run_static_analysis")).isTrue();
         assertThat(defaultPolicy.isDenied("myarchitec__run_static_analysis")).isTrue();
         assertThat(defaultPolicy.isDenied("myarchitec__bootstrap_audit")).isFalse();

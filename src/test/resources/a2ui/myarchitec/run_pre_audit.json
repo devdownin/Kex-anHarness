@@ -1,0 +1,269 @@
+{
+  "audit_id": "AUD-20261223-211058",
+  "output_dir": "/audit-output",
+  "overview": {
+    "source_kind": "git_local",
+    "commit": "3be767b4d6ebde5e331302c546d31a3e6884737c",
+    "directory_sha256": null,
+    "requirements_count": 35,
+    "pre_evaluated_requirements": 8,
+    "candidate_findings": 5,
+    "human_notes": [],
+    "active_packs": [
+      "core",
+      "enterprise-vap"
+    ],
+    "cat_blocking_count": 10,
+    "languages": [
+      {
+        "name": "Java",
+        "files": 50,
+        "lines": 4324
+      },
+      {
+        "name": "Properties",
+        "files": 16,
+        "lines": 585
+      },
+      {
+        "name": "YAML",
+        "files": 8,
+        "lines": 260
+      },
+      {
+        "name": "SQL",
+        "files": 7,
+        "lines": 344
+      },
+      {
+        "name": "XML",
+        "files": 3,
+        "lines": 435
+      },
+      {
+        "name": "JSON",
+        "files": 2,
+        "lines": 49
+      },
+      {
+        "name": "Dockerfile",
+        "files": 1,
+        "lines": 11
+      },
+      {
+        "name": "Markdown",
+        "files": 1,
+        "lines": 181
+      }
+    ],
+    "frameworks": [
+      "Hibernate",
+      "Spring Boot",
+      "Spring Data JPA"
+    ],
+    "module_cycles": [],
+    "package_cycles": [],
+    "heuristics_by_requirement": {
+      "FE-001": [
+        "FE-H02"
+      ],
+      "SC-002": [
+        "SC-H02"
+      ],
+      "STD-012": [
+        "JAVA-005"
+      ],
+      "STD-018": [
+        "K8S-001"
+      ],
+      "STD-019": [
+        "SEC-001"
+      ],
+      "STD-021": [
+        "K8S-001"
+      ],
+      "STD-024": [
+        "JAVA-006",
+        "K8S-001"
+      ]
+    },
+    "heuristics_total_hits": 16,
+    "ast_total_issues": 7,
+    "ast_issues_by_rule": {
+      "AST-ENTITY-EXPOSED": 7
+    },
+    "top_debt_hotspots": [
+      {
+        "path": "src/main/java/org/springframework/samples/petclinic/owner/PetController.java",
+        "lines": 207,
+        "git_touches": 1,
+        "max_complexity": 9,
+        "ast_issues": 3,
+        "heuristic_hits": 0,
+        "total_alerts": 3,
+        "package_coupling": 3,
+        "line_coverage_pct": null,
+        "debt_risk_score": 51.3,
+        "rationale": "alertes=3, couplage=3"
+      },
+      {
+        "path": "src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java",
+        "lines": 189,
+        "git_touches": 1,
+        "max_complexity": 7,
+        "ast_issues": 2,
+        "heuristic_hits": 0,
+        "total_alerts": 2,
+        "package_coupling": 3,
+        "line_coverage_pct": null,
+        "debt_risk_score": 41.6,
+        "rationale": "alertes=2, couplage=3"
+      },
+      {
+        "path": "src/main/java/org/springframework/samples/petclinic/owner/Owner.java",
+        "lines": 188,
+        "git_touches": 1,
+        "max_complexity": 7,
+        "ast_issues": 0,
+        "heuristic_hits": 1,
+        "total_alerts": 1,
+        "package_coupling": 3,
+        "line_coverage_pct": null,
+        "debt_risk_score": 37.5,
+        "rationale": "alertes=1, couplage=3"
+      },
+      {
+        "path": "src/main/java/org/springframework/samples/petclinic/owner/VisitController.java",
+        "lines": 114,
+        "git_touches": 1,
+        "max_complexity": 4,
+        "ast_issues": 1,
+        "heuristic_hits": 0,
+        "total_alerts": 1,
+        "package_coupling": 3,
+        "line_coverage_pct": null,
+        "debt_risk_score": 27.1,
+        "rationale": "alertes=1, couplage=3"
+      },
+      {
+        "path": "src/main/java/org/springframework/samples/petclinic/owner/PetValidator.java",
+        "lines": 69,
+        "git_touches": 1,
+        "max_complexity": 6,
+        "ast_issues": 0,
+        "heuristic_hits": 0,
+        "total_alerts": 0,
+        "package_coupling": 3,
+        "line_coverage_pct": null,
+        "debt_risk_score": 26.3,
+        "rationale": "couplage=3"
+      }
+    ],
+    "context_signals_summary": {
+      "adrs_count": 0,
+      "cross_cutting_count": 1,
+      "api_specs_count": 0,
+      "api_issues_count": 0,
+      "migrations_count": 0,
+      "db_issues_count": 0,
+      "vap_dat_docs_count": 0,
+      "vap_dat_issues_count": 0,
+      "rgpd_issues_count": 1,
+      "batch_legacy_issues_count": 0
+    },
+    "vap_dat_docs_count": 0,
+    "vap_dat_issues_count": 0,
+    "legacy_components_count": 0,
+    "eol_counts": {
+      "eol": 0,
+      "approaching_eol": 0,
+      "supported": 2,
+      "unknown": 0,
+      "legacy_risk": 0
+    },
+    "available_tools": [
+      "git",
+      "mvn",
+      "gradle",
+      "soffice"
+    ],
+    "limitations": [
+      "Contrôles dynamiques/externes non exécutés lors du bootstrap ; analyse statique en lecture seule effectuée.",
+      "Clone Git superficiel (shallow) : historique incomplet, churn et couplage co-change des hotspots non représentatifs.",
+      "Aucun rapport de couverture (JaCoCo/Cobertura) trouvé : couverture de tests non mesurée."
+    ]
+  },
+  "files": {
+    "manifest": "/audit-output/audit-manifest.json",
+    "discovery_bundle": "/audit-output/work/discovery-bundle.json",
+    "audit_results": "/audit-output/audit-results.json",
+    "diagrams_mmd": [
+      "/audit-output/evidence/diagrams/context.mmd",
+      "/audit-output/evidence/diagrams/containers.mmd",
+      "/audit-output/evidence/diagrams/sequence-ownercontroller-findowner.mmd",
+      "/audit-output/evidence/diagrams/sequence-petcontroller-findowner.mmd",
+      "/audit-output/evidence/diagrams/sequence-vetcontroller-findpaginated.mmd"
+    ],
+    "docx": "/audit-output/audit-architecture-pet-2026-12-23.docx",
+    "md": "/audit-output/architecture-overview.md",
+    "html": "/audit-output/audit-dashboard.html",
+    "review_sheet": "/audit-output/human-review.yml",
+    "dat_json": "/audit-output/dat/dat-knowledge.json",
+    "dat_md": "/audit-output/dat/dat.md",
+    "dat_docx": "/audit-output/dat/dat.docx",
+    "dat_html": "/audit-output/dat/dat.html"
+  },
+  "qa_valid": true,
+  "dat": {
+    "component_id": "petclinic",
+    "snapshot_hash": "sha256:944beba7d3f355ddca69fdb05d8734f92a632a1c8cfff4a3afa45dda396f7f31",
+    "template_version": "1.3.0",
+    "completeness": {
+      "status": "NEEDS_REVIEW",
+      "covered_sections": 10,
+      "total_sections": 12,
+      "qualified_facts_by_status": {
+        "CONFLICT": 1,
+        "DECLARED": 5,
+        "INFERRED": 4,
+        "UNKNOWN": 9
+      },
+      "missing_items": [
+        "Identité composant non déclarée dans `catalog-info.yaml` (identifiant inféré).",
+        "Sécurité — Authentification & autorisation non renseigné.",
+        "Sécurité — Authentification interservices non renseigné.",
+        "Sécurité — Identités techniques & comptes de service non renseigné.",
+        "Sécurité — Classification & sensibilité des données non renseigné.",
+        "Sécurité — RBAC & permissions non renseigné.",
+        "Sécurité — SBOM & chaîne d'approvisionnement non renseigné.",
+        "Sécurité — Journalisation & audit de sécurité non renseigné.",
+        "SLI/SLO & disponibilité : non déclaré (UNKNOWN).",
+        "RTO / RPO & reprise après sinistre : non déclaré (UNKNOWN).",
+        "Sauvegarde & restauration : non déclaré (UNKNOWN).",
+        "Runbooks & gestion d'incidents : non déclaré (UNKNOWN)."
+      ],
+      "conflicts_count": 1,
+      "stale_sources_count": 1,
+      "human_validations_required": [
+        "Confirmer l'identifiant composant `pet` dans `catalog-info.yaml`.",
+        "Conflit sécurité : Gestion, stockage & rotation des secrets (security_gap)",
+        "Source périmée : Git / Code & IaC (stale_source)"
+      ],
+      "calculation_method": "COMPLETE si 0 conflit, 0 source périmée/indisponible requise, mapping validé (si activé) et <=2 lacunes majeures ; NEEDS_REVIEW si >=1 conflit, mapping non validé/ambigu, ou source périmée ; PARTIAL sinon (aucun pourcentage arbitraire).",
+      "static_and_ai_limits": [
+        "L'analyse statique ne prouve pas l'état runtime réel (disponibilité effective, règles pare-feu, trafic actif).",
+        "Une dépendance détectée dans le code ou un manifeste n'est pas nécessairement active en production.",
+        "Toute déduction algorithmique ou IA est marquée `INFERRED` et ne constitue jamais un fait établi sans validation humaine."
+      ]
+    },
+    "divergences_count": 2,
+    "warnings": [],
+    "generated_files": {
+      "json": "/audit-output/dat/dat-knowledge.json",
+      "md": "/audit-output/dat/dat.md",
+      "docx": "/audit-output/dat/dat.docx",
+      "html": "/audit-output/dat/dat.html"
+    },
+    "output_dir": "/audit-output/dat"
+  }
+}

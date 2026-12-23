@@ -1,0 +1,124 @@
+{
+  "project_name": "petclinic",
+  "project_slug": "petclinic",
+  "output_dir": "/audit-output",
+  "index_path": "/audit-output/dossier-index.md",
+  "front": {
+    "synthesis_md": "/audit-output/synthese.md",
+    "synthesis_docx": "/audit-output/synthese.docx",
+    "questions_md": "/audit-output/questions.md",
+    "questions_docx": "/audit-output/questions.docx",
+    "answers": "/audit-output/myarchitec.answers.yml"
+  },
+  "graph_path": "/audit-output/myarchitec-graph.json",
+  "graph_stats": {
+    "nodes_total": 60,
+    "edges_total": 97,
+    "nodes_by_kind": {
+      "application": 1,
+      "component": 10,
+      "data_entity": 6,
+      "data_store": 3,
+      "finding": 5,
+      "requirement": 35
+    },
+    "edges_by_kind": {
+      "contains": 21,
+      "depends_on": 3,
+      "evaluated_by": 35,
+      "impacts": 9,
+      "relates_to": 4,
+      "stored_in": 18,
+      "violates": 7
+    },
+    "nodes_by_qualification": {
+      "DECLARED": 6,
+      "INFERRED": 11,
+      "OBSERVED": 43
+    }
+  },
+  "cross_validation": {
+    "valid": true,
+    "checks": {
+      "api_vs_code": {
+        "status": "skipped",
+        "checked": 0,
+        "errors": [],
+        "warnings": []
+      },
+      "c4_vs_code": {
+        "status": "skipped",
+        "checked": 0,
+        "errors": [],
+        "warnings": []
+      },
+      "req_and_rules_vs_evidence": {
+        "status": "passed",
+        "checked": 35,
+        "errors": [],
+        "warnings": []
+      },
+      "word_html_json_alignment": {
+        "status": "passed",
+        "checked": 44,
+        "errors": [],
+        "warnings": []
+      },
+      "version_diff_reproducibility": {
+        "status": "skipped",
+        "checked": 0,
+        "errors": [],
+        "warnings": []
+      },
+      "facts_between_deliverables": {
+        "status": "passed",
+        "checked": 5,
+        "errors": [],
+        "warnings": []
+      }
+    },
+    "errors": [],
+    "warnings": [],
+    "summary": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 3
+    }
+  },
+  "coherence": {
+    "aligned_project_slug": "petclinic",
+    "commit_match": null,
+    "warnings": []
+  },
+  "audit": {
+    "generated_files": {
+      "docx": "/audit-output/audit-architecture-pet-2026-12-23.docx",
+      "md": "/audit-output/architecture-overview.md",
+      "html": "/audit-output/audit-dashboard.html"
+    },
+    "charts": {
+      "maturity_gauge": "/audit-output/evidence/charts/maturity-gauge.png",
+      "findings_severity": "/audit-output/evidence/charts/findings-severity.png",
+      "domain_radar": "/audit-output/evidence/charts/domain-maturity-radar.png",
+      "compliance_by_domain": "/audit-output/evidence/charts/compliance-by-domain.png",
+      "risk_heatmap": "/audit-output/evidence/charts/risk-heatmap.png",
+      "remediation_roadmap": "/audit-output/evidence/charts/remediation-roadmap.png",
+      "debt_hotspots": "/audit-output/evidence/charts/debt-hotspots.png"
+    },
+    "qa_valid": true,
+    "checks": {
+      "docx": {
+        "audience": "full",
+        "saved_path": "/audit-output/audit-architecture-pet-2026-12-23.docx",
+        "save_warning": null,
+        "heading1_count": 12,
+        "total_sections": 13,
+        "table_count": 21,
+        "images_embedded": 12,
+        "landscape_sections": 2
+      }
+    },
+    "limitations": []
+  },
+  "specs": null
+}

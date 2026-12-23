@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,7 +36,15 @@ class MyArchitecPresentersTest {
     static Stream<SurfacePresenter> presenters() {
         return Stream.of(new AuditQualityPresenter(), new AuditComparisonPresenter(), new AuditReportPresenter(LINKS),
                 new AuditBootstrapPresenter(LINKS), new DependencyGraphPresenter(), new DebtHotspotsPresenter(),
-                new ArchitectureMapPresenter(LINKS), new ReviewSheetPresenter(LINKS), new KafkaFlowPresenter(LINKS));
+                new ArchitectureMapPresenter(LINKS), new ReviewSheetPresenter(LINKS), new KafkaFlowPresenter(LINKS),
+                new AuditSummaryPresenter(), new ReviewQueuePresenter(), new DossierPresenter(LINKS),
+                new LandscapePresenter(LINKS), new DossierConsistencyPresenter());
+    }
+
+    /** Chaque outil avec son présentateur : un présentateur peut en servir plusieurs. */
+    static Stream<Arguments> toolViews() {
+        return presenters().flatMap(presenter -> presenter.tools().stream().sorted()
+                .map(tool -> Arguments.of(tool, presenter)));
     }
 
     static JsonNode fixture(String tool) throws IOException {
@@ -242,9 +251,9 @@ class MyArchitecPresentersTest {
     }
 
     @ParameterizedTest
-    @MethodSource("presenters")
-    void la_vue_respecte_le_protocole_et_les_catalogues(SurfacePresenter presenter) throws IOException {
-        A2uiConformance.check(presenter.present(fixture(presenter.tool()), LIMITS).orElseThrow().components());
+    @MethodSource("toolViews")
+    void la_vue_respecte_le_protocole_et_les_catalogues(String tool, SurfacePresenter presenter) throws IOException {
+        A2uiConformance.check(presenter.present(fixture(tool), LIMITS).orElseThrow().components());
     }
 
     @Test
@@ -296,14 +305,128 @@ class MyArchitecPresentersTest {
         assertThat(JSON.valueToTree(view.components()).findValuesAsText("id")).contains("kafka");
     }
 
+    @Test
+    void le_pre_audit_complet_ouvre_ses_documents_et_dit_qu_ils_precedent_l_evaluation() throws IOException {
+        JsonNode model = model(new AuditBootstrapPresenter(LINKS), fixture("run_pre_audit"));
+
+        assertThat(model.get("files").findValuesAsText("label")).startsWith("Portail de l'audit (HTML)", "Rapport Word")
+                .contains("Fiche de revue (YAML)", "Architecture technique (Word)");
+        assertThat(model.get("next").asText()).startsWith("Documents écrits avant toute évaluation").contains("get_review_queue");
+        assertThat(model(new AuditBootstrapPresenter(LINKS), fixture("bootstrap_audit")).get("next").asText())
+                .contains("generate_audit_report");
+    }
+
+    @Test
+    void un_score_non_significatif_ne_montre_pas_son_chiffre() throws IOException {
+        ObjectNode result = (ObjectNode) fixture("get_audit_summary");
+        assertThat(result.at("/overall_maturity/score_0_100").asDouble()).isEqualTo(61.8);
+
+        JsonNode model = model(new AuditSummaryPresenter(), result);
+        assertThat(model.get("score")).isEqualTo(JSON.readTree(
+                "{\"measured\":false,\"reason\":\"Score non significatif (couverture 23 %)\"}"));
+        assertThat(model.get("verdictTone").asText()).isEqualTo("unknown");
+        assertThat(model.get("risks").get(0).get("origin").asText()).isEqualTo("proposé par l'outil");
+
+        result.put("score", "72.0");
+        assertThat(model(new AuditSummaryPresenter(), result).at("/score/value").asDouble()).isEqualTo(61.8);
+    }
+
+    @Test
+    void le_verdict_go_ne_se_confond_ni_avec_no_go_ni_avec_non_statuable() {
+        assertThat(AuditSummaryPresenter.verdictTone("GO CAT")).isEqualTo("ok");
+        assertThat(AuditSummaryPresenter.verdictTone("GO SOUS RÉSERVE CAT")).isEqualTo("warning");
+        assertThat(AuditSummaryPresenter.verdictTone("NO-GO CAT")).isEqualTo("danger");
+        assertThat(AuditSummaryPresenter.verdictTone("NON STATUABLE CAT")).isEqualTo("unknown");
+        assertThat(AuditSummaryPresenter.verdictTone("autre")).isEqualTo("unknown");
+        assertThat(AuditSummaryPresenter.verdictTone(null)).isEqualTo("unknown");
+    }
+
+    @Test
+    void la_file_d_instruction_dit_sa_page_et_ne_se_tranche_pas_ici() throws IOException {
+        ReviewQueuePresenter presenter = new ReviewQueuePresenter();
+        ObjectNode result = (ObjectNode) fixture("get_review_queue");
+        JsonNode model = model(presenter, result);
+
+        assertThat(model.get("items").get(0).get("id").asText()).isEqualTo("STD-020");
+        assertThat(model.get("items").get(0).get("blocking").asText()).isEqualTo("oui");
+        assertThat(model.get("items").get(0).get("status").asText()).isEqualTo("non vérifiable");
+        assertThat(model.get("itemsNote").asText()).isEqualTo("6 élément(s) affiché(s) sur 40.");
+        assertThat(presenter.actions(ReviewQueuePresenter.TOOL, result, Map.of("audit_results_path", "/audit-output/a.json")))
+                .extracting(SurfaceAction::name).containsExactly(SurfaceAction.REFRESH);
+
+        ObjectNode finding = JSON.createObjectNode().put("kind", "finding").put("id", "F-AUTO-001").put("done", true);
+        result.putArray("items").add(finding);
+        ((ObjectNode) result.get("summary")).put("queue_total", 1);
+        JsonNode row = model(presenter, result).get("items").get(0);
+        assertThat(row.get("status").asText()).isEqualTo("constat automatique");
+        assertThat(row.get("review").asText()).isEqualTo("tranché");
+    }
+
+    @Test
+    void un_dossier_genere_dit_son_etat_avant_ses_fichiers() throws IOException {
+        DossierPresenter presenter = new DossierPresenter(LINKS);
+
+        JsonNode dex = model(presenter, fixture("generate_dex"));
+        assertThat(dex.get("status").asText()).isEqualTo("Non conforme");
+        assertThat(dex.get("statusTone").asText()).isEqualTo("warning");
+        assertThat(dex.get("todo")).hasSize(12);
+        assertThat(dex.get("files").get(0).get("href").asText()).isEqualTo("http://localhost:8090/reports/dex/dex.html");
+
+        JsonNode daa = model(presenter, fixture("generate_daa"));
+        assertThat(daa.get("status").asText()).isEqualTo("6 question(s) ouverte(s)");
+        JsonNode dat = model(presenter, fixture("generate_dat"));
+        assertThat(dat.get("status").asText()).isEqualTo("à relire");
+        assertThat(dat.get("todo").get(0).get("item").asText()).startsWith("Confirmer l'identifiant composant");
+
+        JsonNode unified = model(presenter, fixture("build_project_dossier"));
+        assertThat(unified.get("facts").asText()).contains("3 non faits faute de matière");
+        assertThat(unified.get("files").findValuesAsText("label")).startsWith("Sommaire du dossier", "Audit — Page HTML");
+        assertThat(presenter.actions(DossierPresenter.DEX, null, Map.of("source_path", "/target"))).isEmpty();
+        assertThat(presenter.present(JSON.readTree("{\"generated_files\":{},\"summary\":{}}"), LIMITS)).isEmpty();
+    }
+
+    @Test
+    void les_vues_transverses_disent_le_releve_partiel_avant_les_constats() throws IOException {
+        LandscapePresenter presenter = new LandscapePresenter(LINKS);
+        JsonNode kafka = model(presenter, fixture("kafka_landscape"));
+
+        assertThat(kafka.get("coverage").asText()).endsWith("Relevé partiel dans : orders.");
+        assertThat(kafka.get("findings").get(0).get("code").asText()).isEqualTo("KL-GROUP-SHARED-TOPIC");
+        assertThat(kafka.get("findings").get(0).get("tone").asText()).isEqualTo("danger");
+        assertThat(kafka.get("flows").findValuesAsText("consumers")).contains("billing (billing), shipping (billing)");
+
+        JsonNode system = model(presenter, fixture("system_landscape"));
+        assertThat(system.get("flows").findValuesAsText("kind")).contains("Kafka", "base partagée");
+        assertThat(system.get("files").get(1).get("label").asText()).isEqualTo("Document Word");
+        assertThat(presenter.actions(LandscapePresenter.KAFKA, null, Map.of("sources", List.of("/target"))))
+                .extracting(SurfaceAction::tool).containsExactly(LandscapePresenter.KAFKA);
+    }
+
+    @Test
+    void un_controle_non_fait_n_est_pas_un_controle_reussi() throws IOException {
+        DossierConsistencyPresenter presenter = new DossierConsistencyPresenter();
+        ObjectNode result = (ObjectNode) fixture("validate_dossier_consistency");
+        assertThat(model(presenter, result).get("verdictTone").asText()).isEqualTo("ok");
+
+        result.get("checks").forEach(check -> ((ObjectNode) check).put("status", "skipped"));
+        JsonNode nothing = model(presenter, result);
+        assertThat(nothing.get("verdict").asText()).isEqualTo("rien n'a été contrôlé");
+        assertThat(nothing.get("verdictTone").asText()).isEqualTo("unknown");
+
+        result.put("valid", false).putArray("errors").add("Versions différentes : audit 3be767b, DAT 1a2b3c4");
+        JsonNode failed = model(presenter, result);
+        assertThat(failed.get("verdictTone").asText()).isEqualTo("danger");
+        assertThat(failed.get("issues").get(0).get("message").asText()).startsWith("Versions différentes");
+    }
+
     /** Les vues que dessine {@code src/test/browser/a2ui.mjs}, figées ; {@code -Da2ui.regenerate=true} les réécrit. */
     @ParameterizedTest
-    @MethodSource("presenters")
-    void la_vue_figee_pour_la_console_est_celle_que_le_presentateur_produit(SurfacePresenter presenter)
+    @MethodSource("toolViews")
+    void la_vue_figee_pour_la_console_est_celle_que_le_presentateur_produit(String tool, SurfacePresenter presenter)
             throws IOException {
-        var view = presenter.present(fixture(presenter.tool()), LIMITS).orElseThrow();
+        var view = presenter.present(fixture(tool), LIMITS).orElseThrow();
         JsonNode actual = JSON.valueToTree(Map.of("components", view.components(), "dataModel", view.dataModel()));
-        Path file = Path.of("src/test/resources/a2ui/myarchitec/" + presenter.tool() + ".view.json");
+        Path file = Path.of("src/test/resources/a2ui/myarchitec/" + tool + ".view.json");
         if (Boolean.getBoolean("a2ui.regenerate")) {
             Files.writeString(file, JSON.writerWithDefaultPrettyPrinter().writeValueAsString(actual) + "\n");
         }
@@ -312,7 +435,7 @@ class MyArchitecPresentersTest {
 
     @Test
     void chaque_outil_n_a_qu_un_presentateur() {
-        List<String> tools = presenters().map(SurfacePresenter::tool).toList();
-        assertThat(tools).doesNotHaveDuplicates().hasSize(9);
+        List<String> tools = presenters().flatMap(presenter -> presenter.tools().stream()).toList();
+        assertThat(tools).doesNotHaveDuplicates().hasSize(19);
     }
 }

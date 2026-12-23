@@ -158,6 +158,12 @@ services:
       MYARCHITEC_MCP_AUTH_TOKEN: ${MYARCHITEC_MCP_AUTH_TOKEN:-}
       KEX_GOVERN_MYARCHITEC_EXEC: ${KEX_GOVERN_MYARCHITEC_EXEC:-true}
       KEX_GOVERN_MYARCHITEC_REVIEW: ${KEX_GOVERN_MYARCHITEC_REVIEW:-true}
+      # Vues A2UI sous les réponses, et relais des livrables de MyArchitec : Kex les lit avec son jeton,
+      # le navigateur n'a pas à joindre :8090.
+      KEX_UI_A2UI_ENABLED: ${KEX_UI_A2UI_ENABLED:-false}
+      KEX_UI_A2UI_AUDIT_REPORTS_UPSTREAM_URL: ${KEX_UI_A2UI_AUDIT_REPORTS_UPSTREAM_URL:-http://myarchitec-mcp:8090/reports/}
+      KEX_UI_A2UI_AUDIT_REPORTS_OUTPUT_ROOT: ${KEX_UI_A2UI_AUDIT_REPORTS_OUTPUT_ROOT:-/audit-output}
+      KEX_UI_A2UI_AUDIT_REPORTS_SIGNING_KEY: ${KEX_UI_A2UI_AUDIT_REPORTS_SIGNING_KEY:-}
     volumes:
       # Ce que l'agent retient hors base. Sous le profil `shared-memory` souvenirs et compétences
       # vivent en Postgres, mais les connexions MCP chiffrées restent ici quoi qu'il arrive :

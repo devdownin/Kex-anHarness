@@ -17,7 +17,7 @@ assert.deepEqual(auditSkills([other, audit]), { audit, specs: null });
 assert.deepEqual(auditStarters([]), [], 'sans MyArchitec, pas d’encart');
 assert.deepEqual(auditStarters(null), []);
 assert.deepEqual(auditStarters([lookalike]), [], 'le nom doit ouvrir le titre');
-assert.deepEqual(auditStarters([audit]).map((s) => s.starterKey), ['audit-readonly', 'architecture-map', 'kafka-flow', 'audit-compare']);
+assert.deepEqual(auditStarters([audit]).map((s) => s.starterKey), ['audit-readonly', 'architecture-map', 'kafka-flow', 'portfolio', 'project-dossier', 'audit-status', 'audit-compare']);
 assert.deepEqual(auditStarters([audit, specs]).map((s) => s.starterKey).at(-1), 'spec-discovery');
 assert.deepEqual(auditStarters([specs]).map((s) => s.starterKey), ['spec-discovery']);
 for (const starter of auditStarters([audit, specs])) {
@@ -39,6 +39,11 @@ const states = (phases) => phases.map((p) => p.state);
 assert.deepEqual(states(auditProgress([{ tool: 'bootstrap_audit' }])), ['done', 'pending', 'pending', 'pending']);
 assert.deepEqual(states(auditProgress([{ tool: 'bootstrap_audit' }], 'validate_audit_results')), ['done', 'pending', 'running', 'pending']);
 assert.deepEqual(states(auditProgress([], 'bootstrap_audit')), ['running', 'pending', 'pending', 'pending']);
+// Le pré-audit complet fait trois étapes en un appel ; une vue transverse est une analyse.
+assert.deepEqual(states(auditProgress([{ tool: 'run_pre_audit' }])), ['done', 'pending', 'done', 'done']);
+assert.deepEqual(states(auditProgress([{ tool: 'kafka_landscape' }])), ['pending', 'done', 'pending', 'pending']);
+assert.deepEqual(states(auditProgress([], 'generate_dex')), ['pending', 'pending', 'pending', 'running']);
+assert.equal(auditProgress([{ tool: 'get_audit_summary' }]), null, 'lire un audit n’est pas en mener un');
 // Une étape sautée n'est pas cochée : seul un appel reçu la coche.
 assert.deepEqual(states(auditProgress([{ tool: 'bootstrap_audit' }, { tool: 'generate_audit_report' }])), ['done', 'pending', 'pending', 'done']);
 // Un échec suivi d'une reprise réussie compte comme fait ; un échec seul, comme un échec.

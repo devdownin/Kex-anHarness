@@ -1,0 +1,152 @@
+{
+  "dataModel" : {
+    "title" : "Dossier d'architecture technique",
+    "status" : "à relire",
+    "statusTone" : "warning",
+    "facts" : "10 section(s) couverte(s) sur 12 · 2 divergence(s) entre le code et le déclaré.",
+    "reserves" : "",
+    "todo" : [ {
+      "item" : "Confirmer l'identifiant composant `pet` dans `catalog-info.yaml`."
+    }, {
+      "item" : "Conflit sécurité : Gestion, stockage & rotation des secrets (security_gap)"
+    }, {
+      "item" : "Source périmée : Git / Code & IaC (stale_source)"
+    }, {
+      "item" : "Identité composant non déclarée dans `catalog-info.yaml` (identifiant inféré)."
+    }, {
+      "item" : "Sécurité — Authentification & autorisation non renseigné."
+    }, {
+      "item" : "Sécurité — Authentification interservices non renseigné."
+    }, {
+      "item" : "Sécurité — Identités techniques & comptes de service non renseigné."
+    }, {
+      "item" : "Sécurité — Classification & sensibilité des données non renseigné."
+    }, {
+      "item" : "Sécurité — RBAC & permissions non renseigné."
+    }, {
+      "item" : "Sécurité — SBOM & chaîne d'approvisionnement non renseigné."
+    }, {
+      "item" : "Sécurité — Journalisation & audit de sécurité non renseigné."
+    }, {
+      "item" : "SLI/SLO & disponibilité : non déclaré (UNKNOWN)."
+    }, {
+      "item" : "RTO / RPO & reprise après sinistre : non déclaré (UNKNOWN)."
+    }, {
+      "item" : "Sauvegarde & restauration : non déclaré (UNKNOWN)."
+    }, {
+      "item" : "Runbooks & gestion d'incidents : non déclaré (UNKNOWN)."
+    } ],
+    "todoNote" : "",
+    "files" : [ {
+      "label" : "Page HTML",
+      "file" : "dat/dat.html",
+      "href" : "http://localhost:8090/reports/dat/dat.html",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Document Word",
+      "file" : "dat/dat.docx",
+      "href" : "http://localhost:8090/reports/dat/dat.docx",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Texte Markdown",
+      "file" : "dat/dat.md",
+      "href" : "http://localhost:8090/reports/dat/dat.md",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Données (JSON)",
+      "file" : "dat/dat-knowledge.json",
+      "href" : "http://localhost:8090/reports/dat/dat-knowledge.json",
+      "access" : "ouvrir"
+    } ],
+    "filesNote" : "",
+    "access" : "Les liens ouvrent la route /reports/ du serveur MyArchitec, dans un nouvel onglet."
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "facts", "reserves", "files", "access", "todo" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "status" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : {
+      "@path" : "/title"
+    }
+  }, {
+    "id" : "status",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/status"
+    },
+    "tone" : {
+      "@path" : "/statusTone"
+    }
+  }, {
+    "id" : "facts",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/facts"
+    }
+  }, {
+    "id" : "reserves",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/reserves"
+    }
+  }, {
+    "id" : "files",
+    "component" : "DataTable",
+    "caption" : "Fichiers",
+    "rows" : {
+      "@path" : "/files"
+    },
+    "note" : {
+      "@path" : "/filesNote"
+    },
+    "columns" : [ {
+      "key" : "label",
+      "hrefKey" : "href",
+      "kind" : "link",
+      "label" : "Livrable"
+    }, {
+      "key" : "file",
+      "kind" : "text",
+      "label" : "Fichier"
+    }, {
+      "key" : "access",
+      "kind" : "text",
+      "label" : "Accès"
+    } ]
+  }, {
+    "id" : "access",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/access"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "todo",
+    "component" : "DataTable",
+    "caption" : "À valider ou à renseigner",
+    "rows" : {
+      "@path" : "/todo"
+    },
+    "note" : {
+      "@path" : "/todoNote"
+    },
+    "columns" : [ {
+      "key" : "item",
+      "kind" : "text",
+      "label" : "Point"
+    } ]
+  } ]
+}

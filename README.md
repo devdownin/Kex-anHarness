@@ -324,10 +324,11 @@ not running would make the agent report it as down. Details in
 MCP connection (`MYARCHITEC_MCP_URL`, defaulting to `http://localhost:8090/mcp`, and bundled in
 [`docker-compose.yml`](docker-compose.yml) as `myarchitec-mcp` on port **8090**). It adds software
 architecture auditing, `tree-sitter` AST analysis, dependency/debt detection and functional/technical
-specification discovery, and exposes 8 governed Agent Skills via `kex://skills` +
-`skill://{name}/SKILL.md` for one-click import into human review. External analysis and review-write
-tools (`run_static_analysis`, `run_architecture_rules`, `apply_human_review`) stay `governed-only: true`
-by default. Details in [`docs/MCP.md`](docs/MCP.md#myarchitec).
+specification discovery, and exposes 14 governed Agent Skills via `kex://skills` +
+`skill://{name}/SKILL.md` for one-click import into human review. External analysis tools
+(`run_static_analysis`, `run_architecture_rules`) and human decisions (`set_human_review`,
+`apply_human_review`, `apply_batch_review`, `review_dat_decision`, `manage_dat_mapping`) stay
+`governed-only: true` by default. Details in [`docs/MCP.md`](docs/MCP.md#myarchitec).
 
 ## 🔭 API
 

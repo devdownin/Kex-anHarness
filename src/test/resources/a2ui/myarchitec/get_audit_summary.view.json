@@ -1,0 +1,211 @@
+{
+  "dataModel" : {
+    "verdict" : "NON STATUABLE CAT",
+    "verdictTone" : "unknown",
+    "audit" : "petclinic · audit du 2026-12-23 · commit 3be767b4d6eb.",
+    "score" : {
+      "measured" : false,
+      "reason" : "Score non significatif (couverture 23 %)"
+    },
+    "evaluated" : {
+      "measured" : true,
+      "value" : 8
+    },
+    "total" : {
+      "measured" : true,
+      "value" : 35
+    },
+    "blocking" : {
+      "measured" : true,
+      "value" : 10
+    },
+    "severities" : [ {
+      "severity" : "critical",
+      "tone" : "danger",
+      "count" : {
+        "measured" : true,
+        "value" : 0
+      }
+    }, {
+      "severity" : "high",
+      "tone" : "danger",
+      "count" : {
+        "measured" : true,
+        "value" : 3
+      }
+    }, {
+      "severity" : "medium",
+      "tone" : "warning",
+      "count" : {
+        "measured" : true,
+        "value" : 2
+      }
+    }, {
+      "severity" : "low",
+      "tone" : "info",
+      "count" : {
+        "measured" : true,
+        "value" : 0
+      }
+    }, {
+      "severity" : "info",
+      "tone" : "info",
+      "count" : {
+        "measured" : true,
+        "value" : 0
+      }
+    } ],
+    "reserves" : "Limites de l'audit : Contrôles dynamiques/externes non exécutés lors du bootstrap ; analyse statique en lecture seule effectuée ; Clone Git superficiel (shallow) : historique incomplet, churn et couplage co-change des hotspots non représentatifs ; Aucun rapport de couverture (JaCoCo/Cobertura) trouvé : couverture de tests non mesurée.",
+    "risks" : [ {
+      "level" : "high",
+      "tone" : "danger",
+      "description" : "Une charge compromise ou mal bornée prend la main sur son nœud ou prive les autres de ressources.",
+      "findings" : "F-AUTO-003",
+      "origin" : "proposé par l'outil"
+    }, {
+      "level" : "high",
+      "tone" : "danger",
+      "description" : "Un attaquant exploite un accès trop ouvert ou une entrée non contrôlée pour lire ou modifier des données.",
+      "findings" : "F-AUTO-002",
+      "origin" : "proposé par l'outil"
+    }, {
+      "level" : "high",
+      "tone" : "danger",
+      "description" : "Un secret lisible dans le dépôt donne accès aux systèmes qu'il protège à toute personne ayant le code.",
+      "findings" : "F-AUTO-004",
+      "origin" : "proposé par l'outil"
+    }, {
+      "level" : "medium",
+      "tone" : "warning",
+      "description" : "Chaque évolution coûte plus cher et provoque plus de régressions, car le code est difficile à isoler et à tester.",
+      "findings" : "F-AUTO-005",
+      "origin" : "proposé par l'outil"
+    }, {
+      "level" : "medium",
+      "tone" : "warning",
+      "description" : "Les temps de réponse se dégradent quand le volume ou le trafic augmente.",
+      "findings" : "F-AUTO-001",
+      "origin" : "proposé par l'outil"
+    } ],
+    "risksNote" : ""
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "audit", "measures", "reserves", "risks", "severities" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "verdict" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "État de l'audit"
+  }, {
+    "id" : "verdict",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/verdict"
+    },
+    "tone" : {
+      "@path" : "/verdictTone"
+    }
+  }, {
+    "id" : "audit",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/audit"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "measures",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "score", "evaluated", "total", "blocking" ]
+  }, {
+    "id" : "score",
+    "component" : "MeasuredValue",
+    "label" : "Maturité",
+    "value" : {
+      "@path" : "/score"
+    },
+    "unit" : "sur 100"
+  }, {
+    "id" : "evaluated",
+    "component" : "MeasuredValue",
+    "label" : "Exigences évaluées",
+    "value" : {
+      "@path" : "/evaluated"
+    }
+  }, {
+    "id" : "total",
+    "component" : "MeasuredValue",
+    "label" : "Exigences du référentiel",
+    "value" : {
+      "@path" : "/total"
+    }
+  }, {
+    "id" : "blocking",
+    "component" : "MeasuredValue",
+    "label" : "Exigences bloquantes (Go/No-Go)",
+    "value" : {
+      "@path" : "/blocking"
+    }
+  }, {
+    "id" : "reserves",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/reserves"
+    }
+  }, {
+    "id" : "risks",
+    "component" : "DataTable",
+    "caption" : "Risques principaux",
+    "rows" : {
+      "@path" : "/risks"
+    },
+    "note" : {
+      "@path" : "/risksNote"
+    },
+    "columns" : [ {
+      "key" : "level",
+      "toneKey" : "tone",
+      "kind" : "badge",
+      "label" : "Niveau"
+    }, {
+      "key" : "description",
+      "kind" : "text",
+      "label" : "Risque"
+    }, {
+      "key" : "findings",
+      "kind" : "text",
+      "label" : "Constats"
+    }, {
+      "key" : "origin",
+      "kind" : "text",
+      "label" : "Origine"
+    } ]
+  }, {
+    "id" : "severities",
+    "component" : "DataTable",
+    "caption" : "Constats par sévérité",
+    "rows" : {
+      "@path" : "/severities"
+    },
+    "columns" : [ {
+      "key" : "severity",
+      "toneKey" : "tone",
+      "kind" : "badge",
+      "label" : "Sévérité"
+    }, {
+      "key" : "count",
+      "kind" : "measured",
+      "label" : "Constats"
+    } ]
+  } ]
+}

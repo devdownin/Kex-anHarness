@@ -1,0 +1,420 @@
+{
+  "dataModel" : {
+    "audit" : "AUD-20261223-211058",
+    "version" : "Source : git_local · commit 3be767b4d6eb.",
+    "reserves" : "Limites de la collecte : Contrôles dynamiques/externes non exécutés lors du bootstrap ; analyse statique en lecture seule effectuée ; Clone Git superficiel (shallow) : historique incomplet, churn et couplage co-change des hotspots non représentatifs ; Aucun rapport de couverture (JaCoCo/Cobertura) trouvé : couverture de tests non mesurée.",
+    "requirements" : {
+      "measured" : true,
+      "value" : 35
+    },
+    "preEvaluated" : {
+      "measured" : true,
+      "value" : 8
+    },
+    "candidates" : {
+      "measured" : true,
+      "value" : 5
+    },
+    "blocking" : {
+      "measured" : true,
+      "value" : 10
+    },
+    "context" : "Référentiel : core, enterprise-vap. Frameworks : Hibernate, Spring Boot, Spring Data JPA. Outils disponibles : git, mvn, gradle, soffice.",
+    "languages" : [ {
+      "lines" : 4324,
+      "files" : 50,
+      "name" : "Java"
+    }, {
+      "lines" : 585,
+      "files" : 16,
+      "name" : "Properties"
+    }, {
+      "lines" : 260,
+      "files" : 8,
+      "name" : "YAML"
+    }, {
+      "lines" : 344,
+      "files" : 7,
+      "name" : "SQL"
+    }, {
+      "lines" : 435,
+      "files" : 3,
+      "name" : "XML"
+    }, {
+      "lines" : 49,
+      "files" : 2,
+      "name" : "JSON"
+    }, {
+      "lines" : 11,
+      "files" : 1,
+      "name" : "Dockerfile"
+    }, {
+      "lines" : 181,
+      "files" : 1,
+      "name" : "Markdown"
+    } ],
+    "languagesNote" : "",
+    "cycles" : [ ],
+    "cyclesNote" : "Aucun cycle entre modules ni entre paquets.",
+    "rules" : [ {
+      "count" : 7,
+      "rule" : "AST-ENTITY-EXPOSED"
+    } ],
+    "rulesNote" : "",
+    "hotspots" : [ {
+      "path" : "src/main/java/org/springframework/samples/petclinic/owner/PetController.java",
+      "score" : 51.3,
+      "complexity" : 9,
+      "lines" : 207,
+      "touches" : 1,
+      "alerts" : 3,
+      "coverage" : {
+        "measured" : false,
+        "reason" : "aucun rapport de couverture lu pour ce fichier"
+      },
+      "rationale" : "alertes=3, couplage=3"
+    }, {
+      "path" : "src/main/java/org/springframework/samples/petclinic/owner/OwnerController.java",
+      "score" : 41.6,
+      "complexity" : 7,
+      "lines" : 189,
+      "touches" : 1,
+      "alerts" : 2,
+      "coverage" : {
+        "measured" : false,
+        "reason" : "aucun rapport de couverture lu pour ce fichier"
+      },
+      "rationale" : "alertes=2, couplage=3"
+    }, {
+      "path" : "src/main/java/org/springframework/samples/petclinic/owner/Owner.java",
+      "score" : 37.5,
+      "complexity" : 7,
+      "lines" : 188,
+      "touches" : 1,
+      "alerts" : 1,
+      "coverage" : {
+        "measured" : false,
+        "reason" : "aucun rapport de couverture lu pour ce fichier"
+      },
+      "rationale" : "alertes=1, couplage=3"
+    }, {
+      "path" : "src/main/java/org/springframework/samples/petclinic/owner/VisitController.java",
+      "score" : 27.1,
+      "complexity" : 4,
+      "lines" : 114,
+      "touches" : 1,
+      "alerts" : 1,
+      "coverage" : {
+        "measured" : false,
+        "reason" : "aucun rapport de couverture lu pour ce fichier"
+      },
+      "rationale" : "alertes=1, couplage=3"
+    }, {
+      "path" : "src/main/java/org/springframework/samples/petclinic/owner/PetValidator.java",
+      "score" : 26.3,
+      "complexity" : 6,
+      "lines" : 69,
+      "touches" : 1,
+      "alerts" : 0,
+      "coverage" : {
+        "measured" : false,
+        "reason" : "aucun rapport de couverture lu pour ce fichier"
+      },
+      "rationale" : "couplage=3"
+    } ],
+    "hotspotsNote" : "",
+    "files" : [ {
+      "label" : "Portail de l'audit (HTML)",
+      "file" : "audit-dashboard.html",
+      "href" : "http://localhost:8090/reports/audit-dashboard.html",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Rapport Word",
+      "file" : "audit-architecture-pet-2026-12-23.docx",
+      "href" : "http://localhost:8090/reports/audit-architecture-pet-2026-12-23.docx",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Synthèse Markdown",
+      "file" : "architecture-overview.md",
+      "href" : "http://localhost:8090/reports/architecture-overview.md",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Fiche de revue (YAML)",
+      "file" : "human-review.yml",
+      "href" : "http://localhost:8090/reports/human-review.yml",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Architecture technique (HTML)",
+      "file" : "dat/dat.html",
+      "href" : "http://localhost:8090/reports/dat/dat.html",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Architecture technique (Word)",
+      "file" : "dat/dat.docx",
+      "href" : "http://localhost:8090/reports/dat/dat.docx",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Résultats de l'audit (JSON)",
+      "file" : "audit-results.json",
+      "href" : "http://localhost:8090/reports/audit-results.json",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Manifeste de l'audit",
+      "file" : "audit-manifest.json",
+      "href" : "http://localhost:8090/reports/audit-manifest.json",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Diagramme context.mmd",
+      "file" : "evidence/diagrams/context.mmd",
+      "href" : "http://localhost:8090/reports/evidence/diagrams/context.mmd",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Diagramme containers.mmd",
+      "file" : "evidence/diagrams/containers.mmd",
+      "href" : "http://localhost:8090/reports/evidence/diagrams/containers.mmd",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Diagramme sequence-ownercontroller-findowner.mmd",
+      "file" : "evidence/diagrams/sequence-ownercontroller-findowner.mmd",
+      "href" : "http://localhost:8090/reports/evidence/diagrams/sequence-ownercontroller-findowner.mmd",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Diagramme sequence-petcontroller-findowner.mmd",
+      "file" : "evidence/diagrams/sequence-petcontroller-findowner.mmd",
+      "href" : "http://localhost:8090/reports/evidence/diagrams/sequence-petcontroller-findowner.mmd",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Diagramme sequence-vetcontroller-findpaginated.mmd",
+      "file" : "evidence/diagrams/sequence-vetcontroller-findpaginated.mmd",
+      "href" : "http://localhost:8090/reports/evidence/diagrams/sequence-vetcontroller-findpaginated.mmd",
+      "access" : "ouvrir"
+    } ],
+    "filesNote" : "",
+    "next" : "Documents écrits avant toute évaluation : les constats y sont des candidats. get_review_queue dit ce qu'un humain doit trancher d'abord."
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "version", "reserves", "measures", "context", "languages", "cycles", "rules", "hotspots", "files", "next" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "audit" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Pré-audit d'architecture"
+  }, {
+    "id" : "audit",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/audit"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "version",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/version"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "reserves",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/reserves"
+    }
+  }, {
+    "id" : "measures",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "requirements", "pre_evaluated", "candidates", "blocking" ]
+  }, {
+    "id" : "requirements",
+    "component" : "MeasuredValue",
+    "label" : "Exigences du référentiel",
+    "value" : {
+      "@path" : "/requirements"
+    }
+  }, {
+    "id" : "pre_evaluated",
+    "component" : "MeasuredValue",
+    "label" : "Pré-évaluées sans modèle",
+    "value" : {
+      "@path" : "/preEvaluated"
+    }
+  }, {
+    "id" : "candidates",
+    "component" : "MeasuredValue",
+    "label" : "Constats candidats",
+    "value" : {
+      "@path" : "/candidates"
+    }
+  }, {
+    "id" : "blocking",
+    "component" : "MeasuredValue",
+    "label" : "Exigences bloquantes (Go/No-Go)",
+    "value" : {
+      "@path" : "/blocking"
+    }
+  }, {
+    "id" : "context",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/context"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "languages",
+    "component" : "DataTable",
+    "caption" : "Langages",
+    "rows" : {
+      "@path" : "/languages"
+    },
+    "note" : {
+      "@path" : "/languagesNote"
+    },
+    "columns" : [ {
+      "key" : "name",
+      "kind" : "text",
+      "label" : "Langage"
+    }, {
+      "key" : "files",
+      "kind" : "number",
+      "label" : "Fichiers"
+    }, {
+      "key" : "lines",
+      "kind" : "number",
+      "label" : "Lignes"
+    } ]
+  }, {
+    "id" : "cycles",
+    "component" : "DataTable",
+    "caption" : "Cycles de dépendances",
+    "rows" : {
+      "@path" : "/cycles"
+    },
+    "note" : {
+      "@path" : "/cyclesNote"
+    },
+    "columns" : [ {
+      "key" : "graph",
+      "kind" : "text",
+      "label" : "Graphe"
+    }, {
+      "key" : "size",
+      "kind" : "number",
+      "label" : "Membres"
+    }, {
+      "key" : "root",
+      "kind" : "text",
+      "label" : "Préfixe commun"
+    }, {
+      "key" : "members",
+      "kind" : "text",
+      "label" : "Composants du cycle"
+    } ]
+  }, {
+    "id" : "rules",
+    "component" : "DataTable",
+    "caption" : "Alertes de l'analyse syntaxique",
+    "rows" : {
+      "@path" : "/rules"
+    },
+    "note" : {
+      "@path" : "/rulesNote"
+    },
+    "columns" : [ {
+      "key" : "rule",
+      "kind" : "text",
+      "label" : "Règle"
+    }, {
+      "key" : "count",
+      "kind" : "number",
+      "label" : "Occurrences"
+    } ]
+  }, {
+    "id" : "hotspots",
+    "component" : "DataTable",
+    "caption" : "Points chauds de dette",
+    "rows" : {
+      "@path" : "/hotspots"
+    },
+    "note" : {
+      "@path" : "/hotspotsNote"
+    },
+    "columns" : [ {
+      "key" : "path",
+      "kind" : "text",
+      "label" : "Fichier"
+    }, {
+      "key" : "score",
+      "kind" : "number",
+      "label" : "Risque (0–100)"
+    }, {
+      "key" : "complexity",
+      "kind" : "number",
+      "label" : "Complexité max."
+    }, {
+      "key" : "lines",
+      "kind" : "number",
+      "label" : "Lignes"
+    }, {
+      "key" : "touches",
+      "kind" : "number",
+      "label" : "Modifications Git"
+    }, {
+      "key" : "alerts",
+      "kind" : "number",
+      "label" : "Alertes"
+    }, {
+      "key" : "coverage",
+      "unit" : "%",
+      "kind" : "measured",
+      "label" : "Couverture"
+    }, {
+      "key" : "rationale",
+      "kind" : "text",
+      "label" : "Pourquoi"
+    } ]
+  }, {
+    "id" : "files",
+    "component" : "DataTable",
+    "caption" : "Fichiers écrits",
+    "rows" : {
+      "@path" : "/files"
+    },
+    "note" : {
+      "@path" : "/filesNote"
+    },
+    "columns" : [ {
+      "key" : "label",
+      "hrefKey" : "href",
+      "kind" : "link",
+      "label" : "Livrable"
+    }, {
+      "key" : "file",
+      "kind" : "text",
+      "label" : "Fichier"
+    }, {
+      "key" : "access",
+      "kind" : "text",
+      "label" : "Accès"
+    } ]
+  }, {
+    "id" : "next",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/next"
+    },
+    "variant" : "caption"
+  } ]
+}

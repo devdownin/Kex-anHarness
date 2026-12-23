@@ -1,0 +1,33 @@
+{
+  "project_name": "petclinic",
+  "generated_files": {
+    "md": "/audit-output/daa/daa.md",
+    "json": "/audit-output/daa/daa-knowledge.json",
+    "docx": "/audit-output/daa/daa.docx",
+    "html": "/audit-output/daa/daa.html"
+  },
+  "warnings": [],
+  "summary": {
+    "domains": 4,
+    "components": 2,
+    "endpoints": 17,
+    "flows": 2,
+    "rules": 9,
+    "questions": 6,
+    "metrics": {
+      "custom": 0,
+      "sets": 8,
+      "applications": 1,
+      "without_metrics": 0,
+      "without_custom": 1,
+      "not_exported": 1
+    },
+    "entities": 6,
+    "attributes": 19,
+    "relations": 4,
+    "schemas": 3,
+    "mismatches": 0,
+    "mismatches_high": 0,
+    "limits": 0
+  }
+}

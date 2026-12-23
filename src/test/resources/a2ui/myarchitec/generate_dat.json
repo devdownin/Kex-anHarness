@@ -1,0 +1,52 @@
+{
+  "component_id": "petclinic",
+  "snapshot_hash": "sha256:670759d49033570fc2469f182e61e51f82baf7edb11fc6f2e68076dd8a50c574",
+  "template_version": "1.3.0",
+  "completeness": {
+    "status": "NEEDS_REVIEW",
+    "covered_sections": 10,
+    "total_sections": 12,
+    "qualified_facts_by_status": {
+      "CONFLICT": 1,
+      "DECLARED": 5,
+      "INFERRED": 4,
+      "UNKNOWN": 9
+    },
+    "missing_items": [
+      "Identité composant non déclarée dans `catalog-info.yaml` (identifiant inféré).",
+      "Sécurité — Authentification & autorisation non renseigné.",
+      "Sécurité — Authentification interservices non renseigné.",
+      "Sécurité — Identités techniques & comptes de service non renseigné.",
+      "Sécurité — Classification & sensibilité des données non renseigné.",
+      "Sécurité — RBAC & permissions non renseigné.",
+      "Sécurité — SBOM & chaîne d'approvisionnement non renseigné.",
+      "Sécurité — Journalisation & audit de sécurité non renseigné.",
+      "SLI/SLO & disponibilité : non déclaré (UNKNOWN).",
+      "RTO / RPO & reprise après sinistre : non déclaré (UNKNOWN).",
+      "Sauvegarde & restauration : non déclaré (UNKNOWN).",
+      "Runbooks & gestion d'incidents : non déclaré (UNKNOWN)."
+    ],
+    "conflicts_count": 1,
+    "stale_sources_count": 1,
+    "human_validations_required": [
+      "Confirmer l'identifiant composant `pet` dans `catalog-info.yaml`.",
+      "Conflit sécurité : Gestion, stockage & rotation des secrets (security_gap)",
+      "Source périmée : Git / Code & IaC (stale_source)"
+    ],
+    "calculation_method": "COMPLETE si 0 conflit, 0 source périmée/indisponible requise, mapping validé (si activé) et <=2 lacunes majeures ; NEEDS_REVIEW si >=1 conflit, mapping non validé/ambigu, ou source périmée ; PARTIAL sinon (aucun pourcentage arbitraire).",
+    "static_and_ai_limits": [
+      "L'analyse statique ne prouve pas l'état runtime réel (disponibilité effective, règles pare-feu, trafic actif).",
+      "Une dépendance détectée dans le code ou un manifeste n'est pas nécessairement active en production.",
+      "Toute déduction algorithmique ou IA est marquée `INFERRED` et ne constitue jamais un fait établi sans validation humaine."
+    ]
+  },
+  "divergences_count": 2,
+  "warnings": [],
+  "generated_files": {
+    "json": "/audit-output/dat/dat-knowledge.json",
+    "md": "/audit-output/dat/dat.md",
+    "docx": "/audit-output/dat/dat.docx",
+    "html": "/audit-output/dat/dat.html"
+  },
+  "output_dir": "/audit-output/dat"
+}

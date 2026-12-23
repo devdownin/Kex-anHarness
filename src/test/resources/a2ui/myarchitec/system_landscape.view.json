@@ -1,0 +1,211 @@
+{
+  "dataModel" : {
+    "title" : "Applications et dépendances",
+    "coverage" : "Lecture statique du code : un échange non lu n'est pas une absence d'échange.",
+    "repositories" : {
+      "measured" : true,
+      "value" : 3
+    },
+    "applications" : {
+      "measured" : true,
+      "value" : 3
+    },
+    "links" : {
+      "measured" : true,
+      "value" : 4
+    },
+    "findings" : [ {
+      "severity" : "élevée",
+      "tone" : "danger",
+      "subject" : "billing",
+      "message" : "Le groupe « billing » est utilisé par 2 applications distinctes qui lisent le même topic (orders.created ← billing, shipping) : Kafka répartit les partitions entre elles, chacune ne reçoit qu'une partie des messages. Voulu seulement s'il s'agit d'instances d'une même application.",
+      "code" : "KL-GROUP-SHARED-TOPIC"
+    }, {
+      "severity" : "moyenne",
+      "tone" : "warning",
+      "subject" : "orders.cancelled",
+      "message" : "Topic lu par shipping sans producteur dans les dépôts analysés (producteur hors périmètre, externe, ou appel non résolu). Relevé partiel dans 1 dépôt(s) : ce constat peut venir d'un appel non résolu.",
+      "code" : "KL-NO-PRODUCER"
+    }, {
+      "severity" : "élevée",
+      "tone" : "danger",
+      "subject" : "shop",
+      "message" : "Base/schéma 'shop' partagé directement par 2 applications : billing, shipping. Tables non lues pour billing, shipping : le partage n'y est pas vérifié.",
+      "code" : "SL-SHARED-DB"
+    } ],
+    "findingsNote" : "",
+    "flows" : [ {
+      "kind" : "Kafka",
+      "source" : "orders",
+      "detail" : "topic:orders.created",
+      "target" : "billing"
+    }, {
+      "kind" : "Kafka",
+      "source" : "orders",
+      "detail" : "topic:orders.created",
+      "target" : "shipping"
+    }, {
+      "kind" : "base partagée",
+      "source" : "billing",
+      "detail" : "shop",
+      "target" : "db:shop"
+    }, {
+      "kind" : "base partagée",
+      "source" : "shipping",
+      "detail" : "shop",
+      "target" : "db:shop"
+    } ],
+    "flowsNote" : "",
+    "files" : [ {
+      "label" : "Page HTML",
+      "file" : "portfolio/system-landscape.html",
+      "href" : "http://localhost:8090/reports/portfolio/system-landscape.html",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Document Word",
+      "file" : "portfolio/system-landscape.docx",
+      "href" : "http://localhost:8090/reports/portfolio/system-landscape.docx",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Texte Markdown",
+      "file" : "portfolio/system-landscape.md",
+      "href" : "http://localhost:8090/reports/portfolio/system-landscape.md",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Données (JSON)",
+      "file" : "portfolio/system-landscape.json",
+      "href" : "http://localhost:8090/reports/portfolio/system-landscape.json",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Diagramme (Mermaid)",
+      "file" : "portfolio/system-landscape.mmd",
+      "href" : "http://localhost:8090/reports/portfolio/system-landscape.mmd",
+      "access" : "ouvrir"
+    } ],
+    "filesNote" : "Les liens ouvrent la route /reports/ du serveur MyArchitec, dans un nouvel onglet."
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "coverage", "counts", "findings", "flows", "files" ]
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : {
+      "@path" : "/title"
+    }
+  }, {
+    "id" : "coverage",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/coverage"
+    }
+  }, {
+    "id" : "counts",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "repositories", "applications", "links" ]
+  }, {
+    "id" : "repositories",
+    "component" : "MeasuredValue",
+    "label" : "Dépôts lus",
+    "value" : {
+      "@path" : "/repositories"
+    }
+  }, {
+    "id" : "applications",
+    "component" : "MeasuredValue",
+    "label" : "Applications",
+    "value" : {
+      "@path" : "/applications"
+    }
+  }, {
+    "id" : "links",
+    "component" : "MeasuredValue",
+    "label" : "Échanges",
+    "value" : {
+      "@path" : "/links"
+    }
+  }, {
+    "id" : "findings",
+    "component" : "DataTable",
+    "caption" : "Constats",
+    "rows" : {
+      "@path" : "/findings"
+    },
+    "note" : {
+      "@path" : "/findingsNote"
+    },
+    "columns" : [ {
+      "key" : "severity",
+      "toneKey" : "tone",
+      "kind" : "badge",
+      "label" : "Sévérité"
+    }, {
+      "key" : "subject",
+      "kind" : "text",
+      "label" : "Sujet"
+    }, {
+      "key" : "message",
+      "kind" : "text",
+      "label" : "Constat"
+    }, {
+      "key" : "code",
+      "kind" : "text",
+      "label" : "Règle"
+    } ]
+  }, {
+    "id" : "flows",
+    "component" : "DataTable",
+    "caption" : "Échanges",
+    "rows" : {
+      "@path" : "/flows"
+    },
+    "note" : {
+      "@path" : "/flowsNote"
+    },
+    "columns" : [ {
+      "key" : "source",
+      "kind" : "text",
+      "label" : "De"
+    }, {
+      "key" : "target",
+      "kind" : "text",
+      "label" : "Vers"
+    }, {
+      "key" : "kind",
+      "kind" : "text",
+      "label" : "Nature"
+    }, {
+      "key" : "detail",
+      "kind" : "text",
+      "label" : "Détail"
+    } ]
+  }, {
+    "id" : "files",
+    "component" : "DataTable",
+    "caption" : "Fichiers",
+    "rows" : {
+      "@path" : "/files"
+    },
+    "note" : {
+      "@path" : "/filesNote"
+    },
+    "columns" : [ {
+      "key" : "label",
+      "hrefKey" : "href",
+      "kind" : "link",
+      "label" : "Livrable"
+    }, {
+      "key" : "file",
+      "kind" : "text",
+      "label" : "Fichier"
+    }, {
+      "key" : "access",
+      "kind" : "text",
+      "label" : "Accès"
+    } ]
+  } ]
+}

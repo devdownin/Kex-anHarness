@@ -1,0 +1,223 @@
+{
+  "summary": {
+    "audit_id": "AUD-20261223-211058",
+    "project": "petclinic",
+    "score": "N/S",
+    "score_label": "Score non significatif (couverture 23 %)",
+    "coverage_pct": 22.9,
+    "cat_verdict": "NON STATUABLE CAT",
+    "cat_level": "undetermined",
+    "cat_not_verifiable": 5,
+    "stats": {
+      "total": 35,
+      "compliant": 2,
+      "partially_compliant": 6,
+      "non_compliant": 0,
+      "not_verifiable": 27,
+      "not_applicable": 0,
+      "evaluable": 8
+    },
+    "queue_total": 40,
+    "queue_done": 0
+  },
+  "items": [
+    {
+      "kind": "requirement",
+      "id": "STD-020",
+      "title": "Authentification, autorisation, CORS/CSRF et TLS configurés",
+      "domain": "Sécurité & secrets",
+      "gate": "blocking_cat",
+      "severity": "critical",
+      "status": "not_verifiable",
+      "confidence": "low",
+      "origin": "deterministic",
+      "justification": "Initialisé par bootstrap_audit : en attente d'évaluation par l'auditeur.",
+      "evidence_refs": [],
+      "finding_ids": [],
+      "linked_findings": [],
+      "tags": [
+        "security",
+        "api",
+        "nis2",
+        "cat"
+      ],
+      "review": {
+        "status": "pending",
+        "reviewer": "",
+        "comment": ""
+      },
+      "done": false
+    },
+    {
+      "kind": "requirement",
+      "id": "STD-010",
+      "title": "Migrations de schéma versionnées et pas de DDL automatique en production",
+      "domain": "Données & transactions",
+      "gate": "blocking_cat",
+      "severity": "high",
+      "status": "not_verifiable",
+      "confidence": "low",
+      "origin": "deterministic",
+      "justification": "Initialisé par bootstrap_audit : en attente d'évaluation par l'auditeur.",
+      "evidence_refs": [],
+      "finding_ids": [],
+      "linked_findings": [],
+      "tags": [
+        "data",
+        "ops",
+        "reliability"
+      ],
+      "review": {
+        "status": "pending",
+        "reviewer": "",
+        "comment": ""
+      },
+      "done": false
+    },
+    {
+      "kind": "requirement",
+      "id": "STD-028",
+      "title": "Cohérence croisée entre dossiers d'architecture (VAP/DAT) et code réel",
+      "domain": "Conformité croisée VAP / DAT",
+      "gate": "blocking_cat",
+      "severity": "high",
+      "status": "not_verifiable",
+      "confidence": "low",
+      "origin": "deterministic",
+      "justification": "Initialisé par bootstrap_audit : en attente d'évaluation par l'auditeur.",
+      "evidence_refs": [],
+      "finding_ids": [],
+      "linked_findings": [],
+      "tags": [
+        "governance",
+        "vap-dat",
+        "cat"
+      ],
+      "review": {
+        "status": "pending",
+        "reviewer": "",
+        "comment": ""
+      },
+      "done": false
+    },
+    {
+      "kind": "requirement",
+      "id": "STD-030",
+      "title": "Classification PII, minimisation, masquage logs et chiffrement flux",
+      "domain": "Conformité RGPD",
+      "gate": "blocking_cat",
+      "severity": "high",
+      "status": "not_verifiable",
+      "confidence": "low",
+      "origin": "deterministic",
+      "justification": "Initialisé par bootstrap_audit : en attente d'évaluation par l'auditeur.",
+      "evidence_refs": [],
+      "finding_ids": [],
+      "linked_findings": [],
+      "tags": [
+        "rgpd",
+        "security",
+        "data",
+        "cat"
+      ],
+      "review": {
+        "status": "pending",
+        "reviewer": "",
+        "comment": ""
+      },
+      "done": false
+    },
+    {
+      "kind": "requirement",
+      "id": "STD-033",
+      "title": "Maîtrise du risque legacy, PRA aligné et plan de décommissionnement",
+      "domain": "Supervision d'exploitation batch & Risque legacy",
+      "gate": "blocking_cat",
+      "severity": "high",
+      "status": "not_verifiable",
+      "confidence": "low",
+      "origin": "deterministic",
+      "justification": "Initialisé par bootstrap_audit : en attente d'évaluation par l'auditeur.",
+      "evidence_refs": [],
+      "finding_ids": [],
+      "linked_findings": [],
+      "tags": [
+        "governance",
+        "obsolescence",
+        "ops",
+        "cat"
+      ],
+      "review": {
+        "status": "pending",
+        "reviewer": "",
+        "comment": ""
+      },
+      "done": false
+    },
+    {
+      "kind": "requirement",
+      "id": "STD-019",
+      "title": "Aucun secret en dur et usage d'un gestionnaire de secrets",
+      "domain": "Sécurité & secrets",
+      "gate": "blocking_cat",
+      "severity": "critical",
+      "status": "partially_compliant",
+      "confidence": "medium",
+      "origin": "deterministic",
+      "justification": "Pré-évaluation déterministe : indices SEC-001 à confirmer par l'auditeur.",
+      "evidence_refs": [],
+      "finding_ids": [
+        "F-AUTO-004"
+      ],
+      "linked_findings": [
+        {
+          "finding_id": "F-AUTO-004",
+          "title": "Secret potentiel détecté (extrait masqué)"
+        }
+      ],
+      "tags": [
+        "security",
+        "nis2",
+        "cat"
+      ],
+      "review": {
+        "status": "pending",
+        "reviewer": "",
+        "comment": ""
+      },
+      "done": false
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "F-AUTO-001",
+      "title": "Open-in-view actif ou FetchType.EAGER",
+      "severity": "medium"
+    },
+    {
+      "finding_id": "F-AUTO-002",
+      "title": "Exposition large des endpoints Actuator",
+      "severity": "high"
+    },
+    {
+      "finding_id": "F-AUTO-003",
+      "title": "Manifeste Kubernetes incomplet (probes/resources/non-root)",
+      "severity": "high"
+    },
+    {
+      "finding_id": "F-AUTO-004",
+      "title": "Secret potentiel détecté (extrait masqué)",
+      "severity": "high"
+    },
+    {
+      "finding_id": "F-AUTO-005",
+      "title": "Entités de persistance exposées par l'API",
+      "severity": "medium"
+    }
+  ],
+  "total": 40,
+  "offset": 0,
+  "limit": 6,
+  "next_cursor": "eyJvIjo2fQ",
+  "has_more": true
+}

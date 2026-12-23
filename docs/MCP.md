@@ -225,15 +225,21 @@ dans `docker-compose.yml`). Il apporte l'audit d'architecture logiciel, l'AST `t
 des dettes/cycles/EOL et la découverte des spécifications fonctionnelles et techniques (`01`/`02`/`03`).
 
 - **Gouvernance par défaut :** `run_static_analysis`, `run_architecture_rules` (`KEX_GOVERN_MYARCHITEC_EXEC=true`)
-  et `apply_human_review` (`KEX_GOVERN_MYARCHITEC_REVIEW=true`) restent soumis à validation explicite
-  (`governed-only: true`). Les outils d'analyse en lecture seule (`bootstrap_audit`, `discover_topology`,
+  et les décisions humaines `set_human_review`, `apply_human_review`, `apply_batch_review`,
+  `review_dat_decision` et `manage_dat_mapping` (`KEX_GOVERN_MYARCHITEC_REVIEW=true`) sont retirés au
+  modèle (`governed-only: true`) : il ne peut ni statuer ni déroger seul sur un constat. Les outils d'analyse en lecture seule (`bootstrap_audit`, `discover_topology`,
   `extract_spec_surfaces`, `repository_inventory`, etc.) restent accessibles à l'agent.
 - **Surcouche externe :** pour pointer vers un serveur MyArchitec déjà lancé sur l'hôte et activer
   son cache lecture seule, utiliser `docker compose -f docker-compose.yml -f compose/myarchitec.yml up -d agent`
   avec `MYARCHITEC_MCP_URL` et `MYARCHITEC_MCP_AUTH_TOKEN`.
-- **Compétences nativement importables :** `myarchitec-mcp` expose les 8 compétences (`software-architecture-audit`,
-  `software-specification-discovery` et les 6 `spec-*`) via `kex://skills` et `skill://{name}/SKILL.md`
-  (`POST /api/agent/skills/import/myarchitec`, toujours en file `PENDING`).
+- **Compétences nativement importables :** `myarchitec-mcp` expose 14 compétences (`software-architecture-audit`,
+  `software-specification-discovery`, les 6 `spec-*` et 6 transverses, dont `project-dossiers` pour le DAA, le DAT
+  et le DEX) via `kex://skills` et `skill://{name}/SKILL.md`
+  (`POST /api/agent/skills/import/myarchitec`, toujours en file `PENDING`). Après une
+  mise à jour de MyArchitec, relancer l'import puis approuver : le texte approuvé avant ne change pas seul.
+- **Vues et livrables :** `KEX_UI_A2UI_ENABLED=true` met en forme les résultats de 19 outils et relaie les
+  documents produits ; déjà réglé dans `compose/myarchitec.yml`. Détail dans
+  [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md#myarchitec--laudit-darchitecture).
 
 ### Administrer les serveurs depuis la console
 

@@ -1,0 +1,147 @@
+{
+  "dataModel" : {
+    "title" : "Dossier unifié du projet",
+    "status" : "sans contradiction relevée",
+    "statusTone" : "ok",
+    "facts" : "Contrôles entre documents : 3 réussi(s), 0 en échec, 3 non faits faute de matière.",
+    "reserves" : "",
+    "todo" : [ ],
+    "todoNote" : "L'outil n'en signale aucun.",
+    "files" : [ {
+      "label" : "Sommaire du dossier",
+      "file" : "dossier-index.md",
+      "href" : "http://localhost:8090/reports/dossier-index.md",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Audit — Page HTML",
+      "file" : "audit-dashboard.html",
+      "href" : "http://localhost:8090/reports/audit-dashboard.html",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Audit — Document Word",
+      "file" : "audit-architecture-pet-2026-12-23.docx",
+      "href" : "http://localhost:8090/reports/audit-architecture-pet-2026-12-23.docx",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Audit — Texte Markdown",
+      "file" : "architecture-overview.md",
+      "href" : "http://localhost:8090/reports/architecture-overview.md",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Synthèse (Word)",
+      "file" : "synthese.docx",
+      "href" : "http://localhost:8090/reports/synthese.docx",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Questions ouvertes (Word)",
+      "file" : "questions.docx",
+      "href" : "http://localhost:8090/reports/questions.docx",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Réponses à compléter (YAML)",
+      "file" : "myarchitec.answers.yml",
+      "href" : "http://localhost:8090/reports/myarchitec.answers.yml",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Synthèse (Markdown)",
+      "file" : "synthese.md",
+      "href" : "http://localhost:8090/reports/synthese.md",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Questions ouvertes (Markdown)",
+      "file" : "questions.md",
+      "href" : "http://localhost:8090/reports/questions.md",
+      "access" : "ouvrir"
+    } ],
+    "filesNote" : "",
+    "access" : "Les liens ouvrent la route /reports/ du serveur MyArchitec, dans un nouvel onglet."
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "facts", "reserves", "files", "access", "todo" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "status" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : {
+      "@path" : "/title"
+    }
+  }, {
+    "id" : "status",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/status"
+    },
+    "tone" : {
+      "@path" : "/statusTone"
+    }
+  }, {
+    "id" : "facts",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/facts"
+    }
+  }, {
+    "id" : "reserves",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/reserves"
+    }
+  }, {
+    "id" : "files",
+    "component" : "DataTable",
+    "caption" : "Fichiers",
+    "rows" : {
+      "@path" : "/files"
+    },
+    "note" : {
+      "@path" : "/filesNote"
+    },
+    "columns" : [ {
+      "key" : "label",
+      "hrefKey" : "href",
+      "kind" : "link",
+      "label" : "Livrable"
+    }, {
+      "key" : "file",
+      "kind" : "text",
+      "label" : "Fichier"
+    }, {
+      "key" : "access",
+      "kind" : "text",
+      "label" : "Accès"
+    } ]
+  }, {
+    "id" : "access",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/access"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "todo",
+    "component" : "DataTable",
+    "caption" : "Contradictions et réserves",
+    "rows" : {
+      "@path" : "/todo"
+    },
+    "note" : {
+      "@path" : "/todoNote"
+    },
+    "columns" : [ {
+      "key" : "item",
+      "kind" : "text",
+      "label" : "Point"
+    } ]
+  } ]
+}

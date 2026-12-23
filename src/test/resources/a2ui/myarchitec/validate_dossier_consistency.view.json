@@ -1,0 +1,123 @@
+{
+  "dataModel" : {
+    "verdict" : "aucune contradiction relevée",
+    "verdictTone" : "ok",
+    "checks" : [ {
+      "check" : "API décrites et code",
+      "status" : "non fait",
+      "tone" : "unknown",
+      "checked" : {
+        "measured" : false,
+        "reason" : "documents absents"
+      }
+    }, {
+      "check" : "Diagrammes C4 et code",
+      "status" : "non fait",
+      "tone" : "unknown",
+      "checked" : {
+        "measured" : false,
+        "reason" : "documents absents"
+      }
+    }, {
+      "check" : "Exigences, règles et preuves",
+      "status" : "réussi",
+      "tone" : "ok",
+      "checked" : {
+        "measured" : true,
+        "value" : 35
+      }
+    }, {
+      "check" : "Word, HTML et JSON",
+      "status" : "réussi",
+      "tone" : "ok",
+      "checked" : {
+        "measured" : true,
+        "value" : 44
+      }
+    }, {
+      "check" : "Écart avec la version précédente",
+      "status" : "non fait",
+      "tone" : "unknown",
+      "checked" : {
+        "measured" : false,
+        "reason" : "documents absents"
+      }
+    }, {
+      "check" : "Mêmes faits dans chaque document",
+      "status" : "réussi",
+      "tone" : "ok",
+      "checked" : {
+        "measured" : true,
+        "value" : 5
+      }
+    } ],
+    "issues" : [ ],
+    "issuesNote" : "Aucun écart dans les contrôles faits."
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "issues", "checks" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "verdict" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Cohérence entre les documents"
+  }, {
+    "id" : "verdict",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/verdict"
+    },
+    "tone" : {
+      "@path" : "/verdictTone"
+    }
+  }, {
+    "id" : "issues",
+    "component" : "DataTable",
+    "caption" : "Écarts",
+    "rows" : {
+      "@path" : "/issues"
+    },
+    "note" : {
+      "@path" : "/issuesNote"
+    },
+    "columns" : [ {
+      "key" : "kind",
+      "toneKey" : "tone",
+      "kind" : "badge",
+      "label" : "Nature"
+    }, {
+      "key" : "message",
+      "kind" : "text",
+      "label" : "Écart"
+    } ]
+  }, {
+    "id" : "checks",
+    "component" : "DataTable",
+    "caption" : "Contrôles",
+    "rows" : {
+      "@path" : "/checks"
+    },
+    "columns" : [ {
+      "key" : "check",
+      "kind" : "text",
+      "label" : "Contrôle"
+    }, {
+      "key" : "status",
+      "toneKey" : "tone",
+      "kind" : "badge",
+      "label" : "Résultat"
+    }, {
+      "key" : "checked",
+      "kind" : "measured",
+      "label" : "Éléments comparés"
+    } ]
+  } ]
+}
