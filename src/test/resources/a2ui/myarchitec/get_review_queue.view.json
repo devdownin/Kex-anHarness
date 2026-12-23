@@ -1,0 +1,173 @@
+{
+  "dataModel" : {
+    "verdict" : "NON STATUABLE CAT",
+    "verdictTone" : "unknown",
+    "score" : "Score non significatif (couverture 23 %).",
+    "total" : {
+      "measured" : true,
+      "value" : 40
+    },
+    "done" : {
+      "measured" : true,
+      "value" : 0
+    },
+    "undecided" : {
+      "measured" : true,
+      "value" : 5
+    },
+    "items" : [ {
+      "id" : "STD-020",
+      "title" : "Authentification, autorisation, CORS/CSRF et TLS configurés",
+      "severity" : "critical",
+      "tone" : "danger",
+      "blocking" : "oui",
+      "status" : "non vérifiable",
+      "review" : "à trancher"
+    }, {
+      "id" : "STD-010",
+      "title" : "Migrations de schéma versionnées et pas de DDL automatique en production",
+      "severity" : "high",
+      "tone" : "danger",
+      "blocking" : "oui",
+      "status" : "non vérifiable",
+      "review" : "à trancher"
+    }, {
+      "id" : "STD-028",
+      "title" : "Cohérence croisée entre dossiers d'architecture (VAP/DAT) et code réel",
+      "severity" : "high",
+      "tone" : "danger",
+      "blocking" : "oui",
+      "status" : "non vérifiable",
+      "review" : "à trancher"
+    }, {
+      "id" : "STD-030",
+      "title" : "Classification PII, minimisation, masquage logs et chiffrement flux",
+      "severity" : "high",
+      "tone" : "danger",
+      "blocking" : "oui",
+      "status" : "non vérifiable",
+      "review" : "à trancher"
+    }, {
+      "id" : "STD-033",
+      "title" : "Maîtrise du risque legacy, PRA aligné et plan de décommissionnement",
+      "severity" : "high",
+      "tone" : "danger",
+      "blocking" : "oui",
+      "status" : "non vérifiable",
+      "review" : "à trancher"
+    }, {
+      "id" : "STD-019",
+      "title" : "Aucun secret en dur et usage d'un gestionnaire de secrets",
+      "severity" : "critical",
+      "tone" : "danger",
+      "blocking" : "oui",
+      "status" : "partiellement conforme",
+      "review" : "à trancher"
+    } ],
+    "itemsNote" : "6 élément(s) affiché(s) sur 40.",
+    "how" : "Pour trancher : le Studio de MyArchitec, ou la fiche de revue (export_review_sheet) puis son application (apply_human_review), qu'un humain approuve."
+  },
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "score", "counts", "items", "how" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "verdict" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Décisions attendues sur l'audit"
+  }, {
+    "id" : "verdict",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/verdict"
+    },
+    "tone" : {
+      "@path" : "/verdictTone"
+    }
+  }, {
+    "id" : "score",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/score"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "counts",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "total", "done", "undecided" ]
+  }, {
+    "id" : "total",
+    "component" : "MeasuredValue",
+    "label" : "Dans la file",
+    "value" : {
+      "@path" : "/total"
+    }
+  }, {
+    "id" : "done",
+    "component" : "MeasuredValue",
+    "label" : "Déjà tranchés",
+    "value" : {
+      "@path" : "/done"
+    }
+  }, {
+    "id" : "undecided",
+    "component" : "MeasuredValue",
+    "label" : "Bloquantes non vérifiables",
+    "value" : {
+      "@path" : "/undecided"
+    }
+  }, {
+    "id" : "items",
+    "component" : "DataTable",
+    "caption" : "À trancher, dans l'ordre",
+    "rows" : {
+      "@path" : "/items"
+    },
+    "note" : {
+      "@path" : "/itemsNote"
+    },
+    "columns" : [ {
+      "key" : "id",
+      "kind" : "text",
+      "label" : "Référence"
+    }, {
+      "key" : "title",
+      "kind" : "text",
+      "label" : "Exigence ou constat"
+    }, {
+      "key" : "severity",
+      "toneKey" : "tone",
+      "kind" : "badge",
+      "label" : "Sévérité"
+    }, {
+      "key" : "blocking",
+      "kind" : "text",
+      "label" : "Bloquante"
+    }, {
+      "key" : "status",
+      "kind" : "text",
+      "label" : "Statut"
+    }, {
+      "key" : "review",
+      "kind" : "text",
+      "label" : "Revue"
+    } ]
+  }, {
+    "id" : "how",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/how"
+    },
+    "variant" : "caption"
+  } ]
+}

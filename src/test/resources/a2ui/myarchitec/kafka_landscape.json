@@ -1,0 +1,552 @@
+{
+  "summary": {
+    "repositories": 3,
+    "repositories_with_kafka": 3,
+    "applications": 3,
+    "topics": 2,
+    "consumer_groups": 2,
+    "unresolved": 1,
+    "orphans": 0,
+    "findings": {
+      "élevée": 1,
+      "moyenne": 1,
+      "info": 0
+    }
+  },
+  "repositories": [
+    {
+      "name": "billing",
+      "has_kafka": true,
+      "services": 1,
+      "topics": 1,
+      "unresolved": 0,
+      "complete": true,
+      "reasons": [],
+      "files_scanned": 3
+    },
+    {
+      "name": "orders",
+      "has_kafka": true,
+      "services": 1,
+      "topics": 1,
+      "unresolved": 1,
+      "complete": false,
+      "reasons": [
+        "1 appel(s) Kafka sans nom de topic lisible"
+      ],
+      "files_scanned": 3
+    },
+    {
+      "name": "shipping",
+      "has_kafka": true,
+      "services": 1,
+      "topics": 2,
+      "unresolved": 0,
+      "complete": true,
+      "reasons": [],
+      "files_scanned": 3
+    }
+  ],
+  "topics": [
+    {
+      "name": "orders.cancelled",
+      "role": "business",
+      "is_internal": false,
+      "status": "sans producteur lu",
+      "producers": [],
+      "consumers": [
+        {
+          "application": "shipping",
+          "repository": "shipping",
+          "service": "shipping",
+          "component_id": null,
+          "sites": [
+            "src/main/java/shop/shipping/App.java:5"
+          ],
+          "groups": [
+            "shipping"
+          ]
+        }
+      ],
+      "configured_by": [],
+      "repositories": [
+        "shipping"
+      ],
+      "cross_repository": false,
+      "message_types": [],
+      "producer_message_types": [],
+      "consumer_message_types": []
+    },
+    {
+      "name": "orders.created",
+      "role": "business",
+      "is_internal": false,
+      "status": "relié",
+      "producers": [
+        {
+          "application": "orders",
+          "repository": "orders",
+          "service": "orders",
+          "component_id": null,
+          "sites": [
+            "src/main/java/shop/orders/App.java:6"
+          ]
+        }
+      ],
+      "consumers": [
+        {
+          "application": "billing",
+          "repository": "billing",
+          "service": "billing",
+          "component_id": null,
+          "sites": [
+            "src/main/java/shop/billing/App.java:5"
+          ],
+          "groups": [
+            "billing"
+          ]
+        },
+        {
+          "application": "shipping",
+          "repository": "shipping",
+          "service": "shipping",
+          "component_id": null,
+          "sites": [
+            "src/main/java/shop/shipping/App.java:5"
+          ],
+          "groups": [
+            "billing"
+          ]
+        }
+      ],
+      "configured_by": [],
+      "repositories": [
+        "billing",
+        "orders",
+        "shipping"
+      ],
+      "cross_repository": true,
+      "message_types": [],
+      "producer_message_types": [],
+      "consumer_message_types": [],
+      "partition_keys": [
+        "id"
+      ]
+    }
+  ],
+  "consumer_groups": [
+    {
+      "group": "billing",
+      "applications": [
+        {
+          "application": "billing",
+          "repository": "billing",
+          "service": "billing",
+          "topics": [
+            "orders.created"
+          ]
+        },
+        {
+          "application": "shipping",
+          "repository": "shipping",
+          "service": "shipping",
+          "topics": [
+            "orders.created"
+          ]
+        }
+      ],
+      "shared": true
+    },
+    {
+      "group": "shipping",
+      "applications": [
+        {
+          "application": "shipping",
+          "repository": "shipping",
+          "service": "shipping",
+          "topics": [
+            "orders.cancelled"
+          ]
+        }
+      ]
+    }
+  ],
+  "applications": [
+    {
+      "application": "billing",
+      "repository": "billing",
+      "service": "billing",
+      "node_type": "service",
+      "component_id": null,
+      "produces": [],
+      "consumes": [
+        "orders.created"
+      ],
+      "configures": [],
+      "groups": [
+        "billing"
+      ],
+      "serializers": [],
+      "unresolved": 0
+    },
+    {
+      "application": "orders",
+      "repository": "orders",
+      "service": "orders",
+      "node_type": "service",
+      "component_id": null,
+      "produces": [
+        "orders.created"
+      ],
+      "consumes": [],
+      "configures": [],
+      "groups": [],
+      "serializers": [],
+      "unresolved": 1
+    },
+    {
+      "application": "shipping",
+      "repository": "shipping",
+      "service": "shipping",
+      "node_type": "service",
+      "component_id": null,
+      "produces": [],
+      "consumes": [
+        "orders.cancelled",
+        "orders.created"
+      ],
+      "configures": [],
+      "groups": [
+        "billing",
+        "shipping"
+      ],
+      "serializers": [],
+      "unresolved": 0
+    }
+  ],
+  "method_links": [],
+  "findings": [
+    {
+      "code": "KL-GROUP-SHARED-TOPIC",
+      "severity": "élevée",
+      "subject": "billing",
+      "message": "Le groupe « billing » est utilisé par 2 applications distinctes qui lisent le même topic (orders.created ← billing, shipping) : Kafka répartit les partitions entre elles, chacune ne reçoit qu'une partie des messages. Voulu seulement s'il s'agit d'instances d'une même application.",
+      "applications": [
+        "billing",
+        "shipping"
+      ],
+      "topics": [
+        "orders.created"
+      ]
+    },
+    {
+      "code": "KL-NO-PRODUCER",
+      "severity": "moyenne",
+      "subject": "orders.cancelled",
+      "message": "Topic lu par shipping sans producteur dans les dépôts analysés (producteur hors périmètre, externe, ou appel non résolu). Relevé partiel dans 1 dépôt(s) : ce constat peut venir d'un appel non résolu."
+    }
+  ],
+  "orphans": {
+    "count": 0,
+    "items": []
+  },
+  "unresolved": [
+    {
+      "repository": "orders",
+      "application": "orders",
+      "service": "orders",
+      "role": "produces",
+      "path": "src/main/java/shop/orders/App.java",
+      "line": 6,
+      "call": "KafkaTemplate.send",
+      "reason": "« t » non résolu"
+    }
+  ],
+  "client_settings": {
+    "clients": [],
+    "findings": [
+      {
+        "code": "KC-BOOTSTRAP",
+        "severity": "info",
+        "service": "billing",
+        "profile": "",
+        "settings": [
+          "bootstrap.servers"
+        ],
+        "basis": "écrit",
+        "observation": "bootstrap.servers=kafka:9092 : une seule adresse.",
+        "risk": "Si ce broker est arrêté, une nouvelle instance ne peut pas démarrer.",
+        "recommendation": "Donner deux ou trois brokers, ou une adresse répartie.",
+        "sites": [
+          "src/main/resources/application.yml:5"
+        ],
+        "role": "consommateur",
+        "client": "spring.kafka"
+      },
+      {
+        "code": "KC-OFFSET-RESET",
+        "severity": "info",
+        "service": "billing",
+        "profile": "",
+        "settings": [
+          "auto.offset.reset"
+        ],
+        "basis": "défaut",
+        "observation": "auto.offset.reset=latest (défaut) : un groupe sans position valide démarre à la fin du topic.",
+        "risk": "Les messages déjà présents sont ignorés, sans erreur : au premier déploiement, après un renommage du groupe ou l'expiration de ses positions.",
+        "recommendation": "earliest avec un traitement idempotent si aucun message ne doit être manqué ; sinon écrire latest pour montrer que c'est voulu.",
+        "sites": [],
+        "role": "consommateur",
+        "client": "spring.kafka"
+      },
+      {
+        "code": "KC-SECURITY",
+        "severity": "info",
+        "service": "billing",
+        "profile": "",
+        "settings": [
+          "security.protocol"
+        ],
+        "basis": "défaut",
+        "observation": "Aucun protocole de sécurité n'est écrit : le défaut est PLAINTEXT.",
+        "risk": "Sans réglage apporté par l'environnement, les échanges ne sont ni chiffrés ni authentifiés.",
+        "recommendation": "Écrire security.protocol dans la configuration de production.",
+        "sites": [],
+        "role": "consommateur",
+        "client": "spring.kafka"
+      },
+      {
+        "code": "KC-BOOTSTRAP",
+        "severity": "info",
+        "service": "orders",
+        "profile": "",
+        "settings": [
+          "bootstrap.servers"
+        ],
+        "basis": "écrit",
+        "observation": "bootstrap.servers=kafka:9092 : une seule adresse.",
+        "risk": "Si ce broker est arrêté, une nouvelle instance ne peut pas démarrer.",
+        "recommendation": "Donner deux ou trois brokers, ou une adresse répartie.",
+        "sites": [
+          "src/main/resources/application.yml:5"
+        ],
+        "role": "producteur",
+        "client": "spring.kafka"
+      },
+      {
+        "code": "KC-COMPRESSION",
+        "severity": "info",
+        "service": "orders",
+        "profile": "",
+        "settings": [
+          "compression.type"
+        ],
+        "basis": "défaut",
+        "observation": "compression.type=none (défaut) : les messages partent sans compression.",
+        "risk": "Plus de réseau et de stockage que nécessaire, surtout pour du JSON.",
+        "recommendation": "compression.type=lz4 ou zstd, après une mesure sur des messages réels.",
+        "sites": [],
+        "role": "producteur",
+        "client": "spring.kafka"
+      },
+      {
+        "code": "KC-SECURITY",
+        "severity": "info",
+        "service": "orders",
+        "profile": "",
+        "settings": [
+          "security.protocol"
+        ],
+        "basis": "défaut",
+        "observation": "Aucun protocole de sécurité n'est écrit : le défaut est PLAINTEXT.",
+        "risk": "Sans réglage apporté par l'environnement, les échanges ne sont ni chiffrés ni authentifiés.",
+        "recommendation": "Écrire security.protocol dans la configuration de production.",
+        "sites": [],
+        "role": "producteur",
+        "client": "spring.kafka"
+      },
+      {
+        "code": "KC-BOOTSTRAP",
+        "severity": "info",
+        "service": "shipping",
+        "profile": "",
+        "settings": [
+          "bootstrap.servers"
+        ],
+        "basis": "écrit",
+        "observation": "bootstrap.servers=kafka:9092 : une seule adresse.",
+        "risk": "Si ce broker est arrêté, une nouvelle instance ne peut pas démarrer.",
+        "recommendation": "Donner deux ou trois brokers, ou une adresse répartie.",
+        "sites": [
+          "src/main/resources/application.yml:5"
+        ],
+        "role": "consommateur",
+        "client": "spring.kafka"
+      },
+      {
+        "code": "KC-OFFSET-RESET",
+        "severity": "info",
+        "service": "shipping",
+        "profile": "",
+        "settings": [
+          "auto.offset.reset"
+        ],
+        "basis": "défaut",
+        "observation": "auto.offset.reset=latest (défaut) : un groupe sans position valide démarre à la fin du topic.",
+        "risk": "Les messages déjà présents sont ignorés, sans erreur : au premier déploiement, après un renommage du groupe ou l'expiration de ses positions.",
+        "recommendation": "earliest avec un traitement idempotent si aucun message ne doit être manqué ; sinon écrire latest pour montrer que c'est voulu.",
+        "sites": [],
+        "role": "consommateur",
+        "client": "spring.kafka"
+      },
+      {
+        "code": "KC-SECURITY",
+        "severity": "info",
+        "service": "shipping",
+        "profile": "",
+        "settings": [
+          "security.protocol"
+        ],
+        "basis": "défaut",
+        "observation": "Aucun protocole de sécurité n'est écrit : le défaut est PLAINTEXT.",
+        "risk": "Sans réglage apporté par l'environnement, les échanges ne sont ni chiffrés ni authentifiés.",
+        "recommendation": "Écrire security.protocol dans la configuration de production.",
+        "sites": [],
+        "role": "consommateur",
+        "client": "spring.kafka"
+      }
+    ],
+    "note": "Lecture statique : une variable d'environnement, un serveur de configuration ou une bibliothèque interne peut changer ces valeurs. Une valeur par défaut est celle de la bibliothèque quand rien n'est écrit dans le dépôt.",
+    "summary": {
+      "clients": 3,
+      "élevée": 0,
+      "moyenne": 0,
+      "info": 9
+    }
+  },
+  "coverage": {
+    "complete": false,
+    "partial_repositories": [
+      "orders"
+    ],
+    "note": "Lecture statique du code et de la configuration : un topic sans producteur ou sans consommateur l'est dans les dépôts lus, pas forcément sur le cluster. Un appel dont le nom de topic n'a pas pu être lu est listé, jamais deviné ; tant qu'il en reste, une absence n'est pas prouvée."
+  },
+  "topology_graph": {
+    "nodes": [
+      {
+        "id": "app:billing",
+        "type": "APPLICATION",
+        "name": "billing",
+        "repository": "billing",
+        "service": "billing",
+        "serializers": []
+      },
+      {
+        "id": "group:billing",
+        "type": "CONSUMER_GROUP",
+        "name": "billing"
+      },
+      {
+        "id": "app:orders",
+        "type": "APPLICATION",
+        "name": "orders",
+        "repository": "orders",
+        "service": "orders",
+        "serializers": []
+      },
+      {
+        "id": "app:shipping",
+        "type": "APPLICATION",
+        "name": "shipping",
+        "repository": "shipping",
+        "service": "shipping",
+        "serializers": []
+      },
+      {
+        "id": "group:shipping",
+        "type": "CONSUMER_GROUP",
+        "name": "shipping"
+      },
+      {
+        "id": "topic:orders.cancelled",
+        "type": "TOPIC",
+        "name": "orders.cancelled",
+        "role": "business",
+        "is_internal": false,
+        "status": "sans producteur lu",
+        "repositories": [
+          "shipping"
+        ],
+        "message_types": []
+      },
+      {
+        "id": "topic:orders.created",
+        "type": "TOPIC",
+        "name": "orders.created",
+        "role": "business",
+        "is_internal": false,
+        "status": "relié",
+        "repositories": [
+          "billing",
+          "orders",
+          "shipping"
+        ],
+        "message_types": []
+      }
+    ],
+    "edges": [
+      {
+        "source": "app:billing",
+        "target": "group:billing",
+        "type": "DEPLOYS",
+        "qualification": "INFERRED"
+      },
+      {
+        "source": "app:shipping",
+        "target": "group:billing",
+        "type": "DEPLOYS",
+        "qualification": "INFERRED"
+      },
+      {
+        "source": "app:shipping",
+        "target": "group:shipping",
+        "type": "DEPLOYS",
+        "qualification": "INFERRED"
+      },
+      {
+        "source": "topic:orders.cancelled",
+        "target": "group:shipping",
+        "type": "CONSUMES",
+        "qualification": "INFERRED",
+        "message_types": []
+      },
+      {
+        "source": "app:orders",
+        "target": "topic:orders.created",
+        "type": "PRODUCES",
+        "qualification": "INFERRED",
+        "message_types": []
+      },
+      {
+        "source": "topic:orders.created",
+        "target": "group:billing",
+        "type": "CONSUMES",
+        "qualification": "INFERRED",
+        "message_types": []
+      }
+    ]
+  },
+  "mermaid": "flowchart LR\n  subgraph r_billing[\"billing\"]\n    a_billing[\"billing\"]\n  end\n  subgraph r_orders[\"orders\"]\n    a_orders[\"orders\"]\n  end\n  subgraph r_shipping[\"shipping\"]\n    a_shipping[\"shipping\"]\n  end\n  t_orders_created[[\"orders.created\"]]\n  a_orders --> t_orders_created\n  t_orders_created -->|billing| a_billing\n  t_orders_created -->|billing| a_shipping\n  t_orders_cancelled[[\"orders.cancelled\"]]\n  t_orders_cancelled -->|shipping| a_shipping\n",
+  "sources": [
+    "/target/orders",
+    "/target/billing",
+    "/target/shipping"
+  ],
+  "artifacts": {
+    "json": "/audit-output/portfolio/kafka-landscape.json",
+    "mmd": "/audit-output/portfolio/kafka-landscape.mmd",
+    "md": "/audit-output/portfolio/kafka-landscape.md",
+    "html": "/audit-output/portfolio/kafka-landscape.html",
+    "docx": "/audit-output/portfolio/kafka-landscape.docx"
+  }
+}

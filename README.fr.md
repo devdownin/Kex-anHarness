@@ -326,9 +326,10 @@ signalé en panne par l'agent. Le détail est dans [`docs/MCP.md`](docs/MCP.md#s
 MCP `myarchitec` (`MYARCHITEC_MCP_URL`, défaut `http://localhost:8090/mcp`, et intégré à
 [`docker-compose.yml`](docker-compose.yml) via `myarchitec-mcp` sur le port **8090**). Il apporte
 l'audit d'architecture logicielle, l'analyse AST `tree-sitter`, la détection de dettes/cycles et la
-découverte de spécifications fonctionnelles et techniques, et publie 8 compétences via `kex://skills` +
-`skill://{name}/SKILL.md` importables en revue humaine depuis la console. Les outils d'exécution et
-d'écriture (`run_static_analysis`, `run_architecture_rules`, `apply_human_review`) restent
+découverte de spécifications fonctionnelles et techniques, et publie 14 compétences via `kex://skills` +
+`skill://{name}/SKILL.md` importables en revue humaine depuis la console. Les outils d'exécution
+(`run_static_analysis`, `run_architecture_rules`) et les décisions humaines (`set_human_review`,
+`apply_human_review`, `apply_batch_review`, `review_dat_decision`, `manage_dat_mapping`) restent
 `governed-only: true` par défaut. Le détail est dans [`docs/MCP.md`](docs/MCP.md#myarchitec).
 
 ## 🔭 API

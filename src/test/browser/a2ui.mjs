@@ -428,7 +428,9 @@ await check('les décisions en attente : affirmations marquées, un lien vers la
 
 await check('les vues MyArchitec : non vérifiable à part, couverture non mesurée, livrables dans un nouvel onglet', async () => {
   const tools = ['validate_audit_results', 'compare_audits', 'generate_audit_report', 'bootstrap_audit', 'dependency_graph',
-    'analyze_debt_hotspots', 'architecture_map', 'export_review_sheet', 'kafka_flow_graph'];
+    'analyze_debt_hotspots', 'architecture_map', 'export_review_sheet', 'kafka_flow_graph', 'run_pre_audit', 'get_audit_summary', 'get_review_queue',
+    'generate_dex', 'generate_daa', 'generate_dat', 'build_project_dossier', 'system_landscape', 'kafka_landscape', 'validate_dossier_consistency'];
+  const nth = (tool) => tools.indexOf(tool);
   const events = [['conversation', 'conv-myarchitec']];
   for (const [index, tool] of tools.entries()) {
     const audit = JSON.parse(await readFile(new URL(`../resources/a2ui/myarchitec/${tool}.view.json`, import.meta.url), 'utf8'));
@@ -457,6 +459,13 @@ await check('les vues MyArchitec : non vérifiable à part, couverture non mesur
       assert.match(hotspots, /aucun rapport de couverture \(JaCoCo, Cobertura\) trouvé dans le dépôt/);
       assert.doesNotMatch(hotspots, /\b0 %/);
       assert.match(await views.nth(6).innerText(), /Service\/application web en couches/);
+      // Un score non significatif ne montre pas son chiffre ; une page de file se dit page.
+      const status = await views.nth(nth('get_audit_summary')).innerText();
+      assert.match(status, /Score non significatif \(couverture 23 %\)/);
+      assert.doesNotMatch(status, /61[.,]8/);
+      assert.match(await views.nth(nth('get_review_queue')).innerText(), /6 élément\(s\) affiché\(s\) sur 40/);
+      assert.match(await views.nth(nth('kafka_landscape')).innerText(), /Relevé partiel dans : orders/);
+      assert.match(await views.nth(nth('validate_dossier_consistency')).innerText(), /non fait/);
       // La fiche de revue : un lien, aucun bouton qui tranche un constat.
       const review = views.nth(7);
       assert.equal(await review.locator('a.a2ui-external').getAttribute('href'), 'http://localhost:8090/reports/human-review.yml');

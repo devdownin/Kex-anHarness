@@ -28,7 +28,7 @@ Conséquences :
 | 2 | Actions en lecture seule (liste blanche : rafraîchir, poursuivre une trace), `kex_trace_key` et `kex_resume_trace` en chronologie, heure du relevé | **Livrée** |
 | 3 | `DataPart` `application/a2ui+json` sur le serveur A2A, déclarée dans l'AgentCard, texte seul pour un client qui ne l'annonce pas ; vues aussi sur le chemin bloquant | **Livrée** |
 | — | Vues de supervision : `pending_decisions` et sa carte, lien vers la Control Center (option A, S1–S2) ; trancher depuis la vue (S3) reste à décider — [`A2UI-SUPERVISION-SCOPE.md`](A2UI-SUPERVISION-SCOPE.md) | **Livrée** (S1–S2) |
-| — | Vues des outils MyArchitec (synthèse, comparaison, livrables, pré-audit, dépendances, dette, cartographie, fiche de revue), colonne `link` vers sa route `/reports/`, encart « Audit d'architecture » et suivi des étapes dans l'espace utilisateur | **Livrée** |
+| — | Vues des outils MyArchitec (synthèse, comparaison, livrables, pré-audit, dépendances, dette, cartographie, fiche et file de revue, dossiers, paysages, cohérence), colonne `link` vers sa route `/reports/`, encart « Audit d'architecture » et suivi des étapes dans l'espace utilisateur | **Livrée** |
 | — | Gouvernance : l'appel exact d'une décision (outil, arguments et leur origine, cible et commit d'un outil MyArchitec) sur la carte d'approbation | **Livrée** |
 | — | Topologie déclarée (code, via MyArchitec) contre observée (cluster, via Explorer) : `kafka_topology_crosscheck` | **Livrée** (opt-in) |
 | 4 | Explorer produit lui-même les vues (extension MCP d'A2UI) — seulement si un second client en a besoin | Option |
@@ -146,7 +146,7 @@ Le serveur A2A suit l'[extension A2A d'A2UI 1.0](https://a2ui.org/a2a-extension/
 ## MyArchitec : l'audit d'architecture
 
 [MyArchitec](https://github.com/devdownin/myarchitect) se raccorde à Kex comme serveur MCP
-(`docker-compose.kex-anharness.yml` de son dépôt). Ses outils rendent du JSON que sept présentateurs
+(`docker-compose.kex-anharness.yml` de son dépôt). Ses outils rendent du JSON que des présentateurs
 mettent en forme, chacun reconnu au nom de l'outil :
 
 | Outil | Présentateur | Ce que la vue s'interdit |
@@ -159,6 +159,12 @@ mettent en forme, chacun reconnu au nom de l'outil :
 | `analyze_debt_hotspots` | `DebtHotspotsPresenter` | Afficher 0 % de couverture quand aucun rapport n'a été lu |
 | `architecture_map` | `ArchitectureMapPresenter` | Présenter un broker cité dans la configuration comme une connexion vérifiée ; la table « Flux Kafka par service » n'apparaît que si l'outil rend `kafka_flow` |
 | `kafka_flow_graph` | `KafkaFlowPresenter` | Dire « sans base » d'un service où rien n'a été lu (« aucun accès lu »), taire les appels sans nom de topic, ou compter un compte absent comme zéro |
+| `run_pre_audit` | `AuditBootstrapPresenter` | La même chose que `bootstrap_audit`, avec les livrables produits |
+| `get_audit_summary` | `AuditSummaryPresenter` | Donner un chiffre à un score non statuable (N/S) : il est « non mesuré » |
+| `get_review_queue` | `ReviewQueuePresenter` | Présenter un indice automatique comme un constat instruit |
+| `generate_dex`, `generate_daa`, `generate_dat`, `build_project_dossier` | `DossierPresenter` | Ouvrir un fichier hors du dossier publié, ou taire un document non produit |
+| `system_landscape`, `kafka_landscape` | `LandscapePresenter` | Faire passer un dépôt non lu pour un dépôt sans échange |
+| `validate_dossier_consistency` | `DossierConsistencyPresenter` | Compter un contrôle non fait comme réussi |
 
 - **Livrables.** Les outils rendent des chemins de leur propre système de fichiers (`/audit-output/…`).
   `AuditReportLinks` les traduit en liens vers la route `/reports/` que MyArchitec publie avec
@@ -185,7 +191,8 @@ mettent en forme, chacun reconnu au nom de l'outil :
   MyArchitec. Toutes restent en lecture seule et nomment les deux outils qui exécutent du code pour les
   exclure. Le champ du formulaire demande un dépôt, pas un processus. Dans le détail d'une demande, les
   étapes de l'audit (collecte, analyse, contrôle qualité, livrables) se cochent aux appels reçus ; une
-  étape sautée n'est pas cochée (`user-audit.js`).
+  étape sautée n'est pas cochée (`user-audit.js`). Trois demandes couvrent plusieurs dépôts, les
+  dossiers d'un projet (DAA, DAT, DEX) et l'état d'un audit déjà fait.
 
 ### Gouvernance : ce que l'humain approuve
 

@@ -1,0 +1,53 @@
+{
+  "project_name": "petclinic",
+  "generated_files": {
+    "md": "/audit-output/dex/dex.md",
+    "json": "/audit-output/dex/dex-knowledge.json",
+    "docx": "/audit-output/dex/dex.docx",
+    "template": "/audit-output/dex/myarchitec.dex.yml",
+    "html": "/audit-output/dex/dex.html"
+  },
+  "warnings": [],
+  "input_file": null,
+  "summary": {
+    "score": 12.4,
+    "level": "Insuffisant",
+    "verdict": "Non conforme",
+    "status": "brouillon",
+    "ready": false,
+    "blocking": [
+      "OPS-001 « Démarrage complet » est absente.",
+      "OPS-002 « Arrêt normal » est absente.",
+      "OPS-003 « Redémarrage d'un composant » est absente.",
+      "OPS-004 « Contrôle de disponibilité » est absente.",
+      "OPS-005 « Déploiement d'une version » est absente.",
+      "OPS-006 « Retour arrière » est absente.",
+      "OPS-010 « Diagnostic indisponibilité base » est absente.",
+      "OPS-013 « Restauration des données » est absente.",
+      "OPS-014 « Reprise après incident majeur » est absente.",
+      "OPS-020 « Bascule vers environnement de secours » est absente.",
+      "Aucune restauration réussie depuis moins d'un an : la restauration n'est pas maîtrisée.",
+      "Secret écrit en clair dans `k8s/db.yml:2`."
+    ],
+    "reserves": 1,
+    "missing_fields": 142,
+    "deferred_fields": 107,
+    "priorities": [
+      "Retirer les secrets écrits en clair",
+      "Rédiger démarrage, arrêt et contrôle",
+      "Rédiger déploiement et retour arrière",
+      "Rédiger les procédures de crise",
+      "Tester une restauration",
+      "Nommer les responsables et le support",
+      "Décrire la production",
+      "Fixer les critères et le décideur du retour arrière",
+      "Fixer les objectifs de reprise et les sauvegardes",
+      "Rendre la supervision utilisable",
+      "Écrire les fiches d'incident",
+      "Obtenir les validations signées"
+    ],
+    "sections": [
+      13
+    ]
+  }
+}

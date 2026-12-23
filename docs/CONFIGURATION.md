@@ -741,7 +741,7 @@ n'est pas une action partagée qui partirait en double.
 
 | Propriété | Défaut | Rôle |
 |---|---|---|
-| `enabled` | `false` (`KEX_UI_A2UI_ENABLED`) | Le chat en flux reçoit un événement `surface` après chaque outil qu'un présentateur connaît (aujourd'hui `kex_consumer_lag`, `kex_trace_key`, `kex_resume_trace`, `kex_dlq_diagnosis`, l'outil interne `pending_decisions` des opérateurs, et sept outils de MyArchitec : `validate_audit_results`, `compare_audits`, `generate_audit_report`, `bootstrap_audit`, `dependency_graph`, `analyze_debt_hotspots`, `architecture_map`). La console, son assistant contextuel et l'espace utilisateur le dessinent sous la réponse. `false` : aucun événement, la réponse reste du texte seul |
+| `enabled` | `false` (`KEX_UI_A2UI_ENABLED`) | Le chat en flux reçoit un événement `surface` après chaque outil qu'un présentateur connaît (aujourd'hui `kex_consumer_lag`, `kex_trace_key`, `kex_resume_trace`, `kex_dlq_diagnosis`, l'outil interne `pending_decisions` des opérateurs, et 19 outils de MyArchitec, listés dans [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md#myarchitec--laudit-darchitecture)). La console, son assistant contextuel et l'espace utilisateur le dessinent sous la réponse. `false` : aucun événement, la réponse reste du texte seul |
 | `max-rows` | `50` | Lignes au plus par tableau ou sauts au plus par trace (1 à 1000) ; la vue dit combien sont masqués |
 | `max-tables` | `5` | Tableaux de détail au plus par vue, un par groupe (0 à 50) |
 | `action-ttl` | `30m` | Durée pendant laquelle les boutons d'une vue (rafraîchir, poursuivre une trace) restent utilisables. Gardés en mémoire : après un redémarrage, ou sur une autre instance, la vue répond « expirée » |

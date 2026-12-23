@@ -6,6 +6,9 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **MyArchitec : dix outils de plus mis en vue** (19 au total) : pré-audit complet, synthèse, file de revue, DAA, DAT, DEX, dossier de projet, paysages système et Kafka, cohérence des livrables. Un score non statuable reste « non mesuré », un contrôle non fait n'est pas compté réussi.
+- **Espace utilisateur : trois demandes d'audit guidées** : cartographier plusieurs dépôts, produire les dossiers d'un projet, voir où en est un audit.
+- **Docker Compose : `KEX_UI_A2UI_*` transmis à l'agent.** Les vues ne pouvaient pas y être activées. Elles restent éteintes par défaut, sauf avec `compose/myarchitec.yml`.
 - **Console, refonte P2 : mémoire opérationnelle et incidents similaires** (vue Connaissance).
   - *Mémoire opérationnelle* : runbooks, incidents clos et souvenirs rangés en deux colonnes, « Validé par un opérateur » (bordure pleine) et « Proposé, non validé » (pointillée) ; le rejeté et le retiré sont repliés à part. Chaque élément dit qui l'a proposé, qui l'a validé et quand, et porte son historique de validation, chaque étape avec sa source (fiche ou audit). Un nom absent est dit « non enregistré », jamais deviné ; un compartiment éteint dit « source indisponible » avec sa raison. Tout reste « documentaire : oriente, ne prouve pas ». API : `GET /api/agent/operational-memory`.
   - *Incidents similaires* : la recherche de la mémoire épisodique ouverte à l'opérateur (alerte, labels `cle=valeur`, symptômes), avec la proximité et ce qui rapproche chaque incident. API : `GET /api/agent/investigations/memory/incidents/similar`.
@@ -27,6 +30,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 - **Documentation de la refonte** : site GitHub Pages (écrans renommés, cartes « One risk scale, N0–N3 », « Correlated, not concluded », « Written for the supervisor »), page Docker Hub (section *The Control Center, supervision first*, annoncée pour les images publiées après 0.60.0, échelle N0–N3), guide pédagogique régénéré (vocabulaire N0–N3 et regroupement corrélé, cinquième règle de l'arbre de décision, `actions.<CAPACITÉ>.risk`, noms de vues).
 
 ### Corrigé
+- **MyArchitec : le modèle pouvait statuer seul sur un constat.** `set_human_review`, `apply_batch_review`, `review_dat_decision` et `manage_dat_mapping` rejoignent `apply_human_review` parmi les outils retirés au modèle (`KEX_GOVERN_MYARCHITEC_REVIEW`).
 - Sur téléphone (390 px), le titre d'une carte de décision tombait à quelques dizaines de pixels, recouvert par l'étiquette d'état. Contrôle des vues à 390 et 768 px : pas d'autre débordement.
 - Le formulaire d'ajout de serveur MCP n'envoyait jamais le protocole choisi : le titre de la page Serveur MCP portait le même `id` que le sélecteur, lu à sa place. Le choix « 2026-07-28 (sans session) » était ignoré.
 - Accessibilité d'Incidents et Décisions (arbre d'accessibilité) : la liste des décisions a son titre de niveau 2 pour les lecteurs d'écran, le décompte de la sélection groupée est annoncé.

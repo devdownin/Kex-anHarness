@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Component;
@@ -39,6 +40,14 @@ import static com.kex.agent.ui.ToolResultFields.textOr;
 public class AuditBootstrapPresenter implements SurfacePresenter {
 
     static final String TOOL = "bootstrap_audit";
+    /** La même collecte, livrables compris : même vue, plus les documents écrits. */
+    static final String COMPLETE = "run_pre_audit";
+
+    private static final List<String[]> DELIVERABLES = List.of(
+            new String[] {"html", "Portail de l'audit (HTML)"}, new String[] {"docx", "Rapport Word"},
+            new String[] {"md", "Synthèse Markdown"}, new String[] {"review_sheet", "Fiche de revue (YAML)"},
+            new String[] {"dat_html", "Architecture technique (HTML)"},
+            new String[] {"dat_docx", "Architecture technique (Word)"});
 
     private final AuditReportLinks links;
 
@@ -49,6 +58,11 @@ public class AuditBootstrapPresenter implements SurfacePresenter {
     @Override
     public String tool() {
         return TOOL;
+    }
+
+    @Override
+    public Set<String> tools() {
+        return Set.of(TOOL, COMPLETE);
     }
 
     @Override
@@ -108,6 +122,10 @@ public class AuditBootstrapPresenter implements SurfacePresenter {
 
         List<Map<String, Object>> files = new ArrayList<>();
         JsonNode written = result.path("files");
+        for (String[] deliverable : DELIVERABLES) {
+            if (text(written, deliverable[0]) != null) files.add(links.row(deliverable[1], text(written, deliverable[0])));
+        }
+        boolean delivered = !files.isEmpty();
         if (text(written, "audit_results") != null) files.add(links.row("Résultats de l'audit (JSON)", text(written, "audit_results")));
         if (text(written, "manifest") != null) files.add(links.row("Manifeste de l'audit", text(written, "manifest")));
         strings(written.get("diagrams_mmd")).forEach(diagram -> {
@@ -115,8 +133,11 @@ public class AuditBootstrapPresenter implements SurfacePresenter {
         });
         model.put("files", files);
         model.put("filesNote", files.isEmpty() ? "Aucun fichier écrit par l'outil." : "");
-        model.put("next", "Ces constats sont des candidats : ils attendent l'évaluation, puis validate_audit_results "
-                + "et generate_audit_report pour la synthèse et les livrables.");
+        model.put("next", delivered
+                ? "Documents écrits avant toute évaluation : les constats y sont des candidats. "
+                        + "get_review_queue dit ce qu'un humain doit trancher d'abord."
+                : "Ces constats sont des candidats : ils attendent l'évaluation, puis validate_audit_results "
+                        + "et generate_audit_report pour la synthèse et les livrables.");
 
         List<Map<String, Object>> components = new ArrayList<>();
         components.add(basic("root", "Column", "children", List.of("header", "version", "reserves", "measures",

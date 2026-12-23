@@ -257,6 +257,17 @@ kex:
           governed-only: ${KEX_GOVERN_MYARCHITEC_EXEC:true}
         apply_human_review:
           governed-only: ${KEX_GOVERN_MYARCHITEC_REVIEW:true}
+        # Les autres décisions humaines de MyArchitec : statuer sur un constat ou une exigence (une dérogation
+        # lève le plafond critique), valider une ADR ou une divergence, valider un mapping de déploiement.
+        # Laissées au modèle, il validerait lui-même ce qu'il vient d'écrire.
+        set_human_review:
+          governed-only: ${KEX_GOVERN_MYARCHITEC_REVIEW:true}
+        apply_batch_review:
+          governed-only: ${KEX_GOVERN_MYARCHITEC_REVIEW:true}
+        review_dat_decision:
+          governed-only: ${KEX_GOVERN_MYARCHITEC_REVIEW:true}
+        manage_dat_mapping:
+          governed-only: ${KEX_GOVERN_MYARCHITEC_REVIEW:true}
       # Cache partagé des lectures d'outils que le modèle fait (ToolReadCache). Éteint : il n'a pas
       # encore été mesuré ici (docs/AGENT-EVALUATIONS.md). Seuls les outils nommés sous ttl sont servis,
       # avec leur âge dans la balise tool_result. 0s déclare une lecture jamais gardée ; un outil

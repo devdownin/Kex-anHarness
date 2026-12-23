@@ -1,0 +1,48 @@
+{
+  "valid": true,
+  "checks": {
+    "api_vs_code": {
+      "status": "skipped",
+      "checked": 0,
+      "errors": [],
+      "warnings": []
+    },
+    "c4_vs_code": {
+      "status": "skipped",
+      "checked": 0,
+      "errors": [],
+      "warnings": []
+    },
+    "req_and_rules_vs_evidence": {
+      "status": "passed",
+      "checked": 35,
+      "errors": [],
+      "warnings": []
+    },
+    "word_html_json_alignment": {
+      "status": "passed",
+      "checked": 44,
+      "errors": [],
+      "warnings": []
+    },
+    "version_diff_reproducibility": {
+      "status": "skipped",
+      "checked": 0,
+      "errors": [],
+      "warnings": []
+    },
+    "facts_between_deliverables": {
+      "status": "passed",
+      "checked": 5,
+      "errors": [],
+      "warnings": []
+    }
+  },
+  "errors": [],
+  "warnings": [],
+  "summary": {
+    "passed": 3,
+    "failed": 0,
+    "skipped": 3
+  }
+}

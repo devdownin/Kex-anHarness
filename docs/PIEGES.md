@@ -13,7 +13,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 13
 - [Modèle et conversation](#modèle-et-conversation) — 25
-- [Serveurs MCP](#serveurs-mcp) — 17
+- [Serveurs MCP](#serveurs-mcp) — 18
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 20
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 3
@@ -444,6 +444,12 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   gonflé les références non résolues et rendu la colonne « non retrouvés dans le code » à jamais non
   conclusive. Ils sont ignorés là et servent au croisement par service. Test :
   `TopologyCrosscheckServiceTest` (fixture d'Explorer, qui en porte deux).
+
+- **Un nouvel outil de décision de MyArchitec n'est gouverné par personne tant qu'on ne le nomme pas.**
+  Les règles `governed-only` vont par nom : `set_human_review` et `apply_batch_review`, ajoutés après
+  `apply_human_review`, restaient offerts au modèle, qui pouvait déroger seul à une exigence bloquante.
+  Relire la liste des outils qui écrivent une décision à chaque montée de version de MyArchitec
+  (`MyArchitecMcpConnectionTest`).
 
 ## Supervision, décisions et mesures
 
