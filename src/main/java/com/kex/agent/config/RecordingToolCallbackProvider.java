@@ -115,6 +115,7 @@ class RecordingToolCallbackProvider implements ToolCallbackProvider {
         @Override
         public String call(String toolInput) {
             String name = getToolDefinition().name();
+            policy.checkModelAccess(name);
             policy.check(name, toolInput);
             return wrapUntrusted(name, policy.boundResult(name, protect(() -> delegate.call(toolInput))));
         }
@@ -127,6 +128,7 @@ class RecordingToolCallbackProvider implements ToolCallbackProvider {
             Supplier<String> invocation = () -> {
                 AgentExecution.ensureActive(toolContext);
                 TaskToolPolicy.check(name, toolContext);
+                policy.checkModelAccess(name);
                 policy.check(name, toolInput);
                 // Après les contrôles de politique et de tâche, jamais avant : un résultat en cache ne
                 // doit pas atteindre un appelant à qui l'outil est refusé.

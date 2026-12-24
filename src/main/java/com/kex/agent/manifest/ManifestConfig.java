@@ -10,6 +10,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.supervision.CycleLock;
 import com.kex.agent.supervision.JdbcCycleLock;
 import com.kex.agent.supervision.LocalCycleLock;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.binder.MeterBinder;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
@@ -125,6 +127,18 @@ class ManifestConfig {
             return new ManifestEventListener(() -> new KafkaConsumer<>(config), events.topic(),
                     repository(properties, objectMapper), manifests, objectMapper, events.pollTimeout(),
                     events.retryBackoff());
+        }
+
+        @Bean
+        ManifestEventsHealthIndicator argosManifestEventsHealthIndicator(ManifestEventListener listener) {
+            return new ManifestEventsHealthIndicator(listener);
+        }
+
+        @Bean
+        MeterBinder argosManifestEventsMetrics(ManifestEventListener listener) {
+            return registry -> Gauge.builder("kex.argos.manifest.events.up", listener,
+                            l -> l.isRunning() && l.lastFailure() == null ? 1 : 0)
+                    .description("1 si la lecture des manifestes publiés avance, 0 sinon").register(registry);
         }
     }
 }

@@ -100,4 +100,13 @@ class ToolOutputScrubberTest {
         assertThat(new ToolOutputScrubber().scrub("ops@team.example.org, dba@db.internal.example.com").masked())
                 .containsEntry("email", 2);
     }
+
+    @Test
+    void le_masquage_est_actif_sans_reglage_et_s_eteint_explicitement() {
+        var runner = new org.springframework.boot.test.context.runner.ApplicationContextRunner()
+                .withUserConfiguration(ToolOutputScrubber.class);
+        runner.run(context -> assertThat(context).hasSingleBean(ToolOutputScrubber.class));
+        runner.withPropertyValues("kex.agent.tools.scrubbing.enabled=false")
+                .run(context -> assertThat(context).doesNotHaveBean(ToolOutputScrubber.class));
+    }
 }

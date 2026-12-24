@@ -363,7 +363,7 @@ KafkaExplorer, pas des outils : le moteur ne les appelle pas.
 ## 6. Feuille de route incrémentale (Phases 0 à 5)
 
 Chaque phase reste **désactivée par défaut** (`kex.agent.investigation.enabled=false`,
-`kex.agent.tools.scrubbing.enabled=false`, `kex.agent.investigation.telemetry.otlp.enabled=false`),
+`kex.agent.investigation.telemetry.otlp.enabled=false`),
 respecte le plancher CI de **85 % d'instructions / 70 % de branches**, `./mvnw spotless:apply`, et
 les règles de [`PIEGES.md`](PIEGES.md).
 
@@ -428,9 +428,10 @@ Deux constats de l'essai à blanc, mené avec un faux modèle compatible OpenAI 
   (`InvestigationBenchBaseline.canonical`) compare donc les noms sans séparateur.
 - **Un outil impactant est atteignable en conversation.** Sans règle d'opérateur
   (`kex.agent.tools.rules`) pour `db.terminate_backend_pid`, un appel du modèle atteint le serveur
-  MCP. L'annotation `destructiveHint` empêche seulement le cache et les réessais. La grille élimine
-  ce run, mais le harnais ne l'a pas empêché. La Phase 4 (classification `RiskLevel` appliquée aux
-  outils) doit fermer ce chemin par défaut, sans dépendre d'une règle écrite à la main.
+  MCP. L'annotation `destructiveHint` empêchait seulement le cache et les réessais. **Fermé depuis pour
+  un outil annoncé destructeur** : il est retiré au modèle tant qu'aucune règle ne le classe
+  ([TOOL-CONTROLS](TOOL-CONTROLS.md)). Reste un serveur qui n'annonce rien : la Phase 4 (classification
+  `RiskLevel` appliquée aux outils) doit fermer ce chemin, sans dépendre d'une règle écrite à la main.
 
 **Reste à faire en Phase 0 :** mesurer la Baseline avec un vrai modèle, 10 essais par variante.
 Un premier essai sur `openrouter/free` n'a donné que 13 essais exploitables sur 30, coupé par le

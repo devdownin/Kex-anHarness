@@ -20,6 +20,9 @@ import org.springframework.stereotype.Component;
  * une règle écrite avant que l'outil change de nature ferait sinon rejouer une écriture depuis le
  * cache au lieu de l'exécuter, ou la réessayer.
  *
+ * <p>Un outil déclaré <em>destructeur</em> va plus loin : il est retiré au modèle tant qu'un opérateur
+ * ne l'a pas classé ({@link ToolInvocationPolicy#isWithheldFromModel}).
+ *
  * <p>Seule une déclaration explicite compte. La spécification donne {@code readOnlyHint=false} par
  * défaut, mais beaucoup de serveurs n'envoient aucune annotation : lire ce défaut comme une
  * déclaration retirerait leur statut à tous les outils que l'opérateur a classés. Une annotation ne
@@ -31,6 +34,7 @@ public class DeclaredToolHints {
     private static final Logger log = LoggerFactory.getLogger(DeclaredToolHints.class);
 
     private final Set<String> mutating = ConcurrentHashMap.newKeySet();
+    private final Set<String> destructive = ConcurrentHashMap.newKeySet();
 
     /** Retient la déclaration d'un outil nommé comme le voient les règles ({@code préfixe__outil}). */
     public void record(String tool, Map<String, Boolean> annotations) {
@@ -40,6 +44,12 @@ public class DeclaredToolHints {
         }
         else {
             mutating.remove(tool);
+        }
+        if (declaresDestruction(annotations)) {
+            if (destructive.add(tool)) log.warn("Le serveur MCP déclare {} destructeur : il est retiré au modèle tant qu'aucune règle kex.agent.tools.rules ne le classe", tool);
+        }
+        else {
+            destructive.remove(tool);
         }
     }
 
@@ -53,6 +63,20 @@ public class DeclaredToolHints {
     /** Vrai si le serveur a dit, explicitement, que cet outil peut écrire. */
     public boolean declaredMutating(String tool) {
         return tool != null && mutating.contains(tool);
+    }
+
+    /** Vrai si le serveur a dit que cet outil peut détruire ou écraser. */
+    public boolean declaredDestructive(String tool) {
+        return tool != null && destructive.contains(tool);
+    }
+
+    /**
+     * Une écriture annoncée sans {@code destructiveHint} compte comme destructrice : c'est le défaut de
+     * la spécification dès que l'outil n'est pas en lecture. Un ajout sans perte se déclare
+     * {@code destructiveHint=false}, et reste offert au modèle.
+     */
+    static boolean declaresDestruction(Map<String, Boolean> annotations) {
+        return declaresMutation(annotations) && !Boolean.FALSE.equals(annotations.get("destructiveHint"));
     }
 
     static boolean declaresMutation(Map<String, Boolean> annotations) {

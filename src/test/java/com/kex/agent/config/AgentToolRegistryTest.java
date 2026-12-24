@@ -54,6 +54,43 @@ class AgentToolRegistryTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void un_outil_declare_destructeur_n_atteint_le_modele_que_si_une_regle_le_classe() {
+        com.kex.agent.tools.DeclaredToolHints hints = new com.kex.agent.tools.DeclaredToolHints();
+        List<ToolCallback> delegates = Stream.of("drop_topic", "reset_offsets", "purge_queue", "add_note", "read_lag")
+                .map(name -> {
+                    ToolCallback tool = mock(ToolCallback.class);
+                    when(tool.getToolDefinition()).thenReturn(DefaultToolDefinition.builder()
+                            .name(name).description("x").inputSchema("{}").build());
+                    when(tool.call("{}")).thenReturn("fait");
+                    return tool;
+                }).toList();
+        ObjectProvider<ToolCallbackProvider> providers = mock(ObjectProvider.class);
+        when(providers.orderedStream()).thenAnswer(ignored -> Stream.of(ToolCallbackProvider.from(delegates)));
+        ObjectProvider<MemoryTools> memory = mock(ObjectProvider.class);
+        when(memory.stream()).thenAnswer(ignored -> Stream.empty());
+        ToolInvocationPolicy policy = policy(Map.of(
+                "reset_offsets", new ToolControlProperties.Rule(false, false, Map.of(), Map.of()),
+                "purge_queue", new ToolControlProperties.Rule(false, true, Map.of(), Map.of())));
+        org.springframework.test.util.ReflectionTestUtils.invokeMethod(policy, "hints", hints);
+        AgentToolRegistry registry = new AgentToolRegistry(providers, memory, CircuitBreakerRegistry.ofDefaults(), policy);
+        for (String name : List.of("drop_topic", "reset_offsets", "purge_queue")) hints.record(name, false, true);
+        hints.record("add_note", false, false);
+
+        // Sans règle, ou avec une règle écrite quand l'outil était une lecture : retiré.
+        assertThat(registry.callbacks()).extracting(callback -> callback.getToolDefinition().name())
+                .containsExactly("reset_offsets", "add_note", "read_lag");
+        assertThat(policy.isDenied("drop_topic")).as("l'appel direct d'un ADMIN reste possible").isFalse();
+
+        // Le serveur change la nature d'un outil après l'envoi de la liste : l'appel est refusé quand même.
+        ToolCallback readLag = registry.callbacks()[2];
+        assertThat(readLag.call("{}")).contains("fait");
+        hints.record("read_lag", false, null);
+        assertThatThrownBy(() -> readLag.call("{}")).isInstanceOf(SecurityException.class);
+        verify(delegates.get(4), org.mockito.Mockito.times(1)).call("{}");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void les_regles_de_refus_couvrent_aussi_les_outils_locaux_de_memoire() {
         ObjectProvider<ToolCallbackProvider> providers = mock(ObjectProvider.class);
         when(providers.orderedStream()).thenAnswer(ignored -> Stream.empty());

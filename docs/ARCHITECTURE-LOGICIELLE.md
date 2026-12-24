@@ -144,7 +144,7 @@ flowchart TB
 | `BudgetConfig` | `BeanPostProcessor` qui décore tout `ChatModel` (voir §7). |
 | `BudgetedChatModel`, `RoutingChatModel`, `LlmRoutingConfig` | Budget de jetons ; routage par profil de tâche (`kex.models`), filtrage par capacités, disjoncteur isolé par endpoint, Canary et Shadow Mode A. |
 | `LlmCatalogService`, `LlmViewService`, `LlmView`, `LlmViewController`, `LlmProviderCheck` | Catalogue des modèles, vue console (routes, `ShadowView`, `CanaryView`), avertissement de démarrage sur la configuration du fournisseur. |
-| `SecurityConfig`, `ApiKeyAuthFilter`, `ApiKeyAuthenticationEntryPoint`, `ApiKeyAwareBearerTokenResolver`, `JwtActorConverter`, `ActorIdentity`, `ApiRole` | Authentification bearer / JWT, rôles, identité d'audit (§6). |
+| `SecurityConfig`, `ApiKeyAuthFilter`, `ApiKeyAuthenticationEntryPoint`, `ApiKeyAwareBearerTokenResolver`, `JwtActorConverter`, `ActorIdentity`, `ApiRole` | Authentification bearer / JWT, rôles, identité d'audit (§6), `Content-Security-Policy` de la console. |
 | `RateLimitFilter`, `TokenBucket`, `InMemoryRateLimiter`, `JdbcRateLimiter` | Limite de débit par clé, locale ou partagée. |
 | `AgentToolRegistry`, `RecordingToolCallbackProvider` | Outils internes exposés au modèle ; enveloppe `<tool_result trust="untrusted">` de chaque résultat. |
 | `McpBearerTokenCustomizer`, `ClientCredentialsTokenSource`, `McpTraceContextCustomizer` | Authentification sortante vers les serveurs MCP (statique ou OAuth2 client credentials), propagation du contexte de trace. |
@@ -303,7 +303,7 @@ version majeure inconnue ou une empreinte fausse (`ManifestRejectedException`) e
 pour le même commit (`ManifestConflictException`). Un manifeste reçu (`ReceivedManifest`) est
 `PENDING` ; le plus récemment publié de son composant est le seul `PENDING`, les autres
 `SUPERSEDED` (`ManifestStatus`). Trois chemins (`ManifestOrigin`) : `ManifestController`
-(`POST /api/agent/supervision/manifests`), `ManifestEventListener` (topic
+(`POST /api/agent/supervision/manifests`), `ManifestEventsHealthIndicator` (dit si cette lecture avance), `ManifestEventListener` (topic
 `argos.manifests.published`, client Kafka seul, décalage avancé après traitement) et
 `ManifestCatchUp` (relecture du dépôt par `ManifestRepositoryClient`, au démarrage et sur
 `POST …/manifests/catch-up`, derrière un `JdbcCycleLock` à son nom). Magasin

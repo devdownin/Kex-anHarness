@@ -35,6 +35,27 @@ class ConsoleTest {
                 .contains("assets/console.js");
     }
 
+    /** Un `unsafe-inline` ajouté pour faire passer un style rouvrirait la porte que cette politique ferme. */
+    @Test
+    void la_console_n_accepte_que_ses_propres_fichiers() throws Exception {
+        for (String path : List.of("/", "/app", "/app/index.html", "/assets/console.js", "/api/agent/whoami")) {
+            assertThat(get(path).headers().firstValue("Content-Security-Policy")).as(path).hasValueSatisfying(policy ->
+                    assertThat(policy).contains("script-src 'self';", "style-src 'self';", "frame-ancestors 'none'")
+                            .doesNotContain("unsafe", "*", "data:"));
+        }
+        assertThat(get("/swagger-ui/index.html").headers().firstValue("Content-Security-Policy"))
+                .as("Swagger UI pose ses styles en ligne").isEmpty();
+
+        // Ce que la politique bloquerait sans rien dire d'autre qu'une ligne dans la console du navigateur.
+        assertThat(get("/").body() + get("/app").body()).doesNotContain("<style", " style=", " onclick=");
+        try (var assets = java.nio.file.Files.list(java.nio.file.Path.of("src/main/resources/static/assets"))) {
+            for (var file : assets.filter(path -> path.toString().endsWith(".js")).toList()) {
+                assertThat(java.nio.file.Files.readString(file)).as(file.toString())
+                        .doesNotContain("createElement('style')", "setAttribute('style'", "eval(", "new Function(");
+            }
+        }
+    }
+
     @Test
     void sert_l_espace_utilisateur_sans_ouvrir_l_api() throws Exception {
         for (String path : List.of("/app", "/app/", "/app/index.html")) {

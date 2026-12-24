@@ -233,6 +233,12 @@ kex:
 
   agent:
     tools:
+      # Secrets et données personnelles masqués dans les résultats d'outils, avant le modèle. À
+      # éteindre seulement avec un modèle local et le besoin de voir ces valeurs dans les réponses.
+      scrubbing:
+        enabled: ${KEX_AGENT_TOOLS_SCRUBBING_ENABLED:true}
+      # Un outil que son serveur déclare destructeur est retiré au modèle tant qu'il n'a pas de règle
+      # ici. `denied: false` suffit à le lui rendre ; `governed-only: true` le réserve à une action approuvée.
       rules:
         # SpectraLLM : spectra_ask fait rédiger la réponse par le LLM de SpectraLLM — deux modèles
         # en série, un coût double, et des sources que l'agent ne maîtrise plus. spectra_search

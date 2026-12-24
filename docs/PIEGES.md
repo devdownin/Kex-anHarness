@@ -11,12 +11,12 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 ## Sommaire
 
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
-- [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 13
+- [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 15
 - [Modèle et conversation](#modèle-et-conversation) — 25
-- [Serveurs MCP](#serveurs-mcp) — 18
+- [Serveurs MCP](#serveurs-mcp) — 20
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 20
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
-- [Persistance et migrations](#persistance-et-migrations) — 3
+- [Persistance et migrations](#persistance-et-migrations) — 4
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 48
 - [Tests](#tests) — 15
 - [CI, image et publication](#ci-image-et-publication) — 10
@@ -145,6 +145,16 @@ Authentification, routes publiques, spécification OpenAPI, rappels Slack et Tea
   entrant. Ce n'est pas un manque à combler discrètement plus tard : c'est une limite de la
   plateforme, à dire dans le code et la doc plutôt qu'à contourner par un flux qui semblerait
   fonctionner sans avoir jamais été vérifié contre un vrai tenant Teams.
+
+- **Un style posé par un script oblige à ouvrir la politique de sécurité de la page.** La console n'avait
+  pas de `Content-Security-Policy` alors que le jeton vit dans l'onglet ; `mcp-ux.js` ajoutait une balise
+  `<style>`, qui aurait exigé `unsafe-inline`. Les styles vont dans `console.css`. `element.style` reste
+  permis ; `createElement('style')`, `style="…"` et `onclick="…"` ne le sont pas. Un blocage ne se voit
+  que dans la console du navigateur. Test : `ConsoleTest.la_console_n_accepte_que_ses_propres_fichiers`.
+
+- **Une protection livrée éteinte ne protège que ceux qui l'ont lue.** Le masquage des résultats d'outils
+  existait, éteint et sans un mot au démarrage : e-mails et jetons lus dans Kafka partaient chez le
+  fournisseur du modèle. Il est allumé par défaut (`ToolOutputScrubberTest`).
 
 ## Modèle et conversation
 
@@ -451,6 +461,17 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   Relire la liste des outils qui écrivent une décision à chaque montée de version de MyArchitec
   (`MyArchitecMcpConnectionTest`).
 
+- **`destructiveHint` ne retirait rien au modèle.** L'annonce ne coupait que le cache et les réessais : un
+  outil destructeur sans règle restait appelable en conversation, donc par une consigne glissée dans un
+  message lu. Il est désormais retiré tant qu'un opérateur ne l'a pas classé
+  (`ToolInvocationPolicy.isWithheldFromModel`), à la liste **et** à l'appel, parce qu'un serveur peut
+  changer d'avis entre les deux. Test : `AgentToolRegistryTest`.
+
+- **Une boucle qui sort sur une erreur imprévue doit savoir revenir.** `ManifestEventListener` finissait à
+  la première `DataAccessException` : plus aucun manifeste jusqu'au redémarrage, l'agent se disant `UP`.
+  Il recrée son consommateur après une pause croissante, et `argosManifestEvents` passe `DOWN` entre-temps.
+  La pause s'attend sur un verrou, pas sur `Thread.sleep` : un arrêt n'a pas à la subir.
+
 ## Supervision, décisions et mesures
 
 Cycle d'analyse, états, preuves, autonomie, verrous, vérification après action.
@@ -651,6 +672,10 @@ Flyway, JDBC, profil shared-memory.
   applique une migration.** Une DDL réécrite à la main dans le test diverge tôt ou tard de celle
   que la production exécute réellement, en silence. `FlywayTestSchema.migrate(dataSource)` rejoue
   la vraie migration avant chaque test qui construit son propre `DataSource`.
+
+- **Un mot de passe par défaut finit en production.** `kex` / `kex` ouvrait la base des conversations et de
+  l'audit à qui lisait le dépôt. Un secret manquant doit arrêter le démarrage, jamais trouver une valeur :
+  `${VAR:?…}` dans Compose, `${VAR}` sans défaut dans le YAML de Spring (`SharedMemoryProfileTest`).
 
 ## Console et espace utilisateur
 

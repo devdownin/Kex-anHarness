@@ -19,6 +19,10 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 - **Lot 6 : impact métier.** Par processus, `kex.agent.supervision.processes[].business` déclare une criticité (`CRITICAL` → `LOW`), une échéance du jour (`deadline`, `zone`) et un impact en une phrase. Les alertes, les symptômes d'un incident et la carte d'approbation l'affichent comme déclaré (« il reste 42 min », « passée depuis 1 h 15 », « Impact déclaré : … ») ; à gravité égale, le processus le plus critique passe devant, côté serveur pour les alertes comme côté console pour les incidents. Le modèle ne le reçoit pas. Servi dans `business` de la vue d'ensemble.
 
 ### Modifié
+- **À lire avant de mettre à jour** (audit d'architecture) :
+  - `POSTGRES_PASSWORD` (Compose) et `SPRING_DATASOURCE_PASSWORD` sont obligatoires avec `shared-memory`. Une base existante a gardé `kex` : voir « Mémoire partagée » dans `docs/CONFIGURATION.md`.
+  - Un outil MCP que son serveur déclare destructeur est retiré au modèle tant qu'aucune règle `kex.agent.tools.rules` ne le classe. `denied: false` le lui rend.
+  - Les secrets et données personnelles sont masqués par défaut dans les résultats d'outils. `KEX_AGENT_TOOLS_SCRUBBING_ENABLED=false` rétablit l'ancien comportement.
 - **Console, refonte, lot 5 : lecture métier.**
   - « Premiers pas » se replie sur une ligne tant qu'une anomalie ou une approbation attend : la situation n'est plus repoussée sous la ligne de flottaison.
   - Décisions : plus de JSON dans la liste ; là où l'on approuve, les paramètres transmis se lisent clé → valeur et la conséquence nomme l'action et le processus. « Redémarrer un consumer » devient « Relancer la consommation ».
@@ -30,6 +34,8 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 - **Documentation de la refonte** : site GitHub Pages (écrans renommés, cartes « One risk scale, N0–N3 », « Correlated, not concluded », « Written for the supervisor »), page Docker Hub (section *The Control Center, supervision first*, annoncée pour les images publiées après 0.60.0, échelle N0–N3), guide pédagogique régénéré (vocabulaire N0–N3 et regroupement corrélé, cinquième règle de l'arbre de décision, `actions.<CAPACITÉ>.risk`, noms de vues).
 
 ### Corrigé
+- **La lecture des manifestes ARGOS s'arrêtait jusqu'au redémarrage** à la première coupure de la base. Elle reprend seule ; santé `argosManifestEvents` et métrique `kex.argos.manifest.events.up`.
+- **La console n'avait pas de `Content-Security-Policy`.** Elle n'accepte plus que ses propres fichiers. `SECURITY.md` décrit de nouveau les rôles et la politique d'outils réels.
 - **MyArchitec : le modèle pouvait statuer seul sur un constat.** `set_human_review`, `apply_batch_review`, `review_dat_decision` et `manage_dat_mapping` rejoignent `apply_human_review` parmi les outils retirés au modèle (`KEX_GOVERN_MYARCHITEC_REVIEW`).
 - Sur téléphone (390 px), le titre d'une carte de décision tombait à quelques dizaines de pixels, recouvert par l'étiquette d'état. Contrôle des vues à 390 et 768 px : pas d'autre débordement.
 - Le formulaire d'ajout de serveur MCP n'envoyait jamais le protocole choisi : le titre de la page Serveur MCP portait le même `id` que le sélecteur, lu à sa place. Le choix « 2026-07-28 (sans session) » était ignoré.

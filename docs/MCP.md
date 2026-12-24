@@ -256,7 +256,8 @@ aucun service autorisé ou échec de connexion avec relance.
 
 Les permissions Kex et les effets déclarés par le serveur sont présentés séparément. Une annotation
 de lecture ou d'effet destructif reste une déclaration ; une absence d'annotation est affichée
-comme un effet non précisé. **Utiliser ce service** prépare un prompt dans le chat avec la connexion,
+comme un effet non précisé. Un outil déclaré destructeur n'est pas offert au modèle tant qu'aucune
+règle ne le classe ([TOOL-CONTROLS](TOOL-CONTROLS.md)). **Utiliser ce service** prépare un prompt dans le chat avec la connexion,
 le service et les paramètres à compléter, en conservant le brouillon existant. Le bouton n'envoie
 aucun message et n'exécute aucun outil ; une connexion désactivée doit être activée par un
 administrateur avant que l'agent puisse l'utiliser.

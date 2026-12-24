@@ -40,6 +40,15 @@ class SharedMemoryProfileTest {
         assertThat(repository.getClass().getName()).contains("Jdbc");
     }
 
+    /** « kex » a servi de défaut : une base partagée partait en production avec un mot de passe public. */
+    @Test
+    void le_mot_de_passe_de_la_base_n_a_pas_de_valeur_par_defaut() throws java.io.IOException {
+        assertThat(java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/application-shared-memory.yml")))
+                .contains("password: ${SPRING_DATASOURCE_PASSWORD}");
+        assertThat(java.nio.file.Files.readString(java.nio.file.Path.of("compose/shared-memory.yml")))
+                .contains("${POSTGRES_PASSWORD:?").doesNotContain("${POSTGRES_PASSWORD:-");
+    }
+
     @Test
     void persiste_et_relit_une_conversation() {
         chatMemory.add("conv-1", new UserMessage("bonjour"));

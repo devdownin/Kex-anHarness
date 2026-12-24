@@ -8,6 +8,8 @@ import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -31,6 +33,10 @@ import org.springframework.context.SmartLifecycle;
  * réplique. Le décalage n'avance qu'après traitement ; un dépôt injoignable fait relire le même
  * événement après une pause, un événement ou un manifeste invalide est écarté (relu, il le serait
  * encore) et noté.
+ *
+ * <p>Une erreur imprévue (base coupée, groupe perdu) ne termine pas la lecture : le consommateur est
+ * recréé après une pause croissante et reprend au dernier décalage validé. Il s'arrêtait jusqu'au
+ * redémarrage de l'agent, qui se disait en bonne santé ; {@link #lastFailure()} le dit désormais.
  */
 public class ManifestEventListener implements SmartLifecycle {
 
@@ -44,6 +50,11 @@ public class ManifestEventListener implements SmartLifecycle {
     private final Duration pollTimeout;
     private final Duration retryBackoff;
 
+    /** Au-delà, une base revenue attendrait trop longtemps. */
+    private static final int MAX_BACKOFF_FACTOR = 8;
+
+    private volatile CountDownLatch stopped = new CountDownLatch(0);
+    private volatile String lastFailure;
     private volatile boolean running;
     private volatile Consumer<String, String> consumer;
     private Thread worker;
@@ -66,12 +77,14 @@ public class ManifestEventListener implements SmartLifecycle {
             return;
         }
         running = true;
+        stopped = new CountDownLatch(1);
         worker = Thread.ofVirtual().name("argos-manifest-events").start(this::loop);
     }
 
     @Override
     public synchronized void stop() {
         running = false;
+        stopped.countDown();
         Consumer<String, String> current = consumer;
         if (current != null) {
             current.wakeup();
@@ -90,18 +103,31 @@ public class ManifestEventListener implements SmartLifecycle {
         return running;
     }
 
+    /** Type de l'erreur qui interrompt la lecture, {@code null} quand elle avance. */
+    public String lastFailure() {
+        return lastFailure;
+    }
+
     private void loop() {
-        try (Consumer<String, String> c = consumerFactory.get()) {
-            consumer = c;
-            c.subscribe(List.of(topic));
-            while (running) {
-                pollOnce(c);
+        int failures = 0;
+        while (running) {
+            try (Consumer<String, String> c = consumerFactory.get()) {
+                consumer = c;
+                c.subscribe(List.of(topic));
+                while (running) {
+                    pollOnce(c);
+                    failures = 0;
+                    lastFailure = null;
+                }
+            } catch (WakeupException stopping) {
+                return; // stop() : sortie normale.
+            } catch (RuntimeException e) {
+                failures++;
+                lastFailure = e.getClass().getSimpleName();
+                Duration delay = retryBackoff.multipliedBy(Math.min(1L << Math.min(failures - 1, 10), MAX_BACKOFF_FACTOR));
+                log.error("Lecture des manifestes ARGOS interrompue, reprise dans {} : {}", delay, e.getMessage(), e);
+                pause(delay);
             }
-        } catch (WakeupException stopping) {
-            // stop() : sortie normale.
-        } catch (RuntimeException e) {
-            log.error("Consommateur des manifestes ARGOS arrêté : {}", e.getMessage(), e);
-            running = false;
         }
     }
 
@@ -124,7 +150,7 @@ public class ManifestEventListener implements SmartLifecycle {
             c.commitSync(done);
         }
         if (retry) {
-            pause();
+            pause(retryBackoff);
         }
     }
 
@@ -169,9 +195,10 @@ public class ManifestEventListener implements SmartLifecycle {
         return true;
     }
 
-    private void pause() {
+    /** Un arrêt demandé pendant la pause l'interrompt : l'agent n'attend pas sa fin pour s'éteindre. */
+    private void pause(Duration delay) {
         try {
-            Thread.sleep(retryBackoff);
+            stopped.await(delay.toMillis(), TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             running = false;

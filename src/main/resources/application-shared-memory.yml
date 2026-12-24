@@ -11,7 +11,9 @@ spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/kex}
     username: ${SPRING_DATASOURCE_USERNAME:kex}
-    password: ${SPRING_DATASOURCE_PASSWORD:kex}
+    # Sans valeur par défaut : la base porte les conversations, les décisions et l'audit. Un mot de
+    # passe écrit ici serait public ; absent, le démarrage échoue en nommant la variable.
+    password: ${SPRING_DATASOURCE_PASSWORD}
   ai:
     chat:
       memory:

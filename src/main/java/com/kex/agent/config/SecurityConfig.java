@@ -22,6 +22,10 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ContentSecurityPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.util.StringUtils;
 
 @Configuration(proxyBeanMethods = false)
@@ -29,6 +33,14 @@ import org.springframework.util.StringUtils;
 class SecurityConfig {
 
     private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
+
+    /**
+     * La console ne charge que ses propres fichiers : ni script en ligne, ni origine tierce. Le jeton
+     * vit dans l'onglet ; si un contenu injecté passait un jour, il ne pourrait ni s'exécuter ni sortir.
+     */
+    static final String CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self'; style-src 'self'; "
+            + "img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; "
+            + "frame-ancestors 'none'";
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AgentProperties properties,
@@ -46,6 +58,11 @@ class SecurityConfig {
                 // protection reste active, pour qu'une future route servie à un navigateur ne
                 // l'hérite pas désactivée.
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**"))
+                // Swagger UI pose ses styles en ligne et n'a pas de jeton à protéger : il reste hors de la
+                // politique. Une réponse qui porte déjà la sienne (relais des rapports) la garde.
+                .headers(headers -> headers.addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
+                        new NegatedRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher("/swagger-ui/**")),
+                        new ContentSecurityPolicyHeaderWriter(CONTENT_SECURITY_POLICY))))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
                         // Sondes de conteneur : ouvertes, elles ne divulguent rien d'exploitable.
