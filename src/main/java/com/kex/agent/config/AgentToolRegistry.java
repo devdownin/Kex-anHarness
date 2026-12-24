@@ -104,7 +104,7 @@ public class AgentToolRegistry {
                     ToolCallbackProvider.from(ToolCallbacks.from(tools)), circuitBreakers.circuitBreaker("local-tool"), policy, false)
                     .getToolCallbacks())));
         }
-        return result.stream().filter(tool -> !policy.isDenied(tool.getToolDefinition().name()))
+        return result.stream().filter(tool -> !policy.isWithheldFromModel(tool.getToolDefinition().name()))
                 .toArray(ToolCallback[]::new);
     }
 

@@ -21,9 +21,12 @@ import org.springframework.stereotype.Component;
  * <p>Il ne remplace pas {@code denied-output-patterns}, qui refuse un résultat entier : celui-ci le
  * laisse passer, masqué. Les numéros de carte et les IBAN ne sont masqués que si leur clé de contrôle
  * est juste, pour ne pas effacer un identifiant de commande ou un offset Kafka qui leur ressemble.
+ *
+ * <p>Allumé par défaut : les messages lus par un outil partent chez le fournisseur du modèle, et une
+ * installation neuve ne doit pas avoir à le découvrir.
  */
 @Component
-@ConditionalOnProperty(prefix = "kex.agent.tools.scrubbing", name = "enabled", havingValue = "true")
+@ConditionalOnProperty(prefix = "kex.agent.tools.scrubbing", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class ToolOutputScrubber {
 
     /** Texte masqué, et combien de valeurs l'ont été par catégorie. */

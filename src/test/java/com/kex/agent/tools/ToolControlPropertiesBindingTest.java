@@ -21,12 +21,14 @@ class ToolControlPropertiesBindingTest {
                 "kex.agent.tools.rules.export.allowed-arguments[/topic][0]", "orders.prod",
                 "kex.agent.tools.rules.export.destinations[/callback].hosts[0]", "ops.example.org",
                 "kex.agent.tools.denied-input-patterns[0]", "SECRET-[0-9]+",
+                "kex.agent.tools.rules.restart.denied", "false",
                 "kex.agent.tools.rules.read.read-only", "true"));
         ToolControlProperties properties = new Binder(source)
                 .bind("kex.agent.tools", Bindable.of(ToolControlProperties.class)).get();
         assertThat(properties.rules().get("export").allowedArguments()).containsKey("/topic");
         assertThat(properties.rules().get("export").destinations()).containsKey("/callback");
         assertThat(properties.rules().get("read").readOnly()).isTrue();
+        assertThat(properties.rules().get("restart")).as("`denied: false` classe l'outil").isNotNull();
         assertThat(properties.selectionEnabled()).isFalse();
         assertThatThrownBy(() -> new ToolInvocationPolicy(properties, new ObjectMapper())
                 .check("export", Map.of("topic", "orders.secret", "callback", "https://ops.example.org")))

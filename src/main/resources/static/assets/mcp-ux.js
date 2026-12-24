@@ -21,32 +21,6 @@ function riskOf(tool = {}) {
     detail: risk.classified ? `${risk.basis} ${RISK_LEVELS[risk.level].regime}` : risk.basis };
 }
 
-function style() {
-  if (document.querySelector('#mcp-ux-p1-style')) return;
-  const node = document.createElement('style');
-  node.id = 'mcp-ux-p1-style';
-  node.textContent = `
-    .mcp-home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin-bottom:1rem}
-    .mcp-home-card{border:1px solid var(--line, #d9dde5);border-radius:14px;padding:1rem;background:var(--surface, transparent);display:grid;gap:.6rem}
-    .mcp-home-card h2{margin:0;font-size:1.05rem}.mcp-home-card p{margin:0}.mcp-home-meta{display:flex;gap:.5rem;flex-wrap:wrap}
-    .mcp-location-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;margin:.6rem 0}
-    .mcp-location-choice{border:1px solid var(--line, #d9dde5);border-radius:12px;padding:.75rem;display:grid;gap:.25rem;cursor:pointer}
-    .mcp-location-choice:has(input:checked){outline:2px solid currentColor;outline-offset:1px}.mcp-location-choice input{margin:0}
-    .mcp-risk{display:flex;align-items:flex-start;gap:.65rem;padding:.7rem .8rem;border:1px solid var(--line, #d9dde5);border-radius:10px;margin:.55rem 0}
-    .mcp-risk-badge{font-weight:700;font-size:.76rem;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
-    .mcp-risk[data-risk="safe"] .mcp-risk-badge{color:var(--ok, #287a49)}
-    .mcp-risk[data-risk="warning"] .mcp-risk-badge{color:var(--warning, #9a6414)}
-    .mcp-risk[data-risk="danger"] .mcp-risk-badge{color:var(--danger, #b42318)}
-    .mcp-risk[data-risk="unknown"] .mcp-risk-badge{color:var(--muted, #667085)}
-    .mcp-source-age{font-size:.84rem;margin:.45rem 0}.mcp-source-age[data-stale="true"]{font-weight:650}
-    .mcp-actionable-error{border-left:4px solid var(--danger, #b42318);padding:.7rem .85rem;margin:.7rem 0;background:color-mix(in srgb,currentColor 4%,transparent)}
-    .mcp-actionable-error strong,.mcp-actionable-error span{display:block}.mcp-actionable-error button{margin-top:.55rem}
-    .mcp-tech-advanced{margin-top:.55rem}.mcp-tech-advanced>summary{cursor:pointer;font-weight:650}
-    @media(max-width:760px){.mcp-home-grid,.mcp-location-choices{grid-template-columns:1fr}}
-  `;
-  document.head.append(node);
-}
-
 function chip(text) {
   const node = document.createElement('span');
   node.className = 'chip';
@@ -342,7 +316,6 @@ function enhance() {
   if (enhancing) return;
   enhancing = true;
   try {
-    style();
     enhanceEntryPoint();
     ensureLocationStep();
     annotateFreshness();

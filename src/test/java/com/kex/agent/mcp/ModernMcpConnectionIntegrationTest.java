@@ -91,7 +91,8 @@ class ModernMcpConnectionIntegrationTest {
         var tools = Arrays.stream(registry.callbacks()).map(ToolCallback::getToolDefinition)
                 .map(definition -> definition.name()).toList();
 
-        assertThat(tools).contains("kex_list_topics", "kex_reset_offsets");
+        // `kex_reset_offsets` se déclare destructeur et aucune règle ne le classe : le modèle ne le voit pas.
+        assertThat(tools).contains("kex_list_topics").doesNotContain("kex_reset_offsets");
         assertThat(names.connectionOf("kex_list_topics")).contains("kafka-explorer");
     }
 

@@ -2038,7 +2038,8 @@ préfixe la connexion là où celui de 2025 rend le nom simple.
 - **Ce que le serveur dit de ses outils ne fait que restreindre.** Un `readOnlyHint: false` ou un
   `destructiveHint: true` explicite retire le statut « lecture » que l'opérateur a accordé
   (`DeclaredToolHints`) ; une absence d'annotation ne change rien, et une annotation ne rend jamais
-  lecture un outil que l'opérateur n'a pas classé.
+  lecture un outil que l'opérateur n'a pas classé. Un outil déclaré destructeur est en plus retiré au
+  modèle tant qu'aucune règle ne le classe.
 - **Les extensions se négocient dans `server/discover`.** L'extension Skills (SEP-2640) n'est lue que si
   le serveur la déclare ; le client 2026 du SDK n'envoie pas de méthode d'extension, donc
   `McpSkillsExtensionClient` envoie `skills/list` lui-même. Le frontmatter reçu est comparé champ par

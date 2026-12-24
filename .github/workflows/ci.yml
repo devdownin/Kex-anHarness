@@ -508,7 +508,7 @@ jobs:
           KEX_AGENT_API_KEY: ci-secret
         run: |
           docker compose config --quiet
-          docker compose -f docker-compose.yml -f compose/shared-memory.yml config --quiet
+          POSTGRES_PASSWORD=ci docker compose -f docker-compose.yml -f compose/shared-memory.yml config --quiet
           SPECTRALLM_URL=http://spectra:8080 SPECTRA_API_KEY=ci-key \
             docker compose -f docker-compose.yml -f compose/spectrallm.yml config --quiet
 

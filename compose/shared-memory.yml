@@ -1,5 +1,6 @@
 # Mémoire de conversation partagée, en surcouche de docker-compose.yml.
 #
+#   export POSTGRES_PASSWORD="$(openssl rand -hex 32)"      # à conserver : la base le garde
 #   docker compose -f docker-compose.yml -f compose/shared-memory.yml up -d
 #
 # Sans cette surcouche, la mémoire vit dans le processus : une seconde instance de l'agent
@@ -10,7 +11,7 @@ services:
     environment:
       POSTGRES_DB: kex
       POSTGRES_USER: kex
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?requis, generer avec openssl rand -hex 32}
     volumes:
       - agent_memory:/var/lib/postgresql/data
     healthcheck:
@@ -30,7 +31,7 @@ services:
       SPRING_PROFILES_ACTIVE: shared-memory
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/kex
       SPRING_DATASOURCE_USERNAME: kex
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-kex}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?requis, generer avec openssl rand -hex 32}
 
 volumes:
   agent_memory:

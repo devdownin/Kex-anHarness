@@ -43,6 +43,26 @@ supervision liée par l'administrateur (`kex.agent.supervision.actions`) et appr
 qu'il faut à un outil d'écriture qu'une décision gouvernée appelle : `denied` l'aurait bloqué aussi.
 Les deux ensemble valent `denied`.
 
+### Outils que leur serveur déclare destructeurs
+
+Un outil annoncé `destructiveHint: true`, ou `readOnlyHint: false` sans `destructiveHint` (le défaut de la
+spécification MCP), est **retiré au modèle** tant qu'aucune règle ne le classe. Il disparaît de la liste
+envoyée au modèle, et un appel est refusé même si le serveur change sa déclaration en cours d'échange.
+L'agent le dit une fois dans ses journaux, au moment où le serveur le déclare.
+
+```yaml
+kex.agent.tools.rules:
+  restart_consumer:
+    governed-only: true      # recommandé : seulement par une action de supervision approuvée
+  close_ticket:
+    denied: false            # rendu au modèle, en connaissance de cause
+```
+
+Toute règle classe l'outil, sauf `read-only: true` : elle a été écrite pour une lecture, et le serveur dit
+le contraire. L'appel direct d'un `ADMIN` et les actions gouvernées ne changent pas. Un ajout sans perte
+(`destructiveHint: false`) reste offert au modèle, comme un outil sans annotation : **un serveur muet n'est
+pas filtré**, il faut le régler à la main.
+
 Dans les maps Spring Boot, les crochets autour d'une clé JSON Pointer conservent son `/` littéral.
 Chaque pointeur déclaré est obligatoire. Une valeur absente, un objet à la place d'une valeur,
 une ressource hors liste, une destination avec identifiants, un fragment d'URL ou un protocole
@@ -71,6 +91,10 @@ Les motifs d’arguments sensibles sont contrôlés sur les valeurs JSON décod�
 et les noms de champs, avant toute invocation. Les échappements Unicode JSON ne contournent donc
 pas ce contrôle. Ne fournir que des motifs simples et bornés pour éviter des expressions régulières
 coûteuses ; ce mécanisme ne détecte pas tous les secrets ni toutes les transformations possibles.
+
+Le masquage des secrets et données personnelles (`scrubbing.enabled`) est allumé par défaut. Il porte sur
+ce que le modèle reçoit, pas sur la réponse d'un appel direct. Un e-mail masqué l'est aussi pour la
+personne qui lit la réponse : l'éteindre n'a de sens qu'avec un modèle local.
 
 Les refus de résultats portent sur tous les contenus textuels et structurés des appels directs,
 ainsi que sur le résultat remis au modèle. Le contrôle des motifs sensibles précède la troncature :

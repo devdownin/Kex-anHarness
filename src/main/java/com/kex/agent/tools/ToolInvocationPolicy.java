@@ -31,7 +31,7 @@ public class ToolInvocationPolicy {
     private DeclaredToolHints hints;
     private ToolOutputScrubber scrubber;
 
-    /** Présent seulement si {@code kex.agent.tools.scrubbing.enabled} : sinon le contenu passe tel quel. */
+    /** Absent si {@code kex.agent.tools.scrubbing.enabled=false} : le contenu passe alors tel quel. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void scrubber(ToolOutputScrubber scrubber) {
         this.scrubber = scrubber;
@@ -77,6 +77,26 @@ public class ToolInvocationPolicy {
     public boolean isDenied(String tool) {
         ToolControlProperties.Rule rule = rule(tool);
         return rule != null && (rule.denied() || rule.governedOnly());
+    }
+
+    /**
+     * Hors de portée du modèle : les refus ci-dessus, et tout outil que son serveur déclare destructeur
+     * sans qu'un opérateur l'ait classé. Le modèle lit des contenus qu'il ne maîtrise pas ; une consigne
+     * glissée dans l'un d'eux suffisait à déclencher une écriture que personne n'avait autorisée.
+     *
+     * <p>Une règle rouvre l'outil, sauf si elle le dit en lecture : elle a alors été écrite pour un
+     * outil d'une autre nature. L'appel direct d'un {@code ADMIN} et l'action gouvernée ne changent pas.
+     */
+    public boolean isWithheldFromModel(String tool) {
+        if (isDenied(tool)) return true;
+        if (hints == null || !hints.declaredDestructive(tool)) return false;
+        ToolControlProperties.Rule rule = rule(tool);
+        return rule == null || rule.readOnly();
+    }
+
+    /** Revérifié à l'appel : un serveur peut changer la nature d'un outil après l'envoi de la liste. */
+    public void checkModelAccess(String tool) {
+        if (isWithheldFromModel(tool)) throw denied(tool, "retiré au modèle");
     }
 
     /** Appelable par une action de supervision approuvée, et par elle seule. */

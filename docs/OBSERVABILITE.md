@@ -137,6 +137,7 @@ Sous `kex.agent.argos.manifests.enabled` ; les deux dernières lignes demandent 
 | Métrique | Couvre | Étiquettes |
 |---|---|---|
 | `kex_argos_manifest_last_received_age_seconds` | Fraîcheur : temps depuis le dernier manifeste en vigueur reçu (`NaN` sans manifeste) | — |
+| `kex_argos_manifest_events_up` | 1 si la lecture de l'événement « manifeste publié » avance, 0 si elle est interrompue. Alerter à 0 pendant plus de 5 min. Même état dans `/actuator/health` (`argosManifestEvents`) | — |
 | `kex_argos_manifest_delivery_delay_seconds` | De la publication d'un manifeste à sa réception (quand la date de publication est connue) | — |
 | `kex_argos_proposals` | Propositions par état | `state` |
 | `kex_argos_proposal_approval_delay_seconds` | De la proposition à son approbation | — |

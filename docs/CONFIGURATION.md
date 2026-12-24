@@ -40,7 +40,7 @@ arrive.
 | `EXPLORER_IMAGE_TAG` | `2.32.0` | Version de l'image de l'Explorer. `latest` pour suivre les publications, au prix de la reproductibilité |
 | `EXPLORER_IMAGE_NAMESPACE` | `compagnonsdudev` | Ou `ghcr.io/devdownin` |
 | `EXPLORER_MCP_READONLY` | `true` | Laisser à `true` sauf besoin explicite d'écriture |
-| `POSTGRES_PASSWORD` | `kex` | Surcouche `compose/shared-memory.yml` |
+| `POSTGRES_PASSWORD` | *(obligatoire)* | Surcouche `compose/shared-memory.yml` : sans elle, Compose refuse de démarrer. Hors Compose, `SPRING_DATASOURCE_PASSWORD` |
 | `KEX_AGENT_TRACING_SAMPLING` | `0` | Probabilité d'échantillonnage des traces. `0` : aucun export tant qu'aucun collecteur n'est déclaré |
 | `KEX_AGENT_OTLP_ENDPOINT` | `http://localhost:4318/v1/traces` | Collecteur OTLP, ignoré tant que l'échantillonnage reste à `0` |
 
@@ -69,7 +69,7 @@ arrive.
 | `suggestions.max` | `3` | De 1 à 3 suggestions au plus |
 | `suggestions.timeout` | `30s` | Au-delà, aucune suggestion plutôt qu'une attente |
 | `suggestions.max-answer-characters` | `6000` | Ce qui est relu de la réponse pour proposer une suite |
-| `tools.scrubbing.enabled` | `false` | Masque secrets et données personnelles (e-mails, cartes et IBAN à clé de contrôle juste, jetons, clés d'API, identifiants d'URL, clés privées) dans un résultat d'outil, **avant** la troncature et l'empreinte. Un motif de `denied-output-patterns` refuse toujours le résultat entier, sur le brut |
+| `tools.scrubbing.enabled` | `true` (`KEX_AGENT_TOOLS_SCRUBBING_ENABLED`) | Masque secrets et données personnelles (e-mails, cartes et IBAN à clé de contrôle juste, jetons, clés d'API, identifiants d'URL, clés privées) dans un résultat d'outil, **avant** la troncature et l'empreinte. Un motif de `denied-output-patterns` refuse toujours le résultat entier, sur le brut |
 | `tools.read-cache.enabled` | `false` (`KEX_AGENT_TOOLS_READ_CACHE_ENABLED`) | Cache partagé des lectures d'outils faites par le modèle ([HARNESS-CONTEXT](HARNESS-CONTEXT.md#cache-des-lectures-doutils)). Éteint tant qu'il n'a pas été mesuré ([AGENT-EVALUATIONS](AGENT-EVALUATIONS.md#mesurer-le-cache-des-lectures-avant-den-changer-le-défaut)) |
 | `tools.read-cache.ttl.<outil>` | *(vide)* | Durée par outil, nom simple ou qualifié par sa connexion. Seuls les outils nommés sont servis ; `0s` déclare une lecture jamais gardée ; un outil absent vide, à chaque appel, ce que le cache tient de sa connexion |
 | `tools.read-cache.bypass-tasks` | `DIAGNOSTIC, TRIAGE` | Profils qui lisent toujours la source : la supervision et les automatisations concluent sur l'état présent |
@@ -793,14 +793,20 @@ un pair qui annonce les catalogues de Kex — voir [`A2UI-ROADMAP.md`](A2UI-ROAD
 ### Mémoire partagée
 
 ```bash
+export POSTGRES_PASSWORD="$(openssl rand -hex 32)"   # à conserver : la base le garde
 docker compose -f docker-compose.yml -f compose/shared-memory.yml up -d
 ```
+
+Une base créée avant que ce mot de passe soit obligatoire a gardé `kex`. PostgreSQL ne relit la variable
+qu'à la création du volume : changer d'abord le mot de passe dans la base
+(`ALTER USER kex PASSWORD '…'`), puis donner la même valeur à `POSTGRES_PASSWORD`.
 
 Hors Docker :
 
 ```bash
 SPRING_PROFILES_ACTIVE=shared-memory \
 SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/kex \
+SPRING_DATASOURCE_PASSWORD=… \
 ./mvnw spring-boot:run
 ```
 
