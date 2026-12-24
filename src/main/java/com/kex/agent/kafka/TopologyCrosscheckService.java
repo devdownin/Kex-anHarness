@@ -94,6 +94,44 @@ public class TopologyCrosscheckService {
         return compared;
     }
 
+    /** L'outil de MyArchitec qui verse le croisement à un audit (constats candidats, fiche de revue). */
+    static final String IMPORT_TOOL = "import_kafka_crosscheck";
+
+    /**
+     * Verse le croisement à l'audit de {@code outputDir} : MyArchitec en fait des constats candidats
+     * ({@code human_review: pending}) et exporte la fiche de revue. Le croisement passe tel que ce service
+     * l'a calculé — le modèle ne fournit que le dossier, il ne recopie pas le résultat, ce qui l'aurait laissé
+     * en retrancher ou en inventer. Un échec est dit, jamais levé : le croisement reste rendu.
+     */
+    public Map<String, Object> importIntoAudit(Map<String, Object> crosscheck, String sourcePath, String outputDir) {
+        if (crosscheck.containsKey("error")) {
+            return Map.of("imported", false, "reason", "croisement non abouti : rien à verser à l'audit");
+        }
+        Map<String, Object> arguments = new LinkedHashMap<>();
+        arguments.put("crosscheck", crosscheck);
+        arguments.put("output_dir", outputDir);
+        if (StringUtils.hasText(sourcePath)) arguments.put("source_path", sourcePath);
+        arguments.put("export_sheet", true);
+        JsonNode report;
+        try {
+            report = body(tools.call(properties.connection(), IMPORT_TOOL, arguments));
+        }
+        catch (RuntimeException ex) {
+            return Map.of("imported", false, "reason", "MyArchitec n'a pas importé le croisement : " + ex.getMessage());
+        }
+        if (report == null || report.has("error") || !report.path("findings").isArray()) {
+            return Map.of("imported", false, "reason", "MyArchitec n'a pas importé le croisement"
+                    + (report != null && report.has("error") ? " : " + report.get("error").path("message").asText("") : ""));
+        }
+        Map<String, Object> imported = new LinkedHashMap<>();
+        imported.put("imported", true);
+        imported.put("findings", JSON.convertValue(report.get("findings"), List.class));
+        imported.put("skipped", report.path("skipped").size());
+        imported.put("reviewSheet", report.at("/review_sheet/review_sheet_path").asText(null));
+        imported.put("note", "Constats candidats, à confirmer par un humain dans la fiche de revue.");
+        return imported;
+    }
+
     /** Le croisement par service ; son échec est dit à côté du croisement par topic, qu'il ne retire pas. */
     private Map<String, Object> flows(Map<String, Object> arguments, KafkaTopics cluster) {
         if (!StringUtils.hasText(properties.flowTool())) {

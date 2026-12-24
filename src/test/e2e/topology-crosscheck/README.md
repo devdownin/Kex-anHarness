@@ -21,7 +21,10 @@ En local, avec Docker :
 d=src/test/e2e/topology-crosscheck
 MYARCHITEC_AUDIT_TARGET=$d/shop docker compose up -d --wait kafka explorer myarchitec-mcp
 $d/seed.sh
-python3 $d/gateway.py /target /tmp/crosscheck.json &
+python3 $d/gateway.py /target /tmp/crosscheck.json      # 4e argument : un dossier d'audit où verser
 # l'agent : voir le job topology-crosscheck, puis
 python3 $d/check.py /tmp/crosscheck.json
 ```
+
+Hors conteneur, donner à MyArchitec une **copie** de `shop/`, pas ce dossier : sous un dépôt git, un
+sous-dossier suivi est résolu à la racine du dépôt, et c'est tout Kex qui serait lu.

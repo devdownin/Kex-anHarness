@@ -1,6 +1,7 @@
 """Faux fournisseur compatible OpenAI : demande kafka_topology_crosscheck, puis écrit son résultat.
 
-Usage : python3 gateway.py SOURCE_PATH SORTIE [PORT]. Si l'outil n'est pas offert à la conversation,
+Usage : python3 gateway.py SOURCE_PATH SORTIE [PORT] [AUDIT_OUTPUT_DIR]. Avec AUDIT_OUTPUT_DIR, l'appel
+demande aussi de verser le croisement à cet audit MyArchitec. Si l'outil n'est pas offert à la conversation,
 la réponse le dit et la sortie reçoit {"error": ...} : check.py échoue sur la cause, pas sur un
 fichier absent.
 """
@@ -10,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 SOURCE, OUT = sys.argv[1], sys.argv[2]
 PORT = int(sys.argv[3]) if len(sys.argv) > 3 else 8098
+AUDIT = sys.argv[4] if len(sys.argv) > 4 else None
 MODEL = "c/moyen"
 
 
@@ -42,7 +44,7 @@ class Handler(BaseHTTPRequestHandler):
             msg, finish = {"role": "assistant", "content": "outil absent"}, "stop"
         else:
             call = {"id": "call_1", "type": "function", "function": {
-                "name": "kafka_topology_crosscheck", "arguments": json.dumps({"source_path": SOURCE})}}
+                "name": "kafka_topology_crosscheck", "arguments": json.dumps({"source_path": SOURCE, **({"audit_output_dir": AUDIT} if AUDIT else {})})}}
             msg, finish = {"role": "assistant", "content": None, "tool_calls": [call]}, "tool_calls"
         if body.get("stream"):
             self.send_response(200)

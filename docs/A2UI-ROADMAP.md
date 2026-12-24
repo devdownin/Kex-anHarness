@@ -223,6 +223,14 @@ présents ; déclarés, non retrouvés dans le cluster ; présents, non retrouv�
 toujours « un relevé partiel ne prouve pas une absence », puis ce qui rend ce relevé-ci partiel, et liste
 chaque référence non résolue.
 
+**Versé à l'audit, sans fichier.** Avec `audit_output_dir` (le dossier d'un audit amorcé par
+`bootstrap_audit`), l'outil passe son propre résultat à `import_kafka_crosscheck` de MyArchitec, qui en
+fait des constats candidats (`human_review: pending`) et exporte la fiche `human-review.yml` ; la réponse
+porte `audit` (constats, fiche, ou la raison d'un échec, qui ne retire pas le croisement). Le modèle ne
+fournit que le dossier : recopier le croisement d'un outil à l'autre l'aurait laissé en retrancher ou en
+inventer. L'appel passe par `McpToolCatalog.call`, donc une règle `denied` ou `governed-only` posée sur
+`import_kafka_crosscheck` l'arrête aussi par ce chemin.
+
 **Ce que MyArchitec relève.** Quatre sources de noms, chacune lue en clair : `@KafkaListener(topics =
 "…")` (`kafka_listener`), les envois (`kafka_producer` : `KafkaTemplate.send`, `ProducerRecord`,
 `@SendTo`, `setDefaultTopic`, `KStream.to`), les lectures (`kafka_consumer` : `subscribe`, `assign`
@@ -282,7 +290,7 @@ dit sous les tableaux par topic, qu'il ne retire pas. Sur Explorer, les deux gro
 | `pending_decisions` offert aux seuls `OPERATOR` / `ADMIN` | `AgentServiceTest` |
 | L'appel montré est celui qui part ; origine de chaque argument ; commit non figé, build, revue | `PlannedCallTest`, `SupervisionServiceTest`, `SupervisionControllerTest`, `DecisionPresenterTest`, carte et tiroir dans `lecture-metier.mjs` |
 | Fiche de revue : lien, aucun bouton | `MyArchitecPresentersTest`, `a2ui.mjs` |
-| Topologie : trois colonnes, relevé partiel, références non résolues, cluster illisible non compté zéro | `TopologyCrosscheckServiceTest`, `TopologyCrosscheckPresenterTest`, `TopologyCrosscheckToolTest`, `AgentServiceTest`, `a2ui.mjs` |
+| Topologie : trois colonnes, relevé partiel, références non résolues, cluster illisible non compté zéro, versement à l'audit tel que calculé | `TopologyCrosscheckServiceTest`, `TopologyCrosscheckPresenterTest`, `TopologyCrosscheckToolTest`, `AgentServiceTest`, `a2ui.mjs` |
 | Topologie de bout en bout : vrai Kafka, Explorer épinglé, MyArchitec, agent, modèle simulé ; verdicts par service, DLQ trouvée, groupe inconnu du code | job `topology-crosscheck` de `ci.yml`, `src/test/e2e/topology-crosscheck/` |
 | File de rejets : part jamais 0 %, tableaux de l'échantillon, tendance de l'outil, plafonds | `DeadLetterPresenterTest` |
 | Trace : latence jamais zéro, trace vide sur relevé partiel, plafond d'occurrences, actions offertes | `TracePresenterTest` |
