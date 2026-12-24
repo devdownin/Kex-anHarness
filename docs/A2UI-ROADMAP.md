@@ -283,6 +283,7 @@ dit sous les tableaux par topic, qu'il ne retire pas. Sur Explorer, les deux gro
 | L'appel montré est celui qui part ; origine de chaque argument ; commit non figé, build, revue | `PlannedCallTest`, `SupervisionServiceTest`, `SupervisionControllerTest`, `DecisionPresenterTest`, carte et tiroir dans `lecture-metier.mjs` |
 | Fiche de revue : lien, aucun bouton | `MyArchitecPresentersTest`, `a2ui.mjs` |
 | Topologie : trois colonnes, relevé partiel, références non résolues, cluster illisible non compté zéro | `TopologyCrosscheckServiceTest`, `TopologyCrosscheckPresenterTest`, `TopologyCrosscheckToolTest`, `AgentServiceTest`, `a2ui.mjs` |
+| Topologie de bout en bout : vrai Kafka, Explorer épinglé, MyArchitec, agent, modèle simulé ; verdicts par service, DLQ trouvée, groupe inconnu du code | job `topology-crosscheck` de `ci.yml`, `src/test/e2e/topology-crosscheck/` |
 | File de rejets : part jamais 0 %, tableaux de l'échantillon, tendance de l'outil, plafonds | `DeadLetterPresenterTest` |
 | Trace : latence jamais zéro, trace vide sur relevé partiel, plafond d'occurrences, actions offertes | `TracePresenterTest` |
 | Enveloppe A2UI, pied de vue, boutons admis seulement, bean éteint par défaut | `A2uiSurfaceComposerTest` |

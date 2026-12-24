@@ -1,0 +1,1 @@
+<project><artifactId>orders</artifactId><dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency></project>

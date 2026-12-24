@@ -684,6 +684,92 @@ jobs:
         if: always()
         run: docker compose down -v || true
 
+  # Le croisement code × cluster de bout en bout : un vrai Kafka, l'Explorer épinglé, MyArchitec
+  # construit depuis main, l'agent, et un modèle simulé qui demande kafka_topology_crosscheck sur
+  # src/test/e2e/topology-crosscheck/shop. Les tests unitaires lisent des fixtures : c'est cet essai qui
+  # a trouvé qu'Explorer écarte les DLQ tout en se disant complet. check.py nomme la règle qui cède.
+  topology-crosscheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      EXPLORER_IMAGE_NAMESPACE: ghcr.io/devdownin
+      EXPLORER_MCP_AUTH_TOKEN: e2e-token
+      KEX_AGENT_API_KEY: e2e-secret
+      MYARCHITEC_AUDIT_TARGET: ./src/test/e2e/topology-crosscheck/shop
+      MYARCHITEC_AUDIT_OUTPUT_DIR: ${{ runner.temp }}/audit-output
+      E2E: src/test/e2e/topology-crosscheck
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      # Lecture seule : le cache est écrit par le job `build` (voir là-bas).
+      - name: Restore Maven repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.mvn/**') }}
+          restore-keys: maven-${{ runner.os }}-
+
+      - name: Fetch Maven
+        run: for attempt in 1 2 3 4; do ./mvnw -q -v > /dev/null && exit 0; sleep $((attempt * 15)); done; exit 1
+
+      - name: Bring Kafka, the pinned Explorer and MyArchitec up
+        run: |
+          set -euo pipefail
+          mkdir -p "$MYARCHITEC_AUDIT_OUTPUT_DIR"
+          docker compose build myarchitec-mcp
+          docker compose up -d --wait kafka explorer myarchitec-mcp
+          docker compose images explorer myarchitec-mcp
+
+      - name: Seed the cluster
+        run: ${E2E}/seed.sh
+
+      - name: Package and start the agent on the simulated model
+        run: |
+          set -euo pipefail
+          ./mvnw -B --no-transfer-progress -DskipTests package
+          nohup python3 ${E2E}/gateway.py /target crosscheck.json 8098 > gateway.log 2>&1 &
+          KAFKA_EXPLORER_URL=http://localhost:8080 MYARCHITEC_MCP_URL=http://localhost:8090 \
+          nohup java -jar target/kex-agent-ai-*.jar \
+            --server.port=8081 \
+            --kex.agent.api-key="$KEX_AGENT_API_KEY" \
+            --kex.agent.kafka.topology-crosscheck.enabled=true \
+            --spring.ai.model.chat=openai \
+            --spring.ai.model.embedding=none \
+            --spring.ai.openai.api-key=ci-dummy \
+            --spring.ai.openai.base-url=http://127.0.0.1:8098 \
+            --spring.ai.openai.chat.options.model=c/moyen > agent.log 2>&1 &
+          for _ in $(seq 1 60); do
+            curl -fsS http://localhost:8081/actuator/health >/dev/null 2>&1 && break
+            sleep 2
+          done
+          curl -fsS http://localhost:8081/actuator/health
+
+      - name: Ask for the cross-check and check its verdicts
+        run: |
+          set -euo pipefail
+          curl -fsS -X POST http://localhost:8081/api/agent/chat \
+            -H "Authorization: Bearer $KEX_AGENT_API_KEY" -H 'Content-Type: application/json' \
+            -d '{"message":"Croise le dépôt /target avec le cluster Kafka."}' -o answer.json
+          test -s crosscheck.json || { echo "le modèle simulé n'a reçu aucun résultat d'outil"; cat answer.json; exit 1; }
+          python3 ${E2E}/check.py crosscheck.json
+
+      - name: Logs on failure
+        if: failure()
+        run: |
+          docker compose logs explorer myarchitec-mcp || true
+          cat agent.log gateway.log answer.json 2>/dev/null || true
+
+      - name: Tear the stack down
+        if: always()
+        run: docker compose down -v || true
+
   # Les captures de la page de présentation vieillissent sans bruit : personne ne les regarde tant
   # qu'elles ne sont pas fausses. Après chaque merge sur main, ce job compare celles que
   # `explorer-contract` vient de prendre à `site/img/` et, au-delà de 3 % de pixels changés (une
