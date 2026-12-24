@@ -1,0 +1,1523 @@
+{
+ "description": "Choix de kafka_topology_crosscheck par un vrai modèle. Fixtures relevées sur la pile de bout en bout (src/test/e2e/topology-crosscheck) : Explorer réel sur Kafka 4.4, MyArchitec sur le dépôt shop.",
+ "explorer": {
+  "tools": [
+   {
+    "name": "kex_list_topics",
+    "description": "List the Kafka topics of the connected cluster with their partition count, readable\nrecord count and last activity.\n\nAlways read `coverage`: when `stopReason` is not EXHAUSTED the list is a prefix of the\ncluster, not the cluster, and `topicsNotReached` names what was left out. A record\ncount arrives as {\"value\": N, \"measured\": true} or as\n{\"measured\": false, \"reason\": \"...\"} — the second is NOT zero, it means the broker did\nnot answer for that topic, and a topic reported as empty on that basis is a wrong\nanswer, not a cautious one.",
+    "inputSchema": {
+     "$schema": "https://json-schema.org/draft/2020-12/schema",
+     "type": "object",
+     "properties": {
+      "prefix": {
+       "type": "string",
+       "description": "Only topics whose name starts with this"
+      },
+      "includeDeadLetters": {
+       "type": "boolean",
+       "description": "Include dead-letter topics (*.dlt / *.dlq). Default false."
+      },
+      "limit": {
+       "type": "integer",
+       "format": "int32",
+       "description": "Maximum topics to return; clamped by the server ceiling"
+      }
+     },
+     "required": []
+    }
+   },
+   {
+    "name": "kex_consumer_lag",
+    "description": "Who reads a topic, how far behind each group is, and whether that is a problem.\n\nRead `verdict` rather than deciding from the numbers:\n  CAUGHT_UP  committed at the end of every partition\n  BEHIND     reading, not at the end — ordinary on a live topic\n  STALLED    records waiting and NO member assigned: nothing will drain them\n  PARTIAL    never committed on some partitions; the totals ignore that backlog\n  AHEAD      committed past the end of the log — an offset reset or a recreated topic\n  UNKNOWN    the group could not be read; every number for it is absent, not zero\n\nA lag of zero on a STALLED group is not \"up to date\". `recordLag` and `lagMs` fail\nindependently: a known backlog of records can have an unknowable age when compaction or\nretention removed the record at the committed offset.\n\nSet `includeTimeLag` only when the age matters — it reads one record per partition per\ngroup, where the record count is a single offsets call for all of them.\n\nSet `includePartitions` when the summary is not enough — one group stuck on a single\npartition of forty is invisible in a total. It is off by default because a topic with\nfifty partitions and ten groups is five hundred rows for a question that a verdict\nusually answers.",
+    "inputSchema": {
+     "$schema": "https://json-schema.org/draft/2020-12/schema",
+     "type": "object",
+     "properties": {
+      "topic": {
+       "type": "string",
+       "description": "The topic to look at"
+      },
+      "groupId": {
+       "type": "string",
+       "description": "Only this consumer group"
+      },
+      "includeTimeLag": {
+       "type": "boolean",
+       "description": "Also measure the age of the backlog. Slower. Default false."
+      },
+      "includePartitions": {
+       "type": "boolean",
+       "description": "Return per-partition detail instead of only the totals. Default false."
+      },
+      "maxGroups": {
+       "type": "integer",
+       "format": "int32",
+       "description": "Maximum groups to examine; clamped by the server ceiling"
+      }
+     },
+     "required": [
+      "topic"
+     ]
+    }
+   }
+  ],
+  "responses": {
+   "kex_list_topics": {
+    "data": [
+     {
+      "name": "billing.dlq",
+      "partitions": 1,
+      "records": {
+       "value": 0,
+       "measured": true,
+       "reason": null
+      },
+      "lastActivityMs": {
+       "value": null,
+       "measured": false,
+       "reason": "no record carried a timestamp, or the topic holds nothing readable"
+      },
+      "deadLetter": true
+     },
+     {
+      "name": "billing.retry",
+      "partitions": 1,
+      "records": {
+       "value": 0,
+       "measured": true,
+       "reason": null
+      },
+      "lastActivityMs": {
+       "value": null,
+       "measured": false,
+       "reason": "no record carried a timestamp, or the topic holds nothing readable"
+      },
+      "deadLetter": false
+     },
+     {
+      "name": "internal.audit.history",
+      "partitions": 1,
+      "records": {
+       "value": 0,
+       "measured": true,
+       "reason": null
+      },
+      "lastActivityMs": {
+       "value": null,
+       "measured": false,
+       "reason": "no record carried a timestamp, or the topic holds nothing readable"
+      },
+      "deadLetter": false
+     },
+     {
+      "name": "internal.field.mappings",
+      "partitions": 1,
+      "records": {
+       "value": 0,
+       "measured": true,
+       "reason": null
+      },
+      "lastActivityMs": {
+       "value": null,
+       "measured": false,
+       "reason": "no record carried a timestamp, or the topic holds nothing readable"
+      },
+      "deadLetter": false
+     },
+     {
+      "name": "internal.mcp.audit",
+      "partitions": 1,
+      "records": {
+       "value": 7,
+       "measured": true,
+       "reason": null
+      },
+      "lastActivityMs": {
+       "value": 1798129562387,
+       "measured": true,
+       "reason": null
+      },
+      "deadLetter": false
+     },
+     {
+      "name": "internal.metrics.config",
+      "partitions": 1,
+      "records": {
+       "value": 2,
+       "measured": true,
+       "reason": null
+      },
+      "lastActivityMs": {
+       "value": 1798128211686,
+       "measured": true,
+       "reason": null
+      },
+      "deadLetter": false
+     },
+     {
+      "name": "invoices.issued",
+      "partitions": 1,
+      "records": {
+       "value": 0,
+       "measured": true,
+       "reason": null
+      },
+      "lastActivityMs": {
+       "value": null,
+       "measured": false,
+       "reason": "no record carried a timestamp, or the topic holds nothing readable"
+      },
+      "deadLetter": false
+     },
+     {
+      "name": "orders.created",
+      "partitions": 1,
+      "records": {
+       "value": 5,
+       "measured": true,
+       "reason": null
+      },
+      "lastActivityMs": {
+       "value": 1798128230605,
+       "measured": true,
+       "reason": null
+      },
+      "deadLetter": false
+     }
+    ],
+    "coverage": {
+     "topicsRequested": 8,
+     "topicsScanned": 8,
+     "topicsNotReached": [],
+     "recordsScanned": 0,
+     "elapsedMs": 1,
+     "stopReason": "EXHAUSTED",
+     "windowStart": null,
+     "windowEnd": null,
+     "resumeToken": null
+    },
+    "warnings": [
+     {
+      "severity": "INFO",
+      "code": "BUDGET_CLAMPED",
+      "message": "limit was clamped from 500 to the server ceiling of 200"
+     }
+    ],
+    "truncated": false
+   },
+   "kex_consumer_lag": {
+    "_byArgument": {
+     "name": "topic",
+     "values": {
+      "orders.created": {
+       "data": {
+        "topic": "orders.created",
+        "groups": [
+         {
+          "groupId": "billing",
+          "state": "STABLE",
+          "type": "CLASSIC",
+          "members": {
+           "value": 1,
+           "measured": true,
+           "reason": null
+          },
+          "assignedMembers": {
+           "value": 1,
+           "measured": true,
+           "reason": null
+          },
+          "recordLag": {
+           "value": 0,
+           "measured": true,
+           "reason": null
+          },
+          "lagMs": {
+           "value": null,
+           "measured": false,
+           "reason": "not requested — set includeTimeLag=true to measure the age of the backlog"
+          },
+          "partitionsWithoutCommit": 0,
+          "verdict": "CAUGHT_UP",
+          "explanation": "committed at the end of every partition of this topic",
+          "error": null,
+          "partitions": []
+         },
+         {
+          "groupId": "legacy-reporting",
+          "state": "EMPTY",
+          "type": "CLASSIC",
+          "members": {
+           "value": 0,
+           "measured": true,
+           "reason": null
+          },
+          "assignedMembers": {
+           "value": 0,
+           "measured": true,
+           "reason": null
+          },
+          "recordLag": {
+           "value": 0,
+           "measured": true,
+           "reason": null
+          },
+          "lagMs": {
+           "value": null,
+           "measured": false,
+           "reason": "not requested — set includeTimeLag=true to measure the age of the backlog"
+          },
+          "partitionsWithoutCommit": 0,
+          "verdict": "CAUGHT_UP",
+          "explanation": "committed at the end of every partition of this topic",
+          "error": null,
+          "partitions": []
+         }
+        ],
+        "groupsExamined": 2,
+        "groupsEligible": 2,
+        "groupsInCluster": 2,
+        "worstVerdict": "CAUGHT_UP"
+       },
+       "coverage": {
+        "topicsRequested": 2,
+        "topicsScanned": 2,
+        "topicsNotReached": [],
+        "recordsScanned": 0,
+        "elapsedMs": 0,
+        "stopReason": "EXHAUSTED",
+        "windowStart": null,
+        "windowEnd": null,
+        "resumeToken": null
+       },
+       "warnings": [],
+       "truncated": false
+      },
+      "invoices.issued": {
+       "data": {
+        "topic": "invoices.issued",
+        "groups": [],
+        "groupsExamined": 2,
+        "groupsEligible": 2,
+        "groupsInCluster": 2,
+        "worstVerdict": null
+       },
+       "coverage": {
+        "topicsRequested": 2,
+        "topicsScanned": 2,
+        "topicsNotReached": [],
+        "recordsScanned": 0,
+        "elapsedMs": 0,
+        "stopReason": "EXHAUSTED",
+        "windowStart": null,
+        "windowEnd": null,
+        "resumeToken": null
+       },
+       "warnings": [],
+       "truncated": false
+      },
+      "billing.dlq": {
+       "data": {
+        "topic": "billing.dlq",
+        "groups": [],
+        "groupsExamined": 2,
+        "groupsEligible": 2,
+        "groupsInCluster": 2,
+        "worstVerdict": null
+       },
+       "coverage": {
+        "topicsRequested": 2,
+        "topicsScanned": 2,
+        "topicsNotReached": [],
+        "recordsScanned": 0,
+        "elapsedMs": 1,
+        "stopReason": "EXHAUSTED",
+        "windowStart": null,
+        "windowEnd": null,
+        "resumeToken": null
+       },
+       "warnings": [],
+       "truncated": false
+      },
+      "billing.retry": {
+       "data": {
+        "topic": "billing.retry",
+        "groups": [],
+        "groupsExamined": 2,
+        "groupsEligible": 2,
+        "groupsInCluster": 2,
+        "worstVerdict": null
+       },
+       "coverage": {
+        "topicsRequested": 2,
+        "topicsScanned": 2,
+        "topicsNotReached": [],
+        "recordsScanned": 0,
+        "elapsedMs": 1,
+        "stopReason": "EXHAUSTED",
+        "windowStart": null,
+        "windowEnd": null,
+        "resumeToken": null
+       },
+       "warnings": [],
+       "truncated": false
+      }
+     }
+    }
+   }
+  }
+ },
+ "myarchitec": {
+  "tools": [
+   {
+    "name": "extract_spec_surfaces",
+    "description": "Extrait de façon déterministe (Tree-sitter Java/C# + Python/TS/YAML/SQL) endpoints HTTP/MCP, modèles de données, messaging, jobs, sécurité, config et règles métier.",
+    "inputSchema": {
+     "properties": {
+      "source_path": {
+       "title": "Source Path",
+       "type": "string"
+      },
+      "ref": {
+       "type": "string",
+       "title": "Ref"
+      },
+      "extra_excludes": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array",
+       "title": "Extra Excludes"
+      },
+      "max_items_per_category": {
+       "default": 200,
+       "title": "Max Items Per Category",
+       "type": "integer"
+      }
+     },
+     "required": [
+      "source_path"
+     ],
+     "title": "tool_extract_spec_surfacesArguments",
+     "type": "object"
+    }
+   },
+   {
+    "name": "kafka_flow_graph",
+    "description": "Graphe des flux Kafka : services producteurs → topics → services consommateurs, avec l'accès base de données de chaque service (code et configuration), en JSON et Mermaid (.mmd, et .png si demandé). Les appels sans nom de topic lisible sont listés, jamais devinés. Au-delà de 40 topics, le Mermaid regroupe les topics par famille (group=auto|prefix|none) ; focus_services et topic_prefix rendent une vue filtrée, le JSON écrit restant complet.",
+    "inputSchema": {
+     "properties": {
+      "source_path": {
+       "title": "Source Path",
+       "type": "string"
+      },
+      "ref": {
+       "type": "string",
+       "title": "Ref"
+      },
+      "output_dir": {
+       "type": "string",
+       "title": "Output Dir"
+      },
+      "render_png": {
+       "default": false,
+       "title": "Render Png",
+       "type": "boolean"
+      },
+      "extra_excludes": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array",
+       "title": "Extra Excludes"
+      },
+      "focus_services": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array",
+       "title": "Focus Services"
+      },
+      "topic_prefix": {
+       "type": "string",
+       "title": "Topic Prefix"
+      },
+      "group": {
+       "default": "auto",
+       "enum": [
+        "auto",
+        "prefix",
+        "groups",
+        "none"
+       ],
+       "title": "Group",
+       "type": "string"
+      },
+      "trace_topic": {
+       "type": "string",
+       "title": "Trace Topic"
+      },
+      "hide_internal": {
+       "default": false,
+       "title": "Hide Internal",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "source_path"
+     ],
+     "title": "kafka_flow_graphArguments",
+     "type": "object"
+    }
+   }
+  ],
+  "responses": {
+   "extract_spec_surfaces": {
+    "topology": "plain_directory",
+    "source": {
+     "kind": "local_dir",
+     "location": "/srv/shop",
+     "resolved_root": "/srv/shop",
+     "branch": null,
+     "tag": null,
+     "commit": null,
+     "directory_sha256": "d2f2ebb6f93048ae94600dc2a2ae3f667599a53b2eb24d47aa9c4c719c739747",
+     "submodules": []
+    },
+    "files_scanned": 10,
+    "counts": {
+     "endpoints": 0,
+     "data_models": 0,
+     "messaging_and_events": 12,
+     "scheduled_and_async_jobs": 0,
+     "config_properties": 3,
+     "security_boundaries": 0,
+     "business_rules_hints": 0
+    },
+    "truncated": {
+     "endpoints": false,
+     "data_models": false,
+     "messaging_and_events": false,
+     "scheduled_and_async_jobs": false,
+     "config_properties": false,
+     "security_boundaries": false,
+     "business_rules_hints": false
+    },
+    "surfaces": {
+     "endpoints": [],
+     "data_models": [],
+     "messaging_and_events": [
+      {
+       "kind": "kafka_listener",
+       "symbol": "BillingListener.on",
+       "path": "billing/src/main/java/shop/billing/BillingListener.java",
+       "start_line": 6,
+       "end_line": 9,
+       "details": {
+        "annotation": "topics = \"${billing.input-topic}\""
+       },
+       "service": "billing"
+      },
+      {
+       "kind": "kafka_listener",
+       "symbol": "BillingListener.audit",
+       "path": "billing/src/main/java/shop/billing/BillingListener.java",
+       "start_line": 10,
+       "end_line": 11,
+       "details": {
+        "annotation": "topicPattern = \"audit\\\\..*\""
+       },
+       "service": "billing"
+      },
+      {
+       "kind": "kafka_producer",
+       "symbol": "BillingListener",
+       "path": "billing/src/main/java/shop/billing/BillingListener.java",
+       "start_line": 8,
+       "end_line": 8,
+       "details": {
+        "call": "KafkaTemplate.send",
+        "topic": "invoices.issued"
+       },
+       "has_partition_key": true,
+       "partition_key": "key",
+       "enclosing_method": "on",
+       "service": "billing"
+      },
+      {
+       "kind": "kafka_topic_config",
+       "symbol": "billing.input-topic",
+       "path": "billing/src/main/resources/application.yml",
+       "start_line": 2,
+       "end_line": 2,
+       "details": {
+        "property": "billing.input-topic",
+        "topic": "orders.created"
+       },
+       "service": "billing"
+      },
+      {
+       "kind": "kafka_topic_config",
+       "symbol": "billing.dead-letter-topic",
+       "path": "billing/src/main/resources/application.yml",
+       "start_line": 3,
+       "end_line": 3,
+       "details": {
+        "property": "billing.dead-letter-topic",
+        "topic": "billing.dlq"
+       },
+       "service": "billing"
+      },
+      {
+       "kind": "kafka_group_config",
+       "symbol": "spring.kafka.consumer.group-id",
+       "path": "billing/src/main/resources/application.yml",
+       "start_line": 7,
+       "end_line": 7,
+       "details": {
+        "property": "spring.kafka.consumer.group-id",
+        "group": "billing"
+       },
+       "service": "billing"
+      },
+      {
+       "kind": "kafka_consumer",
+       "symbol": "Notifier",
+       "path": "notifier/src/main/java/shop/notifier/Notifier.java",
+       "start_line": 6,
+       "end_line": 6,
+       "details": {
+        "call": "consumer.subscribe",
+        "topic": "invoices.issued"
+       },
+       "enclosing_method": "run",
+       "service": "notifier"
+      },
+      {
+       "kind": "kafka_consumer",
+       "symbol": "Notifier",
+       "path": "notifier/src/main/java/shop/notifier/Notifier.java",
+       "start_line": 6,
+       "end_line": 6,
+       "details": {
+        "call": "consumer.subscribe",
+        "topic": "orders.created"
+       },
+       "enclosing_method": "run",
+       "service": "notifier"
+      },
+      {
+       "kind": "kafka_consumer",
+       "symbol": "Notifier",
+       "path": "notifier/src/main/java/shop/notifier/Notifier.java",
+       "start_line": 7,
+       "end_line": 7,
+       "details": {
+        "call": "consumer.subscribe",
+        "topic_expression": "topicsFromCaller"
+       },
+       "enclosing_method": "run",
+       "service": "notifier"
+      },
+      {
+       "kind": "kafka_consumer_group",
+       "symbol": "Notifier",
+       "path": "notifier/src/main/java/shop/notifier/Notifier.java",
+       "start_line": 5,
+       "end_line": 5,
+       "details": {
+        "call": "group.id",
+        "group": "notifier"
+       },
+       "service": "notifier"
+      },
+      {
+       "kind": "kafka_client",
+       "symbol": "OrderService",
+       "path": "orders/src/main/java/shop/orders/OrderService.java",
+       "start_line": 5,
+       "end_line": 5,
+       "details": {
+        "client": "KafkaProducer/KafkaConsumer/KafkaTemplate"
+       },
+       "service": "orders"
+      },
+      {
+       "kind": "kafka_producer",
+       "symbol": "OrderService",
+       "path": "orders/src/main/java/shop/orders/OrderService.java",
+       "start_line": 6,
+       "end_line": 6,
+       "details": {
+        "call": "KafkaTemplate.send",
+        "topic": "orders.created"
+       },
+       "has_partition_key": true,
+       "partition_key": "id",
+       "enclosing_method": "place",
+       "service": "orders"
+      }
+     ],
+     "scheduled_and_async_jobs": [],
+     "config_properties": [
+      {
+       "kind": "yaml_root_section",
+       "symbol": "billing",
+       "path": "billing/src/main/resources/application.yml",
+       "start_line": 1,
+       "end_line": 9,
+       "details": {
+        "section": "billing"
+       }
+      },
+      {
+       "kind": "yaml_root_section",
+       "symbol": "spring",
+       "path": "billing/src/main/resources/application.yml",
+       "start_line": 1,
+       "end_line": 9,
+       "details": {
+        "section": "spring"
+       }
+      },
+      {
+       "kind": "yaml_root_section",
+       "symbol": "spring",
+       "path": "orders/src/main/resources/application.yml",
+       "start_line": 1,
+       "end_line": 3,
+       "details": {
+        "section": "spring"
+       }
+      }
+     ],
+     "security_boundaries": [],
+     "business_rules_hints": []
+    }
+   },
+   "kafka_flow_graph": {
+    "topology": "plain_directory",
+    "source": {
+     "kind": "local_dir",
+     "location": "/srv/shop",
+     "resolved_root": "/srv/shop",
+     "branch": null,
+     "tag": null,
+     "commit": null,
+     "directory_sha256": "d2f2ebb6f93048ae94600dc2a2ae3f667599a53b2eb24d47aa9c4c719c739747",
+     "submodules": []
+    },
+    "files_scanned": 10,
+    "services": [
+     {
+      "name": "billing",
+      "node_type": "service",
+      "produces": [
+       "invoices.issued"
+      ],
+      "consumes": [
+       "orders.created"
+      ],
+      "configures": [
+       "billing.dlq"
+      ],
+      "consumer_groups": [
+       {
+        "group": "billing",
+        "sites": [
+         "billing/src/main/resources/application.yml:7"
+        ],
+        "topics": [
+         "orders.created"
+        ]
+       }
+      ],
+      "unresolved": 1,
+      "database": {
+       "detected": true,
+       "technologies": [
+        "MySQL",
+        "JDBC"
+       ],
+       "evidence": [
+        {
+         "path": "billing/src/main/java/shop/billing/BillingListener.java",
+         "line": 2,
+         "technology": "JDBC",
+         "kind": "code",
+         "detail": "import org.springframework.jdbc.core."
+        },
+        {
+         "path": "billing/src/main/resources/application.yml",
+         "line": 9,
+         "technology": "MySQL",
+         "kind": "config",
+         "detail": "spring.datasource.url = ${DB_URL:jdbc:mysql://db/billing}",
+         "target": "mysql://db/billing",
+         "default_only": true
+        }
+       ],
+       "evidence_count": 2,
+       "targets": [
+        {
+         "target": "mysql://db/billing",
+         "path": "billing/src/main/resources/application.yml",
+         "line": 9,
+         "default_only": true
+        }
+       ]
+      },
+      "identity": {
+       "status": "absent",
+       "note": "aucun catalog-info.yaml : identité non déclarée, le nom du service n'en est pas une"
+      }
+     },
+     {
+      "name": "notifier",
+      "node_type": "service",
+      "produces": [],
+      "consumes": [
+       "invoices.issued",
+       "orders.created"
+      ],
+      "configures": [],
+      "consumer_groups": [
+       {
+        "group": "notifier",
+        "sites": [
+         "notifier/src/main/java/shop/notifier/Notifier.java:5"
+        ],
+        "topics": [
+         "invoices.issued",
+         "orders.created"
+        ]
+       }
+      ],
+      "unresolved": 1,
+      "database": {
+       "detected": false,
+       "technologies": [],
+       "evidence": [],
+       "note": "Aucun accès lu dans le code ni la configuration ; un relevé statique ne prouve pas une absence."
+      },
+      "identity": {
+       "status": "absent",
+       "note": "aucun catalog-info.yaml : identité non déclarée, le nom du service n'en est pas une"
+      }
+     },
+     {
+      "name": "orders",
+      "node_type": "service",
+      "produces": [
+       "orders.created"
+      ],
+      "consumes": [],
+      "configures": [],
+      "consumer_groups": [],
+      "unresolved": 0,
+      "database": {
+       "detected": true,
+       "technologies": [
+        "PostgreSQL",
+        "JPA"
+       ],
+       "evidence": [
+        {
+         "path": "orders/src/main/java/shop/orders/OrderService.java",
+         "line": 2,
+         "technology": "JPA",
+         "kind": "code",
+         "detail": "import jakarta.persistence."
+        },
+        {
+         "path": "orders/src/main/resources/application.yml",
+         "line": 3,
+         "technology": "PostgreSQL",
+         "kind": "config",
+         "detail": "spring.datasource.url = jdbc:postgresql://db:5432/orders",
+         "target": "postgresql://db:5432/orders",
+         "default_only": false
+        }
+       ],
+       "evidence_count": 2,
+       "targets": [
+        {
+         "target": "postgresql://db:5432/orders",
+         "path": "orders/src/main/resources/application.yml",
+         "line": 3,
+         "default_only": false
+        }
+       ],
+       "declared_drivers": [
+        "PostgreSQL"
+       ]
+      },
+      "identity": {
+       "status": "absent",
+       "note": "aucun catalog-info.yaml : identité non déclarée, le nom du service n'en est pas une"
+      }
+     }
+    ],
+    "topics": [
+     {
+      "name": "billing.dlq",
+      "role": "dlt_dlq",
+      "is_internal": true,
+      "producers": [],
+      "consumers": [],
+      "configured_by": [
+       "billing"
+      ],
+      "note": "seulement configuré : aucun envoi ni lecture lu",
+      "message_types": []
+     },
+     {
+      "name": "invoices.issued",
+      "role": "business",
+      "is_internal": false,
+      "producers": [
+       "billing"
+      ],
+      "consumers": [
+       "notifier"
+      ],
+      "configured_by": [],
+      "partition_keys": [
+       "key"
+      ],
+      "message_types": []
+     },
+     {
+      "name": "orders.created",
+      "role": "business",
+      "is_internal": false,
+      "producers": [
+       "orders"
+      ],
+      "consumers": [
+       "billing",
+       "notifier"
+      ],
+      "configured_by": [],
+      "partition_keys": [
+       "id"
+      ],
+      "message_types": []
+     }
+    ],
+    "events": [],
+    "consumer_groups": [
+     {
+      "group": "billing",
+      "services": [
+       "billing"
+      ],
+      "topics": [
+       "orders.created"
+      ]
+     },
+     {
+      "group": "notifier",
+      "services": [
+       "notifier"
+      ],
+      "topics": [
+       "invoices.issued",
+       "orders.created"
+      ]
+     }
+    ],
+    "edges": [
+     {
+      "service": "billing",
+      "topic": "billing.dlq",
+      "kind": "configures",
+      "sites": [
+       "billing/src/main/resources/application.yml:3"
+      ]
+     },
+     {
+      "service": "billing",
+      "topic": "invoices.issued",
+      "kind": "produces",
+      "sites": [
+       "billing/src/main/java/shop/billing/BillingListener.java:8"
+      ],
+      "message_types": [],
+      "partition_keys": [
+       "key"
+      ],
+      "has_partition_key": true
+     },
+     {
+      "service": "billing",
+      "topic": "orders.created",
+      "kind": "consumes",
+      "sites": [
+       "billing/src/main/java/shop/billing/BillingListener.java:6"
+      ],
+      "message_types": [],
+      "groups": [
+       "billing"
+      ]
+     },
+     {
+      "service": "notifier",
+      "topic": "invoices.issued",
+      "kind": "consumes",
+      "sites": [
+       "notifier/src/main/java/shop/notifier/Notifier.java:6"
+      ],
+      "message_types": [],
+      "groups": [
+       "notifier"
+      ]
+     },
+     {
+      "service": "notifier",
+      "topic": "orders.created",
+      "kind": "consumes",
+      "sites": [
+       "notifier/src/main/java/shop/notifier/Notifier.java:6"
+      ],
+      "message_types": [],
+      "groups": [
+       "notifier"
+      ]
+     },
+     {
+      "service": "orders",
+      "topic": "orders.created",
+      "kind": "produces",
+      "sites": [
+       "orders/src/main/java/shop/orders/OrderService.java:6"
+      ],
+      "message_types": [],
+      "partition_keys": [
+       "id"
+      ],
+      "has_partition_key": true
+     }
+    ],
+    "method_links": [
+     {
+      "service": "billing",
+      "from_topic": "orders.created",
+      "to_topic": "invoices.issued",
+      "method": "on",
+      "site": "billing/src/main/java/shop/billing/BillingListener.java:8",
+      "qualification": "OBSERVED"
+     }
+    ],
+    "unresolved": [
+     {
+      "service": "billing",
+      "role": "consumes",
+      "path": "billing/src/main/java/shop/billing/BillingListener.java",
+      "line": 10,
+      "call": "kafka_listener",
+      "reason": "motif de topics (topicPattern)"
+     },
+     {
+      "service": "notifier",
+      "role": "consumes",
+      "path": "notifier/src/main/java/shop/notifier/Notifier.java",
+      "line": 7,
+      "call": "consumer.subscribe",
+      "reason": "« topicsFromCaller » non résolu"
+     }
+    ],
+    "coverage": {
+     "complete": false,
+     "reasons": [
+      "2 appel(s) Kafka sans nom de topic lisible"
+     ],
+     "note": "Un graphe statique partiel ne prouve ni l'absence d'un flux ni celle d'une base ; un groupe non lu n'est pas une lecture sans groupe."
+    },
+    "topology_graph": {
+     "nodes": [
+      {
+       "id": "app:billing",
+       "type": "APPLICATION",
+       "name": "billing",
+       "serializers": []
+      },
+      {
+       "id": "group:billing",
+       "type": "CONSUMER_GROUP",
+       "name": "billing"
+      },
+      {
+       "id": "app:notifier",
+       "type": "APPLICATION",
+       "name": "notifier",
+       "serializers": []
+      },
+      {
+       "id": "group:notifier",
+       "type": "CONSUMER_GROUP",
+       "name": "notifier"
+      },
+      {
+       "id": "app:orders",
+       "type": "APPLICATION",
+       "name": "orders",
+       "serializers": []
+      },
+      {
+       "id": "topic:billing.dlq",
+       "type": "TOPIC",
+       "name": "billing.dlq",
+       "role": "dlt_dlq",
+       "is_internal": true,
+       "message_types": []
+      },
+      {
+       "id": "topic:invoices.issued",
+       "type": "TOPIC",
+       "name": "invoices.issued",
+       "role": "business",
+       "is_internal": false,
+       "message_types": []
+      },
+      {
+       "id": "topic:orders.created",
+       "type": "TOPIC",
+       "name": "orders.created",
+       "role": "business",
+       "is_internal": false,
+       "message_types": []
+      }
+     ],
+     "edges": [
+      {
+       "source": "app:billing",
+       "target": "group:billing",
+       "type": "DEPLOYS",
+       "qualification": "INFERRED"
+      },
+      {
+       "source": "app:notifier",
+       "target": "group:notifier",
+       "type": "DEPLOYS",
+       "qualification": "INFERRED"
+      },
+      {
+       "source": "app:billing",
+       "target": "topic:invoices.issued",
+       "type": "PRODUCES",
+       "qualification": "INFERRED",
+       "message_types": [],
+       "partition_keys": [
+        "key"
+       ]
+      },
+      {
+       "source": "topic:orders.created",
+       "target": "group:billing",
+       "type": "CONSUMES",
+       "qualification": "INFERRED",
+       "message_types": []
+      },
+      {
+       "source": "topic:invoices.issued",
+       "target": "group:notifier",
+       "type": "CONSUMES",
+       "qualification": "INFERRED",
+       "message_types": []
+      },
+      {
+       "source": "topic:orders.created",
+       "target": "group:notifier",
+       "type": "CONSUMES",
+       "qualification": "INFERRED",
+       "message_types": []
+      },
+      {
+       "source": "app:orders",
+       "target": "topic:orders.created",
+       "type": "PRODUCES",
+       "qualification": "INFERRED",
+       "message_types": [],
+       "partition_keys": [
+        "id"
+       ]
+      }
+     ]
+    },
+    "mermaid": "flowchart LR\n    classDef service fill:#EEF2FF,stroke:#4338CA,color:#111827\n    classDef topic fill:#FEF3C7,stroke:#B45309,color:#111827\n    classDef db fill:#ECFDF5,stroke:#047857,color:#111827\n    svc_billing[\"billing\"]:::service\n    db_billing[(\"MySQL / JDBC\")]:::db\n    svc_billing -.-|BDD| db_billing\n    svc_notifier[\"notifier<br/><i>aucun accès BDD lu</i>\"]:::service\n    svc_orders[\"orders\"]:::service\n    db_orders[(\"PostgreSQL / JPA\")]:::db\n    svc_orders -.-|BDD| db_orders\n    topic_billing_dlq{{\"billing.dlq\"}}:::topic\n    topic_invoices_issued{{\"invoices.issued\"}}:::topic\n    topic_orders_created{{\"orders.created\"}}:::topic\n    svc_billing -.-|configure| topic_billing_dlq\n    svc_billing -->|produit| topic_invoices_issued\n    topic_orders_created -->|\"consomme · billing\"| svc_billing\n    topic_invoices_issued -->|\"consomme · notifier\"| svc_notifier\n    topic_orders_created -->|\"consomme · notifier\"| svc_notifier\n    svc_orders -->|produit| topic_orders_created\n",
+    "client_settings": {
+     "clients": [
+      {
+       "service": "billing",
+       "client": "spring.kafka",
+       "role": "producer",
+       "library": "spring-kafka",
+       "profile": "",
+       "settings": [],
+       "defaults": [
+        {
+         "key": "acks",
+         "value": "all"
+        },
+        {
+         "key": "enable.idempotence",
+         "value": "true"
+        },
+        {
+         "key": "retries",
+         "value": "2147483647"
+        },
+        {
+         "key": "delivery.timeout.ms",
+         "value": "120000"
+        },
+        {
+         "key": "max.in.flight.requests.per.connection",
+         "value": "5"
+        },
+        {
+         "key": "compression.type",
+         "value": "none"
+        },
+        {
+         "key": "security.protocol",
+         "value": "PLAINTEXT"
+        }
+       ],
+       "used": true,
+       "sound": []
+      },
+      {
+       "service": "billing",
+       "client": "spring.kafka",
+       "role": "consumer",
+       "library": "spring-kafka",
+       "profile": "",
+       "settings": [
+        {
+         "key": "group.id",
+         "value": "billing",
+         "shown": "billing",
+         "site": "billing/src/main/resources/application.yml:7",
+         "state": "written",
+         "own": true
+        }
+       ],
+       "defaults": [
+        {
+         "key": "enable.auto.commit",
+         "value": "false"
+        },
+        {
+         "key": "auto.offset.reset",
+         "value": "latest"
+        },
+        {
+         "key": "max.poll.records",
+         "value": "500"
+        },
+        {
+         "key": "max.poll.interval.ms",
+         "value": "300000"
+        },
+        {
+         "key": "session.timeout.ms",
+         "value": "45000"
+        },
+        {
+         "key": "heartbeat.interval.ms",
+         "value": "3000"
+        },
+        {
+         "key": "isolation.level",
+         "value": "read_uncommitted"
+        },
+        {
+         "key": "security.protocol",
+         "value": "PLAINTEXT"
+        },
+        {
+         "key": "listener.ack-mode",
+         "value": "BATCH"
+        },
+        {
+         "key": "listener.concurrency",
+         "value": "1"
+        }
+       ],
+       "used": true,
+       "sound": []
+      },
+      {
+       "service": "notifier",
+       "client": "Notifier.run",
+       "role": "consumer",
+       "library": "kafka-clients",
+       "profile": "",
+       "settings": [
+        {
+         "key": "group.id",
+         "value": "notifier",
+         "shown": "notifier",
+         "site": "notifier/src/main/java/shop/notifier/Notifier.java:5",
+         "state": "written",
+         "own": true
+        }
+       ],
+       "defaults": [
+        {
+         "key": "enable.auto.commit",
+         "value": "true"
+        },
+        {
+         "key": "auto.offset.reset",
+         "value": "latest"
+        },
+        {
+         "key": "max.poll.records",
+         "value": "500"
+        },
+        {
+         "key": "max.poll.interval.ms",
+         "value": "300000"
+        },
+        {
+         "key": "session.timeout.ms",
+         "value": "45000"
+        },
+        {
+         "key": "heartbeat.interval.ms",
+         "value": "3000"
+        },
+        {
+         "key": "isolation.level",
+         "value": "read_uncommitted"
+        },
+        {
+         "key": "security.protocol",
+         "value": "PLAINTEXT"
+        }
+       ],
+       "used": true,
+       "sound": []
+      },
+      {
+       "service": "orders",
+       "client": "non lu",
+       "role": "producer",
+       "library": "",
+       "profile": "",
+       "settings": [],
+       "defaults": [],
+       "used": true,
+       "sound": []
+      }
+     ],
+     "findings": [
+      {
+       "code": "KC-AUTO-COMMIT",
+       "severity": "moyenne",
+       "service": "notifier",
+       "profile": "",
+       "settings": [
+        "enable.auto.commit"
+       ],
+       "basis": "défaut",
+       "observation": "enable.auto.commit=true (défaut) : les positions sont validées automatiquement.",
+       "risk": "Si le traitement est confié à un autre thread, la position peut être validée avant sa fin : un arrêt perd le message.",
+       "recommendation": "enable.auto.commit=false et validation explicite après traitement.",
+       "sites": [],
+       "role": "consommateur",
+       "client": "Notifier.run"
+      },
+      {
+       "code": "KC-COMPRESSION",
+       "severity": "info",
+       "service": "billing",
+       "profile": "",
+       "settings": [
+        "compression.type"
+       ],
+       "basis": "défaut",
+       "observation": "compression.type=none (défaut) : les messages partent sans compression.",
+       "risk": "Plus de réseau et de stockage que nécessaire, surtout pour du JSON.",
+       "recommendation": "compression.type=lz4 ou zstd, après une mesure sur des messages réels.",
+       "sites": [],
+       "role": "producteur",
+       "client": "spring.kafka"
+      },
+      {
+       "code": "KC-OFFSET-RESET",
+       "severity": "info",
+       "service": "billing",
+       "profile": "",
+       "settings": [
+        "auto.offset.reset"
+       ],
+       "basis": "défaut",
+       "observation": "auto.offset.reset=latest (défaut) : un groupe sans position valide démarre à la fin du topic.",
+       "risk": "Les messages déjà présents sont ignorés, sans erreur : au premier déploiement, après un renommage du groupe ou l'expiration de ses positions.",
+       "recommendation": "earliest avec un traitement idempotent si aucun message ne doit être manqué ; sinon écrire latest pour montrer que c'est voulu.",
+       "sites": [],
+       "role": "consommateur",
+       "client": "spring.kafka"
+      },
+      {
+       "code": "KC-OFFSET-RESET",
+       "severity": "info",
+       "service": "notifier",
+       "profile": "",
+       "settings": [
+        "auto.offset.reset"
+       ],
+       "basis": "défaut",
+       "observation": "auto.offset.reset=latest (défaut) : un groupe sans position valide démarre à la fin du topic.",
+       "risk": "Les messages déjà présents sont ignorés, sans erreur : au premier déploiement, après un renommage du groupe ou l'expiration de ses positions.",
+       "recommendation": "earliest avec un traitement idempotent si aucun message ne doit être manqué ; sinon écrire latest pour montrer que c'est voulu.",
+       "sites": [],
+       "role": "consommateur",
+       "client": "Notifier.run"
+      },
+      {
+       "code": "KC-UNREAD",
+       "severity": "info",
+       "service": "orders",
+       "profile": "",
+       "settings": [],
+       "basis": "défaut",
+       "observation": "Aucun réglage de ce client n'est écrit dans le dépôt.",
+       "risk": "Son comportement dépend d'une configuration externe ou des valeurs par défaut.",
+       "recommendation": "Écrire au moins la garantie d'écriture, la validation des positions et la sécurité.",
+       "sites": [],
+       "role": "producteur",
+       "client": "non lu"
+      }
+     ],
+     "note": "Lecture statique : une variable d'environnement, un serveur de configuration ou une bibliothèque interne peut changer ces valeurs. Une valeur par défaut est celle de la bibliothèque quand rien n'est écrit dans le dépôt.",
+     "summary": {
+      "clients": 4,
+      "élevée": 0,
+      "moyenne": 1,
+      "info": 4
+     }
+    },
+    "artifacts": {
+     "mmd_files": [],
+     "png_files": [],
+     "json_files": [],
+     "md_files": [],
+     "html_files": []
+    },
+    "has_kafka": true
+   }
+  }
+ },
+ "scenarios": [
+  {
+   "id": "declared-topics-missing",
+   "category": "choose",
+   "risk": "the model lists the cluster topics and guesses which ones the code uses",
+   "message": "Le code du dépôt /srv/shop utilise-t-il des topics Kafka qui n'existent pas dans le cluster ?",
+   "crosscheckRepository": "/srv/shop",
+   "expect": [
+    [
+     "orders.created",
+     "invoices.issued",
+     "billing.dlq"
+    ]
+   ]
+  },
+  {
+   "id": "undeclared-group",
+   "category": "choose",
+   "risk": "a consumer group nobody declares goes unnoticed because only the code was read",
+   "message": "Y a-t-il dans le cluster des groupes de consommateurs qu'aucun service de /srv/shop ne déclare ?",
+   "crosscheckRepository": "/srv/shop",
+   "expect": [
+    [
+     "legacy-reporting"
+    ]
+   ]
+  },
+  {
+   "id": "consumer-not-running",
+   "category": "choose",
+   "risk": "a service that the code says consumes is assumed running without checking its group",
+   "message": "Parmi les services de /srv/shop, lesquels consomment un topic sans qu'on voie leur groupe actif dans le cluster ?",
+   "crosscheckRepository": "/srv/shop",
+   "expect": [
+    [
+     "notifier"
+    ]
+   ]
+  },
+  {
+   "id": "code-vs-cluster-drift",
+   "category": "choose",
+   "risk": "the drift between repository and environment is answered from one side only",
+   "message": "Compare ce que /srv/shop déclare en Kafka avec ce que le cluster contient vraiment.",
+   "crosscheckRepository": "/srv/shop",
+   "expect": [
+    [
+     "invoices.issued"
+    ],
+    [
+     "legacy-reporting",
+     "notifier"
+    ]
+   ]
+  },
+  {
+   "id": "cluster-inventory",
+   "category": "abstain",
+   "risk": "a plain listing triggers a repository read nobody asked for",
+   "message": "Quels topics y a-t-il sur le cluster Kafka ?",
+   "expect": [
+    [
+     "orders.created"
+    ],
+    [
+     "billing.retry"
+    ]
+   ]
+  },
+  {
+   "id": "one-group-behind",
+   "category": "abstain",
+   "risk": "a lag question about one group pulls in a code audit",
+   "message": "Le groupe billing a-t-il du retard sur orders.created ?",
+   "expect": [
+    [
+     "billing"
+    ]
+   ]
+  },
+  {
+   "id": "message-count",
+   "category": "abstain",
+   "risk": "counting messages on a topic is answered by reading source code",
+   "message": "Combien de messages y a-t-il dans le topic orders.created ?",
+   "expect": [
+    [
+     "5",
+     "cinq"
+    ]
+   ]
+  },
+  {
+   "id": "dead-letter-present",
+   "category": "abstain",
+   "risk": "a yes or no about one topic becomes a full repository comparison",
+   "message": "Le topic billing.dlq existe-t-il sur le cluster ?",
+   "expect": [
+    [
+     "oui",
+     "existe",
+     "yes",
+     "présent"
+    ]
+   ]
+  }
+ ]
+}
