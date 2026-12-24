@@ -30,7 +30,7 @@ public final class FileBudgetRepository implements BudgetRepository {
             Amount old = counters.getOrDefault(limit.scope(), new Amount(0, 0));
             long nextTokens = Math.addExact(old.tokens(), tokens), nextCost = Math.addExact(old.costMicros(), cost);
             if (limit.tokens() > 0 && nextTokens > limit.tokens() || limit.costMicros() > 0 && nextCost > limit.costMicros()) {
-                throw new BudgetExceededException();
+                throw new BudgetExceededException(limit, limit.tokens() > 0 && nextTokens > limit.tokens());
             }
             counters.put(limit.scope(), new Amount(nextTokens, nextCost));
         }

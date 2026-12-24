@@ -13,13 +13,13 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 15
 - [Modèle et conversation](#modèle-et-conversation) — 25
-- [Serveurs MCP](#serveurs-mcp) — 20
+- [Serveurs MCP](#serveurs-mcp) — 22
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 20
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 48
 - [Tests](#tests) — 15
-- [CI, image et publication](#ci-image-et-publication) — 10
+- [CI, image et publication](#ci-image-et-publication) — 11
 - [Protocole A2A](#protocole-a2a) — 19
 
 ## Démarrage et configuration
@@ -471,6 +471,21 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   la première `DataAccessException` : plus aucun manifeste jusqu'au redémarrage, l'agent se disant `UP`.
   Il recrée son consommateur après une pause croissante, et `argosManifestEvents` passe `DOWN` entre-temps.
   La pause s'attend sur un verrou, pas sur `Thread.sleep` : un arrêt n'a pas à la subir.
+
+- **Spring AI ne rend pas le texte d'un outil MCP, mais la liste sérialisée de ses contenus.** Pour une
+  connexion déclarée, le callback renvoie `[{"text":"{\"a\":1}"}]` ; les serveurs ajoutés à chaud rendaient
+  le texte seul, et toutes les fixtures aussi. Dans une vraie conversation, aucune vue A2UI ne se composait,
+  `ToolResultSignals` ne lisait ni `coverage` ni `measured`, et `ToolOutputScrubber` laissait passer
+  `\"password\":\"…\"`. `McpResultText.unwrap` s'applique avant tout contrôle. Trouvé en branchant un vrai
+  MyArchitec ; une fixture d'outil MCP se copie d'un résultat lu à travers Spring AI
+  (`RecordingToolCallbackProviderTest`, `McpResultTextTest`).
+
+- **Un nom d'outil que la demande ne porte pas est une exception, pas une réponse.** Spring AI lève
+  `IllegalStateException`, qui coupait tout l'échange : un modèle qui invente un nom, ou reprend celui d'un
+  outil `governed-only` cité par une compétence, laissait l'utilisateur sans réponse. Le repli
+  `spring.ai.tools.resolution.fallback.enabled` est allumé avec un résolveur qui ne sait que refuser
+  (`ToolFailureConfig`). Celui de Spring AI, avec la même propriété, exécuterait l'outil retiré au modèle :
+  l'un ne va pas sans l'autre (`ToolFailureConfigTest`, sur le contexte réel).
 
 ## Supervision, décisions et mesures
 
@@ -1135,6 +1150,11 @@ Workflows, cache, image Docker, scan, versions publiées.
   capturés par Playwright en RVB plein, ont fait passer le `.docx` de 850 Ko à 1,28 Mo : l'ancienne
   version avait été optimisée à la main, sans que l'étape soit écrite. `docs/guide/source/optimize.py`
   les réduit à 256 couleurs (440 Ko) et la procédure de régénération le nomme.
+
+- **Un dossier de données ajouté au code s'ajoute au `Dockerfile`.** L'image tourne en uid 10001, sans
+  répertoire personnel : un défaut `${user.home}/.kex/…` ou `.kex/…` y est non inscriptible. L'espace
+  utilisateur répondait 500 à chaque demande, sans un test rouge, la CI ne sondant que le démarrage.
+  `scripts/tests/test_dockerfile_storage.py` relève ces défauts dans le code et exige leur variable.
 
 ## Protocole A2A
 

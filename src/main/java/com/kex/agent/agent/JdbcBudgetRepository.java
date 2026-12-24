@@ -29,7 +29,7 @@ public final class JdbcBudgetRepository implements BudgetRepository {
                 Amount old = lock(limit.scope());
                 long nextTokens = Math.addExact(old.tokens(), tokens), nextCost = Math.addExact(old.costMicros(), cost);
                 if (limit.tokens() > 0 && nextTokens > limit.tokens() || limit.costMicros() > 0 && nextCost > limit.costMicros()) {
-                    throw new BudgetExceededException();
+                    throw new BudgetExceededException(limit, limit.tokens() > 0 && nextTokens > limit.tokens());
                 }
                 jdbc.update("UPDATE kex_budget_counter SET tokens = ?, cost_micros = ? WHERE scope = ?", nextTokens, nextCost, limit.scope());
             }

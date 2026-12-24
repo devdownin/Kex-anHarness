@@ -14,6 +14,7 @@ import com.kex.agent.agent.AgentService;
 import com.kex.agent.agent.AgentStream;
 import com.kex.agent.agent.AgentStructuredAnswer;
 import com.kex.agent.agent.AgentTimeoutException;
+import com.kex.agent.agent.BudgetExceededException;
 import com.kex.agent.agent.InvalidJsonSchemaException;
 import com.kex.agent.agent.ModelErrorMessages;
 import com.kex.agent.agent.StructuredOutputException;
@@ -332,6 +333,12 @@ class AgentController {
     ProblemDetail mcpStorage(McpStorageException ex) {
         log.error("Échec du stockage chiffré MCP", ex);
         return ProblemDetail.forStatusAndDetail(HttpStatus.INSUFFICIENT_STORAGE, ex.getMessage());
+    }
+
+    /** Sans ce motif, la route bloquante répondait 429 sans dire quel plafond, là où le flux le disait. */
+    @ExceptionHandler(BudgetExceededException.class)
+    ProblemDetail budgetExceeded(BudgetExceededException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
     }
 
     /** Le modèle n'a pas tenu le contrat : panne amont, pas erreur d'appelant. */

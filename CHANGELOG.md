@@ -34,6 +34,11 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 - **Documentation de la refonte** : site GitHub Pages (écrans renommés, cartes « One risk scale, N0–N3 », « Correlated, not concluded », « Written for the supervisor »), page Docker Hub (section *The Control Center, supervision first*, annoncée pour les images publiées après 0.60.0, échelle N0–N3), guide pédagogique régénéré (vocabulaire N0–N3 et regroupement corrélé, cinquième règle de l'arbre de décision, `actions.<CAPACITÉ>.risk`, noms de vues).
 
 ### Corrigé
+- **Les résultats des connexions MCP déclarées arrivaient enveloppés et échappés** (`[{"text":"{\"a\":…}"}]`), trouvé en branchant un vrai MyArchitec : aucune vue A2UI ne s'affichait dans le chat, `coverage` et `measured` n'étaient pas lus, et un secret rendu en JSON (`"password":"…"`) échappait au masquage. Le texte de l'outil est désormais lu tel quel, et les guillemets ne sont plus échappés dans le corps de `<tool_result>` : moins de jetons à chaque tour.
+- **Image Docker : l'espace utilisateur (`/app`) répondait 500 à toute demande.** Son dossier, comme ceux des investigations, tombait hors de `/var/lib/kex`, dans un emplacement non inscriptible. Avec une image antérieure, poser `KEX_AGENT_WORKSPACE_STORAGE_DIRECTORY=/var/lib/kex/workspace`.
+- **Un outil inconnu ou réservé aux humains, nommé par le modèle, interrompait la conversation.** Il reçoit un refus lisible et la conversation continue.
+- **Le texte d'une erreur d'outil arrivait au modèle hors de la balise `<tool_result>`.** Il y est maintenant, comme un résultat.
+- **Un plafond de jetons atteint dit lequel et quel réglage le relève**, aussi sur la route bloquante, qui répondait 429 sans motif.
 - **La lecture des manifestes ARGOS s'arrêtait jusqu'au redémarrage** à la première coupure de la base. Elle reprend seule ; santé `argosManifestEvents` et métrique `kex.argos.manifest.events.up`.
 - **La console n'avait pas de `Content-Security-Policy`.** Elle n'accepte plus que ses propres fichiers. `SECURITY.md` décrit de nouveau les rôles et la politique d'outils réels.
 - **MyArchitec : le modèle pouvait statuer seul sur un constat.** `set_human_review`, `apply_batch_review`, `review_dat_decision` et `manage_dat_mapping` rejoignent `apply_human_review` parmi les outils retirés au modèle (`KEX_GOVERN_MYARCHITEC_REVIEW`).

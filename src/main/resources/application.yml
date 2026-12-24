@@ -105,6 +105,12 @@ spring:
         # l'exception rendrait une 500 sans réponse à l'appelant.
         max-total-tool-calls: 20
         on-limit-exceeded: return_error_response
+      resolution:
+        fallback:
+          # Un nom d'outil inconnu reçoit un refus lisible au lieu d'interrompre la conversation. Sûr
+          # seulement avec le résolveur de ToolFailureConfig, qui ne résout rien : celui de Spring AI
+          # exécuterait un outil retiré au modèle.
+          enabled: true
     mcp:
       client:
         name: kex-agent
