@@ -106,8 +106,10 @@ const problems = [];
 const shots = [];
 
 async function open(view, { features = {} } = {}) {
+  // La CSP de la console refuse, à raison, la feuille de style qui masque ici le texte. Elle n'est levée
+  // que pour ces captures : les autres scripts la gardent, et c'est eux qui la mettent à l'épreuve.
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce',
-    colorScheme: 'light', deviceScaleFactor: 1 });
+    colorScheme: 'light', deviceScaleFactor: 1, bypassCSP: true });
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   await page.clock.setFixedTime(NOW);
