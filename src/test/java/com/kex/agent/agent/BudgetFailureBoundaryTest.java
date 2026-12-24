@@ -20,8 +20,10 @@ class BudgetFailureBoundaryTest {
         var repository = new FileBudgetRepository(new ObjectMapper(), null);
         var limits = List.of(new BudgetRepository.Limit("global", 100, 100), new BudgetRepository.Limit("task", 50, 20));
         var reserved = repository.reserve("first", limits, 30, 10);
-        assertThatThrownBy(() -> repository.reserve("tokens", limits, 21, 0)).isInstanceOf(BudgetExceededException.class);
-        assertThatThrownBy(() -> repository.reserve("cost", limits, 0, 11)).isInstanceOf(BudgetExceededException.class);
+        assertThatThrownBy(() -> repository.reserve("tokens", limits, 21, 0)).isInstanceOf(BudgetExceededException.class)
+                .hasMessageContaining("jetons").hasMessageContaining("kex.agent.token-budget.");
+        assertThatThrownBy(() -> repository.reserve("cost", limits, 0, 11)).isInstanceOf(BudgetExceededException.class)
+                .hasMessageContaining("coût");
         assertThatThrownBy(() -> repository.reserve("first", limits, 1, 1)).isInstanceOf(IllegalStateException.class);
         assertThat(repository.used("global")).isEqualTo(new BudgetRepository.Amount(30, 10));
         assertThat(repository.used("task")).isEqualTo(new BudgetRepository.Amount(30, 10));
