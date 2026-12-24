@@ -45,6 +45,7 @@ public class AuditBootstrapPresenter implements SurfacePresenter {
 
     private static final List<String[]> DELIVERABLES = List.of(
             new String[] {"html", "Portail de l'audit (HTML)"}, new String[] {"docx", "Rapport Word"},
+            new String[] {"pdf", "Rapport PDF"},
             new String[] {"md", "Synthèse Markdown"}, new String[] {"review_sheet", "Fiche de revue (YAML)"},
             new String[] {"dat_html", "Architecture technique (HTML)"},
             new String[] {"dat_docx", "Architecture technique (Word)"});

@@ -317,6 +317,19 @@ class MyArchitecPresentersTest {
     }
 
     @Test
+    void le_pdf_demande_s_ouvre_depuis_la_vue_sous_un_nom_lisible() throws IOException {
+        ObjectNode audit = (ObjectNode) fixture("run_pre_audit");
+        ((ObjectNode) audit.get("files")).put("pdf", "/audit-output/audit.pdf");
+        assertThat(model(new AuditBootstrapPresenter(LINKS), audit).get("files").findValuesAsText("label"))
+                .contains("Rapport PDF");
+
+        ObjectNode dossier = (ObjectNode) fixture("build_project_dossier");
+        ((ObjectNode) dossier.at("/audit/generated_files")).put("pdf", "/audit-output/audit.pdf");
+        assertThat(model(new DossierPresenter(LINKS), dossier).get("files").findValuesAsText("label"))
+                .contains("Audit — Document PDF");
+    }
+
+    @Test
     void un_score_non_significatif_ne_montre_pas_son_chiffre() throws IOException {
         ObjectNode result = (ObjectNode) fixture("get_audit_summary");
         assertThat(result.at("/overall_maturity/score_0_100").asDouble()).isEqualTo(61.8);
