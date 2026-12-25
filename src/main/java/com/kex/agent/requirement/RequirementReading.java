@@ -11,12 +11,18 @@ import java.time.Instant;
  * @param value     dans l'unité de l'ENF ; {@code null} quand rien n'a été mesuré, jamais zéro
  * @param reason    pourquoi ce n'est pas un verdict ({@code INCONCLUSIVE}, {@code UNKNOWN},
  *                  {@code UNSUPPORTED}) ; {@code null} sinon
+ * @param investigation l'investigation que ce dépassement a ouverte ou rejointe ; {@code null} sinon
  * @param since     depuis quand l'exigence est dans cet état, aux contrôles de cette instance
  */
 public record RequirementReading(String componentId, String commit, String nfrId, String metric, String aggregation,
                                  String window, String unit, String comparator, Double threshold, String criticality,
                                  Status status, Double value, String reason, String query, Instant since,
-                                 Instant checkedAt) {
+                                 Instant checkedAt, String investigation) {
+
+    RequirementReading withInvestigation(String id) {
+        return new RequirementReading(componentId, commit, nfrId, metric, aggregation, window, unit, comparator, threshold,
+                criticality, status, value, reason, query, since, checkedAt, id);
+    }
 
     public enum Status {
         /** Mesurée, et le seuil est tenu. */

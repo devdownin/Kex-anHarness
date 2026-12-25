@@ -6,6 +6,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Alerte et investigation sur une exigence non tenue.** Quand une exigence mesurée dans Prometheus est rompue trois contrôles de suite, Kex ouvre une investigation et prévient l'équipe, puis prévient à nouveau quand elle est tenue. Éteint par défaut (`kex.agent.argos.prometheus.alert.enabled`) ; la boucle d'investigation ne part seule que si `auto-run` est allumé.
 - **Exigences ARGOS mesurées dans Prometheus.** Kex confronte à Prometheus les ENF `data_source: prometheus` des contrats approuvés : disponibilité, erreurs et temps de réponse HTTP, appels sortants, tâches planifiées, base, mémoire, processeur, journaux. Chaque verdict se lit dans la console, sous *Décisions & approbations*, avec sa requête ; une exigence sans mesure n'est jamais dite tenue. Éteint par défaut (`kex.agent.argos.prometheus.enabled`). Voir `docs/CONFIGURATION.md`.
 - **MyArchitec : dix outils de plus mis en vue** (19 au total) : pré-audit complet, synthèse, file de revue, DAA, DAT, DEX, dossier de projet, paysages système et Kafka, cohérence des livrables. Un score non statuable reste « non mesuré », un contrôle non fait n'est pas compté réussi.
 - **Espace utilisateur : trois demandes d'audit guidées** : cartographier plusieurs dépôts, produire les dossiers d'un projet, voir où en est un audit.
@@ -35,6 +36,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 - **Documentation de la refonte** : site GitHub Pages (écrans renommés, cartes « One risk scale, N0–N3 », « Correlated, not concluded », « Written for the supervisor »), page Docker Hub (section *The Control Center, supervision first*, annoncée pour les images publiées après 0.60.0, échelle N0–N3), guide pédagogique régénéré (vocabulaire N0–N3 et regroupement corrélé, cinquième règle de l'arbre de décision, `actions.<CAPACITÉ>.risk`, noms de vues).
 
 ### Corrigé
+- Une alerte qui se termine n'annule plus l'investigation à laquelle d'autres alertes se sont rattachées, et une alerte corrélée renvoyée par Alertmanager n'y ajoute plus le même signal à chaque envoi.
 - **Pré-audit MyArchitec avec PDF : le PDF n'était pas proposé sous la réponse.** Il y est, et le dossier de projet le nomme « Document PDF ».
 - **Les résultats des connexions MCP déclarées arrivaient enveloppés et échappés** (`[{"text":"{\"a\":…}"}]`), trouvé en branchant un vrai MyArchitec : aucune vue A2UI ne s'affichait dans le chat, `coverage` et `measured` n'étaient pas lus, et un secret rendu en JSON (`"password":"…"`) échappait au masquage. Le texte de l'outil est désormais lu tel quel, et les guillemets ne sont plus échappés dans le corps de `<tool_result>` : moins de jetons à chaque tour.
 - **Image Docker : l'espace utilisateur (`/app`) répondait 500 à toute demande.** Son dossier, comme ceux des investigations, tombait hors de `/var/lib/kex`, dans un emplacement non inscriptible. Avec une image antérieure, poser `KEX_AGENT_WORKSPACE_STORAGE_DIRECTORY=/var/lib/kex/workspace`.

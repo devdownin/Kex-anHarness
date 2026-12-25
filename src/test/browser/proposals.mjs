@@ -111,13 +111,15 @@ try {
     window: '5m', unit: 'ms', comparator: 'lte', threshold: 500, status, value: null, reason: null, query: null, since: at, checkedAt: at, ...extra });
   readings = [reading('NFR-OK', 'CONFORM', { value: 120 }),
     reading('NFR-VIDE', 'INCONCLUSIVE', { reason: 'aucune mesure <img src=x onerror="window.hacked=true">' }),
-    reading('NFR-LAT', 'BREACHED', { value: 620, query: `histogram_quantile(0.95, ${'x'.repeat(200)})` })];
+    reading('NFR-LAT', 'BREACHED', { value: 620, investigation: 'INV-1', query: `histogram_quantile(0.95, ${'x'.repeat(200)})` })];
   await page.getByRole('button', { name: 'Actualiser' }).click();
   await page.getByText('NFR-LAT', { exact: false }).waitFor();
   const verdicts = page.locator('#requirements-list article');
   assert.match(await verdicts.nth(0).innerText(), /NFR-LAT[\s\S]*Non tenue[\s\S]*620 ms, attendu ≤ 500 ms/);
   assert.match(await verdicts.nth(1).innerText(), /Sans mesure exploitable[\s\S]*non mesurée/);
   assert.match(await verdicts.nth(2).innerText(), /Tenue/);
+  assert.equal(await verdicts.nth(0).getByRole('link', { name: 'INV-1' }).getAttribute('href'), '#/investigations');
+  assert.equal(await verdicts.nth(1).getByRole('link').count(), 0);
   await verdicts.nth(0).locator('summary').click();
 
   assert.equal(await page.evaluate(() => window.hacked), undefined);

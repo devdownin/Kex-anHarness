@@ -286,6 +286,28 @@ Les noms sont ceux de Micrometer ; les métriques HTTP se lisent aussi sous les 
 masqueraient les vraies requêtes. `min_coverage.min_messages` s'applique aux requêtes HTTP, aux appels
 sortants et aux tâches planifiées ; `min_keys` n'est pas vérifiable ici.
 
+#### `kex.agent.argos.prometheus.alert.*` — alerte et investigation
+
+Allumée, une exigence non tenue ouvre une investigation et prévient l'équipe. Demande
+`kex.agent.investigation.enabled` : le démarrage échoue sans.
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `enabled` (`KEX_ARGOS_PROMETHEUS_ALERT_ENABLED`) | `false` | Allume l'alerte |
+| `after` | `3` | Contrôles de suite pour alerter, puis pour dire l'exigence de nouveau tenue |
+| `tenant` (`KEX_ARGOS_PROMETHEUS_ALERT_TENANT`) | `kex-agent-api` | Locataire dont les opérateurs voient l'investigation. À régler si vos clés ou votre OIDC en utilisent un autre |
+| `auto-run` (`KEX_ARGOS_PROMETHEUS_ALERT_AUTO_RUN`) | `false` | Lance la boucle, donc des appels au modèle, sans attendre un opérateur |
+| `auto-run-cooldown` | `6h` | Pas de second lancement automatique pour la même exigence dans cette fenêtre |
+
+La notification part par `kex.agent.channels`, sinon par `kex.agent.supervision.notify.webhook-url`. Un
+envoi en échec est retenté à chaque contrôle tant que l'exigence n'est pas tenue. Un message part au début
+et un à la fin, jamais entre les deux.
+
+Une absence de mesure ou un Prometheus illisible n'alerte pas, et ne lève pas une alerte en cours. Quand
+l'exigence est de nouveau tenue, l'investigation encore à l'état reçu est annulée, sauf si d'autres
+alertes s'y sont rattachées ; une investigation en cours reste à l'opérateur. Après un redémarrage, le
+suivi repart de zéro : une investigation encore ouverte n'est pas doublée, mais le message de fin est perdu.
+
 ### `kex.agent.supervision.processes[].thresholds`
 
 Seuils propres à un processus précis, en plus des seuils globaux ci-dessus. Chaque champ omis

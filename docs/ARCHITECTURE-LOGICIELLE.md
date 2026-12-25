@@ -373,6 +373,10 @@ garde la requête pour être refait à la main. `RequirementScheduler` contrôle
 `LocalCycleLock` : les verdicts restent en mémoire, chaque réplique tient donc les siens.
 `RequirementController` les sert.
 
+Sous `kex.agent.argos.prometheus.alert.enabled`, `RequirementAlerts` suit chaque verdict d'un contrôle à
+l'autre et dépose l'alerte dans le moteur par `AlertIntake`, que partage `AlertWebhookController`. Le
+moteur dédoublonne ; `WebhookNotifier` prévient.
+
 ## 5. Surface HTTP
 
 Surface exposée sous le préfixe commun `/api/agent` :

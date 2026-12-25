@@ -130,6 +130,11 @@ class InvestigationConfiguration {
                 properties.maxRounds(), Clock.systemUTC());
     }
 
+    @Bean
+    AlertIntake alertIntake(InvestigationEngine engine, ObjectProvider<InvestigationRunner> runner) {
+        return new AlertIntake(engine, runner);
+    }
+
     static long tokens(AgentUsage usage) {
         if (usage == null) return 0;
         return (usage.inputTokens() == null ? 0L : usage.inputTokens()) + (usage.outputTokens() == null ? 0L : usage.outputTokens());
