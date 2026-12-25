@@ -26,5 +26,5 @@ python3 $d/gateway.py /target /tmp/crosscheck.json      # 4e argument : un dossi
 python3 $d/check.py /tmp/crosscheck.json
 ```
 
-Hors conteneur, donner à MyArchitec une **copie** de `shop/`, pas ce dossier : sous un dépôt git, un
-sous-dossier suivi est résolu à la racine du dépôt, et c'est tout Kex qui serait lu.
+Hors conteneur, `shop/` se donne tel quel à MyArchitec : un sous-dossier suivi d'un dépôt git y est
+lu seul, au commit du dépôt (MyArchitec 0.9.0). Une version antérieure lisait tout Kex à sa place.

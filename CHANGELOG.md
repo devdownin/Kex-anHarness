@@ -6,6 +6,9 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Croisement code × cluster Kafka** (`kafka_topology_crosscheck`, opt-in `kex.agent.kafka.topology-crosscheck.enabled`) : les topics et groupes qu'un dépôt déclare (MyArchitec) contre ceux du cluster (Explorer), par service. Les écarts sont des candidats, une file de rebut ou une lecture partielle n'est jamais une absence. `audit_output_dir` verse le résultat à l'audit MyArchitec (`import_kafka_crosscheck`) avec sa fiche de revue humaine.
+  - CI : job `topology-crosscheck`, de bout en bout sur une vraie pile (`src/test/e2e/topology-crosscheck`).
+  - Évaluation par un vrai modèle du choix de l'outil : suite `topology` de `scripts/evals-run.sh` (`docs/AGENT-EVALUATIONS.md`).
 - **MyArchitec : dix outils de plus mis en vue** (19 au total) : pré-audit complet, synthèse, file de revue, DAA, DAT, DEX, dossier de projet, paysages système et Kafka, cohérence des livrables. Un score non statuable reste « non mesuré », un contrôle non fait n'est pas compté réussi.
 - **Espace utilisateur : trois demandes d'audit guidées** : cartographier plusieurs dépôts, produire les dossiers d'un projet, voir où en est un audit.
 - **Docker Compose : `KEX_UI_A2UI_*` transmis à l'agent.** Les vues ne pouvaient pas y être activées. Elles restent éteintes par défaut, sauf avec `compose/myarchitec.yml`.
