@@ -10,7 +10,7 @@ La console conserve HTML, CSS et JavaScript natifs. Cette passe concerne les pri
 | Accent indigo décoratif concurrent du teal | Les tokens agent réutilisent l’accent teal ; les couleurs sémantiques des alertes et décisions sont conservées |
 | Bandeau bleu sombre et navigation sombre dans le thème clair | Surfaces et textes suivent les tokens du thème, y compris l’indicateur de santé |
 | Libellés KPI et groupes de navigation en capitales | Casse naturelle, graisse moyenne, contraste renforcé des libellés KPI |
-| Contenu étiré sur les écrans larges | Vues plafonnées à 1440 px ; espacement vertical de 20 px |
+| Contenu étiré sur les écrans larges | Vues d’abord plafonnées à 1440 px, puis rendues à toute la largeur (2026-12) : tableaux et carte des flux en ont l’usage ; seuls les formulaires gardent un plafond, 1100 px |
 | Commandes et panneaux avec des formes peu différenciées | Rayon de 10 px pour les commandes, panneaux de 16 px |
 | Boutons sans retour d’appui | Translation de 1 px, transitions de 200 ms, désactivation avec mouvement réduit |
 | Texte introductif très large | Largeur maximale de 65 caractères et retours équilibrés du titre |

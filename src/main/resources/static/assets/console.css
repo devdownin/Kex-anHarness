@@ -572,7 +572,10 @@ main {
   padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
 }
 main:focus { outline: none; }
-.view { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 1440px; margin-inline: auto; }
+/* Toute la largeur de l'écran : un tableau et une carte des flux en ont l'usage. Ce qui se lit ou se
+   remplit garde sa mesure à part (formulaires ci-dessous, paragraphes en `ch`). */
+.view { display: flex; flex-direction: column; gap: 20px; width: 100%; }
+.view form.stack { max-width: 1100px; }
 /* Une surface qui s'approche : fondu, léger agrandissement, petite remontée. Jamais de rebond. */
 @keyframes surface-in {
   from { opacity: 0; transform: translateY(6px) scale(.97); }
@@ -2013,6 +2016,10 @@ dialog h2 { margin: 0 0 6px; font-size: 15px; }
 #action-verification-verdict[data-state="ERROR"] { color: var(--danger); background: var(--danger-soft); }
 #action-verification-verdict[data-state="PENDING"] { color: var(--pending); background: var(--pending-soft); }
 
+/* Filtres, recherche et vues enregistrées sur une seule ligne, tant que la place y est. */
+.view-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
+.view-tools > input[type="search"] { flex: 1 1 220px; width: auto; margin: 0; }
+.view-tools > .saved-views { margin: 0; }
 .saved-views { display: grid; grid-template-columns: minmax(180px, 1fr) auto auto; gap: 8px; margin: 10px 0; }
 .saved-views.empty { grid-template-columns: auto; justify-content: start; }
 .help-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -2084,14 +2091,23 @@ dialog h2 { margin: 0 0 6px; font-size: 15px; }
   :root[data-density="compact"] .panel { padding: 14px; }
   :root[data-density="compact"] .panel-head { margin-bottom: 10px; }
   :root[data-density="compact"] .card { gap: 6px; padding: 12px 12px 12px 18px; }
-  :root[data-density="compact"] table.grid th { padding: 7px 10px; }
-  :root[data-density="compact"] table.grid td { padding: 7px 10px; }
+  :root[data-density="compact"] table.grid th { padding: 5px 10px; }
+  :root[data-density="compact"] table.grid td { padding: 3px 10px; }
+  :root[data-density="compact"] table.grid td :is(button, .ghost) { min-height: 24px; padding: 2px 10px; }
+  :root[data-density="compact"] :is(.workspace-heading, .panel-head, .view-tools) :is(button, .ghost) { padding: 5px 12px; font-size: 13px; }
+  :root[data-density="compact"] .view-tools input[type="search"] { min-height: 32px; padding-block: 5px; }
   :root[data-density="compact"] .attention-group { padding: 12px; }
   :root[data-density="compact"] .attention-list { gap: 7px; }
   :root[data-density="compact"] .decision-preview { gap: 7px; }
   :root[data-density="compact"] .decision-fact { padding: 8px 10px; }
   :root[data-density="compact"] .timeline li { padding-top: 5px; padding-bottom: 5px; }
   :root[data-density="compact"] fieldset { padding: 12px; }
+}
+
+/* Au doigt, une rangée cliquable garde la hauteur d'une cible, quelle que soit la densité choisie. */
+@media (min-width: 861px) and (pointer: coarse) {
+  :root[data-density="compact"] table.grid td { padding-block: 11px; }
+  :root[data-density="compact"] table.grid td :is(button, .ghost) { min-height: 40px; }
 }
 
 /* ── Tablette ────────────────────────────────────────────────────────── */
@@ -2253,10 +2269,12 @@ dialog h2 { margin: 0 0 6px; font-size: 15px; }
   align-items: end;
   justify-content: space-between;
   gap: 18px;
-  margin: 2px 2px 16px;
+  margin: 0 2px;
 }
-.workspace-heading h1 { margin: 2px 0 4px; font-size: clamp(24px, 3vw, 34px); }
-.workspace-heading p { margin: 0; max-width: 64ch; color: var(--ink-2); }
+.workspace-heading > div:first-child { min-width: 0; }
+/* La barre du haut affiche déjà le nom de la vue : le titre reste au plan du document, pas à l'écran. */
+.workspace-heading h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.workspace-heading p { margin: 0; font-size: 13px; color: var(--ink-2); }
 
 .attention-summary {
   grid-column: 1 / -1;
@@ -2494,10 +2512,10 @@ dialog h2 { margin: 0 0 6px; font-size: 15px; }
 /* ── Operator context, dashboard customization and activity ───────────── */
 .operator-context {
   display: flex;
-  align-items: end;
-  gap: 10px;
-  margin-bottom: 14px;
-  padding: 9px 12px;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 0;
+  padding: 6px 12px;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-card);
   background: var(--glass-thin-bg);
@@ -2513,8 +2531,9 @@ dialog h2 { margin: 0 0 6px; font-size: 15px; }
   font-weight: 700;
 }
 .operator-context label {
-  display: grid;
-  gap: 3px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 145px;
   color: var(--ink-3);
   font-size: 10px;
