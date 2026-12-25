@@ -6,6 +6,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Doc : quel modèle local pour l'agent** (`docs/CONFIGURATION.md`) : Qwen3.5-4B sur CPU par défaut, Qwen3.5-9B en option sur un GPU de 8 Go, la commande de lancement, et ce qui reste à mesurer.
 - **Alerte et investigation sur une exigence non tenue.** Quand une exigence mesurée dans Prometheus est rompue trois contrôles de suite, Kex ouvre une investigation et prévient l'équipe, puis prévient à nouveau quand elle est tenue. Éteint par défaut (`kex.agent.argos.prometheus.alert.enabled`) ; la boucle d'investigation ne part seule que si `auto-run` est allumé.
 - **Exigences ARGOS mesurées dans Prometheus.** Kex confronte à Prometheus les ENF `data_source: prometheus` des contrats approuvés : disponibilité, erreurs et temps de réponse HTTP, appels sortants, tâches planifiées, base, mémoire, processeur, journaux. Chaque verdict se lit dans la console, sous *Décisions & approbations*, avec sa requête ; une exigence sans mesure n'est jamais dite tenue. Éteint par défaut (`kex.agent.argos.prometheus.enabled`). Voir `docs/CONFIGURATION.md`.
 - **MyArchitec : dix outils de plus mis en vue** (19 au total) : pré-audit complet, synthèse, file de revue, DAA, DAT, DEX, dossier de projet, paysages système et Kafka, cohérence des livrables. Un score non statuable reste « non mesuré », un contrôle non fait n'est pas compté réussi.
@@ -25,6 +26,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
   - *Centre d'opérations* : à 1440 × 900, l'état, les indicateurs, les processus, la file à traiter, la carte des flux et la courbe du prochain risque tiennent sur un écran. La file est en lignes ; « Décider » ouvre la fiche, où l'appel exact et le niveau de risque précèdent l'approbation.
   - *Activité* : frise par heure (par jour au-delà de deux jours) et par type au-dessus du fil. *Décisions* : une ligne chacune, diagnostic et impact dans le panneau. *Performances* : devenir des décisions, de la proposition à l'issue. *Prévisions* : la courbe d'abord, et l'erreur de TimesFM comparée à celle des méthodes simples.
   - Corrigé : un échec de l'agent s'affichait « OK » dans l'Activité ; les flèches de « Personnaliser » ne déplaçaient aucun bloc.
+- **Profil `ollama` : `qwen3.5:4b` remplace `qwen3:8b` par défaut**, le modèle recommandé sur CPU. À télécharger avant de mettre à jour (`ollama pull qwen3.5:4b`) ; `OLLAMA_MODEL=qwen3:8b` garde l'ancien.
 - **À lire avant de mettre à jour** (audit d'architecture) :
   - `POSTGRES_PASSWORD` (Compose) et `SPRING_DATASOURCE_PASSWORD` sont obligatoires avec `shared-memory`. Une base existante a gardé `kex` : voir « Mémoire partagée » dans `docs/CONFIGURATION.md`.
   - Un outil MCP que son serveur déclare destructeur est retiré au modèle tant qu'aucune règle `kex.agent.tools.rules` ne le classe. `denied: false` le lui rend.
