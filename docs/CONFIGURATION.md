@@ -984,38 +984,44 @@ fortement la latence :
 *Revu le 2026-12-25.* L'agent dépend d'abord de l'appel d'outils, et c'est là que les petits modèles
 s'écartent le plus. Tous ceux-ci sont sous licence Apache 2.0.
 
-| Machine | Modèle (Q4_K_M) |
-|---|---|
-| CPU seul, 16 Go de RAM | `Qwen3.5-4B` (~3 Go) |
-| GPU de 8 Go | `Qwen3.5-9B` (5,68 Go), qui peut aussi servir l'Explorer |
+**Par défaut, sur CPU** (16 Go de RAM, sans GPU) : `Qwen3.5-4B` en Q4_K_M (~3 Go). Avec un GPU de 8 Go,
+`Qwen3.5-9B` est une option, décrite plus bas.
 
 Ce choix repose sur des scores publiés par les éditeurs, pas encore sur les évaluations de ce dépôt :
 TAU2 79,9 pour [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) contre 42,2 pour
 [Gemma 4 E4B](https://huggingface.co/google/gemma-4-E4B-it), et BFCL-V4 66,1 pour le 9B contre 50,3 pour
-le 4B. Les protocoles peuvent différer d'un éditeur à l'autre, et Qwen réfléchit par défaut alors que la
-commande ci-dessous coupe la réflexion. Côté mesures d'ici, `gemma-4-e4b-it` sur CPU n'a atteint que
+le 4B. Les protocoles peuvent différer d'un éditeur à l'autre, et Qwen réfléchit par défaut alors que les
+commandes ci-dessous coupent la réflexion. Côté mesures d'ici, `gemma-4-e4b-it` sur CPU n'a atteint que
 10 % sur `toolSelection`, avec des scénarios arrêtés à 300 s
 ([baseline P0.5](MODEL-ROUTING-ROADMAP.md)).
 
 ```bash
-# Un llama-server compilé pour votre GPU ; sans GPU, retirer --n-gpu-layers et prendre le 4B.
-llama-server -hf unsloth/Qwen3.5-9B-GGUF:Q4_K_M --alias qwen3.5-9b --port 8083 \
-  -c 32768 --parallel 1 --n-gpu-layers 99 --reasoning off
+llama-server -hf ggml-org/Qwen3.5-4B-GGUF:Q4_K_M --alias qwen3.5-4b --port 8083 \
+  -c 32768 --parallel 1 --reasoning off
 
 export KEX_AGENT_LLM_PROVIDER=openai
 export OPENROUTER_BASE_URL=http://localhost:8083/v1
-export OPENROUTER_MODEL=qwen3.5-9b
+export OPENROUTER_MODEL=qwen3.5-4b
 export OPENROUTER_API_KEY=local-llm-no-key   # non vérifiée, mais l'agent refuse une clé vide
 export KEX_AGENT_MODEL_TIMEOUT=600s KEX_AGENT_REQUESTTIMEOUT=600s
 export SPRING_MVC_ASYNC_REQUESTTIMEOUT=650s SPRING_AI_OPENAI_MAXRETRIES=0
+export KEX_AGENT_TOOLS_SELECTION_ENABLED=true   # moins de schémas d'outils à relire à chaque appel
 ```
 
-Que le 9B tienne dans 8 Go avec cette fenêtre est une estimation : si la mémoire sature, réduire `-c`,
-puis passer au 4B. Pour mesurer un modèle avant de l'adopter :
+Pour mesurer un modèle avant de l'adopter :
 
 ```bash
 KEX_AGENT_LLM_PROVIDER=local KEX_EVAL_BASE_URL=http://localhost:8083/v1 \
-  KEX_EVAL_TIMEOUT=600s scripts/evals-run.sh qwen3.5-9b
+  KEX_EVAL_TIMEOUT=600s scripts/evals-run.sh qwen3.5-4b
+```
+
+**En option, avec un GPU de 8 Go** : `Qwen3.5-9B` (Q4_K_M, 5,68 Go), qui peut aussi servir l'Explorer. Il
+faut un `llama-server` compilé pour ce GPU et `OPENROUTER_MODEL=qwen3.5-9b`. Que le 9B tienne dans 8 Go
+avec cette fenêtre est une estimation : si la mémoire sature, réduire `-c`, puis revenir au 4B.
+
+```bash
+llama-server -hf unsloth/Qwen3.5-9B-GGUF:Q4_K_M --alias qwen3.5-9b --port 8083 \
+  -c 32768 --parallel 1 --n-gpu-layers 99 --reasoning off
 ```
 
 ### Lire la configuration appliquée
