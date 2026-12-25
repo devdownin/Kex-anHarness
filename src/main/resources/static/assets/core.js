@@ -455,7 +455,8 @@ export function sortable(table) {
   if (!body) return table;
 
   headers.forEach((header, column) => {
-    if (!header.textContent.trim()) return;
+    // Un dessin n'a pas d'ordre : le titre de sa colonne ne propose pas de tri.
+    if (!header.textContent.trim() || header.dataset.sort === 'none') return;
     const button = el('button', 'sort', header.textContent);
     button.type = 'button';
     header.replaceChildren(button);

@@ -953,6 +953,12 @@ processus. Le panneau qui lui est déjà consacré y trace une mini-tendance du 
 même composant `sparkline` que la tendance de l'agent — silencieuse en dessous de deux relevés,
 pour la même raison qu'ailleurs : pas de droite tracée sur un point isolé.
 
+`GET /api/agent/supervision/history?limit=20` rend la même matière pour tous les processus à la fois,
+alignée sur les mêmes cycles : la console en tire la grille processus × cycles, sans un appel par
+ligne. Un cycle qui n'a rien relevé garde sa colonne, avec `measured: false` et `anomaliesDetected`
+à `null` — le retirer resserrerait la grille et cacherait la panne, le compter à zéro la ferait
+passer pour un cycle sain.
+
 ### Un plancher de confiance se durcit tout seul sur des refus répétés
 
 `kex.agent.supervision.auto-adjust`, actif par défaut. Un taux de pertinence se calculait déjà par

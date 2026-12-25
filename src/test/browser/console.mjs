@@ -766,6 +766,8 @@ await check('le tableau compact de la vue d’ensemble signale qu’il défile',
   // indépendante du rendu du chrome) tient partout ailleurs, Safari compris.
   await page.goto(`${BASE}/#/overview`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#overview-processes .scroll-x table.grid tbody tr');
+  // Le débordement est provoqué, pas supposé : il dépendait des colonnes que la vue affiche.
+  await page.$eval('#overview-processes', (node) => { node.style.width = '320px'; });
   // Le bascule hors-ligne juste avant ce cas déclenche son propre rechargement de fond en
   // reprenant la connexion : attendre le débordement plutôt que le lire une fois évite une course
   // avec ce second rendu.
@@ -779,6 +781,7 @@ await check('le tableau compact de la vue d’ensemble signale qu’il défile',
   }));
   assert.equal(scroll.scrollbarWidth, 'thin');
   assert.ok(scroll.hasEdgeShadow, 'un halo de bord signale le contenu caché');
+  await page.$eval('#overview-processes', (node) => { node.style.width = ''; });
 });
 
 await check('un outil qui attend des paramètres propose un exemple pré-rempli, jamais un objet vide',
@@ -1045,6 +1048,61 @@ await check('la console est compacte par défaut, sans titre répété, et le ch
   await page.reload({ waitUntil: 'domcontentloaded' });
   await rows.nth(2).waitFor();
   assert.ok(await rowHeight() > compact, 'le choix confortable est conservé au rechargement');
+  await apart.close();
+});
+
+await check('la grille des cycles garde la colonne d’un cycle en échec et se tait sans historique', async () => {
+  const { context: apart, page } = await freshPage();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const at = (index) => new Date(Date.now() - (4 - index) * 60_000).toISOString();
+  const row = (processId, name, state) => ({ processId, name, state, delayMillis: 90000, lastRun: at(3), durationMillis: 1200,
+    note: null, coverage: { complete: true, stopReason: 'EXHAUSTED' } });
+  await page.route('**/api/agent/supervision/overview', (route) => route.fulfill({ json: overviewStub({ anomaliesDetected: 2,
+    processesMonitored: 2, processesOk: 1, processesWarning: 0, processesError: 1,
+    processes: [row('order-integration', 'Order Integration', 'ERROR'), row('customer-import', 'Customer Import', 'OK')] }) }));
+  const cycles = [0, 1, 2, 3].map((index) => ({ id: `c${index}`, at: at(index), durationMillis: 1000 + index, measured: index !== 1,
+    anomaliesDetected: index === 1 ? null : index, failure: index === 1 ? 'fournisseur injoignable' : null }));
+  const series = (processId, states) => ({ processId, points: states.flatMap((state, index) =>
+    (state ? [{ cycleId: `c${index}`, at: at(index), state, delayMillis: index * 1000 }] : [])) });
+  await page.route('**/api/agent/supervision/history', (route) => route.fulfill({ json: { cycles, processes: [
+    series('order-integration', ['OK', null, 'WARNING', 'ERROR']), series('customer-import', ['OK', null, 'OK', 'OK'])] } }));
+  await page.goto(`${BASE}/#/processes`, { waitUntil: 'domcontentloaded' });
+  const line = (name) => page.locator('#processes-table tbody tr', { hasText: name });
+  const strip = line('Order Integration').locator('svg.cycle-strip');
+  await strip.waitFor();
+  const states = (locator) => locator.locator('.cycle-cell').evaluateAll((cells) => cells.map((cell) => cell.dataset.state));
+  assert.deepEqual(await states(strip), ['OK', 'NONE', 'WARNING', 'ERROR']);
+  assert.deepEqual(await states(line('Customer Import').locator('svg.cycle-strip')), ['OK', 'NONE', 'OK', 'OK']);
+  assert.match(await strip.getAttribute('aria-label'), /^4 derniers cycles : 1 OK, 1 attention, 1 erreur, 1 sans relevé ; erreur depuis /);
+  assert.match(await strip.locator('.cycle-cell title').nth(1).textContent(), /cycle en échec, aucun relevé$/);
+  // La couleur n'est jamais seule : une anomalie porte son glyphe.
+  assert.deepEqual(await strip.locator('.cycle-cell:has(.cycle-glyph)').evaluateAll((cells) => cells.map((cell) => cell.dataset.state)),
+    ['WARNING', 'ERROR']);
+  assert.equal(await page.locator('#processes-table .cycle-legend').count(), 1);
+  assert.equal(await page.locator('#processes-table th', { hasText: 'État par cycle' }).locator('button').count(), 0,
+    'une colonne dessinée ne propose pas de tri');
+  // Courbe du retard dans la ligne : coupée au même endroit que la grille.
+  const curve = line('Order Integration').locator('svg.sparkline');
+  assert.equal(await curve.locator('circle').count() + await curve.locator('polyline').count(), 2);
+  assert.equal(await page.locator('#processes-table .scroll-x').evaluate((node) => node.scrollWidth <= node.clientWidth), true,
+    'le tableau tient à 1440 px');
+
+  await page.goto(`${BASE}/#/overview`, { waitUntil: 'domcontentloaded' });
+  const bars = page.locator('#kpis .kpi[data-kind="alerts"] svg.cycle-bars');
+  await bars.waitFor();
+  assert.equal(await bars.locator('.missing').count(), 1, 'un cycle en échec n’est pas un cycle sans anomalie');
+  assert.match(await bars.getAttribute('aria-label'), /dont 1 non mesuré$/);
+  assert.equal(await page.locator('#kpis .kpi').evaluateAll((cards) => cards.every((card) => card.scrollWidth <= card.clientWidth)), true,
+    'un dessin déborde de sa carte');
+
+  // Historique illisible : le tableau reste, sans colonne de tirets ni légende orpheline.
+  await page.unroute('**/api/agent/supervision/history');
+  await page.route('**/api/agent/supervision/history', (route) => route.fulfill({ status: 503, json: {} }));
+  await page.goto(`${BASE}/#/processes`, { waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await line('Order Integration').waitFor();
+  assert.equal(await page.locator('#processes-table .cycle-strip, #processes-table .cycle-legend').count(), 0);
+  assert.equal(await page.locator('#processes-table th', { hasText: 'État par cycle' }).count(), 0);
   await apart.close();
 });
 

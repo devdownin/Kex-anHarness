@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -148,6 +149,12 @@ class SupervisionController {
     @GetMapping("/processes/{process}/history")
     List<ProcessHistoryPoint> processHistory(@PathVariable String process) {
         return supervision.processHistory(process);
+    }
+
+    /** Tous les processus sur les mêmes cycles : la grille de la console, en un appel. */
+    @GetMapping("/history")
+    SupervisionHistory history(@RequestParam(defaultValue = "20") int limit) {
+        return supervision.history(limit);
     }
 
     @PostMapping("/decisions/{decision}/approve")

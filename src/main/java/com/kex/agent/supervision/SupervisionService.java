@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -22,6 +23,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import com.kex.agent.agent.AgentAnswer;
 import com.kex.agent.agent.AgentEvent;
@@ -105,6 +108,9 @@ public class SupervisionService {
 
     private volatile List<ProcessSnapshot> snapshots = List.of();
     private volatile ActiveCycle activeCycle;
+
+    /** Au-delà, une grille ne se lit plus, et chaque sondage de la console la redemande. */
+    private static final int MAX_HISTORY_CYCLES = 100;
 
     private record ActiveCycle(String id, Instant startedAt, List<CycleEvent> events) {
     }
@@ -559,6 +565,36 @@ public class SupervisionService {
                         .map(snapshot -> new ProcessHistoryPoint(set.cycleId(), set.at(), snapshot.state(),
                                 snapshot.delayMillis())))
                 .toList();
+    }
+
+    /**
+     * Les {@code limit} derniers cycles, processus par processus. Un cycle sans relevé garde sa
+     * place dans {@code cycles} : le retirer resserrerait la grille et cacherait la panne.
+     */
+    public SupervisionHistory history(int limit) {
+        // Les cycles d'abord : un relevé est rangé avant le compte rendu de son cycle, donc tout
+        // cycle lu ici a déjà le sien.
+        List<CycleReport> recent = cycles.list().stream().limit(Math.clamp(limit, 1, MAX_HISTORY_CYCLES)).toList()
+                .reversed();
+        Map<String, SnapshotSet> sets = snapshotHistory.list().stream()
+                .collect(Collectors.toMap(SnapshotSet::cycleId, Function.identity()));
+        List<SupervisionHistory.CyclePoint> points = recent.stream().map(cycle -> {
+            boolean measured = sets.containsKey(cycle.id());
+            return new SupervisionHistory.CyclePoint(cycle.id(), cycle.finishedAt(),
+                    Duration.between(cycle.startedAt(), cycle.finishedAt()).toMillis(), measured,
+                    measured ? cycle.anomaliesDetected() : null, cycle.failure());
+        }).toList();
+        List<SupervisionHistory.ProcessSeries> series = processes().stream()
+                .map(process -> new SupervisionHistory.ProcessSeries(process.id(), recent.stream()
+                        .map(cycle -> sets.get(cycle.id()))
+                        .filter(Objects::nonNull)
+                        .flatMap(set -> set.snapshots().stream()
+                                .filter(snapshot -> snapshot.processId().equals(process.id()))
+                                .map(snapshot -> new ProcessHistoryPoint(set.cycleId(), set.at(), snapshot.state(),
+                                        snapshot.delayMillis())))
+                        .toList()))
+                .toList();
+        return new SupervisionHistory(points, series);
     }
 
     private static int count(Map<ProcessState, Long> counts, ProcessState state) {
