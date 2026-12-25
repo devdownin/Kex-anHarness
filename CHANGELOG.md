@@ -6,6 +6,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Doc : quel modèle local pour l'agent** (`docs/CONFIGURATION.md`) : Qwen3.5-4B sur CPU, Qwen3.5-9B sur un GPU de 8 Go, la commande de lancement, et ce qui reste à mesurer. Aucun défaut ne change.
 - **Alerte et investigation sur une exigence non tenue.** Quand une exigence mesurée dans Prometheus est rompue trois contrôles de suite, Kex ouvre une investigation et prévient l'équipe, puis prévient à nouveau quand elle est tenue. Éteint par défaut (`kex.agent.argos.prometheus.alert.enabled`) ; la boucle d'investigation ne part seule que si `auto-run` est allumé.
 - **Exigences ARGOS mesurées dans Prometheus.** Kex confronte à Prometheus les ENF `data_source: prometheus` des contrats approuvés : disponibilité, erreurs et temps de réponse HTTP, appels sortants, tâches planifiées, base, mémoire, processeur, journaux. Chaque verdict se lit dans la console, sous *Décisions & approbations*, avec sa requête ; une exigence sans mesure n'est jamais dite tenue. Éteint par défaut (`kex.agent.argos.prometheus.enabled`). Voir `docs/CONFIGURATION.md`.
 - **MyArchitec : dix outils de plus mis en vue** (19 au total) : pré-audit complet, synthèse, file de revue, DAA, DAT, DEX, dossier de projet, paysages système et Kafka, cohérence des livrables. Un score non statuable reste « non mesuré », un contrôle non fait n'est pas compté réussi.
