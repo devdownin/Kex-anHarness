@@ -35,7 +35,8 @@ class WhoAmIController {
             "tasks", "taskController", "automations", "automationController",
             "suggestions", "chatSuggestionController", "investigations", "investigationController",
             "topology", "topologyController", "proposals", "proposalController",
-            "metricSync", "metricSyncController");
+            "metricSync", "metricSyncController",
+            "requirements", "requirementController");
 
     private final org.springframework.context.ApplicationContext context;
 

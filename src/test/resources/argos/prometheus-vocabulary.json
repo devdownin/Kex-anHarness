@@ -1,0 +1,102 @@
+{
+  "availability": {
+    "units": [
+      "%",
+      "ratio"
+    ],
+    "aggregations": [
+      "avg",
+      "min"
+    ]
+  },
+  "cpu_usage": {
+    "units": [
+      "%",
+      "ratio"
+    ],
+    "aggregations": [
+      "avg",
+      "max"
+    ]
+  },
+  "db_pool_pending": {
+    "units": [
+      "count"
+    ],
+    "aggregations": [
+      "avg",
+      "max"
+    ]
+  },
+  "heap_usage": {
+    "units": [
+      "%",
+      "ratio"
+    ],
+    "aggregations": [
+      "avg",
+      "max"
+    ]
+  },
+  "http_error_rate": {
+    "units": [
+      "%",
+      "ratio"
+    ],
+    "aggregations": [
+      "ratio"
+    ]
+  },
+  "http_latency": {
+    "units": [
+      "ms",
+      "s"
+    ],
+    "aggregations": [
+      "avg",
+      "p50",
+      "p90",
+      "p95",
+      "p99"
+    ]
+  },
+  "log_error_count": {
+    "units": [
+      "count"
+    ],
+    "aggregations": [
+      "sum"
+    ]
+  },
+  "outbound_error_rate": {
+    "units": [
+      "%",
+      "ratio"
+    ],
+    "aggregations": [
+      "ratio"
+    ]
+  },
+  "outbound_latency": {
+    "units": [
+      "ms",
+      "s"
+    ],
+    "aggregations": [
+      "avg",
+      "p50",
+      "p90",
+      "p95",
+      "p99"
+    ]
+  },
+  "scheduled_task_error_rate": {
+    "units": [
+      "%",
+      "ratio"
+    ],
+    "aggregations": [
+      "ratio"
+    ]
+  }
+}

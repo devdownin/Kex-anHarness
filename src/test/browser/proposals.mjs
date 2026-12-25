@@ -8,7 +8,8 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
 const root = resolve('src/main/resources/static');
 
 // Un serveur factice : propositions ARGOS, réconciliation et dérive, interrupteurs comme whoami les dit.
-let features = { proposals: true, metricSync: true };
+let features = { proposals: true, metricSync: true, requirements: true };
+let readings = [];
 const operations = [];
 const requested = [];
 const at = new Date().toISOString();
@@ -28,7 +29,7 @@ const html = `<meta charset="utf-8"><meta name="viewport" content="width=device-
 <link rel="stylesheet" href="/assets/console.css"><main style="margin:0;padding:16px;min-width:0">
 <section class="panel" id="proposals-panel" hidden><button id="refresh-proposals">Actualiser</button>
 <div class="filters"><button data-proposal-filter="ACTION" aria-pressed="true">À traiter</button><button data-proposal-filter="CURRENT" aria-pressed="false">En vigueur</button><button data-proposal-filter="ALL" aria-pressed="false">Toutes</button></div>
-<p id="proposals-note" role="status"></p><div id="proposals-list"></div><section id="proposal-detail"></section><div id="proposals-drift"></div></section></main>
+<p id="proposals-note" role="status"></p><div id="proposals-list"></div><section id="proposal-detail"></section><div id="proposals-drift"></div><section id="proposals-requirements" hidden><div id="requirements-list"></div></section></section></main>
 <dialog id="confirm"><form method="dialog"><h2 id="confirm-title"></h2><div id="confirm-body"></div><button value="cancel" formnovalidate>Annuler</button><button id="confirm-accept" value="confirm">Confirmer</button></form></dialog><div id="toasts"></div>
 <script type="module">import * as proposals from '/assets/proposals.js';import {credentials} from '/assets/core.js';window.proposals=proposals;window.credentials=credentials;proposals.wire();proposals.view();</script>`;
 const json = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
@@ -40,6 +41,7 @@ const server = createServer(async (req, res) => {
     for await (const chunk of req) body += chunk;
     const path = req.url.replace('/api/agent/supervision', '');
     if (path === '/proposals') return json(res, 200, [proposal]);
+    if (path === '/requirements') return json(res, 200, readings);
     if (path === '/sync/drift') return json(res, 200, driftReports);
     if (path === '/proposals/p1/plan') return json(res, 200, { componentId: 'order-service', environment: 'prod',
       commands: [{ externalKey: 'order-service/NFR-LAG-01/prod', state: 'ACTIVE', metric: { templateType: 'CONSUMER_TIME_LAG' } }],
@@ -104,15 +106,30 @@ try {
   await page.getByRole('button', { name: 'Actualiser' }).click();
   await page.getByText('Inconnu — Explorer illisible').waitFor();
 
+  // Les exigences mesurées : la non tenue d'abord, et sans mesure jamais « 0 » ni « Tenue ».
+  const reading = (nfrId, status, extra) => ({ componentId: 'order-service', nfrId, metric: 'http_latency', aggregation: 'p95',
+    window: '5m', unit: 'ms', comparator: 'lte', threshold: 500, status, value: null, reason: null, query: null, since: at, checkedAt: at, ...extra });
+  readings = [reading('NFR-OK', 'CONFORM', { value: 120 }),
+    reading('NFR-VIDE', 'INCONCLUSIVE', { reason: 'aucune mesure <img src=x onerror="window.hacked=true">' }),
+    reading('NFR-LAT', 'BREACHED', { value: 620, query: `histogram_quantile(0.95, ${'x'.repeat(200)})` })];
+  await page.getByRole('button', { name: 'Actualiser' }).click();
+  await page.getByText('NFR-LAT', { exact: false }).waitFor();
+  const verdicts = page.locator('#requirements-list article');
+  assert.match(await verdicts.nth(0).innerText(), /NFR-LAT[\s\S]*Non tenue[\s\S]*620 ms, attendu ≤ 500 ms/);
+  assert.match(await verdicts.nth(1).innerText(), /Sans mesure exploitable[\s\S]*non mesurée/);
+  assert.match(await verdicts.nth(2).innerText(), /Tenue/);
+  await verdicts.nth(0).locator('summary').click();
+
   assert.equal(await page.evaluate(() => window.hacked), undefined);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'pas de débordement horizontal sur mobile');
 
   // Changer de jeton efface ce qui appartenait à l'autre.
   await page.evaluate(() => window.credentials.set('autre-locataire'));
   assert.equal(await detail.innerText(), '');
+  assert.equal(await verdicts.count(), 0);
 
   // Sans réconciliation : on tranche, sans bouton qui échouerait ni appel à la dérive.
-  features = { proposals: true, metricSync: false };
+  features = { proposals: true, metricSync: false, requirements: false };
   proposal.state = 'APPROVED';
   const page2 = await browser.newPage();
   page2.on('pageerror', (e) => errors.push(String(e)));
@@ -121,7 +138,8 @@ try {
   await page2.locator('[data-proposal-id="p1"]').click();
   await page2.getByText('Réconciliation vers Explorer éteinte', { exact: false }).waitFor();
   assert.equal(await page2.getByRole('button', { name: 'Appliquer à Explorer' }).count(), 0);
-  assert.ok(!requested.some((url) => url.includes('/sync/drift')));
+  assert.ok(!requested.some((url) => url.includes('/sync/drift') || url.includes('/requirements')));
+  assert.equal(await page2.locator('#proposals-requirements').isVisible(), false);
 
   // Fonction éteinte : le panneau reste caché, sans aucune requête vers les propositions.
   features = { proposals: false, metricSync: false };

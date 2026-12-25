@@ -450,6 +450,22 @@ kex:
         timeout: 10s
         interval: 5m
         lock-at-most-for: 10m
+      prometheus:
+        # Contrôle des ENF « data_source: prometheus » des contrats approuvés (HTTP, JVM, base,
+        # tâches planifiées). Lecture seule, éteinte par défaut ; demande aussi manifests.enabled.
+        enabled: ${KEX_ARGOS_PROMETHEUS_ENABLED:false}
+        url: ${KEX_ARGOS_PROMETHEUS_URL:http://localhost:9090}
+        token: ${KEX_ARGOS_PROMETHEUS_TOKEN:}
+        # L'environnement que ce Prometheus observe. Obligatoire quand la lecture est allumée.
+        environment: ${KEX_ARGOS_PROMETHEUS_ENVIRONMENT:${KEX_ARGOS_SYNC_ENVIRONMENT:}}
+        # Le label qui porte le component_id ; components désigne ceux qui ne suivent pas la règle.
+        component-label: job
+        labels: {}
+          # env: prod
+        components: {}
+          # order-service: {job: spring-apps, application: orders}
+        timeout: 10s
+        interval: 1m
 
     supervision:
       # Le Control Center : observer, comprendre, décider, agir, vérifier. Allumé par défaut — il
