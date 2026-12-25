@@ -323,6 +323,16 @@ class SupervisionControllerTest {
     }
 
     @Test
+    void rend_l_historique_groupe_sur_vingt_cycles_par_defaut() {
+        given(supervision.history(20)).willReturn(new SupervisionHistory(
+                List.of(new SupervisionHistory.CyclePoint("cycle-1", NOW, 1_200, false, null, "Échec")),
+                List.of(new SupervisionHistory.ProcessSeries("order-integration", List.of()))));
+
+        assertThat(mvc.get().uri("/api/agent/supervision/history")).hasStatusOk().bodyJson()
+                .extractingPath("$.cycles[0].anomaliesDetected").isNull();
+    }
+
+    @Test
     void met_en_pause_et_reprend() {
         given(supervision.pause(anyString())).willReturn(status(AgentState.PAUSED));
         given(supervision.resume(anyString())).willReturn(status(AgentState.OPERATIONAL));

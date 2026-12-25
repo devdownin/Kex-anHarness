@@ -1583,6 +1583,33 @@ class SupervisionServiceTest {
     }
 
     @Test
+    void l_historique_groupe_garde_la_place_d_un_cycle_en_echec_sans_lui_inventer_de_releve() {
+        analysisReturns(Map.of("processes",
+                List.of(Map.of("processId", "order-integration", "state", "OK")), "anomalies", List.of()));
+        SupervisionService service = service(properties(List.of(ORDERS), Map.of(), Map.of()));
+        service.runCycle("test");
+        clock.advance(Duration.ofMinutes(5));
+        given(agentService.askStructured(anyString(), anyString(), any()))
+                .willThrow(new IllegalStateException("modèle injoignable"));
+        service.runCycle("test");
+
+        SupervisionHistory history = service.history(20);
+
+        assertThat(history.cycles()).extracting(SupervisionHistory.CyclePoint::measured).containsExactly(true, false);
+        assertThat(history.cycles().getFirst().anomaliesDetected()).isZero();
+        assertThat(history.cycles().getLast().anomaliesDetected()).isNull();
+        assertThat(history.cycles().getLast().failure()).isNotBlank();
+        assertThat(history.processes()).singleElement().satisfies(series -> assertThat(series.points())
+                .singleElement().satisfies(point -> {
+                    assertThat(point.cycleId()).isEqualTo(history.cycles().getFirst().id());
+                    assertThat(point.state()).isEqualTo(ProcessState.OK);
+                }));
+        assertThat(service.history(1).cycles()).singleElement()
+                .isEqualTo(history.cycles().getLast());
+        assertThat(service.history(-3).cycles()).hasSize(1);
+    }
+
+    @Test
     void l_historique_d_un_processus_inconnu_ne_se_devine_pas() {
         SupervisionService service = service(properties(List.of(ORDERS), Map.of(), Map.of()));
 

@@ -1390,6 +1390,26 @@ table.grid tr.just-changed td, .compact-card.just-changed { animation: change-ar
 .perf-row .value.ko { color: var(--danger); }
 
 .sparkline { width: 160px; height: 32px; flex-shrink: 0; }
+table.grid .sparkline { display: block; width: 90px; height: 18px; overflow: visible; }
+/* Derniers cycles : le sain s'efface, l'anomalie ressort, l'absence de relevé reste une case vide en pointillés. */
+.cycle-strip { display: block; flex-shrink: 0; }
+.cycle-bars { display: block; flex: 0 1 96px; min-width: 0; }
+.delay-trend { display: flex; align-items: center; justify-content: space-between; gap: 10px; white-space: nowrap; }
+.cycle-cell rect { fill: var(--ok-soft); stroke: color-mix(in srgb, var(--ok) 35%, transparent); }
+.cycle-glyph { fill: none; stroke: var(--ink-2); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.cycle-cell[data-state="WARNING"] rect { fill: var(--warn-soft); stroke: var(--warn); }
+.cycle-cell[data-state="WARNING"] .cycle-glyph { fill: var(--warn); stroke: none; }
+.cycle-cell[data-state="ERROR"] rect { fill: var(--danger); stroke: var(--danger); }
+.cycle-cell[data-state="ERROR"] .cycle-glyph { stroke: var(--surface); }
+.cycle-cell[data-state="UNKNOWN"] rect { fill: var(--surface-2); stroke: var(--ink-3); }
+.cycle-cell[data-state="NONE"] rect { fill: none; stroke: var(--ink-3); stroke-dasharray: 2 2; }
+.cycle-bars .bar { fill: var(--accent); }
+.cycle-bars .zero { fill: var(--ink-3); }
+.cycle-bars .missing { stroke: var(--ink-3); stroke-dasharray: 1.5 1.5; }
+.kpi-value-line > svg { align-self: center; margin-left: auto; }
+.cycle-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; font-size: 12px; color: var(--ink-2); }
+.cycle-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.cycle-legend-order { margin-left: auto; color: var(--ink-3); }
 .sparkline circle { fill: var(--accent); }
 .sparkline polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 

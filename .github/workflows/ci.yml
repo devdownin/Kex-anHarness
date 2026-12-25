@@ -265,6 +265,7 @@ jobs:
           node src/test/frontend/kafka-reading.mjs
           node src/test/frontend/vocabulary.mjs
           node src/test/frontend/flow-graph.mjs
+          node src/test/frontend/cycle-series.mjs
           node src/test/frontend/investigation-model.mjs
           node src/test/frontend/incident-sources.mjs
           node src/test/frontend/risk-scale.mjs
