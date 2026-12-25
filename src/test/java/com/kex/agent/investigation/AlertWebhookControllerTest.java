@@ -40,8 +40,8 @@ class AlertWebhookControllerTest {
         @SuppressWarnings("unchecked")
         ObjectProvider<InvestigationRunner> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(runner);
-        return new AlertWebhookController(engine, provider,
-                new AlertIngestionProperties(true, "alertmanager", autoRun, java.time.Duration.ofHours(6), maxAlerts, ignoredLabels), Runnable::run);
+        return new AlertWebhookController(new AlertIntake(engine, provider, Runnable::run),
+                new AlertIngestionProperties(true, "alertmanager", autoRun, java.time.Duration.ofHours(6), maxAlerts, ignoredLabels));
     }
 
     AlertWebhookController controller() {
@@ -217,8 +217,8 @@ class AlertWebhookControllerTest {
         @SuppressWarnings("unchecked")
         ObjectProvider<InvestigationRunner> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(runner);
-        var controller = new AlertWebhookController(engine, provider, new AlertIngestionProperties(true, "alertmanager",
-                true, java.time.Duration.ofHours(6), 50, null), pending::add);
+        var controller = new AlertWebhookController(new AlertIntake(engine, provider, pending::add), new AlertIngestionProperties(true, "alertmanager",
+                true, java.time.Duration.ofHours(6), 50, null));
 
         controller.receive(alertmanager(), payload(alert("firing", LAG)));
         var duplicate = controller.receive(alertmanager(), payload(alert("firing", LAG))).getBody().results().getFirst();
@@ -248,8 +248,8 @@ class AlertWebhookControllerTest {
         @SuppressWarnings("unchecked")
         ObjectProvider<InvestigationRunner> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(failing);
-        var controller = new AlertWebhookController(engine, provider,
-                new AlertIngestionProperties(true, "alertmanager", true, java.time.Duration.ofHours(6), 50, null), Runnable::run);
+        var controller = new AlertWebhookController(new AlertIntake(engine, provider, Runnable::run),
+                new AlertIngestionProperties(true, "alertmanager", true, java.time.Duration.ofHours(6), 50, null));
 
         var response = controller.receive(alertmanager(), payload(alert("firing", LAG)));
 

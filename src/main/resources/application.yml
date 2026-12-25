@@ -466,6 +466,15 @@ kex:
           # order-service: {job: spring-apps, application: orders}
         timeout: 10s
         interval: 1m
+        alert:
+          # Ouvre une investigation et prévient quand une exigence n'est plus tenue. Demande
+          # kex.agent.investigation.enabled ; prévient par les canaux ou supervision.notify.webhook-url.
+          enabled: ${KEX_ARGOS_PROMETHEUS_ALERT_ENABLED:false}
+          after: 3
+          tenant: ${KEX_ARGOS_PROMETHEUS_ALERT_TENANT:kex-agent-api}
+          # La boucle appelle le modèle : à allumer en connaissance de cause.
+          auto-run: ${KEX_ARGOS_PROMETHEUS_ALERT_AUTO_RUN:false}
+          auto-run-cooldown: 6h
 
     supervision:
       # Le Control Center : observer, comprendre, décider, agir, vérifier. Allumé par défaut — il

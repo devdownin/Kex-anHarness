@@ -227,6 +227,13 @@ async function requirements(current) {
     card.append(head, el('p', null, `${reading.metric} (${reading.aggregation}, ${reading.window}) : ${requirementLine(reading)}`));
     if (reading.reason) card.append(el('p', 'hint', reading.reason));
     if (reading.status === 'BREACHED') card.append(el('p', 'hint', `Depuis ${stamp(reading.since)}, aux contrôles de Kex.`));
+    if (reading.investigation) {
+      const follow = el('p', 'hint', 'Suivie par ');
+      const link = el('a', null, reading.investigation);
+      link.href = '#/investigations';
+      follow.append(link);
+      card.append(follow);
+    }
     if (reading.query) {
       const proof = el('details');
       proof.append(el('summary', null, 'Requête Prometheus'), el('pre', 'dump', reading.query));

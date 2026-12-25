@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.TreeMap;
+import java.util.function.UnaryOperator;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -26,7 +27,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Confronte à Prometheus les ENF {@code data_source: prometheus} de chaque composant. Seul un contrat
- * qu'un humain a approuvé est lu ({@link #inForce()}). Le verdict est calculé ici, sans modèle.
+ * qu'un humain a approuvé est lu ({@link #inForce()}). Le verdict est calculé ici, sans modèle ;
+ * {@code alerts} le suit d'un contrôle à l'autre, ou le rend tel quel quand l'alerte est éteinte.
  */
 public class RequirementService {
 
@@ -38,10 +40,12 @@ public class RequirementService {
     private final PrometheusProperties properties;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final UnaryOperator<List<RequirementReading>> alerts;
     private volatile List<RequirementReading> readings = List.of();
 
     public RequirementService(ProposalService proposals, ManifestStore manifests, PrometheusClient prometheus,
-                              PrometheusProperties properties, ObjectMapper objectMapper, Clock clock) {
+                              PrometheusProperties properties, ObjectMapper objectMapper, Clock clock,
+                              UnaryOperator<List<RequirementReading>> alerts) {
         if (properties.environment() == null || properties.environment().isBlank()) {
             throw new IllegalStateException("kex.agent.argos.prometheus.environment est obligatoire : il choisit les ENF"
                     + " applicables, et ne se devine pas");
@@ -52,6 +56,7 @@ public class RequirementService {
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.clock = clock;
+        this.alerts = alerts;
     }
 
     /** Les verdicts du dernier contrôle, par composant puis par exigence. */
@@ -75,7 +80,7 @@ public class RequirementService {
             }
         }
         next.sort(Comparator.comparing(RequirementReading::componentId).thenComparing(RequirementReading::nfrId));
-        readings = List.copyOf(next);
+        readings = List.copyOf(alerts.apply(next));
         return readings;
     }
 
@@ -105,7 +110,7 @@ public class RequirementService {
                 text(nfr, "metric"), text(nfr, "aggregation"), text(nfr, "window"), text(nfr, "unit"),
                 text(threshold, "comparator"), threshold.path("value").isNumber() ? threshold.path("value").doubleValue() : null,
                 text(nfr, "criticality"), verdict.status(), verdict.value(), verdict.reason(), query.promql(),
-                same ? previous.since() : now, now);
+                same ? previous.since() : now, now, null);
         if (!same && verdict.status() == Status.BREACHED) {
             log.warn("ARGOS : exigence {} de {} non tenue : {} {} (seuil {} {})", reading.nfrId(), reading.componentId(),
                     reading.value(), reading.unit(), reading.comparator(), reading.threshold());

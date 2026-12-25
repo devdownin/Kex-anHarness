@@ -8,15 +8,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.kex.agent.config.ActorIdentity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -46,24 +42,13 @@ class AlertWebhookController {
     private static final Logger log = LoggerFactory.getLogger(AlertWebhookController.class);
     private static final String ALERT_NAME = "alertname";
 
-    private final InvestigationEngine engine;
-    private final ObjectProvider<InvestigationRunner> runner;
+    private final AlertIntake intake;
     private final AlertIngestionProperties properties;
-    private final Executor executor;
 
-    @Autowired
-    AlertWebhookController(InvestigationEngine engine, ObjectProvider<InvestigationRunner> runner,
-                           AlertIngestionProperties properties) {
-        this(engine, runner, properties, Executors.newVirtualThreadPerTaskExecutor());
-    }
-
-    AlertWebhookController(InvestigationEngine engine, ObjectProvider<InvestigationRunner> runner,
-                           AlertIngestionProperties properties, Executor executor) {
-        this.engine = engine;
-        this.runner = runner;
+    AlertWebhookController(AlertIntake intake, AlertIngestionProperties properties) {
+        this.intake = intake;
         this.properties = properties;
-        this.executor = executor;
-        if (properties.autoRun() && runner.getIfAvailable() == null) {
+        if (properties.autoRun() && !intake.canRun()) {
             log.warn("kex.agent.investigation.ingestion.auto-run est actif mais aucune boucle d'investigation "
                     + "n'est configurée : les investigations reçues attendront un opérateur");
         }
@@ -142,20 +127,21 @@ class AlertWebhookController {
             return new Result(alert.fingerprint(), alertName, Outcome.REJECTED, null, false,
                     "Statut inconnu : " + alert.status());
         }
-        var ingestion = engine.ingest(tenant, properties.source(), alertName, scope, received(payload, alert));
+        var received = intake.receive(tenant, properties.source(), alertName, scope, received(payload, alert),
+                properties.autoRun(), properties.autoRunCooldown());
+        var ingestion = received.ingestion();
         String id = ingestion.investigation().id();
         if (ingestion.duplicate()) return new Result(alert.fingerprint(), alertName, Outcome.DUPLICATE, id, false, null);
         if (ingestion.correlated() != null) {
             return new Result(alert.fingerprint(), alertName, Outcome.CORRELATED, id, false, ingestion.correlated());
         }
-        String notStarted = notStarted(tenant, ingestion.investigation());
-        if (notStarted == null) start(tenant, id);
+        String notStarted = received.notStarted();
         return new Result(alert.fingerprint(), alertName, Outcome.OPENED, id, notStarted == null,
                 properties.autoRun() ? notStarted : null);
     }
 
     private Result resolved(String tenant, Alert alert, String alertName, Map<String, String> scope) {
-        var open = engine.resolved(tenant, properties.source(), alertName, scope,
+        var open = intake.resolved(tenant, properties.source(), alertName, scope,
                 "Alerte résolue par " + properties.source() + " avant le triage");
         if (open.isEmpty()) return new Result(alert.fingerprint(), alertName, Outcome.IGNORED, null, false, null);
         Investigation investigation = open.get();
@@ -190,32 +176,6 @@ class AlertWebhookController {
 
     private static void putIfPresent(Map<String, Object> map, String key, Object value) {
         if (value != null) map.put(key, value);
-    }
-
-    /** @return {@code null} si la boucle peut partir, sinon pourquoi elle ne part pas */
-    private String notStarted(String tenant, Investigation opened) {
-        if (!properties.autoRun()) return "lancement automatique éteint";
-        if (runner.getIfAvailable() == null) return "aucune boucle d'investigation configurée";
-        var since = opened.createdAt().minus(properties.autoRunCooldown());
-        return engine.list(tenant).stream()
-                .filter(other -> !other.id().equals(opened.id()) && other.dedupKey().equals(opened.dedupKey())
-                        && other.createdAt().isAfter(since))
-                .findFirst()
-                .map(other -> "la même alerte a ouvert " + other.id() + " (" + other.state()
-                        + ") il y a moins de " + properties.autoRunCooldown() + " : lancement laissé à un opérateur")
-                .orElse(null);
-    }
-
-    private void start(String tenant, String id) {
-        InvestigationRunner loop = runner.getIfAvailable();
-        executor.execute(() -> {
-            try {
-                loop.run(tenant, id);
-            }
-            catch (RuntimeException ex) {
-                log.warn("Investigation {} interrompue : {}", id, ex.getMessage());
-            }
-        });
     }
 
     @org.springframework.web.bind.annotation.ExceptionHandler(IllegalArgumentException.class)

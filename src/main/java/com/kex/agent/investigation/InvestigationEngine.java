@@ -111,6 +111,12 @@ public final class InvestigationEngine {
             var match = active.correlate(scope, now, repository.list(tenant));
             if (match.isPresent()) {
                 Investigation target = match.get().investigation();
+                // Alertmanager renvoie une alerte active à chaque repeat_interval : le même signal ne s'ajoute pas deux fois.
+                if (target.signals().stream().anyMatch(known -> alertName.equals(known.alertName())
+                        && java.util.Objects.equals(source, known.source())
+                        && known.scope().equals(scope == null ? Map.of() : scope))) {
+                    return new Ingestion(target, true);
+                }
                 Investigation.Signal signal = new Investigation.Signal(alertName, source, scope, now, match.get().reason());
                 return new Ingestion(save(target.withSignal(signal, now)), false, match.get().reason());
             }
@@ -150,6 +156,8 @@ public final class InvestigationEngine {
         // La clé porte le locataire : une alerte d'un autre locataire ne peut pas être trouvée ici.
         Optional<Investigation> open = repository.findOpen(dedupKey(tenant, source, alertName, scope));
         if (open.isEmpty() || open.get().state() != InvestigationState.INGESTED) return open;
+        // D'autres alertes s'y sont rattachées : l'annuler les ferait taire alors qu'elles sont peut-être actives.
+        if (!open.get().signals().isEmpty()) return open;
         return Optional.of(save(open.get().transition(InvestigationState.CANCELLED, clock.instant(), reason)));
     }
 

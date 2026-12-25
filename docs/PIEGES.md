@@ -14,7 +14,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 15
 - [Modèle et conversation](#modèle-et-conversation) — 25
 - [Serveurs MCP](#serveurs-mcp) — 22
-- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 22
+- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 24
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 48
@@ -604,6 +604,16 @@ Cycle d'analyse, états, preuves, autonomie, verrous, vérification après actio
   `sum(rate(5xx)) / sum(rate(total))` ne rend rien pour un service sain, et le dirait non mesuré. À
   l'inverse, tout remplacer par zéro dirait sain un service jamais collecté. `RequirementQuery` ne met
   `or vector(0)` qu'au numérateur : seul le total prouve que la mesure existe.
+
+- **Une alerte résolue ne parle que pour elle.** `InvestigationEngine.resolved` annulait l'investigation
+  reçue même quand d'autres alertes s'y étaient rattachées : la fin de la première faisait taire les
+  suivantes, encore actives. Une investigation qui porte des signaux n'est plus annulée ainsi. Test :
+  `InvestigationTopologyTest.la_fin_d_une_alerte_n_annule_pas_celles_qui_s_y_sont_rattachees`.
+
+- **Un signal renvoyé n'est pas un signal de plus.** Alertmanager renvoie une alerte active à chaque
+  `repeat_interval` : corrélée, elle ajoutait à chaque fois la même ligne à l'investigation. `ingest` la
+  rend désormais comme un doublon. Test :
+  `InvestigationTopologyTest.un_signal_renvoye_est_un_doublon`.
 
 ## Compétences et mémoire long terme
 

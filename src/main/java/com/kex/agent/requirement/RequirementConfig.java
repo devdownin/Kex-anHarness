@@ -3,13 +3,17 @@
 package com.kex.agent.requirement;
 
 import java.time.Clock;
+import java.util.function.UnaryOperator;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kex.agent.investigation.AlertIntake;
 import com.kex.agent.manifest.ManifestStore;
 import com.kex.agent.proposal.ProposalService;
 import com.kex.agent.supervision.LocalCycleLock;
+import com.kex.agent.supervision.WebhookNotifier;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.binder.MeterBinder;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,9 +27,24 @@ class RequirementConfig {
 
     @Bean
     RequirementService requirementService(ProposalService proposals, ManifestStore manifests,
-                                          PrometheusProperties properties, ObjectMapper objectMapper, Clock clock) {
+                                          PrometheusProperties properties, ObjectMapper objectMapper, Clock clock,
+                                          ObjectProvider<RequirementAlerts> alerts) {
+        RequirementAlerts active = alerts.getIfAvailable();
         return new RequirementService(proposals, manifests, new PrometheusClient(properties.url(), properties.token(),
-                properties.timeout(), objectMapper), properties, objectMapper, clock);
+                properties.timeout(), objectMapper), properties, objectMapper, clock,
+                active == null ? UnaryOperator.identity() : active::follow);
+    }
+
+    /** Refuse de démarrer sans moteur : une alerte que rien ne suit serait une alerte perdue. */
+    @Bean
+    @ConditionalOnProperty(prefix = "kex.agent.argos.prometheus.alert", name = "enabled", havingValue = "true")
+    RequirementAlerts requirementAlerts(ObjectProvider<AlertIntake> intake, WebhookNotifier notifier,
+                                        RequirementAlertProperties properties, PrometheusProperties prometheus) {
+        AlertIntake available = intake.getIfAvailable();
+        if (available == null) {
+            throw new IllegalStateException("kex.agent.argos.prometheus.alert.enabled exige kex.agent.investigation.enabled");
+        }
+        return new RequirementAlerts(available, notifier::send, properties, prometheus.environment());
     }
 
     /**

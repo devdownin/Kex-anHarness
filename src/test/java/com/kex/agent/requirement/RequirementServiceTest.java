@@ -66,7 +66,7 @@ class RequirementServiceTest {
         PrometheusProperties properties = new PrometheusProperties(true, prometheus.url(), "", environment, "job", null,
                 null, Duration.ofSeconds(2), Duration.ofMinutes(1));
         return new RequirementService(proposals, manifests, new PrometheusClient(properties.url(), properties.token(),
-                properties.timeout(), MAPPER), properties, MAPPER, clock);
+                properties.timeout(), MAPPER), properties, MAPPER, clock, java.util.function.UnaryOperator.identity());
     }
 
     private static ObjectNode nfr(String id, String metric, String unit, String aggregation, String comparator, double value) {

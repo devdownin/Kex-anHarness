@@ -27,7 +27,7 @@ import org.springframework.web.client.RestClientException;
  * pas une panne du cycle de supervision qui l'a déclenché.
  */
 @Service
-class WebhookNotifier {
+public class WebhookNotifier {
 
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
@@ -57,7 +57,7 @@ class WebhookNotifier {
     }
 
     /** @return vide en cas de succès, le motif d'échec sinon — jamais une exception */
-    Optional<String> send(String subject, String body) {
+    public Optional<String> send(String subject, String body) {
         if (channels != null) {
             return channels.send(subject, body);
         }
