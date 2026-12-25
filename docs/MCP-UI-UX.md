@@ -141,6 +141,9 @@ La terminologie suivante doit rester stable :
 Termes de la console de supervision :
 
 - **Centre d’opérations** : l’écran d’accueil, lu dans l’ordre synthèse → triage → anticipation ;
+  sur 1440 × 900, jusqu’aux risques à venir il se lit sans défiler ;
+- **File « Demande une décision »** : une ligne par élément, qui ouvre la fiche. On n’approuve pas
+  depuis la ligne : l’appel exact et le niveau de risque se lisent d’abord ;
 - **Panneau contextuel** : panneau non modal qui ancre la vue courante (écran · processus · période)
   et n’offre que des gestes de lecture ou de navigation ;
 - **Non mesuré** : une valeur que rien n’a relevée — jamais affichée comme `0` ni comme un tiret

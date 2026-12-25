@@ -88,7 +88,11 @@ try {
   assert.equal(await page.getByRole('link', { name: 'Processus : Commandes' }).getAttribute('href'), '#/processes?processus=order-integration');
   assert.match(await page.locator('body').innerText(), /Mode observation/);
   assert.equal(await page.locator('.forecast-band').count(), 1);
-  assert.match(await page.locator('body').innerText(), /MAE dernière valeur/);
+  // Le modèle face aux méthodes simples, la plus faible erreur d'abord.
+  assert.deepEqual(await page.locator('.error-label').allInnerTexts(), ['TimesFM', 'Saisonnalité naïve', 'Dernière valeur', 'Tendance linéaire', 'Moyenne glissante']);
+  assert.match(await page.locator('.forecast-errors').innerText(), /TimesFM s’est moins trompé que chaque méthode simple/);
+  const [curve, sheet] = await Promise.all(['.forecast-chart', '.forecast-stats'].map((s) => page.locator(s).first().boundingBox()));
+  assert.ok(curve.y < sheet.y, 'la fiche technique précède la courbe');
   assert.equal(await page.locator('#forecast-series option').count(), 1);
   await page.getByText('Voir les valeurs et les imputations', { exact: true }).click();
   assert.match(await page.locator('tbody').innerText(), /Historique imputé/);
@@ -127,7 +131,10 @@ try {
   await page.evaluate(() => window.forecasts.dashboard());
   assert.equal(await page.locator('.forecast-risk-card').count(), 2, 'Les risques des deux environnements sont visibles, les risques expirés exclus');
   assert.match(await page.locator('#forecast-dashboard-content').innerText(), /2 dépassement.*prochaine échéance/s);
-  assert.match(await page.locator('#forecast-dashboard-content').innerText(), /Qualité réalisée.*60 points/s);
+  assert.equal(await page.locator('.forecast-chart.mini').count(), 1, 'seule la prochaine échéance est dessinée');
+  assert.equal(await page.locator('.forecast-chart.mini .forecast-threshold-line').count(), 1);
+  assert.equal(await page.locator('#forecast-dashboard-content .forecast-risk-card').first().locator('.forecast-chart').count(), 1);
+  assert.match(await page.locator('#forecast-dashboard-content').textContent(), /Qualité réalisée.*60 points/s);
   const riskHref = await page.getByRole('link', { name: 'Examiner la prévision' }).last().getAttribute('href');
   assert.match(riskHref, /series=s2/);
   await page.evaluate((href) => { location.hash = href; return window.forecasts.view(); }, riskHref);
@@ -140,7 +147,7 @@ try {
   assert.equal(await page.locator('.forecast-threshold-line').count(), 0);
   assert.match(await page.locator('body').innerText(), /Seuil non superposé/);
   await load('dashboard-unknown'); await page.evaluate(() => window.forecasts.dashboard());
-  assert.match(await page.locator('#forecast-dashboard-content').innerText(), /Qualité : non mesurée/);
+  assert.match(await page.locator('#forecast-dashboard-content').textContent(), /Qualité : non mesurée/);
   await load('breach-error'); await page.evaluate(() => window.forecasts.dashboard());
   assert.match(await page.locator('#forecast-dashboard-content').innerText(), /Lecture refusée/);
   assert.doesNotMatch(await page.locator('#forecast-dashboard-content').innerText(), /Aucun dépassement/);

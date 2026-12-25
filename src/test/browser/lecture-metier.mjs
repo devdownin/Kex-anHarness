@@ -134,7 +134,7 @@ await check('sur téléphone, le titre d’une décision garde sa ligne et l’�
 
 await check('impact métier : criticité, échéance et impact déclarés là où l’on tranche, rien pour un processus sans déclaration', async () => {
   const { context, page } = await open('overview');
-  const line = page.locator('#view-overview .card.approval .business-line');
+  const line = page.locator('#view-overview .attention-row.approval .business-line');
   await line.waitFor();
   const text = await line.innerText();
   assert.match(text, /Criticité Critique/);

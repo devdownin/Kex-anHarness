@@ -17,6 +17,8 @@ import * as forecasts from './forecasts.js';
 import { processForecasts } from './process-forecasts.js';
 import { RISK_LEVELS, riskLabel } from './risk-scale.js';
 import { businessFacts, criticalityRank } from './business.js';
+import { auditLane, activityLanes, decisionFlow } from './agent-figures.js';
+import { activityFrieze, decisionSankey } from './agent-graphics.js';
 import { cycleBars, stateShare, stateStrip, stripLegend } from './cycle-graphics.js';
 import { processCells } from './cycle-series.js';
 import { heroCycle, heroSummary, lastCycleFailed } from './overview-summary.js';
@@ -956,14 +958,49 @@ function kpiIcon(kind) {
 function incidentBanners(incidents) {
   return (incidents || []).map((incident) => {
     const banner = el('div', incident.severity === 'ERROR' ? 'banner danger' : 'banner');
-    banner.append(`Regroupement corrélé : ${incident.processCount} processus en anomalie au même cycle `
-      + `(${incident.processNames.join(', ')}) — signale une cause commune possible, pas un diagnostic.`);
+    banner.append(el('span', null, `Regroupement corrélé : ${incident.processCount} processus en anomalie au même cycle `
+      + `(${incident.processNames.join(', ')}). Cause commune possible, pas un diagnostic.`));
     // Le lien porte le nom de la vue où il mène : « cockpit » n'était écrit nulle part ailleurs.
     const open = el('a', 'ghost', 'Voir le regroupement');
     open.href = `#/incidents?incident=${encodeURIComponent(`cycle:${incident.cycleId}`)}`;
     banner.append(open);
     return banner;
   });
+}
+
+/** Au-delà, la file repousserait la carte des flux et les risques sous la ligne de flottaison. */
+const ATTENTION_SHOWN = 5;
+
+function attentionLine({ state, label, title, meta, processId, verb, primary, open, approval }) {
+  const row = el('article', approval ? 'card approval attention-row' : 'card attention-row');
+  row.dataset.state = state;
+  const copy = el('div', 'attention-copy');
+  copy.append(el('h3', null, title), el('p', 'muted', meta));
+  const business = businessLine(processId);
+  if (business) copy.append(business);
+  const button = el('button', primary ? 'primary' : 'ghost', verb);
+  button.type = 'button';
+  // Répété une fois par ligne : sans libellé, un lecteur d'écran n'entend que le verbe.
+  button.setAttribute('aria-label', `${verb} : ${title}`);
+  button.addEventListener('click', open);
+  row.append(stateTag(state, label), copy, button);
+  return row;
+}
+
+/**
+ * La file ne tranche pas : « Décider » ouvre la fiche, où l'appel exact, les preuves et le niveau de
+ * risque précèdent les boutons. Approuver depuis une ligne ferait passer un clic avant sa lecture.
+ */
+function decisionLine(decision) {
+  return attentionLine({ state: 'PENDING', label: 'À valider', title: decision.action, approval: true,
+    meta: [decision.processName, decision.expiresAt && `expire ${ago(decision.expiresAt)}`].filter(Boolean).join(' · '),
+    processId: decision.processId, verb: 'Décider', primary: true, open: () => openDecision(decision.id) });
+}
+
+function alertLine(alert) {
+  return attentionLine({ state: alert.severity, title: alert.title,
+    meta: [alert.processName, alert.occurrences > 1 && `vue ${alert.occurrences} fois`, ago(alert.firstSeenAt)].filter(Boolean).join(' · '),
+    processId: alert.processId, verb: 'Examiner', open: () => openAnomaly(alert) });
 }
 
 function attention(data) {
@@ -979,13 +1016,17 @@ function attention(data) {
       `Dernière analyse : ${clockTime(data.agent.lastCycleAt)}. Les processus restent consultables.`,
       { href: '#/processes', label: 'Voir les processus' });
   }
-  const list = el('div', 'cards');
-  pending.forEach((decision) => list.append(approvalCard(decision)));
-  // Une alerte déjà portée par une demande de validation n'est pas répétée en dessous.
-  alerts
-    .filter((alert) => !pending.some((decision) => decision.id === alert.pendingDecisionId))
-    .forEach((alert) => list.append(alertCard(alert)));
-  return list;
+  const rows = [
+    ...pending.map(decisionLine),
+    // Une alerte déjà portée par une demande de validation n'est pas répétée en dessous.
+    ...alerts.filter((alert) => !pending.some((decision) => decision.id === alert.pendingDecisionId)).map(alertLine),
+  ];
+  const list = el('div', 'attention-rows');
+  list.append(...rows.slice(0, ATTENTION_SHOWN));
+  if (rows.length <= ATTENTION_SHOWN) return list;
+  const all = el('a', 'ghost', `Voir les ${rows.length} éléments à traiter`);
+  all.href = '#/attention';
+  return frag(list, all);
 }
 
 function timeline(cycle) {
@@ -1718,7 +1759,7 @@ export async function decisions() {
     if (!scoped.length) return emptyView({ data: current(), noun: 'Aucune décision', reload: decisions,
       idle: ['Aucune décision pour l’instant.', 'L’agent n’a rien proposé : les processus analysés n’en demandaient pas.'] });
     if (!matching.length) return empty('Aucune décision dans cette vue.', 'Choisissez un autre filtre.');
-    const list = el('div', 'cards wide');
+    const list = el('div', 'decision-rows');
     matching.forEach((decision) => list.append(decisionRow(decision)));
     return list;
   });
@@ -1751,24 +1792,16 @@ function decisionRow(decision) {
   meta.append(el('span', null, CAPABILITIES[decision.capability] || decision.capability));
   meta.append(el('span', null, `Confiance ${percent(decision.confidence)}`));
   card.append(meta);
-  const preview = el('div', 'decision-preview');
-  preview.append(decisionFact('Diagnostic', decision.context || 'Aucun diagnostic détaillé fourni.'));
-  preview.append(decisionFact('Action proposée', decision.action));
-  preview.append(decisionFact('Impact estimé', decision.estimatedImpact || 'Non renseigné'));
-  // Les arguments bruts ne servent pas à trancher : ils restent dans « Données techniques » du tiroir.
-  card.append(preview);
+  // La ligne dit quoi et où ; diagnostic, impact et appel exact se lisent dans le panneau, avant de trancher.
+  const proposal = el('p', 'decision-proposal');
+  proposal.append(el('span', 'label', 'Action proposée '), decision.action);
+  card.append(proposal);
   const open = el('button', 'ghost', 'Comprendre la décision');
   open.type = 'button';
   open.setAttribute('aria-label', `Comprendre la décision : ${decision.action}`);
   open.addEventListener('click', () => openDecision(decision.id));
   card.append(open);
   return card;
-}
-
-function decisionFact(label, value) {
-  const fact = el('div', 'decision-fact');
-  fact.append(el('span', 'label', label), el('span', null, value));
-  return fact;
 }
 
 function updateBulkBar() {
@@ -2026,52 +2059,82 @@ export async function audit() {
 
 /* ── Activité opérationnelle ─────────────────────────────────────────── */
 
+const ACTIVITY_SHOWN = 100;
+const hourSlot = (at) => new Date(at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const daySlot = (at) => new Date(at).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+
+/**
+ * L'audit écrit « FAILED — motif » ou « Échec », jamais « FAILED » seul : comparé à l'identique,
+ * chaque échec de l'agent s'affichait « OK » dans l'Activité.
+ */
+function auditOutcome(result) {
+  const text = String(result || '');
+  const status = text.split(' — ')[0];
+  if (DECISION_STATES[status]) return { state: DECISION_STATES[status], label: DECISION_LABELS[status] };
+  if (/^échec/i.test(text)) return { state: 'ERROR', label: 'Échec' };
+  if (/^expirée/i.test(text)) return { state: 'WARNING', label: 'Expirée' };
+  return { state: 'OK', label: 'Consigné' };
+}
+
+function readableResult(result) {
+  const [status, ...rest] = String(result || '').split(' — ');
+  // L'état est déjà dans la pastille ; seul le motif reste à lire.
+  return DECISION_STATES[status] ? rest.join(' — ') : result;
+}
+
 export async function activity() {
   const host = $('#activity-timeline');
   await render(host, async () => {
-    const [data, auditRows] = await Promise.all([refresh(), api(`${BASE}/audit`).catch(() => [])]);
+    const [data, auditRows] = await Promise.all([refresh(), api(`${BASE}/audit`).catch(() => null)]);
     const scoped = contextual(data);
     const context = operatorContext();
-    return { data: scoped, audit: auditRows.filter((row) =>
+    return { data: scoped, auditUnread: !auditRows, audit: (auditRows || []).filter((row) =>
       matchesOperatorProcess(row, context) && inOperatorPeriod(row.at, context)) };
-  }, ({ data, audit: auditRows }) => {
-    const events = [
+  }, ({ data, audit: auditRows, auditUnread }) => {
+    const all = [
       ...(data.alerts || []).map((item) => ({
-        at: item.lastSeenAt || item.firstSeenAt, state: item.severity,
+        at: item.lastSeenAt || item.firstSeenAt, state: item.severity, lane: 'ALERT',
         title: item.title, detail: `Alerte · ${item.processName || item.processId || 'processus'}`,
         href: `#/alerts?alerte=${encodeURIComponent(item.id)}`,
       })),
       ...(data.pending || []).map((item) => ({
-        at: item.createdAt || item.decidedAt || item.expiresAt, state: 'PENDING',
+        at: item.createdAt || item.decidedAt || item.expiresAt, state: 'PENDING', lane: 'DECISION',
         title: item.action || item.objective || 'Décision à valider',
         detail: `Décision · ${item.processName || item.processId || 'processus'}`,
         href: `#/decisions?decision=${encodeURIComponent(item.id)}`,
       })),
       ...auditRows.map((row) => ({
-        at: row.at, state: row.result === 'FAILED' ? 'ERROR' : 'OK',
+        at: row.at, ...auditOutcome(row.result), lane: auditLane(row),
         title: row.action || 'Action opérateur',
-        detail: [row.actor, row.processId, row.result].filter(Boolean).join(' · '),
+        detail: [row.actor, row.processId, readableResult(row.result)].filter(Boolean).join(' · '),
         href: '#/audit',
       })),
     ].filter((item) => item.at)
-      .sort((a, b) => new Date(b.at) - new Date(a.at))
-      .slice(0, 100);
+      .sort((a, b) => new Date(b.at) - new Date(a.at));
+    const events = all.slice(0, ACTIVITY_SHOWN);
+    // L'audit illisible n'est pas un audit vide : ses rangs le disent, au lieu de se taire.
+    const unread = auditUnread ? el('p', 'banner', 'Journal d’audit non lu : seules les alertes et les décisions en attente sont affichées.') : null;
 
     if (!events.length) {
+      if (unread) return unread;
       return emptyView({ data, noun: 'Aucune activité', reload: activity,
         idle: ['Aucune activité pour l’instant.', 'Alertes, décisions et gestes d’opérateur apparaîtront ici.'] });
     }
     const list = el('ol', 'activity-stream');
     events.forEach((event) => {
       const item = el('li', 'activity-event');
-      item.append(stateTag(event.state || 'UNKNOWN'));
+      item.append(stateTag(event.state || 'UNKNOWN', event.label));
       const copy = el('div', 'activity-event-copy');
       const link = el('a', 'strong', event.title); link.href = event.href;
       copy.append(link, el('span', 'muted', event.detail || '—'));
       item.append(copy, el('time', 'muted', ago(event.at) || stamp(event.at)));
       list.append(item);
     });
-    return list;
+    const lanes = activityLanes(all);
+    const parts = [unread, lanes && activityFrieze(lanes, { formatSlot: lanes.unit === 'jour' ? daySlot : hourSlot,
+      unread: auditUnread ? ['DECISION', 'OPERATOR', 'AGENT'] : [] })];
+    if (all.length > events.length) parts.push(el('p', 'hint', `Les ${events.length} événements les plus récents sur ${all.length}.`));
+    return frag(...parts.filter(Boolean), list);
   });
 }
 
@@ -2116,9 +2179,10 @@ function selectAgentTab(tab) {
  */
 export async function performance() {
   await render($('#performance'),
-    () => Promise.all([api(`${BASE}/performance`), api(`${BASE}/cycles`)]),
-    ([data, cycles]) => {
+    () => Promise.all([api(`${BASE}/performance`), api(`${BASE}/cycles`), api(`${BASE}/decisions`).catch(() => null)]),
+    ([data, cycles, decided]) => {
       const wrap = el('div', 'perf');
+      wrap.append(outcomeGroup(decided));
 
       wrap.append(perfGroup('Détections', [
         ['Cycles exécutés', data.cycles],
@@ -2130,7 +2194,9 @@ export async function performance() {
 
       wrap.append(trendGroup(cycles));
 
-      wrap.append(perfGroup('Décisions', [
+      const figures = el('details', 'perf-figures');
+      figures.append(el('summary', null, 'Décisions et actions en chiffres'));
+      figures.append(perfGroup('Décisions', [
         ['Prises', data.decisionsTaken],
         ['Exécutées seules', data.autonomousDecisions],
         ['Approuvées par un humain', data.humanApprovals],
@@ -2138,13 +2204,15 @@ export async function performance() {
         ['Expirées sans réponse', data.approvalsExpired, data.approvalsExpired ? 'ko' : null],
       ]));
 
-      wrap.append(perfGroup('Actions', [
+      figures.append(perfGroup('Actions', [
         ['Réussies', data.actionsExecuted],
         ['En échec', data.actionsFailed, data.actionsFailed ? 'ko' : null],
         ['Bloquées par la politique', data.actionsBlocked],
         ['Simulées (aucun outil lié)', data.actionsSimulated],
         ['Délai moyen de dénouement', duration(data.averageResolutionMillis)],
       ]));
+
+      wrap.append(figures);
 
       const relevance = el('div', 'perf-group');
       relevance.append(el('h3', 'drawer-sub', 'Pertinence'));
@@ -2170,6 +2238,22 @@ export async function performance() {
  * ne devienne un chiffre inquiétant dans les groupes ci-dessus. `cycles` arrive du plus récent au
  * plus ancien (voir `History`, côté serveur) — inversé ici pour un tracé chronologique.
  */
+/** Ce que deviennent les propositions de l'agent : qui a tranché, puis ce que l'action a donné. */
+function outcomeGroup(decided) {
+  const group = el('div', 'perf-group');
+  group.append(el('h3', 'drawer-sub', 'Devenir des décisions'));
+  const flow = decisionFlow(decided);
+  if (!flow) {
+    group.append(decided ? empty('Aucune décision à suivre.', 'L’agent n’a rien proposé sur la fenêtre conservée.')
+      : el('p', 'banner', 'Décisions non lues : leur devenir ne peut pas être dessiné.'));
+    return group;
+  }
+  const scroll = el('div', 'scroll-x');
+  scroll.append(decisionSankey(flow));
+  group.append(scroll);
+  return group;
+}
+
 function trendGroup(cycles) {
   const group = el('div', 'perf-group');
   group.append(el('h3', 'drawer-sub', 'Tendance'));

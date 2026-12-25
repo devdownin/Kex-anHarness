@@ -145,12 +145,12 @@ chat reachable but never the home screen. In navigation order:
 | **Flux & intégrations** (Flows & integrations) | Kafka cluster first: a topic opens as the chain producers → topic → consumer groups → downstream services, a dead-letter topic is diagnosed against a source you pick; then MCP connections (add, test, restrict per tool, diagnose, import/export, invoke), governed A2A v1.0.1 peer agents, the recommended catalogue and governed Flink SQL Assistant |
 | **Incidents & anomalies** | Two tabs. *Incidents*: symptoms, evidence, decisions and timeline on one screen; processes hit in the same cycle appear as a *correlated grouping* (*Regroupement corrélé*), never as an established incident. *Alertes*: grouped, deduplicated, each tied to a process, a recommendation and its grouping. Each shows the process's declared business context — criticality, today's deadline with the time left, impact — and, at equal severity, the most critical comes first |
 | **Investigations** | Hypotheses with the harness-computed score against the confidence threshold, what keeps each one below it, every cited piece of evidence counted or set aside with the reason, the tool calls and the closed incidents they resemble — opt-in |
-| **Prévisions** (Forecasts) | TimesFM forecasts read from Kafka SQL Explorer, with their measured quality |
+| **Prévisions** (Forecasts) | TimesFM forecasts read from Kafka SQL Explorer, with their measured quality and the model's error against simple methods |
 | **Agent & MCP** | Mode, per-capability autonomy and floors with each capability's declared N0–N3 risk level and the autonomy it actually leaves, performance, notifications, governance, automations |
 | **Décisions & approbations** | Every decision, its observations, its confidence, its N0–N3 risk level, and what it actually did; where you approve, the exact parameters sent and what approving triggers, in plain words |
 | **Tâches** (Tasks) | Durable plans: proposal, approval, execution, measured success — opt-in |
 | **Conversation** | The chat, streamed, with the tools it ran and the resolved model route |
-| **Activité** (Activity) | Alerts, decisions, actions and state changes in a single timeline |
+| **Activité** (Activity) | Alerts, decisions, actions and state changes in a single timeline, under an hourly chart by type |
 | **Connaissance** (Knowledge) | Long-term memory, durable summaries, knowledge base |
 | **Système** (System) | Instance health, tokens consumed, HTTP requests, JVM memory |
 | **Audit** | Actor, action, reason, policy version, result, correlation id |

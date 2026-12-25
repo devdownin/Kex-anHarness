@@ -506,10 +506,11 @@ function badge(selector, count) {
 /* ── Contexte opérateur et tableau de bord ───────────────────────────── */
 
 // Synthèse, puis triage, puis anticipation : l'ordre de lecture de la règle des trois secondes.
-const DASHBOARD_DEFAULT = ['onboarding', 'hero', 'kpis', 'flows', 'incidents', 'investigations', 'brief', 'operations', 'forecasts',
-  'visit', 'verification', 'comparison', 'timeline'];
+// Jusqu'aux risques, tout tient sur un écran de 1440 × 900 ; le reste se lit en défilant.
+const DASHBOARD_DEFAULT = ['onboarding', 'hero', 'kpis', 'incidents', 'verification', 'operations', 'flows', 'forecasts', 'brief',
+  'investigations', 'visit', 'comparison', 'timeline'];
 // Les blocs qui partagent une rangée dans la grille du grand écran (console.css, 1360 px et plus).
-const DASHBOARD_SHARED = new Set(['hero', 'kpis', 'investigations', 'brief', 'operations', 'timeline']);
+const DASHBOARD_SHARED = new Set(['operations', 'flows', 'forecasts', 'brief', 'investigations', 'timeline']);
 const DASHBOARD_LABELS = {
   hero: 'Synthèse globale', kpis: 'Indicateurs clés', flows: 'Carte des flux', onboarding: 'Configuration restante',
   forecasts: 'Risques à venir', investigations: 'Investigations',
@@ -518,11 +519,32 @@ const DASHBOARD_LABELS = {
   operations: 'Processus et décisions', timeline: 'Dernier cycle',
 };
 
+/**
+ * L'ordre a sa propre clé : la disposition enregistrée était relue dans l'ordre par défaut, si bien
+ * que les flèches de « Personnaliser » ne déplaçaient rien. Les dispositions d'alors portent un ordre
+ * que personne n'a jamais vu appliqué ; seule leur visibilité et leur largeur comptent.
+ */
+function dashboardOrder() {
+  const saved = readJson('kex.agent.dashboard-order', null);
+  if (!Array.isArray(saved)) return DASHBOARD_DEFAULT;
+  const order = [...new Set(saved)].filter((id) => DASHBOARD_DEFAULT.includes(id));
+  // Un bloc arrivé depuis se place après son voisin par défaut, pas au bout de la page.
+  DASHBOARD_DEFAULT.forEach((id, index) => {
+    if (!order.includes(id)) order.splice(index ? order.indexOf(DASHBOARD_DEFAULT[index - 1]) + 1 : 0, 0, id);
+  });
+  return order;
+}
+
 function dashboardLayout() {
   const saved = readJson('kex.agent.dashboard-layout', null);
-  if (!saved) return DASHBOARD_DEFAULT.map((id) => ({ id, visible: true }));
-  const known = new Map(saved.map((item) => [item.id, item]));
-  return DASHBOARD_DEFAULT.map((id) => known.get(id) || { id, visible: true });
+  const known = new Map((saved || []).map((item) => [item.id, item]));
+  return dashboardOrder().map((id) => known.get(id) || { id, visible: true });
+}
+
+function moveDashboardBlock(layout, from, to) {
+  [layout[from], layout[to]] = [layout[to], layout[from]];
+  writeJson('kex.agent.dashboard-order', layout.map((item) => item.id));
+  saveDashboardLayout(layout);
 }
 
 function saveDashboardLayout(layout) {
@@ -566,14 +588,8 @@ function renderDashboardCustomizer() {
     const down = el('button', 'ghost compact', '↓'); down.type = 'button'; down.disabled = index === layout.length - 1;
     up.setAttribute('aria-label', `Monter ${DASHBOARD_LABELS[item.id]}`);
     down.setAttribute('aria-label', `Descendre ${DASHBOARD_LABELS[item.id]}`);
-    up.addEventListener('click', () => {
-      [layout[index - 1], layout[index]] = [layout[index], layout[index - 1]];
-      saveDashboardLayout(layout);
-    });
-    down.addEventListener('click', () => {
-      [layout[index + 1], layout[index]] = [layout[index], layout[index + 1]];
-      saveDashboardLayout(layout);
-    });
+    up.addEventListener('click', () => moveDashboardBlock(layout, index, index - 1));
+    down.addEventListener('click', () => moveDashboardBlock(layout, index, index + 1));
     actions.append(up, down);
     // Seuls les blocs qui partagent une rangée sur grand écran ont une largeur à choisir.
     if (DASHBOARD_SHARED.has(item.id)) {

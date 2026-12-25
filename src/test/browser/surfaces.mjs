@@ -112,15 +112,15 @@ try {
     });
   }
 
-  await check('grand écran : la synthèse et les indicateurs se font face, sur la même rangée', async () => {
+  await check('grand écran : la synthèse tient en un bandeau, au-dessus de quatre indicateurs sur une rangée', async () => {
     const { context, page } = await open(wide, 'overview');
     await page.locator('#kpis .kpi').first().waitFor();
     await settled(page);
     const [hero, kpis] = await Promise.all([page.locator('.overview-hero').boundingBox(), page.locator('#kpis').boundingBox()]);
-    assert.ok(Math.abs(hero.y - kpis.y) < 2, `synthèse à ${hero.y}, indicateurs à ${kpis.y}`);
-    assert.ok(hero.x + hero.width <= kpis.x, 'synthèse et indicateurs se chevauchent');
-    // L'ordre choisi dans « Personnaliser » reste celui de lecture : la synthèse précède toujours ses indicateurs.
-    assert.ok(hero.x < kpis.x, 'les indicateurs passent devant la synthèse');
+    assert.ok(hero.y + hero.height <= kpis.y, 'synthèse et indicateurs se chevauchent');
+    assert.ok(hero.height <= 90, `bandeau de ${Math.round(hero.height)} px`);
+    const tops = await page.$$eval('#kpis .kpi', (cards) => cards.map((card) => Math.round(card.getBoundingClientRect().top)));
+    assert.equal(new Set(tops).size, 1, `indicateurs sur plusieurs rangées : ${tops.join(', ')}`);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/${ENGINE}-light-wide-overview.png` });
     await context.close();
   });
@@ -145,19 +145,20 @@ try {
     }
   });
 
-  await check('grand écran : « Pleine largeur » rend toute la rangée à la synthèse, et le choix tient au rechargement', async () => {
+  await check('grand écran : « Pleine largeur » rend toute la rangée au bloc, et le choix tient au rechargement', async () => {
     const { context, page } = await open(wide, 'overview');
     await page.locator('#kpis .kpi').first().waitFor();
     await page.locator('#dashboard-customizer summary').click();
-    const toggle = page.getByRole('button', { name: 'Pleine largeur pour Synthèse globale' });
+    const toggle = page.getByRole('button', { name: 'Pleine largeur pour Carte des flux' });
     await toggle.click();
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#view-overview:not([hidden])');
     await page.locator('#kpis .kpi').first().waitFor();
     await settled(page);
-    const [hero, kpis] = await Promise.all([page.locator('.overview-hero').boundingBox(), page.locator('#kpis').boundingBox()]);
-    assert.ok(kpis.y >= hero.y + hero.height, 'les indicateurs restent à côté de la synthèse');
-    assert.ok(hero.width > kpis.width * 0.95, `synthèse de ${hero.width} px, rangée de ${kpis.width} px`);
+    const [flows, risks, kpis] = await Promise.all(['[data-dashboard-block="flows"]', '[data-dashboard-block="forecasts"]', '#kpis']
+      .map((selector) => page.locator(selector).boundingBox()));
+    assert.ok(risks.y >= flows.y + flows.height, 'les risques restent à côté de la carte des flux');
+    assert.ok(flows.width > kpis.width * 0.95, `carte de ${flows.width} px, rangée de ${kpis.width} px`);
     await context.close();
   });
 
@@ -165,8 +166,8 @@ try {
     const { context, page } = await open({ width: 1280, height: 900 }, 'overview');
     await page.locator('#kpis .kpi').first().waitFor();
     await settled(page);
-    const [hero, kpis] = await Promise.all([page.locator('.overview-hero').boundingBox(), page.locator('#kpis').boundingBox()]);
-    assert.ok(kpis.y >= hero.y + hero.height, 'grille à colonnes sur un écran trop étroit pour elle');
+    const [flows, risks] = await Promise.all(['flows', 'forecasts'].map((id) => page.locator(`[data-dashboard-block="${id}"]`).boundingBox()));
+    assert.ok(risks.y >= flows.y + flows.height, 'grille à colonnes sur un écran trop étroit pour elle');
     await context.close();
   });
 
