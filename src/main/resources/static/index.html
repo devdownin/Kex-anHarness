@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Copyright (C) 2026 Kex Agent AI Contributors -->
-<html lang="fr">
+<html lang="fr" data-density="compact">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -514,7 +514,7 @@
         <div><h1>Applications &amp; services</h1><p>Les processus métier surveillés, leur état au dernier cycle, et les services déclarés qui les portent.</p></div>
       </header>
       <section class="panel">
-        <div class="panel-head">
+        <div class="view-tools">
           <div class="filters" role="group" aria-label="Filtrer par état">
             <button type="button" class="chip-toggle" data-filter="ALL" aria-pressed="true">Tous</button>
             <button type="button" class="chip-toggle" data-filter="OK" aria-pressed="false">OK</button>
@@ -523,14 +523,14 @@
             <button type="button" class="chip-toggle" data-filter="ATTENTION" aria-pressed="false">Intervention requise</button>
             <button type="button" class="chip-toggle" data-filter="FAVORITES" aria-pressed="false">★ Favoris</button>
           </div>
-        </div>
-        <label class="sr-only" for="process-search">Rechercher un processus</label>
-        <input type="search" id="process-search" placeholder="Rechercher un processus">
-        <div class="saved-views">
-          <label class="sr-only" for="saved-process-view">Vue enregistrée</label>
-          <select id="saved-process-view"><option value="">Vues enregistrées</option></select>
-          <button type="button" class="ghost" id="save-process-view">Enregistrer la vue</button>
-          <button type="button" class="ghost danger" id="delete-process-view" disabled>Supprimer</button>
+          <label class="sr-only" for="process-search">Rechercher un processus</label>
+          <input type="search" id="process-search" placeholder="Rechercher un processus">
+          <div class="saved-views">
+            <label class="sr-only" for="saved-process-view">Vue enregistrée</label>
+            <select id="saved-process-view"><option value="">Vues enregistrées</option></select>
+            <button type="button" class="ghost" id="save-process-view">Enregistrer la vue</button>
+            <button type="button" class="ghost danger" id="delete-process-view" disabled>Supprimer</button>
+          </div>
         </div>
         <div id="processes-table" data-skeleton="table"></div>
       </section>

@@ -1010,6 +1010,44 @@ await check('un relevé absent coupe la tendance d’un processus, un retard tol
   await apart.close();
 });
 
+await check('la console est compacte par défaut, sans titre répété, et le choix confortable est conservé', async () => {
+  const { context: apart, page } = await freshPage();
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  const names = ['Order Integration', 'Customer Import', 'Stock Sync'];
+  await page.route('**/api/agent/supervision/overview', (route) => route.fulfill({ json: overviewStub({
+    processesMonitored: 3, processesOk: 3,
+    processes: names.map((name) => ({ processId: name.toLowerCase().replace(' ', '-'), name, state: 'OK', delayMillis: 1000,
+      lastRun: new Date().toISOString(), durationMillis: 1200, note: null, coverage: { complete: true, stopReason: 'EXHAUSTED' } })),
+  }) }));
+  const rows = page.locator('#processes-table tbody tr');
+  const rowHeight = async () => (await rows.nth(1).boundingBox()).height;
+  await page.goto(`${BASE}/#/processes`, { waitUntil: 'domcontentloaded' });
+  await rows.nth(2).waitFor();
+  const compact = await rowHeight();
+  assert.ok(compact >= 24 && compact <= 36, `rangée compacte de ${compact} px`);
+
+  // Le titre reste au plan du document ; à l'écran, seule la barre du haut le porte.
+  assert.equal(await page.getByRole('heading', { level: 1, name: 'Applications & services' }).count(), 1);
+  const heading = await page.locator('#view-processes h1').boundingBox();
+  assert.ok(heading.width <= 1 && heading.height <= 1, 'le titre de la vue ne se répète pas sous la barre');
+
+  // Filtres, recherche et vues enregistrées tiennent sur une ligne ; la vue prend la largeur offerte.
+  const middles = await page.locator('#view-processes .view-tools').evaluate((tools) =>
+    [...tools.children].filter((node) => !node.matches('.sr-only')).map((node) => {
+      const box = node.getBoundingClientRect();
+      return box.top + box.height / 2;
+    }));
+  assert.equal(middles.length, 3);
+  assert.ok(Math.max(...middles) - Math.min(...middles) <= 2, `outils sur plusieurs lignes : ${middles.join(' ')}`);
+  assert.ok((await page.locator('#view-processes').boundingBox()).width > 1500, 'la vue reste plafonnée sur un écran large');
+
+  await page.evaluate(() => localStorage.setItem('kex.agent.density', 'comfortable'));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await rows.nth(2).waitFor();
+  assert.ok(await rowHeight() > compact, 'le choix confortable est conservé au rechargement');
+  await apart.close();
+});
+
 await check('la mise à jour de politique montre un diff avant/après, pas seulement l’état visé', async () => {
   await page.goto(`${BASE}/#/agent`, { waitUntil: 'domcontentloaded' });
   await page.click('[data-agent-tab="general"]');
