@@ -984,8 +984,10 @@ fortement la latence :
 *Revu le 2026-12-25.* L'agent dépend d'abord de l'appel d'outils, et c'est là que les petits modèles
 s'écartent le plus. Tous ceux-ci sont sous licence Apache 2.0.
 
-**Par défaut, sur CPU** (16 Go de RAM, sans GPU) : `Qwen3.5-4B` en Q4_K_M (~3 Go). Avec un GPU de 8 Go,
-`Qwen3.5-9B` est une option, décrite plus bas.
+**Par défaut, sur CPU** (16 Go de RAM, sans GPU) : `Qwen3.5-4B` en Q4_K_M (~3 Go), le même
+modèle par défaut que Kafka SQL Explorer : un seul serveur peut répondre aux deux. Avec un GPU de 8 Go,
+`Qwen3.5-9B` est une option, décrite plus bas. Le profil `ollama` prend `qwen3.5:4b` par défaut
+(`OLLAMA_MODEL` pour un autre). Le profil `vllm`, pensé pour un GPU, garde `Qwen/Qwen3-8B`.
 
 Ce choix repose sur des scores publiés par les éditeurs, pas encore sur les évaluations de ce dépôt :
 TAU2 79,9 pour [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) contre 42,2 pour
