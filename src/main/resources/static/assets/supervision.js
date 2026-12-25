@@ -519,7 +519,6 @@ function incidentDetail(incident, data, decisionHistory) {
 
   const chronology = incidentSection('Chronologie', 'Du premier symptôme au dernier relevé connu.');
   chronology.append(incidentLanes(incident, data.lastCycle, related));
-  chronology.append(incidentTimeline(incident, data.lastCycle));
   detail.append(chronology);
   return detail;
 }
@@ -779,17 +778,6 @@ function ownersView({ owners, note }, topic) {
   }
   box.append(el('p', 'hint', note));
   return box;
-}
-
-function incidentTimeline(incident, lastCycle) {
-  const events = incident.alerts.flatMap((alert) => [
-    { at: alert.firstSeenAt, label: 'Premier symptôme', detail: `${alert.processName} · ${alert.title}` },
-    ...(alert.lastSeenAt !== alert.firstSeenAt
-      ? [{ at: alert.lastSeenAt, label: 'Symptôme encore actif', detail: alert.processName }]
-      : []),
-  ]);
-  if (lastCycle && (!incident.cycleId || lastCycle.id === incident.cycleId)) events.push(...lastCycle.events);
-  return timeline({ events: events.sort((left, right) => String(left.at).localeCompare(String(right.at))), failure: null });
 }
 
 const incidentContext = (incident) => [
@@ -1105,7 +1093,8 @@ function processTable(rows, onSelect, limit, columns = FULL) {
     },
     'Dernière exécution': (row) => sortKey(el('td', null, clockTime(row.lastRun)), row.lastRun),
     Durée: (row) => sortKey(el('td', null, duration(row.durationMillis)), row.durationMillis),
-    Retard: (row) => sortKey(el('td', row.delayMillis ? 'warn' : null, duration(row.delayMillis)),
+    // Un retard toléré n'est pas une alerte : la couleur suit l'état du processus, pas le seul chiffre.
+    Retard: (row) => sortKey(el('td', row.delayMillis && ['WARNING', 'ERROR'].includes(row.state) ? 'warn' : null, duration(row.delayMillis)),
       row.delayMillis),
     Couverture: (row) => {
       const cell = el('td');
@@ -1271,7 +1260,7 @@ async function loadProcessTrend(processId, host) {
   try {
     const points = await api(`${BASE}/processes/${encodeURIComponent(processId)}/history`);
     const chronological = [...points].reverse();
-    const graphic = sparkline(chronological.map((point) => point.delayMillis));
+    const graphic = sparkline(chronological.map((point) => point.delayMillis), { format: duration });
     host.replaceChildren(graphic
       ? frag(el('span', 'muted', `Retard sur les ${chronological.length} derniers relevés · `), graphic)
       : empty('Pas encore de tendance.', 'Il faut au moins deux relevés pour en tracer une.'));
@@ -2148,14 +2137,16 @@ function trendGroup(cycles) {
   const group = el('div', 'perf-group');
   group.append(el('h3', 'drawer-sub', 'Tendance'));
   const chronological = [...cycles].reverse().slice(-20);
-  const graphic = sparkline(chronological.map((cycle) => cycle.anomaliesDetected));
+  // Un cycle en échec rend 0 anomalie parce qu'il n'a rien lu : il coupe la courbe au lieu de la rassurer.
+  const failed = chronological.filter((cycle) => cycle.failure).length;
+  const graphic = sparkline(chronological.map((cycle) => (cycle.failure ? null : cycle.anomaliesDetected)));
   if (!graphic) {
     group.append(empty('Pas encore de tendance.',
-      'Il faut au moins deux cycles exécutés pour en tracer une.'));
+      'Il faut au moins deux cycles réussis pour en tracer une.'));
     return group;
   }
   const row = el('div', 'perf-row');
-  row.append(el('span', 'label', `Anomalies par cycle (${chronological.length} derniers)`));
+  row.append(el('span', 'label', `Anomalies par cycle (${chronological.length} derniers${failed ? `, dont ${failed} en échec` : ''})`));
   row.append(graphic);
   group.append(row);
   return group;

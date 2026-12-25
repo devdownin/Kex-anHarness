@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 24
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 48
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 52
 - [Tests](#tests) — 15
 - [CI, image et publication](#ci-image-et-publication) — 11
 - [Protocole A2A](#protocole-a2a) — 19
@@ -1000,6 +1000,23 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   prévue pour cette action », se lisaient comme si l'outil n'avait rien rendu. Les tests des
   présentateurs ne lisaient que le modèle de données, où la phrase était juste. Test :
   `src/test/browser/a2ui.mjs`.
+
+- **Une courbe de tendance coupe sur un trou, elle ne passe pas par zéro.** `sparkline` traçait
+  `value ?? 0` : un relevé manquant ressemblait à un retard résorbé. Un cycle en échec rend
+  `anomaliesDetected = 0` parce qu'il n'a rien lu ; la tendance le traite comme non mesuré. Test :
+  `src/test/browser/console.mjs`.
+
+- **Une règle CSS l'emporte sur un attribut de présentation SVG.** `fill="none"` posé sur le tracé
+  des prévisions cédait devant `.forecast-history-line { fill: … }`, écrite pour les points : la
+  courbe se remplissait d'aplats. Test : `src/test/browser/forecasts.mjs`.
+
+- **Un `dl` par ligne garde la marge du navigateur.** `definition()` rend un `dl` par couple ; sans
+  `margin: 0`, chaque ligne prenait 28 px de vide, sur les cartes de décision comme dans les
+  panneaux. Test : `src/test/browser/console.mjs`.
+
+- **La couleur d'un retard suit l'état du processus.** Tout retard non nul s'affichait en orange,
+  même sur un processus OK : une couleur d'alerte permanente ne se lit plus. Test :
+  `src/test/browser/console.mjs`.
 
 ## Tests
 

@@ -762,6 +762,16 @@ button:disabled { opacity: .5; cursor: not-allowed; }
   opacity: 1;
 }
 .danger { color: var(--danger); }
+/* `.primary` ne porte que les couleurs : un lien n'hérite pas de la forme que `button` donne. */
+a.primary {
+  display: inline-block;
+  justify-self: start;
+  align-self: flex-start;
+  padding: 8px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 80%, black);
+  border-radius: var(--radius-control);
+  text-decoration: none;
+}
 
 :where(button, a, input, textarea, select, summary, tr.clickable):focus-visible {
   outline: 2px solid var(--accent);
@@ -1263,7 +1273,8 @@ table.grid tr.clickable:hover td:last-child { border-top-right-radius: var(--rad
 
 /* ── Définitions, résumés, confiance ─────────────────────────────────── */
 
-.definition, .summary .definition { display: flex; gap: 12px; padding: 5px 0; align-items: baseline; }
+/* Un `dl` par ligne : sans `margin: 0`, la marge du navigateur (1em) s'ajoute deux fois à chacune. */
+.definition, .summary .definition { display: flex; gap: 12px; margin: 0; padding: 5px 0; align-items: baseline; }
 .definition dt { flex: 0 0 140px; margin: 0; font-size: 12px; color: var(--ink-3); }
 .definition dd { margin: 0; flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .summary { display: flex; flex-direction: column; }
@@ -1376,6 +1387,7 @@ table.grid tr.just-changed td, .compact-card.just-changed { animation: change-ar
 .perf-row .value.ko { color: var(--danger); }
 
 .sparkline { width: 160px; height: 32px; flex-shrink: 0; }
+.sparkline circle { fill: var(--accent); }
 .sparkline polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 
 /* La sélection groupée n'apparaît qu'avec au moins une décision cochée : une barre vide au-dessus
@@ -2625,8 +2637,11 @@ dialog h2 { margin: 0 0 6px; font-size: 15px; }
 .forecast-chart svg { width: 100%; height: auto; }
 .forecast-chart text { fill: currentColor; font-size: 11px; }
 .forecast-band { fill: #7b8ff5; opacity: .2; }
-.forecast-history-line { stroke: #3aaca4; fill: #3aaca4; }
-.forecast-future-line { stroke: #7b8ff5; stroke-dasharray: 6 4; }
+/* Les points se remplissent, jamais le tracé : une règle CSS l'emporte sur l'attribut `fill="none"`. */
+.forecast-history-line { stroke: #3aaca4; fill: none; }
+.forecast-future-line { stroke: #7b8ff5; stroke-dasharray: 6 4; fill: none; }
+circle.forecast-history-line { fill: #3aaca4; }
+circle.forecast-future-line { fill: #7b8ff5; stroke-dasharray: none; }
 .forecast-details details { overflow-x: auto; }
 .forecast-risk-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1rem; }
 .forecast-risk-card { min-width: 0; border: 1px solid var(--line-soft); border-radius: 10px; padding: 1rem; overflow-wrap: anywhere; }
