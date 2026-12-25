@@ -101,6 +101,16 @@ async function reopen(view) {
   await page.waitForSelector(`#view-${view}:not([hidden])`);
 }
 
+/** Une page sans l'état laissé par les cas précédents, pour ceux qui simulent un cycle. */
+async function freshPage() {
+  const fresh = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+  const page = await fresh.newPage();
+  page.setDefaultTimeout(10000);
+  await throttle(fresh, page);
+  await page.addInitScript((token) => sessionStorage.setItem('kex.agent.api-key', token), TOKEN);
+  return { context: fresh, page };
+}
+
 // Une exception non rattrapée ne casse rien de visible : l'écran reste affiché, figé sur des
 // données périmées. C'est exactement le mensonge que le reste de la console s'attache à éviter.
 const scriptErrors = [];
@@ -952,6 +962,54 @@ await check('la tendance des cycles se trace dès que deux cycles sont connus', 
   await page.unroute('**/api/agent/supervision/cycles');
 });
 
+await check('un cycle en échec coupe la tendance au lieu de compter pour zéro anomalie', async () => {
+  await page.route('**/api/agent/supervision/cycles', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify([cycleStub('c5', 3), cycleStub('c4', 2), { ...cycleStub('c3', 0), failure: 'Modèle injoignable' },
+      cycleStub('c2', 4), cycleStub('c1', 1)]),
+  }));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.click('[data-agent-tab="performance"]');
+  const trend = page.locator('#performance svg.sparkline');
+  await trend.waitFor();
+  assert.equal(await trend.locator('polyline').count(), 2, 'la courbe est coupée au cycle en échec');
+  const heights = await trend.locator('polyline').evaluateAll((lines) => lines.flatMap((line) =>
+    line.getAttribute('points').split(' ').map((point) => Number(point.split(',')[1]))));
+  assert.ok(heights.every((y) => y < 32), 'aucun point posé sur zéro');
+  assert.match(await trend.getAttribute('aria-label'), /dont 1 non mesuré$/);
+  assert.match(await page.locator('#performance').innerText(), /5 derniers, dont 1 en échec/);
+  await page.unroute('**/api/agent/supervision/cycles');
+});
+
+await check('un relevé absent coupe la tendance d’un processus, un retard toléré reste sans couleur', async () => {
+  // Contexte à part : ce cycle simulé ne doit pas devenir la référence des comparaisons de cycles.
+  const { context: apart, page } = await freshPage();
+  const row = (processId, name, state, delayMillis) => ({ processId, name, state, delayMillis, lastRun: new Date().toISOString(),
+    durationMillis: 1200, note: null, coverage: { complete: true, stopReason: 'EXHAUSTED' } });
+  await page.route('**/api/agent/supervision/overview', (route) => route.fulfill({ json: overviewStub({
+    processesMonitored: 2, processesOk: 1,
+    processes: [row('order-integration', 'Order Integration', 'WARNING', 90000), row('customer-import', 'Customer Import', 'OK', 30000)],
+  }) }));
+  await page.route('**/api/agent/supervision/processes/order-integration/history', (route) => route.fulfill({
+    json: [90000, null, 60000, 30000].map((delayMillis, index) => ({ cycleId: `c${index}`, at: new Date().toISOString(),
+      state: delayMillis == null ? 'UNKNOWN' : 'WARNING', delayMillis })) }));
+  await page.goto(`${BASE}/#/processes`, { waitUntil: 'domcontentloaded' });
+  const line = (name) => page.locator('#processes-table tbody tr', { hasText: name });
+  await line('Customer Import').waitFor();
+  assert.equal(await line('Order Integration').locator('td.warn').count(), 1, 'le retard d’un processus en attention est signalé');
+  assert.equal(await line('Customer Import').locator('td.warn').count(), 0, 'un processus OK ne porte pas de couleur d’alerte');
+  await line('Order Integration').click();
+  const trend = page.locator('#drawer svg.sparkline');
+  await trend.waitFor();
+  assert.equal(await trend.locator('polyline').count(), 1);
+  assert.equal(await trend.locator('circle').count(), 1, 'le relevé isolé après le trou reste visible');
+  // Un `dl` par ligne : la marge du navigateur étirait chaque panneau de détail.
+  const margins = await page.locator('#drawer dl.definition').evaluateAll((rows) =>
+    rows.map((node) => getComputedStyle(node).marginTop + getComputedStyle(node).marginBottom));
+  assert.ok(margins.length > 3 && margins.every((margin) => margin === '0px0px'), margins.join(' '));
+  await apart.close();
+});
+
 await check('la mise à jour de politique montre un diff avant/après, pas seulement l’état visé', async () => {
   await page.goto(`${BASE}/#/agent`, { waitUntil: 'domcontentloaded' });
   await page.click('[data-agent-tab="general"]');
@@ -1688,6 +1746,18 @@ await check('la vue Activité réunit les événements opérationnels', async ()
   await page.waitForFunction(() => document.querySelector('#activity-timeline')?.children.length > 0);
   const text = await page.textContent('#activity-timeline');
   assert.ok(text.trim().length > 0);
+});
+
+await check('l’Activité nomme une décision en attente en français', async () => {
+  const { context: apart, page } = await freshPage();
+  await page.route('**/api/agent/supervision/overview', (route) => route.fulfill({
+    json: overviewStub({ pending: [decisionStub('d-activite')], pendingApprovals: 1 }) }));
+  await page.goto(`${BASE}/#/activity`, { waitUntil: 'domcontentloaded' });
+  const event = page.locator('#activity-timeline .activity-event', { hasText: 'Redémarrer d-activite' });
+  await event.waitFor();
+  assert.match(await event.innerText(), /En attente/);
+  assert.doesNotMatch(await event.innerText(), /PENDING/);
+  await apart.close();
 });
 
 await check('le cockpit MCP synthétise les connexions et leurs métriques', async () => {

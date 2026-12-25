@@ -92,6 +92,11 @@ try {
   assert.equal(await page.locator('#forecast-series option').count(), 1);
   await page.getByText('Voir les valeurs et les imputations', { exact: true }).click();
   assert.match(await page.locator('tbody').innerText(), /Historique imputé/);
+  // La règle CSS l'emportait sur l'attribut `fill="none"` : l'historique se dessinait en aplats.
+  assert.deepEqual(await page.locator('path.forecast-history-line, path.forecast-future-line').evaluateAll((paths) =>
+    paths.map((path) => getComputedStyle(path).fill)), ['none', 'none']);
+  const analyse = await page.getByRole('link', { name: 'Analyser avec l’agent' }).boundingBox();
+  assert.ok(analyse.width < 400 && analyse.height >= 32, `l’action garde la forme d’un bouton (${analyse.width}×${analyse.height})`);
   const rows = await page.locator('tbody tr').allTextContents();
   assert.ok(rows[0].includes('0')); assert.ok(rows[1].includes('Non mesuré'));
   const href = await page.getByRole('link', { name: 'Analyser avec l’agent' }).getAttribute('href');
