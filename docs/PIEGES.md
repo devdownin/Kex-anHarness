@@ -14,7 +14,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 15
 - [Modèle et conversation](#modèle-et-conversation) — 25
 - [Serveurs MCP](#serveurs-mcp) — 22
-- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 20
+- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 22
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 48
@@ -593,6 +593,17 @@ Cycle d'analyse, états, preuves, autonomie, verrous, vérification après actio
   moins deux, et rend `4.9E-324` là où ECMAScript et Python écrivent `5e-324`. `ManifestHash`
   cherche la plus petite précision qui relit le même double. Les vecteurs de `ManifestHashTest`
   viennent de `manifest_hash.py` : un changement d'un côté se vérifie contre l'autre.
+
+- **Le contrat en vigueur n'est pas la dernière proposition, c'est la dernière approuvée.** Un nouveau
+  manifeste passe la proposition approuvée mais pas encore appliquée à `SUPERSEDED` et en ouvre une à
+  valider. Ne lire que les états `APPROVED` à `VERIFIED` éteignait donc le contrôle des exigences à
+  chaque merge, jusqu'à la validation suivante. `RequirementService.inForce()` se fie à `approvedBy`.
+  Test : `RequirementServiceTest.seul_un_contrat_approuve_est_controle_et_un_manifeste_en_attente_ne_l_eteint_pas`.
+
+- **Une part d'erreurs sans erreur n'a pas de série.** Un compteur 5xx naît avec la première erreur :
+  `sum(rate(5xx)) / sum(rate(total))` ne rend rien pour un service sain, et le dirait non mesuré. À
+  l'inverse, tout remplacer par zéro dirait sain un service jamais collecté. `RequirementQuery` ne met
+  `or vector(0)` qu'au numérateur : seul le total prouve que la mesure existe.
 
 ## Compétences et mémoire long terme
 

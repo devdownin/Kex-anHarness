@@ -144,6 +144,7 @@ Sous `kex.agent.argos.manifests.enabled` ; les deux dernières lignes demandent 
 | `kex_argos_reconciliations_total` | Réconciliations vers Explorer terminées : la réussite est `verified / (verified + failed)` | `outcome` (`verified`, `failed`) |
 | `kex_argos_reconciliation_duration_seconds` | D'un essai d'application à sa vérification ou à son échec | `outcome` |
 | `kex_argos_proposal_lead_time_seconds` | De l'approbation à la supervision vérifiée, reprises comprises | — |
+| `kex_argos_requirements` | Exigences mesurées dans Prometheus, par verdict du dernier contrôle | `status` (`CONFORM`, `BREACHED`, `INCONCLUSIVE`, `UNKNOWN`, `UNSUPPORTED`) |
 | `kex_argos_drift_components` | Composants par statut de dérive dans Explorer (`UNKNOWN` : Explorer illisible) | `status` (`CONFORM`, `DRIFTED`, `UNKNOWN`) |
 | `kex_argos_drift_check_age_seconds` | Âge du plus ancien contrôle de dérive (`NaN` sans contrôle) | — |
 

@@ -247,6 +247,45 @@ commande, et compare ensuite Explorer à la dernière proposition vérifiée (`G
 | `interval` | `5m` | Cadence du cycle (appliquer, reprendre, vérifier, dérive) |
 | `lock-at-most-for` | `10m` | Plafond du verrou du cycle |
 
+### `kex.agent.argos.prometheus.*` — exigences mesurées dans Prometheus
+
+Kex confronte à Prometheus les ENF `data_source: prometheus` du dernier contrat approuvé de chaque
+composant (`GET /api/agent/supervision/requirements`, et la console sous *Décisions & approbations*).
+Il ne fait que lire. Demande aussi `kex.agent.argos.manifests.enabled`, mais pas la réconciliation
+vers Explorer.
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `enabled` (`KEX_ARGOS_PROMETHEUS_ENABLED`) | `false` | Allume le contrôle |
+| `url` (`KEX_ARGOS_PROMETHEUS_URL`) | `http://localhost:9090` | Le serveur, sans `/api/v1` |
+| `token` (`KEX_ARGOS_PROMETHEUS_TOKEN`) | *(vide)* | Bearer facultatif |
+| `environment` (`KEX_ARGOS_PROMETHEUS_ENVIRONMENT`) | celui de `sync` | Environnement que ce Prometheus observe. Obligatoire, le démarrage échoue sans |
+| `component-label` | `job` | Label dont la valeur est le `component_id`. Nommer le `job_name` de Prometheus comme le composant suffit |
+| `labels` | *(vide)* | Labels ajoutés à toutes les requêtes (`env: prod`) |
+| `components.<component_id>` | *(vide)* | Les labels d'un composant qui ne suit pas `component-label` |
+| `timeout` | `10s` | Délai d'une requête |
+| `interval` | `1m` | Cadence du contrôle |
+
+Le vocabulaire est fermé : une ENF nomme une métrique ci-dessous, jamais une requête. Hors de cette
+table, elle est `UNSUPPORTED`, avec sa raison.
+
+| `metric` | `unit` | `aggregation` | Lu dans |
+|---|---|---|---|
+| `availability` | `ratio`, `%` | `avg`, `min` | `up` |
+| `http_error_rate` | `ratio`, `%` | `ratio` | Réponses 5xx de `http_server_requests_seconds`, ou `http_server_request_duration_seconds` |
+| `http_latency` | `ms`, `s` | `p50`, `p90`, `p95`, `p99`, `avg` | Les mêmes. Un centile demande les histogrammes (`management.metrics.distribution.percentiles-histogram.http.server.requests=true`) |
+| `outbound_error_rate`, `outbound_latency` | comme HTTP | comme HTTP | `http_client_requests_seconds`, ou `http_client_request_duration_seconds` ; une erreur de connexion compte |
+| `scheduled_task_error_rate` | `ratio`, `%` | `ratio` | `tasks_scheduled_execution_seconds_count` |
+| `db_pool_pending` | `count` | `max`, `avg` | `hikaricp_connections_pending` |
+| `heap_usage` | `ratio`, `%` | `max`, `avg` | `jvm_memory_used_bytes` / `jvm_memory_max_bytes` |
+| `cpu_usage` | `ratio`, `%` | `max`, `avg` | `process_cpu_usage` |
+| `log_error_count` | `count` | `sum` | `logback_events_total`, ou `log4j2_events_total` |
+
+Les noms sont ceux de Micrometer ; les métriques HTTP se lisent aussi sous les noms d'OpenTelemetry
+(ASP.NET Core). Les routes `/actuator`, `/q`, `/health` et `/metrics` ne comptent pas : elles
+masqueraient les vraies requêtes. `min_coverage.min_messages` s'applique aux requêtes HTTP, aux appels
+sortants et aux tâches planifiées ; `min_keys` n'est pas vérifiable ici.
+
 ### `kex.agent.supervision.processes[].thresholds`
 
 Seuils propres à un processus précis, en plus des seuils globaux ci-dessus. Chaque champ omis
