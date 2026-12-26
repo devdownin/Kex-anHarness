@@ -697,7 +697,7 @@ jobs:
       EXPLORER_MCP_AUTH_TOKEN: e2e-token
       KEX_AGENT_API_KEY: e2e-secret
       MYARCHITEC_AUDIT_TARGET: ./src/test/e2e/topology-crosscheck/shop
-      MYARCHITEC_AUDIT_OUTPUT_DIR: ${{ runner.temp }}/audit-output
+      MYARCHITEC_AUDIT_OUTPUT_DIR: /tmp/topology-crosscheck-audit
       E2E: src/test/e2e/topology-crosscheck
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4

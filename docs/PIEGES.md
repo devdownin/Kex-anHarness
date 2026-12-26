@@ -1121,6 +1121,12 @@ Mockito, Playwright, scripts navigateur et leur indépendance.
 
 Workflows, cache, image Docker, scan, versions publiées.
 
+- **Un workflow invalide n'a aucun job, et GitHub ne dit pas pourquoi.** Le job
+  `topology-crosscheck` posait `${{ runner.temp }}` dans son `env:` de job, où le contexte `runner`
+  n'existe pas encore : tout `ci.yml` est tombé en « failure » sans un seul job lancé, ce qui se lit
+  comme une PR sans CI. `workflow-lint.yml` passe `actionlint` (épinglé par empreinte) sur chaque
+  workflow touché, dans un fichier à part pour rester lisible quand `ci.yml` ne l'est plus.
+
 - **Une installation lente ne partage pas le job des tests.** Le job `browser` installait aussi
   WebKit (`playwright install --with-deps webkit`), qui passe par le miroir apt d'Ubuntu : le
   2026-12-01, de 8 à 21 min pour cette seule étape. À 15 puis à 30 min, le job était annulé alors que
