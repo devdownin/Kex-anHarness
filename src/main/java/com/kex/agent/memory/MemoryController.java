@@ -43,8 +43,13 @@ class MemoryController {
     }
 
     @GetMapping
-    List<MemoryView> list(Principal principal) {
-        return principal == null ? memory.list() : memory.list(ActorIdentity.tenantOf(principal));
+    List<MemoryView> list(@org.springframework.web.bind.annotation.RequestParam(required = false) String asOf,
+                          Principal principal) {
+        if (asOf == null || asOf.isBlank()) {
+            return principal == null ? memory.list() : memory.list(ActorIdentity.tenantOf(principal));
+        }
+        String owner = principal == null ? "kex-internal" : ActorIdentity.tenantOf(principal);
+        return memory.listAt(owner, asOf);
     }
 
     @DeleteMapping("/{id}")
@@ -56,6 +61,10 @@ class MemoryController {
         supervision.auditAction(actor, "Souvenir supprimé", removed.content());
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    ProblemDetail invalid(IllegalArgumentException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
 
     @ExceptionHandler(UnknownMemoryException.class)
     ProblemDetail unknown(UnknownMemoryException ex) {

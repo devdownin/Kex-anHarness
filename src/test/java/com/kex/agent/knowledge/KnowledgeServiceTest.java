@@ -54,4 +54,55 @@ class KnowledgeServiceTest {
         // et oriente le modèle à côté.
         assertThat(service.search("comment renouveler un certificat ?", null)).isEmpty();
     }
+
+    @Test
+    void masque_les_secrets_avant_indexation_vectorielle() {
+        KnowledgeService service = service();
+        service.add(List.of(new KnowledgeDocument(
+                "Runbook topic demo : contacter astreinte@example.org ou appeler https://kex.local/api?api_key=sk_live_secret999.",
+                Map.of("source", "runbook"))));
+
+        List<KnowledgeMatch> matches = service.search("runbook topic demo", null);
+
+        assertThat(matches).isNotEmpty();
+        assertThat(matches.getFirst().text())
+                .doesNotContain("astreinte@example.org", "sk_live_secret999")
+                .contains("[MASQUÉ:email]", "[MASQUÉ:url_query_secret]");
+    }
+
+    @Test
+    void recherche_a_une_date_passee_as_of_et_rejette_le_futur() {
+        java.time.Instant now = java.time.Instant.parse("2026-09-20T12:00:00Z");
+        java.time.Clock clock = java.time.Clock.fixed(now, java.time.ZoneOffset.UTC);
+        VectorStore store = SimpleVectorStore.builder(new DeterministicEmbeddingModel()).build();
+        KnowledgeService service = new KnowledgeService(store, PROPERTIES, clock);
+        KnowledgeAccess access = new KnowledgeAccess("kex-internal", java.util.Set.of("INTERNAL"));
+
+        service.add(List.of(
+                new KnowledgeDocument("Rétention topic orders v1 : 7 jours.", Map.of(
+                        "source", "runbook-v1",
+                        "observedAt", "2026-09-10T00:00:00Z",
+                        "validUntil", "2026-09-15T00:00:00Z")),
+                new KnowledgeDocument("Rétention topic orders v2 : 30 jours.", Map.of(
+                        "source", "runbook-v2",
+                        "observedAt", "2026-09-16T00:00:00Z",
+                        "validUntil", "2026-09-30T00:00:00Z"))));
+
+        // À aujourd'hui (20 sept), seule v2 est valide.
+        assertThat(service.search("rétention topic orders", null, access))
+                .extracting(KnowledgeMatch::text)
+                .allSatisfy(t -> assertThat(t).contains("30 jours"));
+
+        // À la date du 12 sept (asOf), seule v1 existait et était valide.
+        assertThat(service.searchAt("rétention topic orders", null, access, "2026-09-12"))
+                .extracting(KnowledgeMatch::text)
+                .singleElement()
+                .satisfies(t -> assertThat(t).contains("7 jours"));
+
+        // Une date future est rejetée.
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> service.searchAt("rétention topic orders", null, access, "2026-09-25"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("futur");
+    }
 }

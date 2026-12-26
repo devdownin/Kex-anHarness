@@ -118,7 +118,8 @@ class LearningConfig {
     @Bean
     LongTermMemoryService longTermMemoryService(LearningRepository repository, SkillsService skills,
                                                 CharterService charter, MemoryProperties properties,
-                                                Clock clock) {
-        return new LongTermMemoryService(repository, skills, charter, properties, clock);
+                                                Clock clock,
+                                                ObjectProvider<com.kex.agent.tools.ToolOutputScrubber> scrubber) {
+        return new LongTermMemoryService(repository, skills, charter, properties, clock, scrubber.getIfAvailable());
     }
 }

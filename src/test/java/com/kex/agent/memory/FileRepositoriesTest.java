@@ -75,6 +75,16 @@ class FileRepositoriesTest {
         MemoryEntry entry4 = new MemoryEntry("m-4", "fact 4", "conv-1", Instant.now(), null, "user1");
         repo.add(entry4);
         assertThat(repo.active(Instant.EPOCH)).hasSize(2);
+
+        // Lecture bi-temporelle asOf sur fichier
+        Instant t1 = Instant.parse("2026-09-15T05:00:00Z");
+        Instant t2 = t1.plusSeconds(3600);
+        FileMemoryRepository bitemp = new FileMemoryRepository(mapper, tempDir.resolve("bitemp.json"), 10);
+        bitemp.add(new MemoryEntry("b1", "v1", "conv-1", t1, null, "user1"));
+        bitemp.add(new MemoryEntry("b2", "v2", "conv-2", t2, null, "user1"));
+        assertThat(bitemp.supersede("b1", "b2", t2)).isTrue();
+        assertThat(bitemp.activeAt(t1.minusSeconds(10), t1.plusSeconds(60))).extracting(MemoryEntry::id).containsExactly("b1");
+        assertThat(bitemp.activeAt(t1.minusSeconds(10), t2)).extracting(MemoryEntry::id).containsExactly("b2");
     }
 
     @Test

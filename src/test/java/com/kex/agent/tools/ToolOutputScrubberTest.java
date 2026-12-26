@@ -102,6 +102,23 @@ class ToolOutputScrubberTest {
     }
 
     @Test
+    void masque_les_secrets_dans_les_parametres_de_requete_d_url_sans_effacer_le_reste() {
+        String raw = "Endpoint https://api.internal:8080/v1/topics?page=2&api_key=my_secret_key_123&sort=desc"
+                + " et flux https://status.internal/feed?token=tok_abc987654&sig=deadbeef1234";
+
+        ToolOutputScrubber.Result result = scrubber.scrub(raw);
+
+        assertThat(result.scrubbed()).isTrue();
+        assertThat(result.text()).doesNotContain("my_secret_key_123", "tok_abc987654", "deadbeef1234");
+        assertThat(result.text()).contains("page=2", "sort=desc",
+                "api_key=[MASQUÉ:url_query_secret]",
+                "token=[MASQUÉ:url_query_secret]",
+                "sig=[MASQUÉ:url_query_secret]");
+        assertThat(result.masked()).containsEntry("url_query_secret", 3);
+        assertThat(result.masked()).doesNotContainKey("secret");
+    }
+
+    @Test
     void le_masquage_est_actif_sans_reglage_et_s_eteint_explicitement() {
         var runner = new org.springframework.boot.test.context.runner.ApplicationContextRunner()
                 .withUserConfiguration(ToolOutputScrubber.class);

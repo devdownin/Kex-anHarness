@@ -42,8 +42,14 @@ class KnowledgeController {
     /** Même recherche que celle faite avant chaque échange : permet de voir ce que le modèle verra. */
     @GetMapping
     List<KnowledgeMatch> search(@RequestParam String query,
-                                @RequestParam(required = false) Integer topK, java.security.Principal principal) {
-        return knowledgeService.search(query, topK, KnowledgeAccess.current(com.kex.agent.config.ActorIdentity.tenantOf(principal)));
+                                @RequestParam(required = false) Integer topK,
+                                @RequestParam(required = false) String asOf,
+                                java.security.Principal principal) {
+        KnowledgeAccess access = KnowledgeAccess.current(com.kex.agent.config.ActorIdentity.tenantOf(principal));
+        if (asOf == null || asOf.isBlank()) {
+            return knowledgeService.search(query, topK, access);
+        }
+        return knowledgeService.searchAt(query, topK, access, asOf);
     }
 
     @org.springframework.web.bind.annotation.ExceptionHandler(IllegalArgumentException.class)
