@@ -17,6 +17,8 @@ import * as forecasts from './forecasts.js';
 import { processForecasts } from './process-forecasts.js';
 import { RISK_LEVELS, riskLabel } from './risk-scale.js';
 import { businessFacts, criticalityRank } from './business.js';
+import { cycleBars, stateShare, stateStrip, stripLegend } from './cycle-graphics.js';
+import { processCells } from './cycle-series.js';
 import { heroCycle, heroSummary, lastCycleFailed } from './overview-summary.js';
 
 const BASE = '/api/agent/supervision';
@@ -127,7 +129,9 @@ async function loadRisks() {
 }
 
 export async function refresh() {
-  const [next] = await Promise.all([api(`${BASE}/overview`), loadRisks()]);
+  // L'historique éclaire l'instantané, il ne le conditionne pas : illisible, ses dessins manquent, rien d'autre.
+  const [next, series] = await Promise.all([api(`${BASE}/overview`), api(`${BASE}/history`).catch(() => null), loadRisks()]);
+  history = series?.cycles?.length ? series : null;
   const cycle = next.agent?.lastCycleId || next.agent?.lastCycleAt;
   const oldCycle = snapshot?.agent?.lastCycleId || snapshot?.agent?.lastCycleAt;
   animateCycleChanges = Boolean(cycle && oldCycle && cycle !== oldCycle);
@@ -139,6 +143,8 @@ export async function refresh() {
   watchers.forEach((watcher) => watcher(snapshot));
   return snapshot;
 }
+
+let history = null;
 
 export const current = () => snapshot;
 
@@ -519,7 +525,6 @@ function incidentDetail(incident, data, decisionHistory) {
 
   const chronology = incidentSection('Chronologie', 'Du premier symptôme au dernier relevé connu.');
   chronology.append(incidentLanes(incident, data.lastCycle, related));
-  chronology.append(incidentTimeline(incident, data.lastCycle));
   detail.append(chronology);
   return detail;
 }
@@ -781,17 +786,6 @@ function ownersView({ owners, note }, topic) {
   return box;
 }
 
-function incidentTimeline(incident, lastCycle) {
-  const events = incident.alerts.flatMap((alert) => [
-    { at: alert.firstSeenAt, label: 'Premier symptôme', detail: `${alert.processName} · ${alert.title}` },
-    ...(alert.lastSeenAt !== alert.firstSeenAt
-      ? [{ at: alert.lastSeenAt, label: 'Symptôme encore actif', detail: alert.processName }]
-      : []),
-  ]);
-  if (lastCycle && (!incident.cycleId || lastCycle.id === incident.cycleId)) events.push(...lastCycle.events);
-  return timeline({ events: events.sort((left, right) => String(left.at).localeCompare(String(right.at))), failure: null });
-}
-
 const incidentContext = (incident) => [
   `Analyse l’incident « ${incident.title} ».`,
   `Gravité : ${incident.severity}. Processus : ${incident.processNames.join(', ')}.`,
@@ -874,10 +868,12 @@ function kpis(data, before) {
   const wrap = el('div', 'kpis-grid');
   wrap.append(
     kpi('Processus surveillés', data.processesMonitored, subtitle(data), '#/processes', null, 'processes',
-      before && delta(data.processesMonitored, before.processesMonitored)),
+      before && delta(data.processesMonitored, before.processesMonitored),
+      stateShare({ OK: data.processesOk, WARNING: data.processesWarning, ERROR: data.processesError, UNKNOWN: data.processesUnknown })),
     kpi('Dernière analyse', clockTime(data.agent.lastCycleAt),
       data.agent.staleSince ? 'Données potentiellement obsolètes' : ago(data.agent.lastCycleAt) || 'Jamais',
-      '#/audit', data.agent.staleSince ? 'WARNING' : null, 'cycle'),
+      '#/audit', data.agent.staleSince ? 'WARNING' : null, 'cycle', null,
+      cycleTrend('Durée du cycle', (cycle) => (cycle.measured ? cycle.durationMillis : null), duration)),
     // Un cycle en échec — ou aucun cycle — n'a rien relevé : « 0 · Aucune au dernier cycle » se
     // lisait comme un relevé sain. Une mesure absente se dit « non mesuré », avec sa raison.
     kpi('Alertes actives', unmeasuredAlerts(data) ? 'Non mesuré' : data.anomaliesDetected,
@@ -885,7 +881,9 @@ function kpis(data, before) {
         : !data.agent?.lastCycleAt ? 'Non relevées : aucun cycle exécuté'
           : data.anomaliesDetected ? 'Encore vues au dernier cycle' : 'Aucune au dernier cycle',
       '#/alerts', lastCycleFailed(data) ? 'ERROR' : data.anomaliesDetected ? 'WARNING' : null, 'alerts',
-      before && delta(data.anomaliesDetected, before.anomaliesDetected)),
+      before && delta(data.anomaliesDetected, before.anomaliesDetected),
+      // Les cycles comptent tous les processus : sous un contexte réduit à un seul, la tendance mentirait.
+      operatorContext().process ? null : cycleTrend('Anomalies par cycle', (cycle) => cycle.anomaliesDetected)),
     kpi('Actions en attente', data.pendingApprovals,
       data.pendingApprovals ? 'À valider' : 'Rien à valider',
       '#/decisions', data.pendingApprovals ? 'PENDING' : null, 'decisions',
@@ -893,6 +891,8 @@ function kpis(data, before) {
   );
   return wrap;
 }
+
+const cycleTrend = (label, read, format) => cycleBars((history?.cycles || []).map(read), { label, format });
 
 const unmeasuredAlerts = (data) => !data.anomaliesDetected && (lastCycleFailed(data) || !data.agent?.lastCycleAt);
 
@@ -902,7 +902,7 @@ const subtitle = (data) =>
     data.processesUnknown && `${data.processesUnknown} inconnu`]
     .filter(Boolean).join(' · ') || 'Aucun déclaré';
 
-function kpi(label, value, detail, href, state, kind, change) {
+function kpi(label, value, detail, href, state, kind, change, graphic) {
   // Chaque KPI conduit au détail qu'il annonce : un compteur sans issue oblige à chercher.
   const card = el('a', 'kpi');
   card.href = href;
@@ -918,6 +918,7 @@ function kpi(label, value, detail, href, state, kind, change) {
   const strong = el('strong', 'kpi-value', value);
   if (value === 'Non mesuré') strong.dataset.unmeasured = 'true';
   valueLine.append(strong);
+  if (graphic) valueLine.append(graphic);
   card.append(el('span', 'kpi-label', label), valueLine, el('span', 'kpi-detail', detail));
   if (change) {
     const changeTag = el('span', 'kpi-change', change);
@@ -1062,8 +1063,10 @@ export function processShortcuts() {
 }
 
 /** Colonnes de la vue d'ensemble : l'essentiel d'abord, le relevé technique au second niveau. */
-const COMPACT = ['Processus', 'État', 'Dernière exécution', 'Retard', 'Couverture'];
-const FULL = ['Processus', 'État', 'Dernière exécution', 'Durée', 'Retard', 'Couverture', 'Relevé'];
+const COMPACT = ['Processus', 'État', 'État par cycle', 'Retard', 'Couverture'];
+/** Le demi-panneau de la vue d'ensemble n'a pas la place des vingt cycles de la vue complète. */
+const COMPACT_CYCLES = 14;
+const FULL = ['Processus', 'État', 'État par cycle', 'Retard', 'Durée', 'Exécution', 'Couverture', 'Relevé'];
 
 function processTable(rows, onSelect, limit, columns = FULL) {
   if (!rows || !rows.length) {
@@ -1092,7 +1095,15 @@ function processTable(rows, onSelect, limit, columns = FULL) {
   const table = el('table', 'grid');
   const head = el('thead');
   const headRow = el('tr');
-  columns.forEach((label) => headRow.append(el('th', null, label)));
+  // Sans historique lisible, une colonne de tirets n'apprendrait rien : elle disparaît.
+  columns = columns.filter((label) => history || label !== 'État par cycle');
+  const shown = limit ? COMPACT_CYCLES : Infinity;
+  const cellsOf = (row) => processCells(history, row.processId).slice(-shown);
+  columns.forEach((label) => {
+    const header = el('th', null, label);
+    if (label === 'État par cycle') header.dataset.sort = 'none';
+    headRow.append(header);
+  });
   head.append(headRow);
   table.append(head);
 
@@ -1103,10 +1114,25 @@ function processTable(rows, onSelect, limit, columns = FULL) {
       cell.append(stateTag(row.state));
       return cell;
     },
-    'Dernière exécution': (row) => sortKey(el('td', null, clockTime(row.lastRun)), row.lastRun),
+    'État par cycle': (row) => {
+      const cell = el('td');
+      cell.append(stateStrip(cellsOf(row)));
+      return cell;
+    },
+    Exécution: (row) => sortKey(el('td', null, clockTime(row.lastRun)), row.lastRun),
     Durée: (row) => sortKey(el('td', null, duration(row.durationMillis)), row.durationMillis),
-    Retard: (row) => sortKey(el('td', row.delayMillis ? 'warn' : null, duration(row.delayMillis)),
-      row.delayMillis),
+    // Un retard toléré n'est pas une alerte : la couleur suit l'état du processus, pas le seul chiffre.
+    Retard: (row) => {
+      const cell = el('td', row.delayMillis && ['WARNING', 'ERROR'].includes(row.state) ? 'warn' : null, limit ? duration(row.delayMillis) : null);
+      if (!limit) {
+        const line = el('div', 'delay-trend');
+        line.append(el('span', null, duration(row.delayMillis)));
+        const curve = sparkline(cellsOf(row).map((item) => item.delayMillis), { width: 90, height: 18, format: duration });
+        if (curve) line.append(curve);
+        cell.append(line);
+      }
+      return sortKey(cell, row.delayMillis);
+    },
     Couverture: (row) => {
       const cell = el('td');
       cell.append(coverageTag(row.coverage));
@@ -1142,7 +1168,7 @@ function processTable(rows, onSelect, limit, columns = FULL) {
 
   const scroll = el('div', 'scroll-x');
   scroll.append(sortable(table));
-  return scroll;
+  return history ? frag(scroll, stripLegend(Math.min(history.cycles.length, shown))) : scroll;
 }
 
 /**
@@ -1271,7 +1297,7 @@ async function loadProcessTrend(processId, host) {
   try {
     const points = await api(`${BASE}/processes/${encodeURIComponent(processId)}/history`);
     const chronological = [...points].reverse();
-    const graphic = sparkline(chronological.map((point) => point.delayMillis));
+    const graphic = sparkline(chronological.map((point) => point.delayMillis), { format: duration });
     host.replaceChildren(graphic
       ? frag(el('span', 'muted', `Retard sur les ${chronological.length} derniers relevés · `), graphic)
       : empty('Pas encore de tendance.', 'Il faut au moins deux relevés pour en tracer une.'));
@@ -2148,14 +2174,16 @@ function trendGroup(cycles) {
   const group = el('div', 'perf-group');
   group.append(el('h3', 'drawer-sub', 'Tendance'));
   const chronological = [...cycles].reverse().slice(-20);
-  const graphic = sparkline(chronological.map((cycle) => cycle.anomaliesDetected));
+  // Un cycle en échec rend 0 anomalie parce qu'il n'a rien lu : il coupe la courbe au lieu de la rassurer.
+  const failed = chronological.filter((cycle) => cycle.failure).length;
+  const graphic = sparkline(chronological.map((cycle) => (cycle.failure ? null : cycle.anomaliesDetected)));
   if (!graphic) {
     group.append(empty('Pas encore de tendance.',
-      'Il faut au moins deux cycles exécutés pour en tracer une.'));
+      'Il faut au moins deux cycles réussis pour en tracer une.'));
     return group;
   }
   const row = el('div', 'perf-row');
-  row.append(el('span', 'label', `Anomalies par cycle (${chronological.length} derniers)`));
+  row.append(el('span', 'label', `Anomalies par cycle (${chronological.length} derniers${failed ? `, dont ${failed} en échec` : ''})`));
   row.append(graphic);
   group.append(row);
   return group;

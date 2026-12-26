@@ -101,6 +101,16 @@ async function reopen(view) {
   await page.waitForSelector(`#view-${view}:not([hidden])`);
 }
 
+/** Une page sans l'état laissé par les cas précédents, pour ceux qui simulent un cycle. */
+async function freshPage() {
+  const fresh = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
+  const page = await fresh.newPage();
+  page.setDefaultTimeout(10000);
+  await throttle(fresh, page);
+  await page.addInitScript((token) => sessionStorage.setItem('kex.agent.api-key', token), TOKEN);
+  return { context: fresh, page };
+}
+
 // Une exception non rattrapée ne casse rien de visible : l'écran reste affiché, figé sur des
 // données périmées. C'est exactement le mensonge que le reste de la console s'attache à éviter.
 const scriptErrors = [];
@@ -756,6 +766,8 @@ await check('le tableau compact de la vue d’ensemble signale qu’il défile',
   // indépendante du rendu du chrome) tient partout ailleurs, Safari compris.
   await page.goto(`${BASE}/#/overview`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#overview-processes .scroll-x table.grid tbody tr');
+  // Le débordement est provoqué, pas supposé : il dépendait des colonnes que la vue affiche.
+  await page.$eval('#overview-processes', (node) => { node.style.width = '320px'; });
   // Le bascule hors-ligne juste avant ce cas déclenche son propre rechargement de fond en
   // reprenant la connexion : attendre le débordement plutôt que le lire une fois évite une course
   // avec ce second rendu.
@@ -769,6 +781,7 @@ await check('le tableau compact de la vue d’ensemble signale qu’il défile',
   }));
   assert.equal(scroll.scrollbarWidth, 'thin');
   assert.ok(scroll.hasEdgeShadow, 'un halo de bord signale le contenu caché');
+  await page.$eval('#overview-processes', (node) => { node.style.width = ''; });
 });
 
 await check('un outil qui attend des paramètres propose un exemple pré-rempli, jamais un objet vide',
@@ -950,6 +963,147 @@ await check('la tendance des cycles se trace dès que deux cycles sont connus', 
   await page.click('[data-agent-tab="performance"]');
   await page.waitForSelector('#performance svg.sparkline');
   await page.unroute('**/api/agent/supervision/cycles');
+});
+
+await check('un cycle en échec coupe la tendance au lieu de compter pour zéro anomalie', async () => {
+  await page.route('**/api/agent/supervision/cycles', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify([cycleStub('c5', 3), cycleStub('c4', 2), { ...cycleStub('c3', 0), failure: 'Modèle injoignable' },
+      cycleStub('c2', 4), cycleStub('c1', 1)]),
+  }));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.click('[data-agent-tab="performance"]');
+  const trend = page.locator('#performance svg.sparkline');
+  await trend.waitFor();
+  assert.equal(await trend.locator('polyline').count(), 2, 'la courbe est coupée au cycle en échec');
+  const heights = await trend.locator('polyline').evaluateAll((lines) => lines.flatMap((line) =>
+    line.getAttribute('points').split(' ').map((point) => Number(point.split(',')[1]))));
+  assert.ok(heights.every((y) => y < 32), 'aucun point posé sur zéro');
+  assert.match(await trend.getAttribute('aria-label'), /dont 1 non mesuré$/);
+  assert.match(await page.locator('#performance').innerText(), /5 derniers, dont 1 en échec/);
+  await page.unroute('**/api/agent/supervision/cycles');
+});
+
+await check('un relevé absent coupe la tendance d’un processus, un retard toléré reste sans couleur', async () => {
+  // Contexte à part : ce cycle simulé ne doit pas devenir la référence des comparaisons de cycles.
+  const { context: apart, page } = await freshPage();
+  const row = (processId, name, state, delayMillis) => ({ processId, name, state, delayMillis, lastRun: new Date().toISOString(),
+    durationMillis: 1200, note: null, coverage: { complete: true, stopReason: 'EXHAUSTED' } });
+  await page.route('**/api/agent/supervision/overview', (route) => route.fulfill({ json: overviewStub({
+    processesMonitored: 2, processesOk: 1,
+    processes: [row('order-integration', 'Order Integration', 'WARNING', 90000), row('customer-import', 'Customer Import', 'OK', 30000)],
+  }) }));
+  await page.route('**/api/agent/supervision/processes/order-integration/history', (route) => route.fulfill({
+    json: [90000, null, 60000, 30000].map((delayMillis, index) => ({ cycleId: `c${index}`, at: new Date().toISOString(),
+      state: delayMillis == null ? 'UNKNOWN' : 'WARNING', delayMillis })) }));
+  await page.goto(`${BASE}/#/processes`, { waitUntil: 'domcontentloaded' });
+  const line = (name) => page.locator('#processes-table tbody tr', { hasText: name });
+  await line('Customer Import').waitFor();
+  assert.equal(await line('Order Integration').locator('td.warn').count(), 1, 'le retard d’un processus en attention est signalé');
+  assert.equal(await line('Customer Import').locator('td.warn').count(), 0, 'un processus OK ne porte pas de couleur d’alerte');
+  await line('Order Integration').click();
+  const trend = page.locator('#drawer svg.sparkline');
+  await trend.waitFor();
+  assert.equal(await trend.locator('polyline').count(), 1);
+  assert.equal(await trend.locator('circle').count(), 1, 'le relevé isolé après le trou reste visible');
+  // Un `dl` par ligne : la marge du navigateur étirait chaque panneau de détail.
+  const margins = await page.locator('#drawer dl.definition').evaluateAll((rows) =>
+    rows.map((node) => getComputedStyle(node).marginTop + getComputedStyle(node).marginBottom));
+  assert.ok(margins.length > 3 && margins.every((margin) => margin === '0px0px'), margins.join(' '));
+  await apart.close();
+});
+
+await check('la console est compacte par défaut, sans titre répété, et le choix confortable est conservé', async () => {
+  const { context: apart, page } = await freshPage();
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  const names = ['Order Integration', 'Customer Import', 'Stock Sync'];
+  await page.route('**/api/agent/supervision/overview', (route) => route.fulfill({ json: overviewStub({
+    processesMonitored: 3, processesOk: 3,
+    processes: names.map((name) => ({ processId: name.toLowerCase().replace(' ', '-'), name, state: 'OK', delayMillis: 1000,
+      lastRun: new Date().toISOString(), durationMillis: 1200, note: null, coverage: { complete: true, stopReason: 'EXHAUSTED' } })),
+  }) }));
+  const rows = page.locator('#processes-table tbody tr');
+  const rowHeight = async () => (await rows.nth(1).boundingBox()).height;
+  await page.goto(`${BASE}/#/processes`, { waitUntil: 'domcontentloaded' });
+  await rows.nth(2).waitFor();
+  const compact = await rowHeight();
+  assert.ok(compact >= 24 && compact <= 36, `rangée compacte de ${compact} px`);
+
+  // Le titre reste au plan du document ; à l'écran, seule la barre du haut le porte.
+  assert.equal(await page.getByRole('heading', { level: 1, name: 'Applications & services' }).count(), 1);
+  const heading = await page.locator('#view-processes h1').boundingBox();
+  assert.ok(heading.width <= 1 && heading.height <= 1, 'le titre de la vue ne se répète pas sous la barre');
+
+  // Filtres, recherche et vues enregistrées tiennent sur une ligne ; la vue prend la largeur offerte.
+  const middles = await page.locator('#view-processes .view-tools').evaluate((tools) =>
+    [...tools.children].filter((node) => !node.matches('.sr-only')).map((node) => {
+      const box = node.getBoundingClientRect();
+      return box.top + box.height / 2;
+    }));
+  assert.equal(middles.length, 3);
+  assert.ok(Math.max(...middles) - Math.min(...middles) <= 2, `outils sur plusieurs lignes : ${middles.join(' ')}`);
+  assert.ok((await page.locator('#view-processes').boundingBox()).width > 1500, 'la vue reste plafonnée sur un écran large');
+
+  await page.evaluate(() => localStorage.setItem('kex.agent.density', 'comfortable'));
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await rows.nth(2).waitFor();
+  assert.ok(await rowHeight() > compact, 'le choix confortable est conservé au rechargement');
+  await apart.close();
+});
+
+await check('la grille des cycles garde la colonne d’un cycle en échec et se tait sans historique', async () => {
+  const { context: apart, page } = await freshPage();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const at = (index) => new Date(Date.now() - (4 - index) * 60_000).toISOString();
+  const row = (processId, name, state) => ({ processId, name, state, delayMillis: 90000, lastRun: at(3), durationMillis: 1200,
+    note: null, coverage: { complete: true, stopReason: 'EXHAUSTED' } });
+  await page.route('**/api/agent/supervision/overview', (route) => route.fulfill({ json: overviewStub({ anomaliesDetected: 2,
+    processesMonitored: 2, processesOk: 1, processesWarning: 0, processesError: 1,
+    processes: [row('order-integration', 'Order Integration', 'ERROR'), row('customer-import', 'Customer Import', 'OK')] }) }));
+  const cycles = [0, 1, 2, 3].map((index) => ({ id: `c${index}`, at: at(index), durationMillis: 1000 + index, measured: index !== 1,
+    anomaliesDetected: index === 1 ? null : index, failure: index === 1 ? 'fournisseur injoignable' : null }));
+  const series = (processId, states) => ({ processId, points: states.flatMap((state, index) =>
+    (state ? [{ cycleId: `c${index}`, at: at(index), state, delayMillis: index * 1000 }] : [])) });
+  await page.route('**/api/agent/supervision/history', (route) => route.fulfill({ json: { cycles, processes: [
+    series('order-integration', ['OK', null, 'WARNING', 'ERROR']), series('customer-import', ['OK', null, 'OK', 'OK'])] } }));
+  await page.goto(`${BASE}/#/processes`, { waitUntil: 'domcontentloaded' });
+  const line = (name) => page.locator('#processes-table tbody tr', { hasText: name });
+  const strip = line('Order Integration').locator('svg.cycle-strip');
+  await strip.waitFor();
+  const states = (locator) => locator.locator('.cycle-cell').evaluateAll((cells) => cells.map((cell) => cell.dataset.state));
+  assert.deepEqual(await states(strip), ['OK', 'NONE', 'WARNING', 'ERROR']);
+  assert.deepEqual(await states(line('Customer Import').locator('svg.cycle-strip')), ['OK', 'NONE', 'OK', 'OK']);
+  assert.match(await strip.getAttribute('aria-label'), /^4 derniers cycles : 1 OK, 1 attention, 1 erreur, 1 sans relevé ; erreur depuis /);
+  assert.match(await strip.locator('.cycle-cell title').nth(1).textContent(), /cycle en échec, aucun relevé$/);
+  // La couleur n'est jamais seule : une anomalie porte son glyphe.
+  assert.deepEqual(await strip.locator('.cycle-cell:has(.cycle-glyph)').evaluateAll((cells) => cells.map((cell) => cell.dataset.state)),
+    ['WARNING', 'ERROR']);
+  assert.equal(await page.locator('#processes-table .cycle-legend').count(), 1);
+  assert.equal(await page.locator('#processes-table th', { hasText: 'État par cycle' }).locator('button').count(), 0,
+    'une colonne dessinée ne propose pas de tri');
+  // Courbe du retard dans la ligne : coupée au même endroit que la grille.
+  const curve = line('Order Integration').locator('svg.sparkline');
+  assert.equal(await curve.locator('circle').count() + await curve.locator('polyline').count(), 2);
+  assert.equal(await page.locator('#processes-table .scroll-x').evaluate((node) => node.scrollWidth <= node.clientWidth), true,
+    'le tableau tient à 1440 px');
+
+  await page.goto(`${BASE}/#/overview`, { waitUntil: 'domcontentloaded' });
+  const bars = page.locator('#kpis .kpi[data-kind="alerts"] svg.cycle-bars');
+  await bars.waitFor();
+  assert.equal(await bars.locator('.missing').count(), 1, 'un cycle en échec n’est pas un cycle sans anomalie');
+  assert.match(await bars.getAttribute('aria-label'), /dont 1 non mesuré$/);
+  assert.equal(await page.locator('#kpis .kpi').evaluateAll((cards) => cards.every((card) => card.scrollWidth <= card.clientWidth)), true,
+    'un dessin déborde de sa carte');
+
+  // Historique illisible : le tableau reste, sans colonne de tirets ni légende orpheline.
+  await page.unroute('**/api/agent/supervision/history');
+  await page.route('**/api/agent/supervision/history', (route) => route.fulfill({ status: 503, json: {} }));
+  await page.goto(`${BASE}/#/processes`, { waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await line('Order Integration').waitFor();
+  assert.equal(await page.locator('#processes-table .cycle-strip, #processes-table .cycle-legend').count(), 0);
+  assert.equal(await page.locator('#processes-table th', { hasText: 'État par cycle' }).count(), 0);
+  await apart.close();
 });
 
 await check('la mise à jour de politique montre un diff avant/après, pas seulement l’état visé', async () => {
@@ -1688,6 +1842,18 @@ await check('la vue Activité réunit les événements opérationnels', async ()
   await page.waitForFunction(() => document.querySelector('#activity-timeline')?.children.length > 0);
   const text = await page.textContent('#activity-timeline');
   assert.ok(text.trim().length > 0);
+});
+
+await check('l’Activité nomme une décision en attente en français', async () => {
+  const { context: apart, page } = await freshPage();
+  await page.route('**/api/agent/supervision/overview', (route) => route.fulfill({
+    json: overviewStub({ pending: [decisionStub('d-activite')], pendingApprovals: 1 }) }));
+  await page.goto(`${BASE}/#/activity`, { waitUntil: 'domcontentloaded' });
+  const event = page.locator('#activity-timeline .activity-event', { hasText: 'Redémarrer d-activite' });
+  await event.waitFor();
+  assert.match(await event.innerText(), /En attente/);
+  assert.doesNotMatch(await event.innerText(), /PENDING/);
+  await apart.close();
 });
 
 await check('le cockpit MCP synthétise les connexions et leurs métriques', async () => {

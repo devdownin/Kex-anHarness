@@ -65,7 +65,11 @@ ENV KEX_AGENT_MEMORY_STORAGE_DIRECTORY=/var/lib/kex/memory \
     KEX_AGENT_TOKEN_BUDGET_STORE_PATH=/var/lib/kex/budgets.json \
     KEX_AGENT_HARNESS_RESULTS_STORE_PATH=/var/lib/kex/tool-results.json \
     KEX_A2A_CLIENT_STORAGE_PATH=/var/lib/kex/a2a-agents.enc \
-    KEX_A2A_CLIENT_DELEGATIONS_PATH=/var/lib/kex/a2a-delegations.json
+    KEX_A2A_CLIENT_DELEGATIONS_PATH=/var/lib/kex/a2a-delegations.json \
+    KEX_AGENT_WORKSPACE_STORAGE_DIRECTORY=/var/lib/kex/workspace \
+    KEX_AGENT_INVESTIGATION_STORE_PATH=/var/lib/kex/investigations \
+    KEX_AGENT_INVESTIGATION_MEMORY_STORE_PATH=/var/lib/kex/incidents \
+    KEX_AGENT_ARGOS_PROPOSALS_STORE_PATH=/var/lib/kex/argos-proposals
 # `chown` et pas `install -o` : `install` résout son propriétaire par `getpwnam`, et le refuse
 # quand il est numérique et absent de /etc/passwd — soit exactement la situation que le paragraphe
 # ci-dessus décrit. `chown` accepte un uid numérique sans entrée correspondante. Le coreutils de

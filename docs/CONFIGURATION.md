@@ -37,7 +37,7 @@ arrive.
 | `EXPLORER_PORT` | `8080` | Port publié de l'Explorer |
 | `KAFKA_PORT` | `9092` | Port publié du broker |
 | `BIND_ADDR` | `127.0.0.1` | Interface d'écoute. `0.0.0.0` expose hors de la machine |
-| `EXPLORER_IMAGE_TAG` | `2.32.0` | Version de l'image de l'Explorer. `latest` pour suivre les publications, au prix de la reproductibilité |
+| `EXPLORER_IMAGE_TAG` | `2.33.1` | Version de l'image de l'Explorer. `latest` pour suivre les publications, au prix de la reproductibilité |
 | `EXPLORER_IMAGE_NAMESPACE` | `compagnonsdudev` | Ou `ghcr.io/devdownin` |
 | `EXPLORER_MCP_READONLY` | `true` | Laisser à `true` sauf besoin explicite d'écriture |
 | `POSTGRES_PASSWORD` | *(obligatoire)* | Surcouche `compose/shared-memory.yml` : sans elle, Compose refuse de démarrer. Hors Compose, `SPRING_DATASOURCE_PASSWORD` |
@@ -246,6 +246,67 @@ commande, et compare ensuite Explorer à la dernière proposition vérifiée (`G
 | `timeout` | `10s` | Délai d'un appel à Explorer |
 | `interval` | `5m` | Cadence du cycle (appliquer, reprendre, vérifier, dérive) |
 | `lock-at-most-for` | `10m` | Plafond du verrou du cycle |
+
+### `kex.agent.argos.prometheus.*` — exigences mesurées dans Prometheus
+
+Kex confronte à Prometheus les ENF `data_source: prometheus` du dernier contrat approuvé de chaque
+composant (`GET /api/agent/supervision/requirements`, et la console sous *Décisions & approbations*).
+Il ne fait que lire. Demande aussi `kex.agent.argos.manifests.enabled`, mais pas la réconciliation
+vers Explorer.
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `enabled` (`KEX_ARGOS_PROMETHEUS_ENABLED`) | `false` | Allume le contrôle |
+| `url` (`KEX_ARGOS_PROMETHEUS_URL`) | `http://localhost:9090` | Le serveur, sans `/api/v1` |
+| `token` (`KEX_ARGOS_PROMETHEUS_TOKEN`) | *(vide)* | Bearer facultatif |
+| `environment` (`KEX_ARGOS_PROMETHEUS_ENVIRONMENT`) | celui de `sync` | Environnement que ce Prometheus observe. Obligatoire, le démarrage échoue sans |
+| `component-label` | `job` | Label dont la valeur est le `component_id`. Nommer le `job_name` de Prometheus comme le composant suffit |
+| `labels` | *(vide)* | Labels ajoutés à toutes les requêtes (`env: prod`) |
+| `components.<component_id>` | *(vide)* | Les labels d'un composant qui ne suit pas `component-label` |
+| `timeout` | `10s` | Délai d'une requête |
+| `interval` | `1m` | Cadence du contrôle |
+
+Le vocabulaire est fermé : une ENF nomme une métrique ci-dessous, jamais une requête. Hors de cette
+table, elle est `UNSUPPORTED`, avec sa raison.
+
+| `metric` | `unit` | `aggregation` | Lu dans |
+|---|---|---|---|
+| `availability` | `ratio`, `%` | `avg`, `min` | `up` |
+| `http_error_rate` | `ratio`, `%` | `ratio` | Réponses 5xx de `http_server_requests_seconds`, ou `http_server_request_duration_seconds` |
+| `http_latency` | `ms`, `s` | `p50`, `p90`, `p95`, `p99`, `avg` | Les mêmes. Un centile demande les histogrammes (`management.metrics.distribution.percentiles-histogram.http.server.requests=true`) |
+| `outbound_error_rate`, `outbound_latency` | comme HTTP | comme HTTP | `http_client_requests_seconds`, ou `http_client_request_duration_seconds` ; une erreur de connexion compte |
+| `scheduled_task_error_rate` | `ratio`, `%` | `ratio` | `tasks_scheduled_execution_seconds_count` |
+| `db_pool_pending` | `count` | `max`, `avg` | `hikaricp_connections_pending` |
+| `heap_usage` | `ratio`, `%` | `max`, `avg` | `jvm_memory_used_bytes` / `jvm_memory_max_bytes` |
+| `cpu_usage` | `ratio`, `%` | `max`, `avg` | `process_cpu_usage` |
+| `log_error_count` | `count` | `sum` | `logback_events_total`, ou `log4j2_events_total` |
+
+Les noms sont ceux de Micrometer ; les métriques HTTP se lisent aussi sous les noms d'OpenTelemetry
+(ASP.NET Core). Les routes `/actuator`, `/q`, `/health` et `/metrics` ne comptent pas : elles
+masqueraient les vraies requêtes. `min_coverage.min_messages` s'applique aux requêtes HTTP, aux appels
+sortants et aux tâches planifiées ; `min_keys` n'est pas vérifiable ici.
+
+#### `kex.agent.argos.prometheus.alert.*` — alerte et investigation
+
+Allumée, une exigence non tenue ouvre une investigation et prévient l'équipe. Demande
+`kex.agent.investigation.enabled` : le démarrage échoue sans.
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `enabled` (`KEX_ARGOS_PROMETHEUS_ALERT_ENABLED`) | `false` | Allume l'alerte |
+| `after` | `3` | Contrôles de suite pour alerter, puis pour dire l'exigence de nouveau tenue |
+| `tenant` (`KEX_ARGOS_PROMETHEUS_ALERT_TENANT`) | `kex-agent-api` | Locataire dont les opérateurs voient l'investigation. À régler si vos clés ou votre OIDC en utilisent un autre |
+| `auto-run` (`KEX_ARGOS_PROMETHEUS_ALERT_AUTO_RUN`) | `false` | Lance la boucle, donc des appels au modèle, sans attendre un opérateur |
+| `auto-run-cooldown` | `6h` | Pas de second lancement automatique pour la même exigence dans cette fenêtre |
+
+La notification part par `kex.agent.channels`, sinon par `kex.agent.supervision.notify.webhook-url`. Un
+envoi en échec est retenté à chaque contrôle tant que l'exigence n'est pas tenue. Un message part au début
+et un à la fin, jamais entre les deux.
+
+Une absence de mesure ou un Prometheus illisible n'alerte pas, et ne lève pas une alerte en cours. Quand
+l'exigence est de nouveau tenue, l'investigation encore à l'état reçu est annulée, sauf si d'autres
+alertes s'y sont rattachées ; une investigation en cours reste à l'opérateur. Après un redémarrage, le
+suivi repart de zéro : une investigation encore ouverte n'est pas doublée, mais le message de fin est perdu.
 
 ### `kex.agent.supervision.processes[].thresholds`
 
@@ -917,6 +978,53 @@ fortement la latence :
 - côté `llama-server` : passer `--chat-template-kwargs {"enable_thinking":false}` plutôt que
   `--reasoning-budget 0` seul, afin de désactiver la réflexion sans laisser fuiter de texte de
   raisonnement dans `content`.
+
+### Quel modèle local pour l'agent
+
+*Revu le 2026-12-25.* L'agent dépend d'abord de l'appel d'outils, et c'est là que les petits modèles
+s'écartent le plus. Tous ceux-ci sont sous licence Apache 2.0.
+
+**Par défaut, sur CPU** (16 Go de RAM, sans GPU) : `Qwen3.5-4B` en Q4_K_M (~3 Go), le même
+modèle par défaut que Kafka SQL Explorer : un seul serveur peut répondre aux deux. Avec un GPU de 8 Go,
+`Qwen3.5-9B` est une option, décrite plus bas. Le profil `ollama` prend `qwen3.5:4b` par défaut
+(`OLLAMA_MODEL` pour un autre). Le profil `vllm`, pensé pour un GPU, garde `Qwen/Qwen3-8B`.
+
+Ce choix repose sur des scores publiés par les éditeurs, pas encore sur les évaluations de ce dépôt :
+TAU2 79,9 pour [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) contre 42,2 pour
+[Gemma 4 E4B](https://huggingface.co/google/gemma-4-E4B-it), et BFCL-V4 66,1 pour le 9B contre 50,3 pour
+le 4B. Les protocoles peuvent différer d'un éditeur à l'autre, et Qwen réfléchit par défaut alors que les
+commandes ci-dessous coupent la réflexion. Côté mesures d'ici, `gemma-4-e4b-it` sur CPU n'a atteint que
+10 % sur `toolSelection`, avec des scénarios arrêtés à 300 s
+([baseline P0.5](MODEL-ROUTING-ROADMAP.md)).
+
+```bash
+llama-server -hf ggml-org/Qwen3.5-4B-GGUF:Q4_K_M --alias qwen3.5-4b --port 8083 \
+  -c 32768 --parallel 1 --reasoning off
+
+export KEX_AGENT_LLM_PROVIDER=openai
+export OPENROUTER_BASE_URL=http://localhost:8083/v1
+export OPENROUTER_MODEL=qwen3.5-4b
+export OPENROUTER_API_KEY=local-llm-no-key   # non vérifiée, mais l'agent refuse une clé vide
+export KEX_AGENT_MODEL_TIMEOUT=600s KEX_AGENT_REQUESTTIMEOUT=600s
+export SPRING_MVC_ASYNC_REQUESTTIMEOUT=650s SPRING_AI_OPENAI_MAXRETRIES=0
+export KEX_AGENT_TOOLS_SELECTION_ENABLED=true   # moins de schémas d'outils à relire à chaque appel
+```
+
+Pour mesurer un modèle avant de l'adopter :
+
+```bash
+KEX_AGENT_LLM_PROVIDER=local KEX_EVAL_BASE_URL=http://localhost:8083/v1 \
+  KEX_EVAL_TIMEOUT=600s scripts/evals-run.sh qwen3.5-4b
+```
+
+**En option, avec un GPU de 8 Go** : `Qwen3.5-9B` (Q4_K_M, 5,68 Go), qui peut aussi servir l'Explorer. Il
+faut un `llama-server` compilé pour ce GPU et `OPENROUTER_MODEL=qwen3.5-9b`. Que le 9B tienne dans 8 Go
+avec cette fenêtre est une estimation : si la mémoire sature, réduire `-c`, puis revenir au 4B.
+
+```bash
+llama-server -hf unsloth/Qwen3.5-9B-GGUF:Q4_K_M --alias qwen3.5-9b --port 8083 \
+  -c 32768 --parallel 1 --n-gpu-layers 99 --reasoning off
+```
 
 ### Lire la configuration appliquée
 

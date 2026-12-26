@@ -360,6 +360,23 @@ revérifier, puis comparer Explorer à la dernière proposition `VERIFIED` de ch
 signalée, pas corrigée en silence. `MetricSyncController` sert le plan, l'application manuelle
 (refusée à l'approbateur) et la dérive.
 
+### 4.22 `requirement` — exigences ARGOS mesurées dans Prometheus
+
+Sous `kex.agent.argos.manifests.enabled` **et** `kex.agent.argos.prometheus.enabled`
+(`PrometheusProperties`), en lecture seule. `RequirementService` prend le dernier contrat approuvé de
+chaque composant, même s'il a depuis été remplacé par un manifeste encore à valider, et confronte ses
+ENF `data_source: prometheus` à Prometheus (`PrometheusClient`). `RequirementQuery` les traduit par un
+vocabulaire fermé : un manifeste nomme une métrique, jamais une requête. `RequirementReading` porte le
+verdict : `CONFORM`, `BREACHED`, `INCONCLUSIVE` (pas de mesure, ou sous `min_coverage`), `UNKNOWN`
+(Prometheus illisible) ou `UNSUPPORTED` (hors vocabulaire). Il est calculé en code, sans modèle, et
+garde la requête pour être refait à la main. `RequirementScheduler` contrôle derrière un
+`LocalCycleLock` : les verdicts restent en mémoire, chaque réplique tient donc les siens.
+`RequirementController` les sert.
+
+Sous `kex.agent.argos.prometheus.alert.enabled`, `RequirementAlerts` suit chaque verdict d'un contrôle à
+l'autre et dépose l'alerte dans le moteur par `AlertIntake`, que partage `AlertWebhookController`. Le
+moteur dédoublonne ; `WebhookNotifier` prévient.
+
 ## 5. Surface HTTP
 
 Surface exposée sous le préfixe commun `/api/agent` :
@@ -367,11 +384,12 @@ Surface exposée sous le préfixe commun `/api/agent` :
 | Contrôleur | Base | Routes |
 |---|---|---|
 | `AgentController` | `/api/agent` | `POST /chat`, `/chat/structured`, `/chat/stream` (SSE) ; `DELETE /conversations/{conversationId}` ; `/mcp/servers` (GET, POST, `test`), `/mcp/runtime-servers`, `/mcp/servers/{connection}` (PUT, DELETE, `enabled`, `secret`, `refresh`, `diagnostics`, `preview`, `resources`, `resource`), `POST /mcp/servers/{connection}/tools/{tool}`, `POST /mcp/servers/{connection}/prompts/{name}` (rend un prompt du serveur, n'exécute rien), `/mcp/configuration` (GET, POST), `/mcp/storage`, `/mcp/metrics` |
-| `SupervisionController` | `/supervision` | `overview`, `status`, `processes` (+ `definitions`, POST), `alerts`, `performance`, `cycles` (GET, POST, `current`), `decisions` (+ `{decision}`, `pending`, `approve`, `reject`), `processes/{process}/maintenance` (POST, DELETE), `processes/{process}/history`, `audit` (+ `integrity`), `policy` (GET, PUT), `pause`, `resume`, `notify/test` |
+| `SupervisionController` | `/supervision` | `overview`, `status`, `processes` (+ `definitions`, POST), `alerts`, `performance`, `cycles` (GET, POST, `current`), `decisions` (+ `{decision}`, `pending`, `approve`, `reject`), `processes/{process}/maintenance` (POST, DELETE), `processes/{process}/history`, `history` (tous les processus sur les mêmes cycles), `audit` (+ `integrity`), `policy` (GET, PUT), `pause`, `resume`, `notify/test` |
 | `ManifestController` | `/supervision/manifests` | POST (manifeste exporté : `201` neuf, `200` déjà reçu, `400` refusé avec ses raisons, `409` autre contrat pour ce commit), GET (le `PENDING` de chaque composant), `{componentId}` (historique), `POST catch-up` (`503` sans dépôt) — si `kex.agent.argos.manifests.enabled` |
 | `ArchitectureController` | `/supervision/architecture` | `snapshots` (GET, POST : réassemble ; `404` sans manifeste en vigueur), `snapshots/latest`, `snapshots/{id}` — si `kex.agent.argos.manifests.enabled` |
 | `ProposalController` | `/supervision/proposals` | GET (`?state=`), `{id}`, `{id}/approve`, `{id}/reject` (motif obligatoire) : `403` hors ADMIN et représentants du propriétaire, `409` transition hors table — si `kex.agent.argos.manifests.enabled` |
 | `MetricSyncController` | `/supervision` | `proposals/{id}/plan` (commandes et ENF écartées, rien n'est envoyé), `POST proposals/{id}/apply` (`403` pour l'approbateur, `409` hors `APPROVED`/`FAILED`/`APPLYING`/`APPLIED`), `sync/drift` — si `kex.agent.argos.sync.enabled` |
+| `RequirementController` | `/supervision` | `requirements` : dernier verdict de chaque exigence mesurée dans Prometheus — si `kex.agent.argos.prometheus.enabled` |
 | `SkillsController` | `/skills` | GET, POST, `available`, `review-queue`, `curation`, `{id}/retire`, `{id}/probe-suggestion`, `{id}/precedents`, `{id}/probe`, `probe-together`, `{id}/approve`, `{id}/reject` |
 | `McpSkillImportController` | `/skills/import` | `POST /{connection}` (`?name=` répétable) : importe les compétences publiées par un serveur MCP, en revue `PENDING` |
 | `CharterController` | `/charter` | GET, PUT, `versions` |

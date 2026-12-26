@@ -7,7 +7,8 @@
 
 import { $, api, busy, confirmAction, el, featureEnabled, onCredentialChange, report, stamp, stateTag } from './core.js';
 import {
-  DRIFT_LABELS, PROPOSAL_LABELS, applyLabel, driftTag, lastReason, matchesFilter, proposalActions, proposalTag,
+  DRIFT_LABELS, PROPOSAL_LABELS, REQUIREMENT_LABELS, applyLabel, byUrgency, driftTag, lastReason, matchesFilter,
+  proposalActions, proposalTag, requirementLine, requirementTag,
 } from './proposal-model.js';
 
 const BASE = '/api/agent/supervision';
@@ -15,11 +16,13 @@ let generation = 0;
 let selected = null;
 let filter = 'ACTION';
 let sync = false;
+let measured = false;
 let inFlight = false;
 
 function clear() {
   generation += 1; selected = null;
   $('#proposals-list').replaceChildren(); $('#proposal-detail').replaceChildren(); $('#proposals-drift').replaceChildren();
+  $('#requirements-list').replaceChildren();
 }
 onCredentialChange(clear);
 
@@ -29,11 +32,13 @@ export async function view() {
   const current = generation;
   const panel = $('#proposals-panel');
   try {
-    const [enabled, syncEnabled] = await Promise.all([featureEnabled('proposals'), featureEnabled('metricSync')]);
+    const [enabled, syncEnabled, requirementsEnabled] = await Promise.all([featureEnabled('proposals'),
+      featureEnabled('metricSync'), featureEnabled('requirements')]);
     if (current !== generation) return;
     panel.hidden = !enabled;
     if (!enabled) return;
-    sync = syncEnabled;
+    sync = syncEnabled; measured = requirementsEnabled;
+    $('#proposals-requirements').hidden = !measured;
     const proposals = await api(`${BASE}/proposals`);
     if (current !== generation) return;
     const shown = proposals.filter((proposal) => matchesFilter(proposal, filter));
@@ -43,7 +48,10 @@ export async function view() {
     $('#proposals-list').replaceChildren(...shown.map(row));
     const active = proposals.find((proposal) => proposal.id === selected);
     if (active) render(active); else $('#proposal-detail').replaceChildren();
-    await drift(current);
+    // L'un en panne n'efface pas l'autre : ce sont deux sources distinctes.
+    const outcomes = await Promise.allSettled([drift(current), requirements(current)]);
+    const failed = outcomes.find((outcome) => outcome.status === 'rejected');
+    if (failed) throw failed.reason;
   } catch (error) {
     if (current === generation) $('#proposals-note').textContent = error.message;
   } finally { inFlight = false; }
@@ -194,6 +202,43 @@ async function drift(current) {
       stateTag(driftTag(report.status), DRIFT_LABELS[report.status] || report.status));
     card.append(head);
     (report.findings || []).forEach((finding) => card.append(el('p', 'hint', finding)));
+    list.append(card);
+  });
+  host.replaceChildren(list);
+}
+
+async function requirements(current) {
+  if (!measured) return;
+  const host = $('#requirements-list');
+  const readings = await api(`${BASE}/requirements`);
+  if (current !== generation) return;
+  if (!readings.length) {
+    host.replaceChildren(el('p', 'hint', 'Aucun verdict : aucun contrat approuvé ne déclare d’exigence « data_source: prometheus » '
+      + 'pour cet environnement, ou le premier contrôle n’a pas encore eu lieu.'));
+    return;
+  }
+  const list = el('div', 'cards wide');
+  byUrgency(readings).forEach((reading) => {
+    const card = el('article', 'card');
+    card.dataset.state = requirementTag(reading.status);
+    const head = el('header');
+    head.append(el('span', 'time', stamp(reading.checkedAt)), el('h4', null, `${reading.componentId} · ${reading.nfrId}`),
+      stateTag(requirementTag(reading.status), REQUIREMENT_LABELS[reading.status] || reading.status));
+    card.append(head, el('p', null, `${reading.metric} (${reading.aggregation}, ${reading.window}) : ${requirementLine(reading)}`));
+    if (reading.reason) card.append(el('p', 'hint', reading.reason));
+    if (reading.status === 'BREACHED') card.append(el('p', 'hint', `Depuis ${stamp(reading.since)}, aux contrôles de Kex.`));
+    if (reading.investigation) {
+      const follow = el('p', 'hint', 'Suivie par ');
+      const link = el('a', null, reading.investigation);
+      link.href = '#/investigations';
+      follow.append(link);
+      card.append(follow);
+    }
+    if (reading.query) {
+      const proof = el('details');
+      proof.append(el('summary', null, 'Requête Prometheus'), el('pre', 'dump', reading.query));
+      card.append(proof);
+    }
     list.append(card);
   });
   host.replaceChildren(list);

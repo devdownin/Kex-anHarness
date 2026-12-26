@@ -105,6 +105,12 @@ spring:
         # l'exception rendrait une 500 sans réponse à l'appelant.
         max-total-tool-calls: 20
         on-limit-exceeded: return_error_response
+      resolution:
+        fallback:
+          # Un nom d'outil inconnu reçoit un refus lisible au lieu d'interrompre la conversation. Sûr
+          # seulement avec le résolveur de ToolFailureConfig, qui ne résout rien : celui de Spring AI
+          # exécuterait un outil retiré au modèle.
+          enabled: true
     mcp:
       client:
         name: kex-agent
@@ -444,6 +450,31 @@ kex:
         timeout: 10s
         interval: 5m
         lock-at-most-for: 10m
+      prometheus:
+        # Contrôle des ENF « data_source: prometheus » des contrats approuvés (HTTP, JVM, base,
+        # tâches planifiées). Lecture seule, éteinte par défaut ; demande aussi manifests.enabled.
+        enabled: ${KEX_ARGOS_PROMETHEUS_ENABLED:false}
+        url: ${KEX_ARGOS_PROMETHEUS_URL:http://localhost:9090}
+        token: ${KEX_ARGOS_PROMETHEUS_TOKEN:}
+        # L'environnement que ce Prometheus observe. Obligatoire quand la lecture est allumée.
+        environment: ${KEX_ARGOS_PROMETHEUS_ENVIRONMENT:${KEX_ARGOS_SYNC_ENVIRONMENT:}}
+        # Le label qui porte le component_id ; components désigne ceux qui ne suivent pas la règle.
+        component-label: job
+        labels: {}
+          # env: prod
+        components: {}
+          # order-service: {job: spring-apps, application: orders}
+        timeout: 10s
+        interval: 1m
+        alert:
+          # Ouvre une investigation et prévient quand une exigence n'est plus tenue. Demande
+          # kex.agent.investigation.enabled ; prévient par les canaux ou supervision.notify.webhook-url.
+          enabled: ${KEX_ARGOS_PROMETHEUS_ALERT_ENABLED:false}
+          after: 3
+          tenant: ${KEX_ARGOS_PROMETHEUS_ALERT_TENANT:kex-agent-api}
+          # La boucle appelle le modèle : à allumer en connaissance de cause.
+          auto-run: ${KEX_ARGOS_PROMETHEUS_ALERT_AUTO_RUN:false}
+          auto-run-cooldown: 6h
 
     supervision:
       # Le Control Center : observer, comprendre, décider, agir, vérifier. Allumé par défaut — il

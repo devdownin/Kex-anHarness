@@ -10,6 +10,7 @@ import java.util.function.Supplier;
 import com.kex.agent.agent.AgentExecution;
 import com.kex.agent.agent.TaskToolPolicy;
 import com.kex.agent.agent.ToolCallRecorder;
+import com.kex.agent.harness.UntrustedText;
 import com.kex.agent.tools.ToolControlProperties;
 import com.kex.agent.tools.ToolInvocationPolicy;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
@@ -117,7 +118,7 @@ class RecordingToolCallbackProvider implements ToolCallbackProvider {
             String name = getToolDefinition().name();
             policy.checkModelAccess(name);
             policy.check(name, toolInput);
-            return wrapUntrusted(name, policy.boundResult(name, protect(() -> delegate.call(toolInput))));
+            return wrapUntrusted(name, policy.boundResult(name, text(protect(() -> delegate.call(toolInput)))));
         }
 
         @Override
@@ -139,12 +140,21 @@ class RecordingToolCallbackProvider implements ToolCallbackProvider {
                 }
                 if (!(delegate instanceof com.kex.agent.mcp.BudgetedMcpCallback)) com.kex.agent.agent.TokenBudgetService.chargeTool(toolContext == null ? null : toolContext.getContext(), name);
                 AgentExecution.ensureActive(toolContext);
-                String raw = protect(() -> delegate.call(toolInput, toolContext));
+                String raw = text(protect(() -> delegate.call(toolInput, toolContext)));
                 cache.store(name, toolInput, context, raw);
                 return policy.boundResult(name, raw, toolInput, toolContext);
             };
             String result = recordCalls ? ToolCallRecorder.timed(toolContext, name, toolInput, invocation) : invocation.get();
             return servedAge.get() == null ? wrapUntrusted(name, result) : wrapCached(name, result, servedAge.get());
+        }
+
+        /**
+         * Le texte de l'outil avant tout contrôle : masquage, motifs interdits, vues et cache lisent le
+         * JSON du serveur, pas sa version échappée. Un outil du catalogue rend déjà ce texte.
+         */
+        private String text(String raw) {
+            return delegate instanceof com.kex.agent.mcp.BudgetedMcpCallback ? raw
+                    : com.kex.agent.mcp.McpResultText.unwrap(raw);
         }
 
         private String protect(Supplier<String> call) {
@@ -157,8 +167,7 @@ class RecordingToolCallbackProvider implements ToolCallbackProvider {
          * d'en être exemptée.
          */
         private static String wrapUntrusted(String toolName, String content) {
-            return "<tool_result tool=\"%s\" trust=\"untrusted\">\n%s\n</tool_result>"
-                    .formatted(xml(toolName), xml(content));
+            return UntrustedText.wrap(toolName, content == null ? "" : content);
         }
 
         /**
@@ -167,19 +176,7 @@ class RecordingToolCallbackProvider implements ToolCallbackProvider {
          */
         private static String wrapCached(String toolName, String content, java.time.Duration age) {
             return "<tool_result tool=\"%s\" trust=\"untrusted\" cached=\"true\" age-seconds=\"%d\">\n%s\n</tool_result>"
-                    .formatted(xml(toolName), age.toSeconds(), xml(content));
-        }
-
-        /** Empêche une donnée externe de fermer la balise de confiance ou d'en injecter une autre. */
-        private static String xml(String value) {
-            if (value == null) {
-                return "";
-            }
-            return value.replace("&", "&amp;")
-                    .replace("<", "&lt;")
-                    .replace(">", "&gt;")
-                    .replace("\"", "&quot;")
-                    .replace("'", "&apos;");
+                    .formatted(UntrustedText.escape(toolName), age.toSeconds(), UntrustedText.escapeContent(content == null ? "" : content));
         }
     }
 }

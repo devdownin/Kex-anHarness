@@ -14,7 +14,8 @@ spring:
       max-retries: 0
       chat:
         options:
-          model: ${OLLAMA_MODEL:qwen3:8b}
+          # Le modèle recommandé sur CPU (docs/CONFIGURATION.md, « Quel modèle local pour l'agent »).
+          model: ${OLLAMA_MODEL:qwen3.5:4b}
   mvc:
     async:
       # Au-delà de kex.agent.request-timeout, pour que l'agent rende lui-même une erreur explicite.

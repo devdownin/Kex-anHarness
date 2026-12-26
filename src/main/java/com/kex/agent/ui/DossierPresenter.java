@@ -40,7 +40,7 @@ public class DossierPresenter implements SurfacePresenter {
     static final String DAT = "generate_dat";
     static final String UNIFIED = "build_project_dossier";
 
-    private static final Map<String, String> FORMATS = linked("html", "Page HTML", "docx", "Document Word",
+    private static final Map<String, String> FORMATS = linked("html", "Page HTML", "docx", "Document Word", "pdf", "Document PDF",
             "md", "Texte Markdown", "json", "Données (JSON)", "template", "Fichier à compléter (YAML)",
             "synthesis_docx", "Synthèse (Word)", "questions_docx", "Questions ouvertes (Word)",
             "answers", "Réponses à compléter (YAML)", "synthesis_md", "Synthèse (Markdown)",

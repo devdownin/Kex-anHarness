@@ -433,7 +433,8 @@ export const percent = (ratio) => `${Math.round((ratio ?? 0) * 100)} %`;
  * daltonisme comme en impression noir et blanc.
  */
 const MARKS = { OK: '●', WARNING: '▲', ERROR: '✕', UNKNOWN: '?', PENDING: '◷', RUNNING: '◌', PAUSED: '⏸' };
-const LABELS = { OK: 'OK', WARNING: 'Attention', ERROR: 'Erreur', UNKNOWN: 'Inconnu' };
+const LABELS = { OK: 'OK', WARNING: 'Attention', ERROR: 'Erreur', UNKNOWN: 'Inconnu', PENDING: 'En attente',
+  RUNNING: 'En cours', PAUSED: 'En pause' };
 
 /** Le même glyphe que `stateTag`, pour les endroits qui composent leur propre pastille. */
 export const stateMark = (state) => MARKS[state] || '●';
@@ -454,7 +455,8 @@ export function sortable(table) {
   if (!body) return table;
 
   headers.forEach((header, column) => {
-    if (!header.textContent.trim()) return;
+    // Un dessin n'a pas d'ordre : le titre de sa colonne ne propose pas de tri.
+    if (!header.textContent.trim() || header.dataset.sort === 'none') return;
     const button = el('button', 'sort', header.textContent);
     button.type = 'button';
     header.replaceChildren(button);
@@ -946,24 +948,46 @@ export function downloadCsv(filename, columns, rows) {
  * `null` : un tracé sur un seul point ne dirait rien, et une droite plate inventerait une tendance
  * qui n'existe pas.
  */
-export function sparkline(values, { width = 160, height = 32 } = {}) {
-  const known = (values || []).filter((value) => value != null);
+export function sparkline(values, { width = 160, height = 32, format = String } = {}) {
+  const series = values || [];
+  const known = series.filter((value) => value != null);
   if (known.length < 2) return null;
-  const clean = values.map((value) => value ?? 0);
-  const max = Math.max(...clean, 1);
-  const min = Math.min(...clean, 0);
+  const max = Math.max(...known, 1);
+  const min = Math.min(...known, 0);
   const span = max - min || 1;
-  const step = width / (clean.length - 1);
-  const points = clean.map((value, index) =>
-    `${(index * step).toFixed(1)},${(height - ((value - min) / span) * height).toFixed(1)}`).join(' ');
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const step = width / (series.length - 1);
+  const at = (value, index) => [(index * step).toFixed(1), (height - ((value - min) / span) * height).toFixed(1)];
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('class', 'sparkline');
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.setAttribute('role', 'img');
+  const spoken = (value) => (value == null ? 'non mesuré' : format(value));
+  const missing = series.length - known.length;
   svg.setAttribute('aria-label',
-    `Tendance sur les ${clean.length} derniers cycles, de ${clean[0]} à ${clean[clean.length - 1]}`);
-  const polyline = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-  polyline.setAttribute('points', points);
-  svg.append(polyline);
+    `Tendance sur les ${series.length} derniers cycles, de ${spoken(series[0])} à ${spoken(series[series.length - 1])}`
+    + (missing ? `, dont ${missing} non mesuré${missing > 1 ? 's' : ''}` : ''));
+  // Un relevé manquant coupe la ligne : le tracer à zéro dessinait un retard résorbé que personne
+  // n'a mesuré, et relier ses voisins en inventerait un autre.
+  let run = [];
+  const flush = () => {
+    if (run.length === 1) {
+      const dot = document.createElementNS(ns, 'circle');
+      dot.setAttribute('cx', run[0][0]);
+      dot.setAttribute('cy', run[0][1]);
+      dot.setAttribute('r', '1.5');
+      svg.append(dot);
+    } else if (run.length) {
+      const polyline = document.createElementNS(ns, 'polyline');
+      polyline.setAttribute('points', run.map((point) => point.join(',')).join(' '));
+      svg.append(polyline);
+    }
+    run = [];
+  };
+  series.forEach((value, index) => {
+    if (value == null) flush();
+    else run.push(at(value, index));
+  });
+  flush();
   return svg;
 }

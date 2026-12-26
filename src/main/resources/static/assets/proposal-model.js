@@ -34,6 +34,37 @@ const DRIFT_TAGS = { CONFORM: 'OK', DRIFTED: 'WARNING', UNKNOWN: 'UNKNOWN' };
 
 export const driftTag = (status) => DRIFT_TAGS[status] || 'UNKNOWN';
 
+export const REQUIREMENT_LABELS = {
+  CONFORM: 'Tenue',
+  BREACHED: 'Non tenue',
+  INCONCLUSIVE: 'Sans mesure exploitable',
+  UNKNOWN: 'Inconnu — Prometheus illisible',
+  UNSUPPORTED: 'Non supervisée',
+};
+
+const REQUIREMENT_TAGS = { CONFORM: 'OK', BREACHED: 'WARNING' };
+
+/** Seuls deux verdicts viennent d'une mesure ; tout le reste est inconnu, jamais bon. */
+export const requirementTag = (status) => REQUIREMENT_TAGS[status] || 'UNKNOWN';
+
+const COMPARATORS = { lt: '<', lte: '≤', gt: '>', gte: '≥' };
+const number = (value) => Number(value).toLocaleString('fr-FR', { maximumSignificantDigits: 4 });
+
+/** « 620 ms, attendu ≤ 500 ms » ; sans valeur, « non mesurée », jamais zéro. */
+export function requirementLine(reading) {
+  const unit = reading.unit === 'count' || reading.unit === 'ratio' ? '' : ` ${reading.unit || ''}`;
+  const measured = reading.value === null || reading.value === undefined ? 'non mesurée' : `${number(reading.value)}${unit}`;
+  const expected = reading.threshold === null || reading.threshold === undefined ? ''
+    : `, attendu ${COMPARATORS[reading.comparator] || reading.comparator} ${number(reading.threshold)}${unit}`;
+  return `${measured}${expected}`;
+}
+
+/** Ce qui demande quelqu'un d'abord : non tenue, puis ce qu'on ne sait pas, puis le reste. */
+export function byUrgency(readings) {
+  const rank = { BREACHED: 0, UNKNOWN: 1, INCONCLUSIVE: 1, UNSUPPORTED: 2, CONFORM: 3 };
+  return [...readings].sort((a, b) => (rank[a.status] ?? 1) - (rank[b.status] ?? 1));
+}
+
 /** Les filtres de la liste : ce qui attend quelqu'un, ce qui est en vigueur, tout. */
 export const PROPOSAL_FILTERS = {
   ACTION: ['PROPOSED', 'APPROVED', 'FAILED', 'APPLYING', 'APPLIED'],

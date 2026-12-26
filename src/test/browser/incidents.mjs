@@ -148,6 +148,14 @@ await check('sans source de déploiements, aucune piste vide : la chronologie di
   await context.close();
 });
 
+await check('la chronologie d’un incident n’est listée qu’une fois, sous le dessin', async () => {
+  const { context, page } = await open('incidents');
+  await page.locator('.incident-lanes .timeline-list').waitFor();
+  assert.equal(await page.locator('.incident-detail ol.timeline').count(), 0);
+  assert.match(await page.locator('.incident-lanes .timeline-list').textContent(), /Retard Order Integration/);
+  await context.close();
+});
+
 await browser.close();
 console.log(checks.join('\n'));
 if (problems.length) {

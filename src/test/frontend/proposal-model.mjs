@@ -37,4 +37,15 @@ assert.ok(model.matchesFilter(p('REJECTED'), 'ALL'));
 assert.equal(model.lastReason(p('FAILED', [{ reason: 'a' }, { reason: 'Explorer indisponible' }])), 'Explorer indisponible');
 assert.equal(model.lastReason(p('PROPOSED')), '');
 assert.equal(model.unsupervisedCount(p('PROPOSED')), 1);
+
+// Une exigence sans mesure n'est ni tenue ni à zéro.
+assert.equal(model.requirementTag('CONFORM'), 'OK');
+assert.equal(model.requirementTag('BREACHED'), 'WARNING');
+for (const status of ['INCONCLUSIVE', 'UNKNOWN', 'UNSUPPORTED', 'NOUVEAU']) assert.equal(model.requirementTag(status), 'UNKNOWN');
+const reading = { unit: 'ms', comparator: 'lte', threshold: 500, value: 620.4 };
+assert.equal(model.requirementLine(reading), '620,4 ms, attendu ≤ 500 ms');
+assert.equal(model.requirementLine({ ...reading, value: null }), 'non mesurée, attendu ≤ 500 ms');
+assert.equal(model.requirementLine({ unit: 'ratio', comparator: 'gte', threshold: 0.99, value: 0 }), '0, attendu ≥ 0,99');
+assert.deepEqual(model.byUrgency([{ status: 'CONFORM' }, { status: 'UNKNOWN' }, { status: 'BREACHED' }]).map((r) => r.status),
+  ['BREACHED', 'UNKNOWN', 'CONFORM']);
 console.log('✓ proposal-model');

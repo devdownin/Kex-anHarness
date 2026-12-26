@@ -842,10 +842,10 @@ themeToggle.addEventListener('click', () => {
 
 const densityToggle = $('#density-toggle');
 try {
-  const stored = localStorage.getItem('kex.agent.density');
-  if (stored === 'compact') document.documentElement.dataset.density = stored;
+  // index.html porte déjà `compact`, la valeur par défaut : seul un choix contraire change la page.
+  if (localStorage.getItem('kex.agent.density') === 'comfortable') delete document.documentElement.dataset.density;
 } catch {
-  /* sans stockage, l'affichage confortable reste la valeur par défaut */
+  /* sans stockage, l'affichage compact reste la valeur par défaut */
 }
 
 function syncDensityButton() {
@@ -968,7 +968,8 @@ $('#reset-preferences').addEventListener('click', () => {
     try { localStorage.removeItem(`kex.agent.${key}`); } catch { /* stockage indisponible */ }
   }
   delete document.documentElement.dataset.theme;
-  delete document.documentElement.dataset.density;
+  document.documentElement.dataset.density = 'compact';
+  syncDensityButton();
   applyPreferences();
   reload();
   toast('Préférences réinitialisées.');

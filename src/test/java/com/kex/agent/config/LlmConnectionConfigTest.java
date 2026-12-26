@@ -112,6 +112,18 @@ class LlmConnectionConfigTest {
         }
     }
 
+    @Test
+    void le_profil_ollama_prend_le_modele_recommande_sur_cpu() throws IOException {
+        // Le défaut et la recommandation de docs/CONFIGURATION.md se changent ensemble.
+        MutablePropertySources sources = sources("application.yml", "application-ollama.yml");
+        String model = new Binder(ConfigurationPropertySources.from(sources),
+                new PropertySourcesPlaceholdersResolver(sources))
+                .bind("spring.ai.openai.chat.options.model", String.class)
+                .orElseThrow(() -> new IllegalStateException("aucun modèle posé"));
+
+        assertThat(model).isEqualTo("qwen3.5:4b");
+    }
+
     private static boolean flag(String key, String... yamlFiles) throws IOException {
         MutablePropertySources sources = sources(yamlFiles);
         return new Binder(ConfigurationPropertySources.from(sources), new PropertySourcesPlaceholdersResolver(sources))

@@ -159,6 +159,25 @@ class InvestigationTopologyTest {
     }
 
     @Test
+    void la_fin_d_une_alerte_n_annule_pas_celles_qui_s_y_sont_rattachees() {
+        Map<String, String> scope = Map.of("service", "billing", "nfr", "A");
+        String id = open("argos", "A", scope);
+        assertThat(engine.ingest(TENANT, "argos", "B", Map.of("service", "billing", "nfr", "B"), Map.of()).correlated()).isNotNull();
+
+        assertThat(engine.resolved(TENANT, "argos", "A", scope, "fin")).map(Investigation::id).contains(id);
+        assertThat(engine.resume(TENANT, id).orElseThrow().state()).isEqualTo(InvestigationState.INGESTED);
+    }
+
+    @Test
+    void un_signal_renvoye_est_un_doublon() {
+        String id = open("argos", "A", Map.of("service", "billing", "nfr", "A"));
+        Map<String, String> other = Map.of("service", "billing", "nfr", "B");
+        assertThat(engine.ingest(TENANT, "argos", "B", other, Map.of()).duplicate()).isFalse();
+        assertThat(engine.ingest(TENANT, "argos", "B", other, Map.of()).duplicate()).isTrue();
+        assertThat(engine.resume(TENANT, id).orElseThrow().signals()).hasSize(1);
+    }
+
+    @Test
     void le_rattachement_suit_les_voisins_directs_et_ignore_les_labels_denvironnement() {
         String processor = open("alertmanager", "ProcessorErrors", Map.of("service", "order-processor-service", "env", "prod"));
         clock.advance(Duration.ofMinutes(4));

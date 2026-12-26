@@ -13,13 +13,13 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 15
 - [Modèle et conversation](#modèle-et-conversation) — 25
-- [Serveurs MCP](#serveurs-mcp) — 20
-- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 20
+- [Serveurs MCP](#serveurs-mcp) — 22
+- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 24
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 48
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 52
 - [Tests](#tests) — 15
-- [CI, image et publication](#ci-image-et-publication) — 10
+- [CI, image et publication](#ci-image-et-publication) — 11
 - [Protocole A2A](#protocole-a2a) — 19
 
 ## Démarrage et configuration
@@ -472,6 +472,21 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   Il recrée son consommateur après une pause croissante, et `argosManifestEvents` passe `DOWN` entre-temps.
   La pause s'attend sur un verrou, pas sur `Thread.sleep` : un arrêt n'a pas à la subir.
 
+- **Spring AI ne rend pas le texte d'un outil MCP, mais la liste sérialisée de ses contenus.** Pour une
+  connexion déclarée, le callback renvoie `[{"text":"{\"a\":1}"}]` ; les serveurs ajoutés à chaud rendaient
+  le texte seul, et toutes les fixtures aussi. Dans une vraie conversation, aucune vue A2UI ne se composait,
+  `ToolResultSignals` ne lisait ni `coverage` ni `measured`, et `ToolOutputScrubber` laissait passer
+  `\"password\":\"…\"`. `McpResultText.unwrap` s'applique avant tout contrôle. Trouvé en branchant un vrai
+  MyArchitec ; une fixture d'outil MCP se copie d'un résultat lu à travers Spring AI
+  (`RecordingToolCallbackProviderTest`, `McpResultTextTest`).
+
+- **Un nom d'outil que la demande ne porte pas est une exception, pas une réponse.** Spring AI lève
+  `IllegalStateException`, qui coupait tout l'échange : un modèle qui invente un nom, ou reprend celui d'un
+  outil `governed-only` cité par une compétence, laissait l'utilisateur sans réponse. Le repli
+  `spring.ai.tools.resolution.fallback.enabled` est allumé avec un résolveur qui ne sait que refuser
+  (`ToolFailureConfig`). Celui de Spring AI, avec la même propriété, exécuterait l'outil retiré au modèle :
+  l'un ne va pas sans l'autre (`ToolFailureConfigTest`, sur le contexte réel).
+
 ## Supervision, décisions et mesures
 
 Cycle d'analyse, états, preuves, autonomie, verrous, vérification après action.
@@ -578,6 +593,27 @@ Cycle d'analyse, états, preuves, autonomie, verrous, vérification après actio
   moins deux, et rend `4.9E-324` là où ECMAScript et Python écrivent `5e-324`. `ManifestHash`
   cherche la plus petite précision qui relit le même double. Les vecteurs de `ManifestHashTest`
   viennent de `manifest_hash.py` : un changement d'un côté se vérifie contre l'autre.
+
+- **Le contrat en vigueur n'est pas la dernière proposition, c'est la dernière approuvée.** Un nouveau
+  manifeste passe la proposition approuvée mais pas encore appliquée à `SUPERSEDED` et en ouvre une à
+  valider. Ne lire que les états `APPROVED` à `VERIFIED` éteignait donc le contrôle des exigences à
+  chaque merge, jusqu'à la validation suivante. `RequirementService.inForce()` se fie à `approvedBy`.
+  Test : `RequirementServiceTest.seul_un_contrat_approuve_est_controle_et_un_manifeste_en_attente_ne_l_eteint_pas`.
+
+- **Une part d'erreurs sans erreur n'a pas de série.** Un compteur 5xx naît avec la première erreur :
+  `sum(rate(5xx)) / sum(rate(total))` ne rend rien pour un service sain, et le dirait non mesuré. À
+  l'inverse, tout remplacer par zéro dirait sain un service jamais collecté. `RequirementQuery` ne met
+  `or vector(0)` qu'au numérateur : seul le total prouve que la mesure existe.
+
+- **Une alerte résolue ne parle que pour elle.** `InvestigationEngine.resolved` annulait l'investigation
+  reçue même quand d'autres alertes s'y étaient rattachées : la fin de la première faisait taire les
+  suivantes, encore actives. Une investigation qui porte des signaux n'est plus annulée ainsi. Test :
+  `InvestigationTopologyTest.la_fin_d_une_alerte_n_annule_pas_celles_qui_s_y_sont_rattachees`.
+
+- **Un signal renvoyé n'est pas un signal de plus.** Alertmanager renvoie une alerte active à chaque
+  `repeat_interval` : corrélée, elle ajoutait à chaque fois la même ligne à l'investigation. `ingest` la
+  rend désormais comme un doublon. Test :
+  `InvestigationTopologyTest.un_signal_renvoye_est_un_doublon`.
 
 ## Compétences et mémoire long terme
 
@@ -965,6 +1001,23 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   présentateurs ne lisaient que le modèle de données, où la phrase était juste. Test :
   `src/test/browser/a2ui.mjs`.
 
+- **Une courbe de tendance coupe sur un trou, elle ne passe pas par zéro.** `sparkline` traçait
+  `value ?? 0` : un relevé manquant ressemblait à un retard résorbé. Un cycle en échec rend
+  `anomaliesDetected = 0` parce qu'il n'a rien lu ; la tendance le traite comme non mesuré. Test :
+  `src/test/browser/console.mjs`.
+
+- **Une règle CSS l'emporte sur un attribut de présentation SVG.** `fill="none"` posé sur le tracé
+  des prévisions cédait devant `.forecast-history-line { fill: … }`, écrite pour les points : la
+  courbe se remplissait d'aplats. Test : `src/test/browser/forecasts.mjs`.
+
+- **Un `dl` par ligne garde la marge du navigateur.** `definition()` rend un `dl` par couple ; sans
+  `margin: 0`, chaque ligne prenait 28 px de vide, sur les cartes de décision comme dans les
+  panneaux. Test : `src/test/browser/console.mjs`.
+
+- **La couleur d'un retard suit l'état du processus.** Tout retard non nul s'affichait en orange,
+  même sur un processus OK : une couleur d'alerte permanente ne se lit plus. Test :
+  `src/test/browser/console.mjs`.
+
 ## Tests
 
 Mockito, Playwright, scripts navigateur et leur indépendance.
@@ -1135,6 +1188,11 @@ Workflows, cache, image Docker, scan, versions publiées.
   capturés par Playwright en RVB plein, ont fait passer le `.docx` de 850 Ko à 1,28 Mo : l'ancienne
   version avait été optimisée à la main, sans que l'étape soit écrite. `docs/guide/source/optimize.py`
   les réduit à 256 couleurs (440 Ko) et la procédure de régénération le nomme.
+
+- **Un dossier de données ajouté au code s'ajoute au `Dockerfile`.** L'image tourne en uid 10001, sans
+  répertoire personnel : un défaut `${user.home}/.kex/…` ou `.kex/…` y est non inscriptible. L'espace
+  utilisateur répondait 500 à chaque demande, sans un test rouge, la CI ne sondant que le démarrage.
+  `scripts/tests/test_dockerfile_storage.py` relève ces défauts dans le code et exige leur variable.
 
 ## Protocole A2A
 

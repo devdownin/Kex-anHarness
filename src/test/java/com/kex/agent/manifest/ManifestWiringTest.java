@@ -3,8 +3,10 @@
 package com.kex.agent.manifest;
 
 import com.kex.agent.architecture.ArchitectureReconciliation;
+import com.kex.agent.investigation.AlertIntake;
 import com.kex.agent.metricsync.MetricSyncService;
 import com.kex.agent.proposal.ProposalService;
+import com.kex.agent.requirement.RequirementService;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -33,6 +35,7 @@ class ManifestWiringTest {
             assertThat(context.getBeansOfType(ProposalService.class)).isEmpty();
             assertThat(context.getBeansOfType(ManifestController.class)).isEmpty();
             assertThat(context.getBeansOfType(MetricSyncService.class)).isEmpty();
+            assertThat(context.getBeansOfType(RequirementService.class)).isEmpty();
         }
     }
 
@@ -92,6 +95,44 @@ class ManifestWiringTest {
         void la_reconciliation_et_son_cycle_sont_montes() {
             assertThat(context.getBeansOfType(MetricSyncService.class)).hasSize(1);
             assertThat(context.containsBean("metricSyncScheduler")).isTrue();
+        }
+    }
+
+    @Nested
+    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
+            properties = {"kex.agent.argos.manifests.enabled=true", "kex.agent.argos.prometheus.enabled=true",
+                    "kex.agent.argos.prometheus.environment=prod", "kex.agent.argos.prometheus.interval=1h"})
+    @ActiveProfiles("test")
+    class AvecPrometheus {
+
+        @Autowired
+        ApplicationContext context;
+
+        @Test
+        void le_controle_des_exigences_est_monte_sans_la_reconciliation() {
+            assertThat(context.getBeansOfType(RequirementService.class)).hasSize(1);
+            assertThat(context.containsBean("requirementScheduler")).isTrue();
+            assertThat(context.containsBean("requirementController")).isTrue();
+            assertThat(context.containsBean("requirementAlerts")).as("l'alerte a sa propre propriété").isFalse();
+            assertThat(context.getBeansOfType(MetricSyncService.class)).isEmpty();
+        }
+    }
+
+    @Nested
+    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
+            properties = {"kex.agent.argos.manifests.enabled=true", "kex.agent.argos.prometheus.enabled=true",
+                    "kex.agent.argos.prometheus.environment=prod", "kex.agent.argos.prometheus.interval=1h",
+                    "kex.agent.argos.prometheus.alert.enabled=true", "kex.agent.investigation.enabled=true"})
+    @ActiveProfiles("test")
+    class AvecAlerte {
+
+        @Autowired
+        ApplicationContext context;
+
+        @Test
+        void l_alerte_est_montee_sur_le_moteur_d_investigation() {
+            assertThat(context.containsBean("requirementAlerts")).isTrue();
+            assertThat(context.getBeansOfType(AlertIntake.class)).hasSize(1);
         }
     }
 }
