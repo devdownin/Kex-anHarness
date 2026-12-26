@@ -10,6 +10,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.OptionalInt;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -27,18 +30,29 @@ public final class SessionDeltaTracker {
 
     private final boolean enabled;
     private final Map<String, SessionState> sessions;
+    private final MeterRegistry meters;
 
     @Autowired
-    public SessionDeltaTracker(HarnessProperties properties) {
+    public SessionDeltaTracker(HarnessProperties properties, ObjectProvider<MeterRegistry> meters) {
         this(properties != null && properties.delta() != null && properties.delta().enabled(),
-                properties != null && properties.delta() != null ? properties.delta().maxSessions() : 512);
+                properties != null && properties.delta() != null ? properties.delta().maxSessions() : 512,
+                meters == null ? null : meters.getIfAvailable());
+    }
+
+    public SessionDeltaTracker(HarnessProperties properties) {
+        this(properties, null);
     }
 
     public SessionDeltaTracker(boolean enabled, int maxSessions) {
+        this(enabled, maxSessions, null);
+    }
+
+    public SessionDeltaTracker(boolean enabled, int maxSessions, MeterRegistry meters) {
         if (maxSessions < 1) {
             throw new IllegalArgumentException("maxSessions doit être >= 1");
         }
         this.enabled = enabled;
+        this.meters = meters;
         this.sessions = new LinkedHashMap<>(Math.min(maxSessions, 64), 0.75f, true) {
             @Override
             protected boolean removeEldestEntry(Map.Entry<String, SessionState> eldest) {
@@ -63,8 +77,11 @@ public final class SessionDeltaTracker {
 
     /** Efface l'état delta d'une conversation (compaction, purge ou réinitialisation). */
     public synchronized void clear(String sessionScope) {
-        if (sessionScope != null) {
-            sessions.remove(sessionScope);
+        if (sessionScope != null && sessions.remove(sessionScope) != null && meters != null) {
+            Counter.builder("kex.harness.delta.clears")
+                    .description("Réinitialisations de l'état delta (compaction ou purge de session)")
+                    .register(meters)
+                    .increment();
         }
     }
 
@@ -80,9 +97,27 @@ public final class SessionDeltaTracker {
         String hash = sha256(body);
         Delivery existing = state.deliveries.get(itemKey);
         if (existing != null && existing.sha256().equals(hash)) {
+            if (meters != null) {
+                Counter.builder("kex.harness.delta.blocks")
+                        .description("Blocs de contexte évalués par la déduplication delta")
+                        .tag("outcome", "omitted")
+                        .register(meters)
+                        .increment();
+                Counter.builder("kex.harness.delta.chars.saved")
+                        .description("Caractères de contexte économisés par la déduplication delta")
+                        .register(meters)
+                        .increment(body.length());
+            }
             return OptionalInt.of(existing.turn());
         }
         state.deliveries.put(itemKey, new Delivery(hash, turnNumber));
+        if (meters != null) {
+            Counter.builder("kex.harness.delta.blocks")
+                    .description("Blocs de contexte évalués par la déduplication delta")
+                    .tag("outcome", "delivered")
+                    .register(meters)
+                    .increment();
+        }
         return OptionalInt.empty();
     }
 

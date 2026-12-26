@@ -60,9 +60,10 @@ class InvestigationConfiguration {
     @Bean
     EpisodicMemory episodicMemory(IncidentStore store, ObjectProvider<ToolOutputScrubber> scrubber,
                                   ObjectProvider<EmbeddingModel> embeddings,
+                                  ObjectProvider<io.micrometer.core.instrument.MeterRegistry> meters,
                                   InvestigationProperties properties) {
         return new EpisodicMemory(store, scrubber.getIfAvailable(), properties.memory().retention(),
-                Clock.systemUTC(), embeddings.getIfAvailable());
+                Clock.systemUTC(), embeddings.getIfAvailable(), meters.getIfAvailable());
     }
 
     /** Sans revue des compétences ({@code kex.agent.memory.enabled=false}), aucun runbook n'est validé. */

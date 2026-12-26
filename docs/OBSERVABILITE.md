@@ -160,6 +160,24 @@ Sous `kex.agent.argos.manifests.enabled` ; les deux dernières lignes demandent 
 
 `GET /api/agent/a2a/metrics` expose une synthèse instantanée (`clientCalls`, `clientErrors`, `serverRequests`, `serverErrors`, `missionsExecuted`, `missionsComplete`) sans nécessiter de scraper Prometheus.
 
+### Mémoire, déduplication delta, rappel hybride et consolidation
+
+Étiquettes à faible cardinalité uniquement (jamais de locataire, identifiant de conversation ou nom d'alerte).
+
+| Métrique | Couvre | Étiquettes |
+|---|---|---|
+| `kex_harness_delta_blocks_total` (`kex.harness.delta.blocks`) | Blocs de contexte évalués par `SessionDeltaTracker` (`kex.agent.harness.delta.enabled=true`) | `outcome` (`delivered`, `omitted`) |
+| `kex_harness_delta_chars_saved_total` (`kex.harness.delta.chars.saved`) | Caractères de contexte économisés par déduplication `--delta` | — |
+| `kex_harness_delta_clears_total` (`kex.harness.delta.clears`) | Réinitialisations de l'état delta (compaction ou purge de session) | — |
+| `kex_memory_bitemporal_conflicts_total` (`kex.memory.bitemporal.conflicts`) | Conflits de croyances opérationnelles détectés lors de `MemoryService.remember` | — |
+| `kex_memory_bitemporal_reads_total` (`kex.memory.bitemporal.reads`) | Lectures mémoire de faits (`recall` vs `recallAt` historique) | `mode` (`current`, `as_of`) |
+| `kex_recall_intent_total` (`kex.recall.intent`) | Distribution des intentions classées par `QueryIntentRouter` lors du rappel hybride | `intent` (`exact_identifier`, `how_to_runbook`, `incident_diagnosis`, `why_history`, `broad_recall`) |
+| `kex_recall_channel_hits_total` (`kex.recall.channel.hits`) | Recherches hybrides ayant produit au moins un candidat par canal RRF | `channel` (`lexical`, `vector`, `topology`, `temporal`, `guardrail`) |
+| `kex_recall_vector_fallback_total` (`kex.recall.vector.fallback`) | Replis silencieux du 5e canal vectoriel vers les 4 canaux déterministes | — |
+| `kex_memory_consolidation_runs_total` (`kex.memory.consolidation.runs`) | Analyses de consolidation exécutées à la demande (`GET /api/agent/skills/consolidation`) | — |
+| `kex_memory_consolidation_proposals_total` (`kex.memory.consolidation.proposals`) | Signaux détectés par la consolidation gouvernée | `kind` (`quasi_duplicate`, `stale_anchor`, `incident_cluster`, `fact_conflict`) |
+| `kex_memory_consolidation_drafts_total` (`kex.memory.consolidation.drafts`) | Brouillons de runbooks `PENDING` créés depuis la consolidation | — |
+
 Un disjoncteur ouvert (`resilience4j_circuitbreaker_state{state="open"} == 1`) dit qu'une
 intégration échoue déjà assez pour que l'agent ait cessé de la solliciter — plus précis et plus
 rapide que d'attendre la remontée des `503`/`502` HTTP.

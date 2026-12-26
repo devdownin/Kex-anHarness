@@ -28,6 +28,8 @@ import com.kex.agent.memory.MemoryView;
 import com.kex.agent.memory.OperationalBeliefExtractor;
 import com.kex.agent.memory.SkillScope;
 import com.kex.agent.skills.SkillsService;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -104,27 +106,36 @@ public final class MemoryConsolidationService {
     private final EpisodicMemory episodic;
     private final McpToolCatalog catalog;
     private final Clock clock;
+    private final MeterRegistry meters;
 
     @Autowired
     public MemoryConsolidationService(SkillsService skills,
                                       ObjectProvider<MemoryService> memory,
                                       ObjectProvider<EpisodicMemory> episodic,
                                       ObjectProvider<McpToolCatalog> catalog,
-                                      Clock clock) {
+                                      Clock clock,
+                                      ObjectProvider<MeterRegistry> meters) {
         this(skills,
                 memory == null ? null : memory.getIfAvailable(),
                 episodic == null ? null : episodic.getIfAvailable(),
                 catalog == null ? null : catalog.getIfAvailable(),
-                clock);
+                clock,
+                meters == null ? null : meters.getIfAvailable());
     }
 
     public MemoryConsolidationService(SkillsService skills, MemoryService memory, EpisodicMemory episodic,
                                       McpToolCatalog catalog, Clock clock) {
+        this(skills, memory, episodic, catalog, clock, null);
+    }
+
+    public MemoryConsolidationService(SkillsService skills, MemoryService memory, EpisodicMemory episodic,
+                                      McpToolCatalog catalog, Clock clock, MeterRegistry meters) {
         this.skills = skills;
         this.memory = memory;
         this.episodic = episodic;
         this.catalog = catalog;
         this.clock = clock == null ? Clock.systemUTC() : clock;
+        this.meters = meters;
     }
 
     /** Produit un rapport de consolidation en lecture seule : aucune mutation automatique. */
@@ -135,7 +146,26 @@ public final class MemoryConsolidationService {
         List<StaleAnchor> staleAnchors = detectStaleAnchors(approved, discoveredTools());
         List<IncidentCluster> clusters = detectIncidentClusters(owner);
         List<OperationalBeliefExtractor.Conflict> conflicts = detectFactConflicts(owner);
+        if (meters != null) {
+            Counter.builder("kex.memory.consolidation.runs")
+                    .description("Exécutions à la demande de l'analyse de consolidation mémoire")
+                    .register(meters)
+                    .increment();
+            recordProposals("quasi_duplicate", quasiDuplicates.size());
+            recordProposals("stale_anchor", staleAnchors.size());
+            recordProposals("incident_cluster", clusters.size());
+            recordProposals("fact_conflict", conflicts.size());
+        }
         return new ConsolidationReport(clock.instant(), owner, quasiDuplicates, staleAnchors, clusters, conflicts);
+    }
+
+    private void recordProposals(String kind, int count) {
+        if (count <= 0) return;
+        Counter.builder("kex.memory.consolidation.proposals")
+                .description("Signaux de consolidation mémoire détectés par catégorie")
+                .tag("kind", kind)
+                .register(meters)
+                .increment(count);
     }
 
     /**
@@ -175,8 +205,15 @@ public final class MemoryConsolidationService {
         String evidence = "Consolidation déterministe : " + cluster.incidentCount() + " incidents confirmés ("
                 + String.join(", ", cluster.incidentIds()) + ")";
         List<String> triggers = List.of(cluster.alertName());
-        return skills.propose(owner, title, md.toString(), evidence, cluster.incidentIds().getFirst(),
+        LearningEntry proposed = skills.propose(owner, title, md.toString(), evidence, cluster.incidentIds().getFirst(),
                 null, SkillScope.DOMAIN, triggers);
+        if (meters != null) {
+            Counter.builder("kex.memory.consolidation.drafts")
+                    .description("Brouillons de runbooks PENDING créés depuis la consolidation mémoire")
+                    .register(meters)
+                    .increment();
+        }
+        return proposed;
     }
 
     static List<QuasiDuplicate> detectQuasiDuplicates(List<LearningEntry> approved) {
