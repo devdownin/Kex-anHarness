@@ -145,6 +145,8 @@ Explorer MCP server connected, the agent can answer (check its advertised tools)
 | "Is this consumer falling behind?" | `kex_consumer_lag_trend(topic, groupId)` | Needs two complete readings; the first or an expired baseline has no measured trend. |
 | "Where does orders.dlq lead?" | `kex_dlq_review(queueTopic)` | Reads bounded Kafka evidence and reports the **declared** source, retry topics, monitoring reference and replay runbook. No automatic replay. |
 
+| "Does the cluster match what the code declares?" | `kafka_topology_crosscheck(repository)` (local, opt-in) | Crosses the topics and groups MyArchitec reads in the repository with those Explorer lists, per service. Undeclared groups and topics not found are **candidates**; DLQs and partial reads are never reported as absent. `audit_output_dir` files them into the MyArchitec audit for human review. |
+
 Configure topic policies and DLQ routes on **Kafka SQL Explorer**, not on the agent.
 For a baseline that survives Explorer restarts or works across replicas, configure its
 shared lag history directory on a writable volume with interprocess locking.

@@ -207,4 +207,37 @@ public class TopologyCrosscheckServiceTest {
         given(tools.call(eq("myarchitec"), eq("extract_spec_surfaces"), any())).willThrow(new IllegalStateException("hors ligne"));
         assertThat(service.crosscheck("/x", null).get("error").toString()).contains("hors ligne");
     }
+
+    @Test
+    void le_croisement_verse_a_l_audit_part_tel_quel_et_un_echec_est_dit() {
+        McpToolCatalog tools = mock(McpToolCatalog.class);
+        TopologyCrosscheckService service = new TopologyCrosscheckService(tools, mock(KafkaViewService.class),
+                new TopologyCrosscheckProperties(true, "myarchitec", "extract_spec_surfaces", "kafka_flow_graph", 20));
+        Map<String, Object> crosscheck = Map.of("declared", List.of(Map.of("topic", "orders.created")));
+        given(tools.call(eq("myarchitec"), eq("import_kafka_crosscheck"), any())).willReturn(new McpToolResult(
+                "myarchitec", "import_kafka_crosscheck", false, List.of(), Map.of(
+                        "findings", List.of("[Croisement cluster] Topic produit dans le code, vide dans le cluster : invoices.issued"),
+                        "skipped", List.of(Map.of("verdict", "SIZE_UNMEASURED")),
+                        "review_sheet", Map.of("review_sheet_path", "/audit/human-review.yml"))));
+
+        Map<String, Object> audit = service.importIntoAudit(crosscheck, "/target", "/audit");
+
+        assertThat(audit).containsEntry("imported", true).containsEntry("skipped", 1)
+                .containsEntry("reviewSheet", "/audit/human-review.yml");
+        // Le croisement calculé part tel quel : le modèle n'a fourni que le dossier.
+        verify(tools).call("myarchitec", "import_kafka_crosscheck", Map.of("crosscheck", crosscheck,
+                "output_dir", "/audit", "source_path", "/target", "export_sheet", true));
+
+        // Un croisement échoué ne part pas ; un refus de MyArchitec ou de la politique d'outils est dit.
+        assertThat(service.importIntoAudit(Map.of("error", "x"), "/target", "/audit")).containsEntry("imported", false);
+        given(tools.call(eq("myarchitec"), eq("import_kafka_crosscheck"), any())).willReturn(new McpToolResult(
+                "myarchitec", "import_kafka_crosscheck", false,
+                List.of("{\"error\":{\"code\":\"REPO_INACCESSIBLE\",\"message\":\"lancer bootstrap_audit d'abord\"}}"), null));
+        assertThat(service.importIntoAudit(crosscheck, null, "/audit").get("reason").toString())
+                .endsWith(": lancer bootstrap_audit d'abord");
+        given(tools.call(eq("myarchitec"), eq("import_kafka_crosscheck"), any()))
+                .willThrow(new com.kex.agent.mcp.McpToolForbiddenException("myarchitec", "import_kafka_crosscheck"));
+        assertThat(service.importIntoAudit(crosscheck, null, "/audit").get("reason").toString())
+                .startsWith("MyArchitec n'a pas importé le croisement : ");
+    }
 }

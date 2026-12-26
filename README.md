@@ -330,6 +330,14 @@ specification discovery, and exposes 14 governed Agent Skills via `kex://skills`
 `apply_human_review`, `apply_batch_review`, `review_dat_decision`, `manage_dat_mapping`) stay
 `governed-only: true` by default. Details in [`docs/MCP.md`](docs/MCP.md#myarchitec).
 
+**Code × cluster cross-check** (opt-in, `kex.agent.kafka.topology-crosscheck.enabled`): the local
+tool `kafka_topology_crosscheck` reads the Kafka topics and groups a repository declares (MyArchitec)
+and the ones the cluster holds (Explorer), then sorts them per service: declared and present,
+declared but not found, present but not found in the code read. Dead-letter queues and a partial
+read never pass for an absence. With `audit_output_dir`, the result is filed into MyArchitec's audit
+as candidates awaiting human review, with their review sheet. A repository subfolder is read alone.
+Details in [`docs/A2UI-ROADMAP.md`](docs/A2UI-ROADMAP.md#topologie-déclarée-et-topologie-observée).
+
 ## 🔭 API
 
 | Method | Route | What it does |

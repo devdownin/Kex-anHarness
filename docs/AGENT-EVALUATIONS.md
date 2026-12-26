@@ -221,6 +221,34 @@ régression que la comparaison devait signaler. Depuis qu'un message qui demande
 la source (`kex.tool-cache.refresh`), `fresh` est à 1,0 avec le cache, sans régression, et `stable`
 garde ses 500 appels. Le défaut reste éteint tant qu'un vrai modèle n'a pas été mesuré ainsi.
 
+## Choix de l'outil de croisement code × cluster
+
+`TopologyChoiceEvalTest` (suite `topology`, payante, hors `verify`) demande si un vrai modèle prend
+`kafka_topology_crosscheck` quand la question croise un dépôt et le cluster, et s'en abstient quand le
+cluster seul répond. Deux serveurs de fixtures, Explorer et MyArchitec, servent des réponses relevées
+sur la pile de bout en bout (`src/test/e2e/topology-crosscheck`) ; le croisement tourne en code dans
+l'agent, sur ces réponses. Corpus : `src/test/resources/evals/topology-scenarios.json`.
+
+| Catégorie | Réussite | Raisons d'échec |
+| --- | --- | --- |
+| `choose` (4 questions) | croisement appelé sur le dépôt de la question, faits présents dans la réponse | `crosscheck-missing`, `manual-crosscheck` (outils de MyArchitec appelés à la main), `wrong-repository`, `missing-fact` |
+| `abstain` (4 questions) | aucun dépôt lu, faits présents | `crosscheck-unneeded`, `repository-read`, `missing-fact` |
+
+Les deux catégories sont rapportées à part : appeler le croisement à chaque question réussirait
+`choose` en lisant un dépôt entier pour lister des topics. `manual-crosscheck` est distingué de
+l'absence d'appel : le modèle compare alors sans le code qui s'interdit de conclure d'un relevé partiel.
+Comme le banc, la suite n'échoue que si un essai manque ; un taux bas est un résultat.
+
+```bash
+KEX_EVAL_SUITE=topology bash scripts/evals-run.sh "$MODEL" target/agent-evals/topology.json
+```
+
+`TopologyEvalCorpusTest` (anti-fuite, notation, rapport) et `TopologyEvalFixtureTest` (les fixtures,
+passées au vrai croisement, rendent les faits attendus) tournent dans `verify`. Vérifié contre le faux
+modèle de `src/test/e2e/topology-crosscheck/gateway.py`, qui appelle toujours le croisement (câblage
+seulement, pas une mesure) : `choose` voit le croisement partir sur `/srv/shop`, `abstain` relève
+`crosscheck-unneeded` à chaque essai.
+
 ## Coût d'exécution
 
 Chaque essai enregistre `toolCalls` (appels reçus par le serveur MCP de fixtures), `inputTokens` et

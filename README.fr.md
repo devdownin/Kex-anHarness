@@ -332,6 +332,14 @@ découverte de spécifications fonctionnelles et techniques, et publie 14 compé
 `apply_human_review`, `apply_batch_review`, `review_dat_decision`, `manage_dat_mapping`) restent
 `governed-only: true` par défaut. Le détail est dans [`docs/MCP.md`](docs/MCP.md#myarchitec).
 
+**Croisement code × cluster** (opt-in, `kex.agent.kafka.topology-crosscheck.enabled`) : l'outil
+local `kafka_topology_crosscheck` lit les topics et groupes Kafka qu'un dépôt déclare (MyArchitec) et
+ceux que le cluster porte (Explorer), puis les range par service : déclarés et présents, déclarés non
+retrouvés, présents non retrouvés dans le code lu. Une file de rebut ou une lecture partielle ne passe
+jamais pour une absence. Avec `audit_output_dir`, le résultat est versé à l'audit MyArchitec comme
+candidats en attente de revue humaine, avec leur fiche. Un sous-dossier de dépôt est lu seul.
+Le détail est dans [`docs/A2UI-ROADMAP.md`](docs/A2UI-ROADMAP.md#topologie-déclarée-et-topologie-observée).
+
 ## 🔭 API
 
 | Méthode | Route | Rôle |

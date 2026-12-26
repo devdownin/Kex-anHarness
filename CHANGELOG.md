@@ -6,6 +6,9 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Croisement code × cluster Kafka** (`kafka_topology_crosscheck`, opt-in `kex.agent.kafka.topology-crosscheck.enabled`) : les topics et groupes qu'un dépôt déclare (MyArchitec) contre ceux du cluster (Explorer), par service. Les écarts sont des candidats, une file de rebut ou une lecture partielle n'est jamais une absence. `audit_output_dir` verse le résultat à l'audit MyArchitec (`import_kafka_crosscheck`) avec sa fiche de revue humaine.
+  - CI : job `topology-crosscheck`, de bout en bout sur une vraie pile (`src/test/e2e/topology-crosscheck`).
+  - Évaluation par un vrai modèle du choix de l'outil : suite `topology` de `scripts/evals-run.sh` (`docs/AGENT-EVALUATIONS.md`).
 - **Doc : quel modèle local pour l'agent** (`docs/CONFIGURATION.md`) : Qwen3.5-4B sur CPU par défaut, Qwen3.5-9B en option sur un GPU de 8 Go, la commande de lancement, et ce qui reste à mesurer.
 - **Alerte et investigation sur une exigence non tenue.** Quand une exigence mesurée dans Prometheus est rompue trois contrôles de suite, Kex ouvre une investigation et prévient l'équipe, puis prévient à nouveau quand elle est tenue. Éteint par défaut (`kex.agent.argos.prometheus.alert.enabled`) ; la boucle d'investigation ne part seule que si `auto-run` est allumé.
 - **Exigences ARGOS mesurées dans Prometheus.** Kex confronte à Prometheus les ENF `data_source: prometheus` des contrats approuvés : disponibilité, erreurs et temps de réponse HTTP, appels sortants, tâches planifiées, base, mémoire, processeur, journaux. Chaque verdict se lit dans la console, sous *Décisions & approbations*, avec sa requête ; une exigence sans mesure n'est jamais dite tenue. Éteint par défaut (`kex.agent.argos.prometheus.enabled`). Voir `docs/CONFIGURATION.md`.

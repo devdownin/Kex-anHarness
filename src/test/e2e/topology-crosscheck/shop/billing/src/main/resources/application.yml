@@ -1,0 +1,9 @@
+billing:
+  input-topic: orders.created
+  dead-letter-topic: billing.dlq
+spring:
+  kafka:
+    consumer:
+      group-id: billing
+  datasource:
+    url: ${DB_URL:jdbc:mysql://db/billing}

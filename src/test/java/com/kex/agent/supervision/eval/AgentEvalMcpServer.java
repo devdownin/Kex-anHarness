@@ -91,12 +91,25 @@ public final class AgentEvalMcpServer implements AutoCloseable {
         Map<String, Object> arguments = AgentEvalCorpus.JSON.convertValue(request.path("params").path("arguments"),
                 new TypeReference<>() { });
         calls.add(new AgentEvalScoring.Call(name, arguments));
-        Map<String, Object> payload = responses.get(name);
+        Map<String, Object> payload = byArgument(responses.get(name), arguments);
         if (payload == null) {
             return Map.of("content", List.of(Map.of("type", "text", "text", "Unknown fixture tool")), "isError", true);
         }
         return Map.of("content", List.of(Map.of("type", "text", "text", AgentEvalCorpus.JSON.writeValueAsString(payload))),
                 "isError", Boolean.TRUE.equals(payload.get("_isError")));
+    }
+
+    /**
+     * Une réponse qui dépend d'un argument ({@code kex_consumer_lag} par topic) :
+     * {@code {"_byArgument": {"name": "topic", "values": {"orders": {...}}}}}. Une valeur sans réponse
+     * rend {@code null}, donc l'erreur « outil inconnu » : une fixture muette ne répond pas zéro.
+     */
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> byArgument(Map<String, Object> payload, Map<String, Object> arguments) {
+        if (payload == null || !(payload.get("_byArgument") instanceof Map<?, ?> rule)) return payload;
+        Object value = arguments == null ? null : arguments.get(String.valueOf(rule.get("name")));
+        return rule.get("values") instanceof Map<?, ?> values && values.get(String.valueOf(value)) instanceof Map<?, ?> chosen
+                ? (Map<String, Object>) chosen : null;
     }
 
     @Override

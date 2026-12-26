@@ -35,7 +35,8 @@ case "$suite" in
   conversation) test_class="ConversationEvalTest"; default_report="target/agent-evals/conversation-candidate.json" ;;
   bench) test_class="BaselineInvestigationEvalTest"; default_report="target/agent-evals/bench-baseline.json" ;;
   bench-single) test_class="SingleAgentInvestigationEvalTest"; default_report="target/agent-evals/bench-single-agent.json" ;;
-  *) echo 'KEX_EVAL_SUITE must be agent, reasoner, conversation, bench or bench-single' >&2; exit 2 ;;
+  topology) test_class="TopologyChoiceEvalTest"; default_report="target/agent-evals/topology-candidate.json" ;;
+  *) echo 'KEX_EVAL_SUITE must be agent, reasoner, conversation, bench, bench-single or topology' >&2; exit 2 ;;
 esac
 
 export KEX_RUN_AGENT_EVALS=true

@@ -19,7 +19,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Persistance et migrations](#persistance-et-migrations) — 4
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 54
 - [Tests](#tests) — 15
-- [CI, image et publication](#ci-image-et-publication) — 11
+- [CI, image et publication](#ci-image-et-publication) — 12
 - [Protocole A2A](#protocole-a2a) — 19
 
 ## Démarrage et configuration
@@ -1131,6 +1131,12 @@ Mockito, Playwright, scripts navigateur et leur indépendance.
 ## CI, image et publication
 
 Workflows, cache, image Docker, scan, versions publiées.
+
+- **Un workflow invalide n'a aucun job, et GitHub ne dit pas pourquoi.** Le job
+  `topology-crosscheck` posait `${{ runner.temp }}` dans son `env:` de job, où le contexte `runner`
+  n'existe pas encore : tout `ci.yml` est tombé en « failure » sans un seul job lancé, ce qui se lit
+  comme une PR sans CI. `workflow-lint.yml` passe `actionlint` (épinglé par empreinte) sur chaque
+  workflow touché, dans un fichier à part pour rester lisible quand `ci.yml` ne l'est plus.
 
 - **Une installation lente ne partage pas le job des tests.** Le job `browser` installait aussi
   WebKit (`playwright install --with-deps webkit`), qui passe par le miroir apt d'Ubuntu : le

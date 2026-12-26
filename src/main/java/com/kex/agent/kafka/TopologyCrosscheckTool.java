@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kex Agent AI Contributors
 package com.kex.agent.kafka;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -31,10 +32,13 @@ public final class TopologyCrosscheckTool implements ToolCallback {
                     + "groupe n'est pas vu, groupe vu qu'aucun code ne déclare, topic produit mais vide. "
                     + "Chaque service porte son composant (componentId, lu dans catalog-info.yaml, null s'il n'est "
                     + "pas déclaré : ne jamais le déduire du nom du service). "
-                    + "Dit ce qu'il n'a pas pu résoudre. Lecture seule.",
+                    + "Dit ce qu'il n'a pas pu résoudre. Lecture seule, sauf audit_output_dir : l'écart est alors versé "
+                    + "à cet audit MyArchitec en constats candidats, avec la fiche de revue humaine.",
             "{\"type\":\"object\",\"properties\":{"
                     + "\"source_path\":{\"type\":\"string\",\"description\":\"Dépôt à lire, tel que MyArchitec le voit (ex. /target)\"},"
-                    + "\"ref\":{\"type\":\"string\",\"description\":\"Branche, tag ou commit ; absent : l'état courant\"}},"
+                    + "\"ref\":{\"type\":\"string\",\"description\":\"Branche, tag ou commit ; absent : l'état courant\"},"
+                    + "\"audit_output_dir\":{\"type\":\"string\",\"description\":\"Dossier d'un audit MyArchitec (bootstrap_audit) "
+                    + "où verser les écarts ; absent : rien n'est écrit\"}},"
                     + "\"required\":[\"source_path\"]}");
 
     private final TopologyCrosscheckService service;
@@ -65,7 +69,14 @@ public final class TopologyCrosscheckTool implements ToolCallback {
         }
         String source = arguments.path("source_path").asText(null);
         String ref = arguments.path("ref").asText(null);
-        return ToolCallRecorder.timed(toolContext, NAME, null, () -> write(service.crosscheck(source, ref)));
+        String audit = arguments.path("audit_output_dir").asText(null);
+        return ToolCallRecorder.timed(toolContext, NAME, null, () -> {
+            Map<String, Object> result = service.crosscheck(source, ref);
+            if (audit == null || audit.isBlank()) return write(result);
+            Map<String, Object> withAudit = new LinkedHashMap<>(result);
+            withAudit.put("audit", service.importIntoAudit(result, source, audit));
+            return write(withAudit);
+        });
     }
 
     private static String write(Map<String, Object> result) {
