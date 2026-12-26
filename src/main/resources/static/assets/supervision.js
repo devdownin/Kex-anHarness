@@ -504,6 +504,10 @@ function incidentDetail(incident, data, decisionHistory) {
       ? 'Décision à valider' : incident.alerts.some((alert) => alert.recommendation)
         ? 'Recommandation disponible' : 'Investigation à poursuivre'));
   detail.append(facts);
+  // Avant l'action proposée : ce qui s'est passé, et dans quel ordre, est ce qui permet de la juger.
+  const chronology = incidentSection('Chronologie', 'Du premier symptôme au dernier relevé connu.');
+  chronology.append(incidentLanes(incident, data.lastCycle, related));
+  detail.append(chronology);
   detail.append(recommendedActionSection(incident, related));
 
   const symptoms = incidentSection('Symptômes actifs', 'Ce que le dernier état confirme');
@@ -525,9 +529,6 @@ function incidentDetail(incident, data, decisionHistory) {
   related.slice(0, 6).forEach((decision) => decisionsSection.append(incidentDecision(decision)));
   detail.append(decisionsSection);
 
-  const chronology = incidentSection('Chronologie', 'Du premier symptôme au dernier relevé connu.');
-  chronology.append(incidentLanes(incident, data.lastCycle, related));
-  detail.append(chronology);
   return detail;
 }
 
@@ -698,7 +699,8 @@ function incidentLanes(incident, lastCycle, related) {
   };
   const draw = () => drawn.replaceChildren(correlatedTimeline(
     [...lanes, extra.deployments, extra.changes].filter(Boolean),
-    { note: [notes.deployments, notes.changes].filter(Boolean).join(' ') }));
+    { note: [notes.deployments, notes.changes].filter(Boolean)
+      .map((note) => (/[.!?]$/.test(note.trim()) ? note : `${note}.`)).join(' ') }));
   draw();
   host.append(drawn);
 

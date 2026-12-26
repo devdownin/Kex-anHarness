@@ -9,7 +9,7 @@ L’interface doit permettre de comprendre MCP sans exiger de connaître immédi
 1. **Connecter Kex à des services MCP** : Kex agit comme client MCP et consomme les outils, ressources ou prompts exposés par des serveurs externes.
 2. **Connecter des clients à Kex** : Kex expose son propre serveur MCP à des applications clientes.
 
-Le Control Center présente ces deux directions dans la vue **Flux & intégrations**, sous le cluster Kafka, puis dirige l’utilisateur vers le parcours approprié.
+Le Control Center présente ces deux directions dans la vue **Flux & intégrations**, onglet **Connexions MCP** (`#/integrations?onglet=mcp`), puis dirige l’utilisateur vers le parcours approprié.
 
 ## Connecter Kex à des services MCP
 

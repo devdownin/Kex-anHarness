@@ -405,7 +405,7 @@ function applyRunAvailability() {
 
 function mcpStep(mcp) {
   if (!mcp.declared) {
-    return { detail: 'Aucune connexion déclarée.', href: '#/integrations' };
+    return { detail: 'Aucune connexion déclarée.', href: '#/integrations?onglet=mcp' };
   }
   const names = mcp.unreachable.join(', ');
   return {
@@ -413,7 +413,7 @@ function mcpStep(mcp) {
     // Un seul serveur en cause : la page s'ouvre filtrée sur sa fiche, pas sur la liste entière.
     href: mcp.unreachable.length === 1
       ? `#/integrations?q=${encodeURIComponent(mcp.unreachable[0])}`
-      : '#/integrations',
+      : '#/integrations?onglet=mcp',
   };
 }
 
@@ -443,7 +443,7 @@ async function renderOnboarding(data) {
     { done: Boolean(data.agent?.lastCycleAt), label: 'Exécuter le premier cycle', action: runCycle,
       blocked: cycleBlocker },
     { done: capabilities.kafka.ready, label: 'Connecter Kafka',
-      detail: 'Topics et lag se lisent par le serveur MCP de Kafka SQL Explorer.', href: '#/integrations' },
+      detail: 'Topics et lag se lisent par le serveur MCP de Kafka SQL Explorer.', href: '#/integrations?onglet=mcp' },
     ...(capabilities.automations.supported
       ? [{ done: capabilities.automations.ready, label: 'Créer une première automatisation',
         detail: 'Une règle qui agit d’elle-même sur un signal récurrent.', href: '#/agent' }]
@@ -1024,7 +1024,9 @@ function commandItems() {
     { label: 'Connaissance', group: 'Navigation', kind: 'Navigation', href: '#/knowledge', keywords: 'mémoire résumés documents rag' },
     { label: 'Système', group: 'Navigation', kind: 'Navigation', href: '#/system', keywords: 'santé health métriques actuator' },
     { label: 'Audit', group: 'Navigation', kind: 'Navigation', href: '#/audit', keywords: 'journal historique traçabilité' },
-    { label: 'Connexions MCP', group: 'MCP', kind: 'Intégrations', href: '#/integrations', keywords: 'serveur outils externe flux & intégrations kafka topics lag' },
+    { label: 'Connexions MCP', group: 'MCP', kind: 'Intégrations', href: '#/integrations?onglet=mcp', keywords: 'serveur outils externe intégrations' },
+    { label: 'Flux & intégrations', group: 'Navigation', kind: 'Navigation', href: '#/integrations', keywords: 'kafka topics lag cluster carte flink sql' },
+    { label: 'Agents A2A', group: 'Navigation', kind: 'Intégrations', href: '#/integrations?onglet=a2a', keywords: 'agent pair délégation intégrations' },
     { label: 'Serveur MCP Kex', group: 'MCP', kind: 'Configuration', href: '#/settings', keywords: 'sessions catalogue playground' },
     { label: 'Exécuter une analyse maintenant', group: 'Actions', kind: 'Action', action: runCycle, keywords: 'cycle lancer run' },
     { label: 'Nouvelle automatisation', group: 'Actions', kind: 'Action', href: '#/agent', keywords: 'planifier schedule cron' },

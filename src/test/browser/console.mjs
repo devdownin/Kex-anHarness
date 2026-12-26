@@ -98,7 +98,7 @@ async function reopen(view) {
   await page.goto(`${BASE}/#/overview`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#view-overview:not([hidden])');
   await page.goto(`${BASE}/#/${view}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector(`#view-${view}:not([hidden])`);
+  await page.waitForSelector(`#view-${view.split('?')[0]}:not([hidden])`);
 }
 
 /** Une page sans l'état laissé par les cas précédents, pour ceux qui simulent un cycle. */
@@ -392,13 +392,13 @@ await check('le cockpit relie incident, preuves et chat contextuel sans changer 
   await page.waitForSelector('#incident-workspace .incident-detail');
   const sectionTitles = await page.$$eval('.incident-section > h3', (nodes) => nodes.map((node) => node.textContent));
   assert.deepEqual(sectionTitles, [
+    'Chronologie',
     'Prochaine action recommandée',
     'Symptômes actifs',
     'Explorateur de preuves',
     'Décisions liées',
-    'Chronologie',
   ]);
-  const decisionsText = await page.$eval('.incident-section:nth-of-type(4)', (node) => node.innerText);
+  const decisionsText = await page.$eval('.incident-section:nth-of-type(5)', (node) => node.innerText);
   assert.match(decisionsText, /Décision réellement liée/);
   assert.doesNotMatch(decisionsText, /Décision étrangère/);
   await page.click('.evidence-node > summary');
@@ -496,7 +496,7 @@ await check('le panneau Agents A2A rend les agents enregistrés dans Intégratio
       circuitBreakerState: 'CLOSED',
     }]),
   }));
-  await reopen('integrations');
+  await reopen('integrations?onglet=a2a');
   await page.waitForFunction(() => document.querySelector('#a2a-agents')?.innerText.includes('Kex Remote'));
   const text = await page.$eval('#a2a-agents', (node) => node.innerText);
   assert.match(text, /Kex Remote/);
@@ -508,6 +508,7 @@ await check('le panneau Agents A2A rend les agents enregistrés dans Intégratio
 await check('le catalogue recommandé liste les deux entrées et distingue celle qui exige un jeton', async () => {
   // Statique côté serveur (McpRecommendedCatalog.ENTRIES) : aucune route à simuler, contrairement
   // à la découverte qui appelle un service tiers.
+  await reopen('integrations?onglet=mcp');
   await page.waitForSelector('#mcp-catalog .card');
   const cards = await page.$$eval('#mcp-catalog .card', (nodes) => nodes.map((node) => ({
     title: node.querySelector('h3').textContent,
@@ -564,7 +565,7 @@ await check('la carte d’un serveur MCP unique occupe toute la largeur du panne
       tools: [{ name: 'kex_list_topics', description: 'Liste les topics.' }],
     }]),
   }));
-  await reopen('integrations');
+  await reopen('integrations?onglet=mcp');
   await page.waitForSelector('#servers .server');
 
   const widths = await page.evaluate(() => ({
@@ -609,7 +610,7 @@ await check('le diagnostic MCP distingue ajout, suppression et changement de sch
     });
   });
 
-  await reopen('integrations');
+  await reopen('integrations?onglet=mcp');
   await page.waitForSelector('#servers .server');
   await page.locator('#servers .server').getByRole('button', { name: 'Diagnostic', exact: true }).click();
   await page.waitForSelector('.mcp-diagnostics');
@@ -802,7 +803,7 @@ await check('un outil qui attend des paramètres propose un exemple pré-rempli,
         }],
       }]),
     }));
-    await reopen('integrations');
+    await reopen('integrations?onglet=mcp');
     // Un nom d'outil propre à ce cas, jamais réutilisé ailleurs dans la suite : `reopen` force le
     // rechargement (voir son commentaire), mais ce repère reste ce qui prouve que la grille affichée
     // est celle qu'on vient de mocker ici et non celle du cas précédent, que le clic suivant
@@ -849,7 +850,7 @@ await check('un résultat affiché survit au sondage de fond, jusqu’à ce qu�
       status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }),
     }));
 
-    await reopen('integrations');
+    await reopen('integrations?onglet=mcp');
     // Nom propre à ce cas — voir le commentaire du cas précédent sur `page.goto` vers un hash déjà
     // courant.
     await page.waitForSelector('.tool-list .name:has-text("kex_ping_bgrefresh")');
@@ -895,7 +896,7 @@ await check('les arguments qui ne respectent pas le schéma d’un outil sont re
       called = true;
       route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
     });
-    await reopen('integrations');
+    await reopen('integrations?onglet=mcp');
     // Nom propre à ce cas — voir le commentaire du cas « exemple pré-rempli » plus haut.
     await page.waitForSelector('.tool-list .name:has-text("kex_topics_reject")');
     await page.click('#servers .server ul.tool-list button');
@@ -1875,7 +1876,7 @@ await check('le cockpit MCP synthétise les connexions et leurs métriques', asy
   await page.route('**/api/agent/mcp/storage', (route) => route.fulfill({
     status: 200, contentType: 'application/json', body: 'null',
   }));
-  await reopen('integrations');
+  await reopen('integrations?onglet=mcp');
   await page.waitForSelector('#mcp-connection-cockpit table');
   const cockpit = await page.textContent('#mcp-connection-cockpit');
   assert.match(cockpit, /1 connexion/);

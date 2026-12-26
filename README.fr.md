@@ -146,7 +146,7 @@ en page d'accueil. Dans l'ordre de la navigation :
 |---|---|
 | **Centre d'opérations** | Synthèse, triage et anticipation : état global, investigations par état, ce qui demande mon attention, dépassements prédits, ce qui manque pour démarrer — replié sur une ligne tant qu'une anomalie ou une approbation attend ; modules désactivés réunis sur une ligne *Non activé ici* |
 | **Applications & services** | État, retard, couverture et tendance de chaque processus, avec des vues enregistrées ; services déclarés et leurs dépendances directes, chacun marqué déclaré ou observé |
-| **Flux & intégrations** | Cluster Kafka d'abord : un topic s'ouvre en chaîne producteurs → topic → groupes consommateurs → services aval, une file d'erreurs se diagnostique contre une source choisie ; puis connexions MCP (ajout, test, restriction par outil, diagnostic, import/export, invocation), agents pairs A2A v1.0.1, catalogue recommandé et assistant Flink SQL gouverné |
+| **Flux & intégrations** | Trois onglets, Flux Kafka, Connexions MCP et Agents A2A. Cluster Kafka d'abord : un topic s'ouvre en chaîne producteurs → topic → groupes consommateurs → services aval, une file d'erreurs se diagnostique contre une source choisie ; puis connexions MCP (ajout, test, restriction par outil, diagnostic, import/export, invocation), agents pairs A2A v1.0.1, catalogue recommandé et assistant Flink SQL gouverné |
 | **Incidents & anomalies** | Deux onglets. *Incidents* : symptômes, preuves, décisions et chronologie sur un seul écran ; des processus touchés au même cycle forment un *Regroupement corrélé*, jamais un incident établi. *Alertes* : regroupées, dédupliquées, liées à un processus, à une recommandation et à leur regroupement. Chacune porte le contexte métier déclaré du processus — criticité, échéance du jour et temps restant, impact — et, à gravité égale, la plus critique passe devant |
 | **Investigations** | Hypothèses avec le score calculé par le harnais face au seuil de confiance, ce qui retient chacune sous ce seuil, chaque preuve citée comptée ou écartée avec son motif, les appels d'outils et les incidents clos qui ressemblent — sur activation |
 | **Prévisions** | Les prévisions TimesFM lues dans Kafka SQL Explorer, avec leur qualité mesurée et l'erreur du modèle face aux méthodes simples |
@@ -288,7 +288,7 @@ kex:
 Redémarrez, puis `GET /api/agent/mcp/servers` vous dit ce qui a été trouvé. L'histoire complète —
 y compris ce qu'est MCP si c'est votre premier — est dans [`docs/MCP.md`](docs/MCP.md).
 
-Vous pouvez aussi les administrer dans **Intégrations** : test avant ajout, HTTP ou stdio,
+Vous pouvez aussi les administrer dans **Flux & intégrations → Connexions MCP** : test avant ajout, HTTP ou stdio,
 permissions par outil, diagnostics, activation et import/export. Le panneau **Détails** de chaque
 connexion montre ses sessions et permet d'appeler un outil, de lire une ressource et de remplir un
 modèle de ressource. Définissez
@@ -570,7 +570,7 @@ Kex-anHarness implémente le protocole **Agent2Agent (A2A) v1.0.1** (JSON-RPC 2.
 - **Client & registre d'agents gouverné** (`/api/agent/a2a/agents`) — stockage fichier chiffré ou PostgreSQL (`shared-memory`), approbation `ADMIN` explicite liée à la destination (une carte qui déplace son URL JSON-RPC repasse en attente), découverte gouvernée (`/discover`, toujours `UNTRUSTED` avant validation), protection SSRF (`Redirect.NEVER`, métadonnées du nuage toujours fermées), lectures bornées, disjoncteur dédié (`a2a-agent-<id>`) et en-têtes anti-boucles.
 - **Serveur A2A v1.0 en lecture seule** (`kex.a2a.server.enabled=false` par défaut) — publie une carte publique `GET /.well-known/agent-card.json` et un seul point d'entrée JSON-RPC, `POST /api/agent/a2a/v1` (`SendMessage`, `SendStreamingMessage` en SSE sur la même URL, `GetTask`, `CancelTask`, `SubscribeToTask`). Les noms antérieurs à la 1.0 et `POST /api/agent/a2a/v1/stream` restent servis pour les pairs Kex ≤ 0.43.
 - **Délégations durables & missions multi-agents** (`/api/agent/a2a/delegations`, `/api/agent/a2a/missions`, `/api/agent/a2a/missions/stream`) — suivi isolé par locataire avec empreintes SHA-256, enveloppe `UntrustedText`, orchestration séquentielle/parallèle et métriques Micrometer (`/api/agent/a2a/metrics`).
-- **Intégration Control Center** — **Agents A2A** dans *Intégrations* et **Délégations A2A** dans *Tâches*.
+- **Intégration Control Center** — **Agents A2A** dans *Flux & intégrations* et **Délégations A2A** dans *Tâches*.
 
 Voir [l'architecture et la roadmap A2A](docs/A2A-ROADMAP.md), [la configuration A2A](docs/CONFIGURATION.md#protocole-a2a-v101-kexa2a) et [l'observabilité A2A](docs/OBSERVABILITE.md#protocole-a2a-v101).
 
@@ -578,7 +578,7 @@ Voir [l'architecture et la roadmap A2A](docs/A2A-ROADMAP.md), [la configuration 
 
 - **Routeur de modèles par tâche (`kex.models.*`)** — oriente `CHAT`, `TRIAGE`, `DIAGNOSTIC`, `REASONING`, `CODING`, `SQL`, `EXTRACTION` et `SUMMARIZATION` entre plusieurs endpoints avec filtrage par capacités, disjoncteurs Resilience4j isolés (`agent-model-<endpoint>`), routage Canary déterministe, Shadow Replay *Mode A* asynchrone sous budget `kex-shadow` dédié et traces `RoutingDecision` dans le chat et Configuration.
 - **Supervision en 2 temps (`kex.agent.supervision.two-phase-reasoning`)** — sépare optionnellement la collecte d'outils MCP (`DIAGNOSTIC`) de la synthèse JSON pure (`REASONING`), tout en conservant chaque anomalie ancrée aux appels d'outils de phase 1 pour les endpoints sans appel d'outil.
-- **Assistant Flink SQL gouverné** — `POST /api/agent/kafka/sql/assist` (et le volet dédié dans **Intégrations → Cluster Kafka**) génère des requêtes Flink SQL sous le profil `SQL` puis exécute une boucle déterministe bornée de validation MCP en lecture seule (`VALIDATE`/`EXPLAIN`), sans jamais rien exécuter automatiquement.
+- **Assistant Flink SQL gouverné** — `POST /api/agent/kafka/sql/assist` (et le volet dédié dans **Flux & intégrations → Flux Kafka**) génère des requêtes Flink SQL sous le profil `SQL` puis exécute une boucle déterministe bornée de validation MCP en lecture seule (`VALIDATE`/`EXPLAIN`), sans jamais rien exécuter automatiquement.
 - **Banc d'évaluation local compatible OpenAI** — `scripts/evals-run.sh` / `scripts/evals-run.ps1`, latences `p50`/`p95` et suite `kex-reasoner-v1` ; voir [la feuille de route du routage de modèles](docs/MODEL-ROUTING-ROADMAP.md) et [les évaluations d'agent](docs/AGENT-EVALUATIONS.md).
 
 ## Investigations à états (Évolution 3)

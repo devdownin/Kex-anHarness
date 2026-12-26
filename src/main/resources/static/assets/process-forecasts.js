@@ -31,7 +31,7 @@ export function readinessPanel(status) {
     panel.append(checks);
     if (!status.seriesCount && status.catalogComplete) panel.append(el('p', 'hint', 'Enrôlez une série dans KafkaExplorer et vérifiez les permissions MCP.'));
   }
-  const configure = el('a', 'ghost', 'Vérifier la connexion et les outils MCP'); configure.href = '#/integrations';
+  const configure = el('a', 'ghost', 'Vérifier la connexion et les outils MCP'); configure.href = '#/integrations?onglet=mcp';
   const explorer = el('a', 'ghost', 'Consulter les prévisions'); explorer.href = '#/forecasts';
   panel.append(configure, explorer); return panel;
 }

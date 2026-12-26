@@ -327,7 +327,7 @@ await check('« Lancer une analyse » d’une page vide mène à ce qui bloque l
     await page.goto(`${BASE}/#/${view}`, { waitUntil: 'domcontentloaded' });
     const action = page.locator(`#view-${view} [data-cycle-action]`);
     await page.waitForFunction((key) => document.querySelector(`#view-${key} [data-cycle-action]`)?.textContent === 'Joindre un serveur MCP', view);
-    assert.equal(await action.getAttribute('href'), '#/integrations', view);
+    assert.equal(await action.getAttribute('href'), '#/integrations?onglet=mcp', view);
     assert.equal(await page.locator(`#view-${view} a[href="#/overview"]`, { hasText: 'Lancer une analyse' }).count(), 0, view);
   }
   // Blocage levé : le même bouton lance le cycle sur place.
@@ -383,7 +383,7 @@ await check('les en-têtes triables offrent une cible de 24 px', async () => {
 });
 
 await check('Intégrations sans serveur : un seul état vide, un seul nom pour le geste, pas de recherche à vide', async () => {
-  const { context, page } = await open(desktop, 'integrations');
+  const { context, page } = await open(desktop, 'integrations?onglet=mcp');
   const panel = page.locator('.mcp-cockpit-panel');
   await panel.getByText('Aucun serveur MCP connecté.').waitFor();
   assert.equal(await panel.locator('[data-empty-state]').count(), 1, 'deux états vides empilés');
