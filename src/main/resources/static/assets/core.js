@@ -77,7 +77,7 @@ const FALLBACK = {
   409: "L'état actuel refuse cette demande.",
   429: 'Débit de chat dépassé, réessayer dans un instant.',
   501: 'Capacité non supportée par ce serveur MCP.',
-  503: "Service indisponible — kex.agent.api-key n'est peut-être pas configuré côté serveur.",
+  503: "Service indisponible. Réessayez ; si cela dure, prévenez l'administrateur de cette instance.",
   504: "L'agent n'a pas répondu dans le délai imparti.",
 };
 

@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 24
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 54
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 55
 - [Tests](#tests) — 15
 - [CI, image et publication](#ci-image-et-publication) — 12
 - [Protocole A2A](#protocole-a2a) — 19
@@ -1028,6 +1028,11 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
 - **La couleur d'un retard suit l'état du processus.** Tout retard non nul s'affichait en orange,
   même sur un processus OK : une couleur d'alerte permanente ne se lit plus. Test :
   `src/test/browser/console.mjs`.
+
+- **Un message lu avant la connexion ne nomme pas la configuration.** Le repli du 503 et le dialogue
+  de connexion affichaient `kex.agent.api-key` et `sessionStorage` : inutile à qui veut entrer, et un
+  renseignement pour qui n'a pas la clé. Le message dit quoi faire et qui prévenir ; la propriété
+  reste dans `docs/CONFIGURATION.md`. Test : `src/test/frontend/user-messages.mjs`.
 
 ## Tests
 
