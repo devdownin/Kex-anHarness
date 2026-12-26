@@ -73,4 +73,19 @@ class LlmViewControllerTest {
         assertThat(mvc.get().uri("/api/agent/llm")).hasStatusOk().bodyJson()
                 .extractingPath("$.apiKeyPresent").isNull();
     }
+
+    @Test
+    void le_palier_de_capacite_est_expose_sur_les_endpoints_de_routage() {
+        var ep = new LlmView.RoutingEndpointView("local-small", "OLLAMA", "qwen2.5:7b",
+                "http://localhost:11434", true, true, true, 16384, "CLOSED", "SMALL_LOCAL");
+        var routing = new LlmView.RoutingView(true, List.of(), java.util.Map.of("CHAT", List.of("local-small")),
+                List.of(ep));
+        given(llm.describe()).willReturn(new LlmView("routing", "Routage par tâche", "qwen2.5:7b",
+                "http://localhost:11434", false, true, true, "kex.models.endpoints.<nom>.api-key",
+                2048, 0.2, 10, "return_error_response", "PT2M", 40, false, "none", false, "prompt",
+                List.of(), routing));
+
+        assertThat(mvc.get().uri("/api/agent/llm")).hasStatusOk().bodyJson()
+                .extractingPath("$.routing.endpoints[0].tier").isEqualTo("SMALL_LOCAL");
+    }
 }
