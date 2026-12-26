@@ -1243,6 +1243,16 @@ table.grid tr.clickable:hover td:last-child { border-top-right-radius: var(--rad
 .card header .time { font: 12px var(--mono); color: var(--ink-3); }
 .card p { margin: 0; }
 .card > button { align-self: flex-start; }
+/* La file du Centre d'opérations : une ligne par élément, le détail et le verdict dans le panneau. */
+.attention-rows, .decision-rows { display: flex; flex-direction: column; gap: 8px; }
+.attention-rows + .ghost { margin-top: 10px; }
+.card.attention-row { flex-direction: row; align-items: center; gap: 10px; padding: 8px 10px 8px 18px; }
+.attention-row > .state-tag, .attention-row > button { flex: none; align-self: center; }
+.attention-copy { flex: 1 1 0; min-width: 0; }
+.attention-copy h3 { margin: 0; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+.attention-copy p { margin: 0; font-size: 12px; }
+.attention-copy .business-line { margin-top: 4px; }
+
 .card.approval { --card-tone: var(--pending); background: var(--material-base); }
 
 .decision-card { gap: 12px; }
@@ -1250,18 +1260,25 @@ table.grid tr.clickable:hover td:last-child { border-top-right-radius: var(--rad
 .decision-meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; color: var(--ink-3); font-size: 11px; }
 .decision-meta > span:not(.state-tag) { display: inline-flex; align-items: center; }
 .decision-meta > span:not(.state-tag) + span:not(.state-tag)::before { content: "·"; margin-right: 7px; color: var(--line); }
-.decision-preview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.decision-fact {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--surface-2) 72%, transparent);
-  font-size: 12px;
+.decision-proposal { overflow-wrap: anywhere; font-size: 13px; }
+.decision-proposal .label { color: var(--ink-3); }
+/* Sur écran large, une décision tient sur deux lignes : l'en-tête et l'état à gauche, le geste à droite. */
+@media (min-width: 861px) {
+  .decision-rows .decision-card {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) auto;
+    grid-template-areas: "head proposal open" "meta proposal open";
+    align-items: center;
+    gap: 2px 16px;
+    padding: 8px 12px 8px 20px;
+  }
+  .decision-rows .decision-card > header { grid-area: head; flex-wrap: nowrap; padding-right: 0; }
+  .decision-rows .decision-card > header .state-tag { flex: none; }
+  .decision-rows .decision-card > header h3 { font-size: 13px; }
+  .decision-rows .decision-card > .decision-meta { grid-area: meta; }
+  .decision-rows .decision-card > .decision-proposal { grid-area: proposal; }
+  .decision-rows .decision-card > button { grid-area: open; align-self: center; padding: 5px 12px; font-size: 13px; }
 }
-.decision-fact .label { color: var(--ink-3); font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .decision-actions > .hint { margin: 8px 0 0; }
 
 .alert-line {
@@ -1378,6 +1395,20 @@ table.grid tr.just-changed td, .compact-card.just-changed { animation: change-ar
 
 .perf { display: flex; flex-direction: column; gap: 14px; }
 .perf-group h3 { margin: 0 0 6px; }
+.perf-figures > summary { cursor: pointer; }
+.perf-figures > .perf-group { margin-top: 10px; }
+/* Devenir des décisions : l'état colore le ruban, le libellé et le nombre le disent. */
+.decision-flow { --tone: var(--ink-3); display: block; width: 100%; min-width: 620px; max-width: 900px; height: auto; }
+.decision-flow [data-state="OK"] { --tone: var(--ok); }
+.decision-flow [data-state="WARNING"] { --tone: var(--warn); }
+.decision-flow [data-state="ERROR"] { --tone: var(--danger); }
+.decision-flow [data-state="PENDING"] { --tone: var(--pending); }
+.decision-flow [data-state="NONE"] { --tone: var(--accent); }
+.flow-ribbon { fill: var(--tone); opacity: .18; }
+.flow-ribbon:hover { opacity: .34; }
+.flow-stage { fill: var(--tone); }
+.flow-stage-label { fill: var(--ink); font-size: 13px; }
+.flow-stage-label .count { font-weight: 700; }
 .perf-row {
   display: flex;
   justify-content: space-between;
@@ -2100,8 +2131,6 @@ dialog h2 { margin: 0 0 6px; font-size: 15px; }
   :root[data-density="compact"] .topbar { padding: 8px 16px; }
   :root[data-density="compact"] main { gap: 12px; padding: 16px; padding-bottom: 16px; }
   :root[data-density="compact"] .view { gap: 12px; }
-  :root[data-density="compact"] .overview-hero { min-height: 118px; padding: 20px 24px; }
-  :root[data-density="compact"] .overview-hero h1 { font-size: 24px; }
   :root[data-density="compact"] .kpis-grid,
   :root[data-density="compact"] .split,
   :root[data-density="compact"] .attention-grid { gap: 10px; }
@@ -2118,8 +2147,6 @@ dialog h2 { margin: 0 0 6px; font-size: 15px; }
   :root[data-density="compact"] .view-tools input[type="search"] { min-height: 32px; padding-block: 5px; }
   :root[data-density="compact"] .attention-group { padding: 12px; }
   :root[data-density="compact"] .attention-list { gap: 7px; }
-  :root[data-density="compact"] .decision-preview { gap: 7px; }
-  :root[data-density="compact"] .decision-fact { padding: 8px 10px; }
   :root[data-density="compact"] .timeline li { padding-top: 5px; padding-bottom: 5px; }
   :root[data-density="compact"] fieldset { padding: 12px; }
 }
@@ -2182,7 +2209,6 @@ dialog h2 { margin: 0 0 6px; font-size: 15px; }
   .transcript { max-height: 58dvh; }
   .chat-main { min-height: 0; }
   .local-nav { position: static; max-width: 100%; overflow-x: auto; }
-  .decision-preview { grid-template-columns: minmax(0, 1fr); }
   .onboarding-steps { grid-template-columns: minmax(0, 1fr); }
   .preferences-grid { grid-template-columns: minmax(0, 1fr); }
   .comparison-grid, .help-grid { grid-template-columns: minmax(0, 1fr); }
@@ -2609,6 +2635,21 @@ dialog h2 { margin: 0 0 6px; font-size: 15px; }
 .dashboard-order-actions .ghost.compact { min-width: 32px; min-height: 32px; }
 .dashboard-user-hidden { display: none !important; }
 
+/* Frise d'activité : un rang par type, la même échelle partout, le nombre écrit au bout. */
+.activity-frieze { display: grid; gap: 4px; margin: 0 0 14px; }
+.frieze-row { display: grid; grid-template-columns: 120px minmax(0, 1fr) 72px; align-items: end; gap: 12px; }
+.frieze-label { align-self: center; color: var(--ink-2); font-size: 12px; }
+.frieze-bars { display: block; width: 100%; height: 30px; border-bottom: 1px solid var(--line); }
+.frieze-bars .slot { fill: transparent; }
+.frieze-bars g:hover .slot { fill: var(--control-bg-hover); }
+.frieze-bars .bar { fill: var(--accent); }
+.frieze-bars .bar.zero { fill: transparent; }
+.frieze-bars .bar.failed { fill: var(--danger); }
+.frieze-total { align-self: center; font: 600 12px var(--mono); text-align: right; }
+.frieze-total.ko { color: var(--danger); }
+.frieze-unread { align-self: center; color: var(--status-unmeasured); font-size: 12px; font-style: italic; }
+.frieze-ticks { display: flex; justify-content: space-between; color: var(--ink-3); font-size: 12px; }
+
 .activity-stream { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .activity-event {
   display: grid;
@@ -2617,6 +2658,13 @@ dialog h2 { margin: 0 0 6px; font-size: 15px; }
   align-items: start;
   padding: 12px 2px;
   border-bottom: 1px solid var(--line-soft);
+}
+/* L'étiquette d'état a sa colonne : sans elle, chaque titre commençait à un endroit différent. */
+@media (min-width: 861px) {
+  .activity-event { grid-template-columns: 180px minmax(0, 1fr) auto; }
+  .activity-event > .state-tag { justify-self: start; }
+  :root[data-density="compact"] .activity-event { align-items: center; padding: 6px 2px; }
+  :root[data-density="compact"] .activity-event-copy { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
 }
 .activity-event:last-child { border-bottom: 0; }
 .activity-event-copy { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
@@ -2635,6 +2683,7 @@ dialog h2 { margin: 0 0 6px; font-size: 15px; }
   .operator-context label { flex: 1 1 145px; }
   .activity-event { grid-template-columns: auto minmax(0, 1fr); }
   .activity-event time { grid-column: 2; }
+  .frieze-row { grid-template-columns: 84px minmax(0, 1fr) 62px; gap: 8px; }
 }
 
 
@@ -2673,8 +2722,24 @@ dialog h2 { margin: 0 0 6px; font-size: 15px; }
 .forecast-stat { display: grid; gap: .35rem; flex: 1 1 180px; overflow-wrap: anywhere; }
 .forecast-details { display: grid; gap: 1rem; }
 .forecast-chart { margin: 1rem 0; }
-.forecast-chart svg { width: 100%; height: auto; }
+.forecast-chart svg { display: block; width: 100%; max-width: 920px; height: auto; }
 .forecast-chart text { fill: currentColor; font-size: 11px; }
+.forecast-chart.mini { margin: 4px 0 0; }
+.forecast-chart.mini text { font-size: 12px; }
+.forecast-errors { max-width: 640px; }
+.forecast-risk-card { display: grid; gap: 2px; }
+.forecast-risk-foot .ghost { padding: 4px 12px; font-size: 13px; }
+.forecast-risk-card :is(h3, p) { margin: 0; }
+.forecast-risk-card h3 { font-size: 14px; }
+.forecast-risk-card summary { cursor: pointer; font-size: 12px; min-height: 32px; display: flex; align-items: center; }
+.forecast-risk-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.error-bars { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.error-bar { display: grid; grid-template-columns: 150px minmax(0, 1fr) 88px; align-items: center; gap: 12px; font-size: 13px; }
+.error-track { height: 14px; border-radius: 3px; background: var(--surface-2); }
+.error-fill { display: block; height: 100%; border-radius: 3px; background: var(--ink-3); }
+.error-bar.model .error-fill { background: var(--accent); }
+.error-bar.model .error-label { font-weight: 700; }
+.error-value { font-family: var(--mono); text-align: right; }
 .forecast-band { fill: #7b8ff5; opacity: .2; }
 /* Les points se remplissent, jamais le tracé : une règle CSS l'emporte sur l'attribut `fill="none"`. */
 .forecast-history-line { stroke: #3aaca4; fill: none; }
@@ -2683,7 +2748,7 @@ circle.forecast-history-line { fill: #3aaca4; }
 circle.forecast-future-line { fill: #7b8ff5; stroke-dasharray: none; }
 .forecast-details details { overflow-x: auto; }
 .forecast-risk-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1rem; }
-.forecast-risk-card { min-width: 0; border: 1px solid var(--line-soft); border-radius: 10px; padding: 1rem; overflow-wrap: anywhere; }
+.forecast-risk-card { min-width: 0; border: 1px solid var(--line-soft); border-radius: 10px; padding: 8px 12px; overflow-wrap: anywhere; }
 .forecast-help { margin: 1rem 0; }
 .readiness-checks { display: grid; gap: 8px; padding: 0; list-style: none; }
 .readiness-checks li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
@@ -2840,8 +2905,8 @@ table.grid th button.sort { min-height: 32px; display: inline-flex; align-items:
 
 /* ── Vue d'ensemble en grille de tailles variées ─────────────────────
    Sur grand écran, les blocs n'occupent plus tous une pleine ligne : leur largeur suit leur poids.
-   La synthèse et ses quatre indicateurs se font face ; la synthèse de l'agent s'adosse au tableau
-   des processus, la file de décisions au déroulé du cycle. L'ordre que l'opérateur a choisi dans
+   La synthèse tient en un bandeau, ses quatre indicateurs en une rangée ; la grille des processus
+   s'adosse à la file de décisions, la carte des flux aux risques à venir : tout cela sur un écran. L'ordre que l'opérateur a choisi dans
    « Personnaliser » reste celui de lecture (`order`, posé par applyDashboardLayout) :
    `grid-auto-flow: dense` ne fait que combler un trou avec le bloc suivant qui y tient. */
 @media (min-width: 1360px) {
@@ -2852,8 +2917,6 @@ table.grid th button.sort { min-height: 32px; display: inline-flex; align-items:
     align-items: stretch;
   }
   #view-overview > * { grid-column: 1 / -1; min-width: 0; }
-  #view-overview > .overview-hero { grid-column: span 7; }
-  #view-overview > .kpis { grid-column: span 5; }
   #view-overview > .agent-brief-panel { grid-column: span 5; }
   /* Les deux panneaux de « Opérations » deviennent des cellules de la grille ; ils gardent le rang
      que le tableau de bord donne à leur bloc. */
@@ -2862,14 +2925,37 @@ table.grid th button.sort { min-height: 32px; display: inline-flex; align-items:
   #view-overview > .split > .panel:first-child { grid-column: span 7; }
   #view-overview > .split > .panel:last-child { grid-column: span 5; }
   #view-overview > [data-dashboard-block="timeline"] { grid-column: span 7; }
-  /* Deux par deux à côté de la synthèse, à la même hauteur qu'elle. */
-  #view-overview > .kpis, #view-overview > .kpis > .kpis-grid { height: 100%; }
-  #view-overview > .kpis > .kpis-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #view-overview > .overview-hero { min-height: 0; }
+  /* Les cinq colonnes de la carte des flux tiennent sans défiler dans huit douzièmes, pas dans sept. */
+  #view-overview > [data-dashboard-block="flows"] { grid-column: span 8; }
+  #view-overview > [data-dashboard-block="forecasts"] { grid-column: span 4; }
+  /* Un seul écran : ce que le titre du bloc ou la barre du haut disent déjà ne prend pas de ligne. */
+  #view-overview .panel-kicker { display: none; }
+  #view-overview .panel-head { margin-bottom: 6px; }
+  #view-overview .panel { padding: 10px 14px; }
+  #view-overview .overview-customizer { margin-bottom: 0; }
+  #view-overview:not([hidden]) { gap: 8px; }
+  #view-overview .panel-head :is(.ghost, button) { padding: 2px 10px; }
+  #view-overview .kpi { padding-block: 6px; }
+  #view-overview .kpi-icon { width: 32px; height: 32px; }
+  #view-overview .overview-customizer .operator-context { padding-block: 4px; }
+  #view-overview table.grid td { padding-block: 1px; }
+  #view-overview table.grid .state-tag { padding-block: 1px; }
+  #view-overview .cycle-legend { margin-top: 4px; }
+  #view-overview .flow-map:not(:has(.has-selection)) .flow-map-status { display: none; }
+  /* Repliée parce qu'une urgence prime, la mise en route quitte la tête de l'écran qu'elle céderait mal. */
+  #view-overview > .onboarding[data-collapsed="true"] { order: 9998 !important; }
+  #forecast-dashboard-content > .hint { margin: 0 0 4px; }
+  #forecast-dashboard-content .forecast-risk-card { padding: 0; border: 0; }
+  #forecast-dashboard-content .forecast-risk-card + .forecast-risk-card { padding-top: 6px; border-top: 1px solid var(--line-soft); border-radius: 0; }
+  #forecast-dashboard-content .forecast-risk-cards { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .attention-rows { gap: 4px; }
+  #view-overview .card.attention-row { padding-block: 5px; border-radius: 10px; }
+  .attention-row > button { padding: 4px 12px; font-size: 13px; }
+  .attention-copy p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #view-overview > .kpis > .kpis-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   /* « Pleine largeur », choisi dans « Personnaliser » : le bloc reprend toute la rangée. */
   #view-overview > .dashboard-wide,
   #view-overview > .split.dashboard-wide > .panel { grid-column: 1 / -1; }
-  #view-overview > .kpis.dashboard-wide > .kpis-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 }
 .dashboard-order-actions button[aria-pressed="true"] { background: var(--nav-active-bg); box-shadow: var(--highlight), 0 0 0 1px var(--hairline); color: var(--accent); }
 
@@ -2985,9 +3071,6 @@ table.grid th button.sort { min-height: 32px; display: inline-flex; align-items:
 @media (min-width: 1360px) and (max-width: 1919px) {
   :root[data-context-panel="open"] #view-overview:not([hidden]) { display: flex; flex-direction: column; }
   :root[data-context-panel="open"] #view-overview > .split { display: grid; }
-  :root[data-context-panel="open"] #view-overview > .overview-hero { min-height: 148px; }
-  :root[data-context-panel="open"] #view-overview > .kpis,
-  :root[data-context-panel="open"] #view-overview > .kpis > .kpis-grid { height: auto; }
   :root[data-context-panel="open"] #view-overview > .kpis > .kpis-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
 }
 @media (max-width: 860px) {
@@ -3177,6 +3260,19 @@ body { background: var(--bg); }
 .cluster-figure[data-state="ERROR"] { border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); }
 .cluster-figure[data-state="ERROR"] strong { color: var(--danger); }
 .cluster-figure .unmeasured, .unmeasured { color: var(--ink-3); font-style: italic; font-weight: 500; text-decoration: underline dotted; text-underline-offset: 3px; }
+/* Le bandeau de synthèse : une ligne pour l'état, une pour le cluster. Le titre reste, à la taille d'un repère. */
+@media (min-width: 861px) {
+  .overview-hero { gap: 4px; padding: 5px 16px; }
+  .hero-copy { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; max-width: none; }
+  .hero-copy .hero-eyebrow { display: none; }
+  .hero-copy .hero-cycle { margin: 0 0 0 auto; }
+  .hero-cluster { padding-top: 0; border: 0; }
+  .hero-cluster .cluster-band-head { flex: none; }
+  .hero-cluster .cluster-band { flex-flow: row wrap; align-items: center; gap: 4px 20px; }
+  .hero-cluster .cluster-figures { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+  .hero-cluster .cluster-figure { flex-direction: row; align-items: baseline; gap: 6px; padding: 0; border: 0; background: none; }
+  .hero-cluster .cluster-figure strong { font-size: 14px; }
+}
 #kafka-cluster:not(:empty) { margin-bottom: 12px; }
 
 .flow-map { margin: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -3341,3 +3437,8 @@ body { background: var(--bg); }
 .mcp-actionable-error strong,.mcp-actionable-error span{display:block}.mcp-actionable-error button{margin-top:.55rem}
 .mcp-tech-advanced{margin-top:.55rem}.mcp-tech-advanced>summary{cursor:pointer;font-weight:650}
 @media(max-width:760px){.mcp-home-grid,.mcp-location-choices{grid-template-columns:1fr}}
+
+/* Regroupement corrélé : le lien suit la phrase sur sa ligne au lieu de s'y casser. */
+#incident-banner .banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 0; padding: 5px 12px; font-size: 13px; }
+#incident-banner .banner .ghost { flex: none; padding: 4px 10px; font-size: 13px; }
+#incident-banner .banner > span { flex: 1 1 280px; }

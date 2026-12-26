@@ -22,6 +22,10 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 - **Lot 6 : impact métier.** Par processus, `kex.agent.supervision.processes[].business` déclare une criticité (`CRITICAL` → `LOW`), une échéance du jour (`deadline`, `zone`) et un impact en une phrase. Les alertes, les symptômes d'un incident et la carte d'approbation l'affichent comme déclaré (« il reste 42 min », « passée depuis 1 h 15 », « Impact déclaré : … ») ; à gravité égale, le processus le plus critique passe devant, côté serveur pour les alertes comme côté console pour les incidents. Le modèle ne le reçoit pas. Servi dans `business` de la vue d'ensemble.
 
 ### Modifié
+- **Console plus dense et plus graphique : Centre d'opérations, Activité, Décisions, Performances, Prévisions.**
+  - *Centre d'opérations* : à 1440 × 900, l'état, les indicateurs, les processus, la file à traiter, la carte des flux et la courbe du prochain risque tiennent sur un écran. La file est en lignes ; « Décider » ouvre la fiche, où l'appel exact et le niveau de risque précèdent l'approbation.
+  - *Activité* : frise par heure (par jour au-delà de deux jours) et par type au-dessus du fil. *Décisions* : une ligne chacune, diagnostic et impact dans le panneau. *Performances* : devenir des décisions, de la proposition à l'issue. *Prévisions* : la courbe d'abord, et l'erreur de TimesFM comparée à celle des méthodes simples.
+  - Corrigé : un échec de l'agent s'affichait « OK » dans l'Activité ; les flèches de « Personnaliser » ne déplaçaient aucun bloc.
 - **Profil `ollama` : `qwen3.5:4b` remplace `qwen3:8b` par défaut**, le modèle recommandé sur CPU. À télécharger avant de mettre à jour (`ollama pull qwen3.5:4b`) ; `OLLAMA_MODEL=qwen3:8b` garde l'ancien.
 - **À lire avant de mettre à jour** (audit d'architecture) :
   - `POSTGRES_PASSWORD` (Compose) et `SPRING_DATASOURCE_PASSWORD` sont obligatoires avec `shared-memory`. Une base existante a gardé `kex` : voir « Mémoire partagée » dans `docs/CONFIGURATION.md`.

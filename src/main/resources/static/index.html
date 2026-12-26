@@ -235,7 +235,7 @@
           <!-- Règle des trois secondes : l'état d'abord, pas un message d'accueil. Le résumé dessous
                est calculé sur l'instantané de supervision (heroSummary), jamais rédigé d'avance. -->
           <span class="hero-eyebrow">Synthèse</span>
-          <h1 id="overview-title">Centre d’opérations</h1>
+          <h1 class="sr-only" id="overview-title">Centre d’opérations</h1>
           <p id="overview-summary">Connectez l’agent pour obtenir une synthèse opérationnelle.</p>
           <div class="hero-cycle" id="overview-cycle" role="status">
             <span class="hero-cycle-dot" aria-hidden="true"></span>
@@ -264,9 +264,10 @@
         <div id="overview-investigations" aria-live="polite"></div>
       </section>
       <section class="panel" data-dashboard-block="forecasts" aria-labelledby="forecast-dashboard-title">
-        <span class="panel-kicker">Anticipation</span>
-        <h2 id="forecast-dashboard-title">Risques à venir</h2>
-        <p class="hint">Dépassements prédits selon les seuils déclarés. Une estimation ne confirme pas un incident.</p>
+        <div class="panel-head">
+          <div><span class="panel-kicker">Anticipation</span><h2 id="forecast-dashboard-title">Risques à venir</h2></div>
+          <a class="ghost" href="#/forecasts" aria-label="Voir toutes les prévisions">Tout voir</a>
+        </div>
         <div id="forecast-dashboard-content" aria-live="polite"></div>
       </section>
       <section class="panel onboarding" id="onboarding" data-dashboard-block="onboarding" hidden>
@@ -319,7 +320,7 @@
           <div id="overview-processes" data-skeleton="table"></div>
         </section>
         <section class="panel">
-          <div class="panel-head"><div><span class="panel-kicker">Anticipation</span><h2>Demande une décision</h2></div></div>
+          <div class="panel-head"><div><span class="panel-kicker">Triage</span><h2>Demande une décision</h2></div></div>
           <div id="overview-attention" data-skeleton="list"></div>
         </section>
       </div>

@@ -246,6 +246,7 @@ jobs:
           node src/test/browser/incidents.mjs
           node src/test/browser/risk.mjs
           node src/test/browser/lecture-metier.mjs
+          node src/test/browser/dense-views.mjs
           node src/test/browser/a2ui.mjs
           node src/test/frontend/user-stream.mjs
           node src/test/frontend/markdown-table.mjs
@@ -266,6 +267,7 @@ jobs:
           node src/test/frontend/vocabulary.mjs
           node src/test/frontend/flow-graph.mjs
           node src/test/frontend/cycle-series.mjs
+          node src/test/frontend/agent-figures.mjs
           node src/test/frontend/investigation-model.mjs
           node src/test/frontend/incident-sources.mjs
           node src/test/frontend/risk-scale.mjs

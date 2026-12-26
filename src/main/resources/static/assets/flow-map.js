@@ -16,6 +16,7 @@ const NS = 'http://www.w3.org/2000/svg';
 const NODE_W = 172;
 const NODE_H = 34;
 const COL_GAP = 56;
+const COMPACT_GAP = 34;
 const ROW_GAP = 12;
 const HEAD = 30;
 
@@ -57,15 +58,16 @@ export function flowMap(graph, { onOpen, compact = false } = {}) {
   const figure = el('figure', compact ? 'flow-map compact' : 'flow-map');
   const columns = layout(graph);
   const width = compact ? NODE_W - 28 : NODE_W;
+  const gap = compact ? COMPACT_GAP : COL_GAP;
   const position = new Map();
   let rows = 0;
   columns.forEach((column, index) => {
     rows = Math.max(rows, column.nodes.length);
     column.nodes.forEach((item, row) => position.set(item.id, {
-      x: index * (width + COL_GAP), y: HEAD + row * (NODE_H + ROW_GAP), item,
+      x: index * (width + gap), y: HEAD + row * (NODE_H + ROW_GAP), item,
     }));
   });
-  const totalW = Math.max(1, columns.length * (width + COL_GAP) - COL_GAP);
+  const totalW = Math.max(1, columns.length * (width + gap) - gap);
   const totalH = HEAD + Math.max(1, rows) * (NODE_H + ROW_GAP);
   const root = svg('svg', { viewBox: `-2 0 ${totalW + 4} ${totalH}`, width: totalW + 4, height: totalH, role: 'group',
     'aria-label': `Carte des flux : ${graph.nodes.length} nœuds, ${graph.edges.length} liens. Chaque nœud est un bouton.` });
@@ -78,7 +80,7 @@ export function flowMap(graph, { onOpen, compact = false } = {}) {
   root.style.maxWidth = `${Math.round((totalW + 4) * 1.15)}px`;
 
   columns.forEach((column, index) => {
-    root.append(svg('text', { x: index * (width + COL_GAP), y: 14, class: 'flow-col-label' }, column.label));
+    root.append(svg('text', { x: index * (width + gap), y: 14, class: 'flow-col-label' }, column.label));
   });
 
   const edgeLayer = svg('g', { class: 'flow-edges' });

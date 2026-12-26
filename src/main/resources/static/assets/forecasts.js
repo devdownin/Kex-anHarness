@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Kex Agent AI Contributors
-import { $, ago, api, el, empty, errorState, onCredentialChange, stamp, stateTag } from './core.js';
+import { errorBars } from './agent-graphics.js';
+import { modelErrors } from './agent-figures.js';
+import { $, ago, api, clockTime, el, empty, errorState, onCredentialChange, stamp, stateTag } from './core.js';
 
 const BASE = '/api/agent/forecasts';
 let selection = '';
@@ -126,20 +128,22 @@ export async function dashboard() {
     }
     const risks = futureRisks(breaches, catalog.data);
     const summary = el('p', 'hint', risks.length
-      ? `${risks.length} dépassement(s) prédit(s) · prochaine échéance : ${time(risks[0].windowEndAt)}`
+      ? `${risks.length} dépassement(s) prédit(s) · prochaine échéance : ${clockTime(risks[0].windowEndAt).slice(0, 5)}`
       : 'Aucun dépassement rendu. Cela ne prouve pas l’absence de risque.');
     const cards = el('div', 'forecast-risk-cards');
     host.replaceChildren(summary, cards);
     const visible = risks.slice(0, 3);
-    await Promise.all(visible.map(async (risk) => {
+    await Promise.all(visible.map(async (risk, rank) => {
       const metric = catalog.data.find((m) => m.seriesId === risk.threshold.seriesId);
       const card = el('article', 'forecast-risk-card');
-      const threshold = el('p', null, `Seuil déclaré : ${number(risk.threshold.threshold)} · ${risk.threshold.direction === 'ABOVE' ? 'haut' : 'bas'} · ${MODES[risk.threshold.visibility] || 'Mode non communiqué'}`);
-      card.append(el('h3', null, metric.metricId), el('p', 'hint', `Environnement : ${metric.environment}`),
-        threshold,
-        el('p', 'hint', `Calculée le ${time(risk.generatedAt)}${numeric(risk.generatedAt) ? ` (${ago(risk.generatedAt)})` : ''} · fenêtre jusqu’au ${time(risk.windowEndAt)}`),
-        forecastLink(metric.seriesId, 'Examiner la prévision'));
-      const quality = el('p', 'hint', 'Qualité : lecture en cours…'); card.append(quality); cards.append(card);
+      const threshold = el('p', null, `Seuil ${number(risk.threshold.threshold)} · ${risk.threshold.direction === 'ABOVE' ? 'haut' : 'bas'} · ${MODES[risk.threshold.visibility] || 'Mode non communiqué'}`);
+      const foot = el('div', 'forecast-risk-foot');
+      const more = el('details'); more.append(el('summary', null, 'Calcul et qualité'),
+        el('p', 'hint', `Calculée le ${time(risk.generatedAt)}${numeric(risk.generatedAt) ? ` (${ago(risk.generatedAt)})` : ''} · fenêtre jusqu’au ${time(risk.windowEndAt)}`));
+      const quality = el('p', 'hint', 'Qualité : lecture en cours…'); more.append(quality);
+      foot.append(more, forecastLink(metric.seriesId, 'Examiner la prévision'));
+      threshold.className = 'hint';
+      card.append(el('h3', null, `${metric.metricId} · ${metric.environment}`), threshold, foot); cards.append(card);
       try {
         const detail = await api(`${BASE}/series/${encodeURIComponent(metric.seriesId)}`);
         if (ticket !== dashboardGeneration) return;
@@ -149,6 +153,13 @@ export async function dashboard() {
           && record.context?.inputFingerprint === risk.inputFingerprint
           && record.context?.profileFingerprint === risk.profileFingerprint;
         const unit = same ? record.forecast?.outputUnit : null;
+        const points = same && Array.isArray(record.forecast?.points) ? record.forecast.points.slice(0, 512) : [];
+        // Seule la prochaine échéance est dessinée : trois courbes pousseraient les autres risques hors de vue.
+        if (rank === 0 && record?.strategy === 'TIMESFM' && points.length) {
+          const past = measured(detail.history);
+          foot.before(chart(sameGeneration(past, record) && Array.isArray(past.points) ? past.points.slice(0, 512) : [],
+            points, true, unit, numeric(risk.threshold.threshold) ? [risk] : [], true));
+        }
         threshold.textContent += ` · unité : ${unit || 'non vérifiée'}`;
         quality.textContent = value
           ? `Qualité réalisée jusqu’au ${time(value.evaluatedThrough)} : ${number(value.evaluatedPoints)} points · erreur moyenne ${number(value.timesfmMetrics?.mae)}${unit ? ` ${unit}` : ' (unité non vérifiée)'}`
@@ -157,7 +168,6 @@ export async function dashboard() {
     }));
     if (ticket !== dashboardGeneration) return;
     if (risks.length > 3) host.append(el('p', 'hint', `Les trois prochaines échéances sont affichées sur ${risks.length} dépassements.`));
-    const all = el('a', 'ghost', 'Voir toutes les prévisions'); all.href = '#/forecasts'; host.append(all);
   } catch (error) { if (ticket === dashboardGeneration) host.replaceChildren(errorState(error, dashboard)); }
 }
 
@@ -201,8 +211,18 @@ function readNote(parent, read) {
 }
 
 // Chaque trou interrompt la ligne : relier deux observations ferait inventer un historique.
-function chart(history, forecast, band, unit, thresholds = []) {
-  const wrap = el('figure', 'forecast-chart');
+/** L'historique et la prévision ne se tracent ensemble que s'ils viennent du même calcul. */
+function sameGeneration(history, record) {
+  return Boolean(history?.inputFingerprint && history.profileFingerprint)
+    && history.inputFingerprint === record.context?.inputFingerprint
+    && history.profileFingerprint === record.context?.profileFingerprint;
+}
+
+/** `mini` : la vignette du Centre d'opérations, sans légende ni points, la même échelle et le même seuil. */
+function chart(history, forecast, band, unit, thresholds = [], mini = false) {
+  const box = mini ? { width: 380, height: 104, left: 46, right: 374, top: 14, bottom: 82 }
+    : { width: 760, height: 280, left: 65, right: 730, top: 40, bottom: 225 };
+  const wrap = el('figure', mini ? 'forecast-chart mini' : 'forecast-chart');
   const samples = [...history.map((p) => ({ at: p.endAt, value: p.value })),
     ...forecast.map((p) => ({ at: p.at, value: p.central }))];
   const valid = samples.filter((p) => numeric(p.at) && numeric(p.value));
@@ -211,11 +231,11 @@ function chart(history, forecast, band, unit, thresholds = []) {
     ...(band ? forecast.flatMap((p) => [p.q10, p.q90]).filter(numeric) : [])];
   const min = Math.min(...values); const max = Math.max(...values);
   const start = Math.min(...valid.map((p) => p.at)); const end = Math.max(...valid.map((p) => p.at));
-  const x = (at) => 65 + 665 * (at - start) / Math.max(1, end - start);
-  const y = (v) => 225 - 185 * (v - min) / Math.max(1, max - min);
+  const x = (at) => box.left + (box.right - box.left) * (at - start) / Math.max(1, end - start);
+  const y = (v) => box.bottom - (box.bottom - box.top) * (v - min) / Math.max(1, max - min);
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 760 280'); svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', `Historique et prévision en ${unit || 'unité non précisée'}. Valeurs disponibles dans le tableau.`);
+  svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`); svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `Historique et prévision en ${unit || 'unité non précisée'}. Valeurs disponibles dans ${mini ? 'la page Prévisions' : 'le tableau'}.`);
   function shape(tag, attrs, text) {
     const node = document.createElementNS(svg.namespaceURI, tag);
     for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
@@ -232,7 +252,7 @@ function chart(history, forecast, band, unit, thresholds = []) {
     for (const p of points) {
       if (!numeric(p.at) || !numeric(p.value)) { contiguous = false; continue; }
       path += `${contiguous ? 'L' : 'M'}${x(p.at)},${y(p.value)} `; contiguous = true;
-      shape('circle', { cx: x(p.at), cy: y(p.value), r: 2, class: kind });
+      if (!mini) shape('circle', { cx: x(p.at), cy: y(p.value), r: 2, class: kind });
     }
     shape('path', { d: path, class: kind, fill: 'none', 'stroke-width': 2 });
   }
@@ -251,7 +271,13 @@ function chart(history, forecast, band, unit, thresholds = []) {
       }
     }
   }
-  shape('text', { x: 4, y: 45 }, number(max)); shape('text', { x: 4, y: 225 }, number(min));
+  shape('text', { x: 4, y: box.top + 5 }, number(max)); shape('text', { x: 4, y: box.bottom }, number(min));
+  if (mini) {
+    shape('text', { x: box.left, y: 100 }, clockTime(start).slice(0, 5));
+    shape('text', { x: box.right, y: 100, 'text-anchor': 'end' }, clockTime(end).slice(0, 5));
+    wrap.append(svg);
+    return wrap;
+  }
   shape('text', { x: 65, y: 260 }, time(start));
   shape('text', { x: 730, y: 278, 'text-anchor': 'end' }, time(end));
   wrap.append(svg, el('figcaption', 'hint', `Historique : trait plein ; prévision : pointillés${band ? ' ; zone : Q10–Q90, intervalle nominal non garanti' : ' ; baseline sans intervalle de confiance'}. Unité : ${unit || 'non précisée'}.${thresholds.length ? ' Trait orange : seuil déclaré ; cercles orange : points dont Q10 dépasse le seuil haut ou Q90 est sous le seuil bas, dans la fenêtre future.' : ''}`));
@@ -285,6 +311,16 @@ function resourcePanel(resources, metric, record) {
   return panel;
 }
 
+const capitalized = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Un constat sur la période évaluée, jamais une promesse sur la prochaine prévision. */
+function errorVerdict({ best, verdict }) {
+  if (!verdict) return 'Comparaison impossible : il manque l’erreur du modèle ou celle des méthodes simples.';
+  if (verdict === 'BETTER') return 'Sur cette période, TimesFM s’est moins trompé que chaque méthode simple.';
+  if (verdict === 'EQUAL') return `Sur cette période, TimesFM n’a pas fait mieux que « ${best.label} ».`;
+  return `Sur cette période, « ${best.label} » s’est moins trompée que TimesFM : le modèle n’apporte rien ici.`;
+}
+
 function details(data, metric, breaches, resources) {
   const wrap = el('div', 'forecast-details');
   const panel = section(metric.metricId);
@@ -303,23 +339,18 @@ function details(data, metric, breaches, resources) {
     field(summary, 'Calculée le', time(record.generatedAt));
     field(summary, 'Échéance', time(points.at(-1)?.at));
     field(summary, 'Modèle / révision', `${forecast?.modelId || 'Non communiqué'} / ${forecast?.modelRevision || 'Non communiquée'}`);
-    panel.append(summary);
-    panel.append(el('p', 'hint', STATE_HELP[state] || 'État non reconnu : vérifiez les diagnostics KafkaExplorer.'),
-      help('Comprendre les modes et les prévisions', [
+    const explain = help('Comprendre les modes et les prévisions', [
         ['Observation (SHADOW)', 'Les résultats servent à l’évaluation. Cette vue ne déclenche ni alerte ni action.'],
         ['Repli baseline', 'Une méthode simple remplace TimesFM. Elle ne fournit pas d’intervalle calibré.'],
         ['Q10 / Q50 / Q90', 'Quantiles nominaux : Q50 est la médiane ; Q10–Q90 représente un intervalle nominal de 80 %, sans garantie de couverture réelle.'],
-      ]));
+      ]);
     if (record.reason) panel.append(el('p', 'hint', record.reason));
     if (record.visibility === 'SHADOW') panel.append(el('p', 'banner', 'Mode observation : aucune alerte ni action n’est déclenchée.'));
     if (expired) panel.append(el('p', 'banner', 'Prévision expirée : elle ne représente plus le risque futur.'));
     const history = measured(data.history);
     readNote(panel, data.history);
     // L'historique est lu séparément : ne jamais mélanger deux générations obtenues lors d'un refresh.
-    const matching = history && typeof history.inputFingerprint === 'string' && history.inputFingerprint.length > 0
-      && typeof history.profileFingerprint === 'string' && history.profileFingerprint.length > 0
-      && history.inputFingerprint === record.context?.inputFingerprint
-      && history.profileFingerprint === record.context?.profileFingerprint;
+    const matching = sameGeneration(history, record);
     const past = matching && Array.isArray(history.points) ? history.points.slice(0, 512) : [];
     if (history && !matching) panel.append(el('p', 'banner', 'Historique renouvelé entre les lectures. Actualisez pour comparer la même génération.'));
     const band = record.strategy === 'TIMESFM';
@@ -331,6 +362,8 @@ function details(data, metric, breaches, resources) {
       panel.append(el('p', 'hint', 'Seuil non superposé : la provenance du dépassement diffère de cette prévision. Actualisez les résultats.'));
     }
     panel.append(chart(past, points, band, forecast?.outputUnit || metric.unit, thresholds));
+    // La courbe d'abord : c'est elle que l'on vient lire, la fiche technique la qualifie.
+    panel.append(summary, el('p', 'hint', STATE_HELP[state] || 'État non reconnu : vérifiez les diagnostics KafkaExplorer.'), explain);
     for (const b of thresholds) panel.append(el('p', 'hint', `Seuil déclaré : ${number(b.threshold.threshold)} ${forecast?.outputUnit || metric.unit || ''} · ${b.threshold.direction === 'ABOVE' ? 'haut' : 'bas'} · fenêtre jusqu’au ${time(b.windowEndAt)}.`));
     const tableDetails = el('details'); tableDetails.append(el('summary', null, 'Voir les valeurs et les imputations'));
     const table = el('table', 'grid'); const head = el('tr');
@@ -350,15 +383,18 @@ function details(data, metric, breaches, resources) {
   readNote(qualityPanel, data.quality);
   const quality = measured(data.quality);
   if (quality) {
+    const errors = modelErrors(quality, Object.fromEntries(Object.entries(BASELINES).map(([id, label]) => [id, capitalized(label)])));
+    const versus = el('div', 'forecast-errors');
+    versus.append(el('h3', 'drawer-sub', `Erreur moyenne sur ${number(quality.evaluatedPoints)} points réalisés`),
+      errorBars(errors.rows, number), el('p', 'hint', errorVerdict(errors)));
+    qualityPanel.append(versus);
     const stats = el('div', 'forecast-stats');
     field(stats, 'Points évalués', number(quality.evaluatedPoints));
     field(stats, 'Évaluation jusqu’au', time(quality.evaluatedThrough));
-    field(stats, 'MAE TimesFM', number(quality.timesfmMetrics?.mae));
     field(stats, 'MASE', number(quality.timesfmMetrics?.mase));
     field(stats, 'Pinball loss', number(quality.timesfmMetrics?.meanPinballLoss));
     field(stats, 'Couverture Q10–Q90', numeric(quality.timesfmMetrics?.q10Q90Coverage) ? `${number(100 * quality.timesfmMetrics.q10Q90Coverage)} %` : 'Non mesurée');
     field(stats, 'Largeur moyenne', number(quality.timesfmMetrics?.meanIntervalWidth));
-    for (const [name, score] of Object.entries(quality.baselineMae || {})) field(stats, `MAE ${BASELINES[name] || name}`, number(score));
     qualityPanel.append(stats);
   }
   qualityPanel.append(help('Comprendre la qualité', [

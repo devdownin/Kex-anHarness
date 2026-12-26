@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 24
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 52
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 54
 - [Tests](#tests) — 15
 - [CI, image et publication](#ci-image-et-publication) — 11
 - [Protocole A2A](#protocole-a2a) — 19
@@ -974,6 +974,17 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
 - **Le pointeur suspend le sondage de fond.** `paused()` gèle un tableau ou une carte des flux
   survolé ; un test navigateur qui attend un sondage écarte d'abord la souris laissée par le geste
   précédent, sinon un changement de mise en page suffit à le faire échouer.
+
+- **Un résultat d'audit est une phrase, pas un code.** Le serveur écrit « FAILED — motif », « Échec »
+  ou « Expirée » ; l'Activité comparait à `'FAILED'` seul, et chaque échec de l'agent s'affichait
+  « OK ». Un audit illisible y passait en outre pour un audit vide. `auditOutcome` lit l'état en tête
+  de phrase, et les rangs de la frise disent « non lu ». Test : `dense-views.mjs`.
+
+- **Un ordre enregistré doit être relu dans cet ordre.** La disposition du tableau de bord était
+  relue en parcourant l'ordre par défaut : les flèches de « Personnaliser » ne déplaçaient rien, et
+  aucun test ne le voyait, seule la visibilité étant vérifiée. L'ordre a maintenant sa clé
+  (`kex.agent.dashboard-order`) ; celui des anciennes dispositions, jamais appliqué, est ignoré.
+  Test : `dense-views.mjs`.
 
 - **Une source absente ne se dessine pas comme une piste vide.** La fiche incident n'avait ni
   déploiements ni responsable : Kafka n'en garde aucune trace. Les déploiements viennent désormais

@@ -149,12 +149,12 @@ en page d'accueil. Dans l'ordre de la navigation :
 | **Flux & intégrations** | Cluster Kafka d'abord : un topic s'ouvre en chaîne producteurs → topic → groupes consommateurs → services aval, une file d'erreurs se diagnostique contre une source choisie ; puis connexions MCP (ajout, test, restriction par outil, diagnostic, import/export, invocation), agents pairs A2A v1.0.1, catalogue recommandé et assistant Flink SQL gouverné |
 | **Incidents & anomalies** | Deux onglets. *Incidents* : symptômes, preuves, décisions et chronologie sur un seul écran ; des processus touchés au même cycle forment un *Regroupement corrélé*, jamais un incident établi. *Alertes* : regroupées, dédupliquées, liées à un processus, à une recommandation et à leur regroupement. Chacune porte le contexte métier déclaré du processus — criticité, échéance du jour et temps restant, impact — et, à gravité égale, la plus critique passe devant |
 | **Investigations** | Hypothèses avec le score calculé par le harnais face au seuil de confiance, ce qui retient chacune sous ce seuil, chaque preuve citée comptée ou écartée avec son motif, les appels d'outils et les incidents clos qui ressemblent — sur activation |
-| **Prévisions** | Les prévisions TimesFM lues dans Kafka SQL Explorer, avec leur qualité mesurée |
+| **Prévisions** | Les prévisions TimesFM lues dans Kafka SQL Explorer, avec leur qualité mesurée et l'erreur du modèle face aux méthodes simples |
 | **Agent & MCP** | Mode, autonomie et planchers par capacité avec le niveau de risque N0–N3 déclaré et l'autonomie qu'il laisse réellement, performances, notifications, gouvernance, automatisations |
 | **Décisions & approbations** | Chaque décision, ses observations, sa confiance, son niveau de risque N0–N3, et ce qu'elle a réellement fait ; là où l'on approuve, les paramètres exacts transmis et ce que déclenche l'approbation, en clair |
 | **Tâches** | Plans durables : proposition, approbation, exécution, réussite mesurée — sur activation |
 | **Conversation** | Le chat, en flux, avec les outils qu'il a exécutés et la route de modèle retenue |
-| **Activité** | Alertes, décisions, actions et changements d'état réunis dans un seul fil |
+| **Activité** | Alertes, décisions, actions et changements d'état réunis dans un seul fil, sous une frise par heure et par type |
 | **Connaissance** | Mémoire long-terme, résumés durables, base de connaissance |
 | **Système** | Santé de l'instance, jetons consommés, requêtes HTTP, mémoire JVM |
 | **Audit** | Acteur, action, motif, version de politique, résultat, identifiant de corrélation |
