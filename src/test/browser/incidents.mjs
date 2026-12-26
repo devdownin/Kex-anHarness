@@ -148,6 +148,15 @@ await check('sans source de déploiements, aucune piste vide : la chronologie di
   await context.close();
 });
 
+await check('la chronologie ouvre la fiche : avant l’action recommandée et les symptômes', async () => {
+  const { context, page } = await open('incidents');
+  await page.locator('.incident-lanes .timeline-svg').waitFor();
+  const heads = await page.$$eval('.incident-detail h3', (nodes) => nodes.map((node) => node.textContent.trim()));
+  assert.equal(heads[0], 'Chronologie', heads.join(' · '));
+  assert.ok(heads.length > 1, 'les sections suivantes doivent rester');
+  await context.close();
+});
+
 await check('la chronologie d’un incident n’est listée qu’une fois, sous le dessin', async () => {
   const { context, page } = await open('incidents');
   await page.locator('.incident-lanes .timeline-list').waitFor();

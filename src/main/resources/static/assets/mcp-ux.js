@@ -68,6 +68,9 @@ function enhanceEntryPoint() {
   });
   inbound.append(inboundMeta, inboundAction);
   home.append(outbound, inbound);
+  // Ces cartes parlent des connexions MCP : elles suivent l'onglet du panneau qu'elles précèdent.
+  home.dataset.integrationsSection = cockpit.dataset.integrationsSection;
+  home.hidden = cockpit.hidden;
   cockpit.before(home);
 }
 

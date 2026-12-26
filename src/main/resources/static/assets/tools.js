@@ -1226,7 +1226,8 @@ export function wire() {
 
   $('#refresh-tools').addEventListener('click', view);
   $('#tools-search').addEventListener('input', (event) => {
-    setParams({ q: event.target.value.trim() });
+    // L'onglet est posé avec la recherche : sans lui, l'effacer ramènerait aux flux.
+    setParams({ q: event.target.value.trim(), onglet: 'mcp' });
     // Filtre sur le relevé déjà en cache : pas d'appel réseau par caractère saisi.
     $('#servers').replaceChildren(renderServers(lastServers));
   });
@@ -1459,7 +1460,27 @@ function openSecretRotation(connection) {
 }
 
 /** Remet le champ en accord avec l'adresse, comme les recherches de Processus et Audit. */
+const INTEGRATION_TABS = ['flux', 'mcp', 'a2a'];
+
+/**
+ * L'onglet vit dans l'adresse : un lien partagé le rouvre. Une recherche (`q`) ne porte que sur les
+ * connexions MCP ; les liens qui la posent, plus anciens que les onglets, y mènent donc toujours.
+ */
+function showIntegrationsTab() {
+  const query = params();
+  const asked = query.get('onglet');
+  const tab = INTEGRATION_TABS.includes(asked) ? asked : query.get('q') ? 'mcp' : 'flux';
+  document.querySelectorAll('[data-integrations-section]').forEach((section) => {
+    section.hidden = section.dataset.integrationsSection !== tab;
+  });
+  document.querySelectorAll('[data-integrations-tab]').forEach((link) => {
+    if (link.dataset.integrationsTab === tab) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+}
+
 export function syncFilters() {
   const query = params().get('q') || '';
   if ($('#tools-search').value !== query) $('#tools-search').value = query;
+  showIntegrationsTab();
 }

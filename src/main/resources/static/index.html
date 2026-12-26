@@ -790,14 +790,19 @@
         <div class="panel-actions"><button type="button" class="ghost" id="refresh-tools"
                 aria-label="Actualiser les intégrations" title="Actualiser les intégrations">Actualiser</button></div>
       </header>
-      <section class="panel" id="flow-map-panel" aria-labelledby="flow-map-title">
+      <nav class="local-nav view-tabs" id="integrations-tabs" aria-label="Flux et intégrations">
+        <a href="#/integrations" data-integrations-tab="flux" aria-current="page">Flux Kafka</a>
+        <a href="#/integrations?onglet=mcp" data-integrations-tab="mcp">Connexions MCP</a>
+        <a href="#/integrations?onglet=a2a" data-integrations-tab="a2a">Agents A2A</a>
+      </nav>
+      <section class="panel" data-integrations-section="flux" id="flow-map-panel" aria-labelledby="flow-map-title">
         <div class="panel-head"><div><span class="panel-kicker">Flux</span><h2 id="flow-map-title">Carte des flux Kafka</h2></div></div>
         <p class="hint">Producteurs, topics, groupes consommateurs, services aval et leurs dépendances. Le trait d’un
           lien dit son origine — déclaré, observé ou les deux ; la pastille d’un groupe reprend le verdict de retard de
           l’outil. Un clic surligne le rayon d’impact d’un nœud, un double clic ouvre son détail.</p>
         <div id="flow-map"></div>
       </section>
-      <section class="panel" id="kafka-panel">
+      <section class="panel" data-integrations-section="flux" id="kafka-panel">
         <div class="panel-head"><div><span class="panel-kicker">Flux</span><h2>Cluster Kafka</h2></div></div>
         <p class="hint">Relevé par les outils du serveur MCP, jamais recalculé ici : les verdicts de
           retard sont ceux que l'outil rend, et une mesure absente s'affiche « non mesurée », pas zéro.
@@ -805,7 +810,7 @@
         <div id="kafka-cluster"></div>
         <div id="kafka-topics"></div>
       </section>
-      <section class="panel mcp-cockpit-panel">
+      <section class="panel mcp-cockpit-panel" data-integrations-section="mcp" hidden>
         <div class="panel-head">
           <div><span class="panel-kicker">Cockpit MCP</span><h2>Connexions MCP</h2></div>
           <div class="panel-actions">
@@ -822,7 +827,7 @@
         <input type="search" id="tools-search" placeholder="Rechercher une connexion MCP ou un outil">
         <div class="servers" id="servers"></div>
       </section>
-      <section class="panel">
+      <section class="panel" data-integrations-section="mcp" hidden>
         <div class="panel-head">
           <h2>Catalogue recommandé</h2>
         </div>
@@ -831,7 +836,7 @@
           appel à un service tiers.</p>
         <div id="mcp-catalog" data-skeleton="list"></div>
       </section>
-      <section class="panel">
+      <section class="panel" data-integrations-section="mcp" hidden>
         <div class="panel-head">
           <h2>Découverte de serveurs MCP</h2>
           <div class="panel-actions">
@@ -846,7 +851,7 @@
           interrogée à la demande, pas au sondage de fond : elle appelle un service tiers.</p>
         <div id="mcp-discovery"></div>
       </section>
-      <section class="panel" id="kafka-sql-assist-panel">
+      <section class="panel" data-integrations-section="flux" id="kafka-sql-assist-panel">
         <div class="panel-head">
           <div><span class="panel-kicker">Gouverné · lecture seule</span><h2>Assistant Flink SQL</h2></div>
         </div>
@@ -854,7 +859,7 @@
           lecture seule n’est confirmée que si le validateur MCP configuré l’a effectivement exécutée.</p>
         <div id="kafka-sql-assist"></div>
       </section>
-      <section class="panel" id="a2a-agents-panel">
+      <section class="panel" data-integrations-section="a2a" id="a2a-agents-panel" hidden>
         <div class="panel-head">
           <div><span class="panel-kicker">Protocole A2A v1.0.1</span><h2>Agents A2A</h2></div>
           <div class="panel-actions">

@@ -90,6 +90,45 @@ await check('Flux & intégrations : le cluster Kafka vient avant les connexions 
   await context.close();
 });
 
+/** Les blocs de la vue réellement affichés, par onglet déclaré. */
+const shownSections = (page) => page.$$eval('#view-integrations [data-integrations-section]',
+  (nodes) => [...new Set(nodes.filter((node) => node.getClientRects().length).map((node) => node.dataset.integrationsSection))]);
+const currentTab = (page, name) => page.locator('#integrations-tabs a[aria-current="page"]', { hasText: name }).waitFor();
+
+await check('Flux & intégrations : un onglet ne montre que ses panneaux, et l’adresse le rouvre', async () => {
+  const { context, page } = await open('integrations');
+  await currentTab(page, 'Flux Kafka');
+  assert.deepEqual(await shownSections(page), ['flux']);
+  // Aucun panneau n'échappe aux onglets : un bloc sans onglet resterait affiché sous les trois.
+  assert.equal(await page.locator('#view-integrations > section:not([data-integrations-section])').count(), 0);
+
+  await page.locator('#integrations-tabs a', { hasText: 'Connexions MCP' }).click();
+  await currentTab(page, 'Connexions MCP');
+  assert.match(page.url(), /onglet=mcp/);
+  assert.deepEqual(await shownSections(page), ['mcp']);
+
+  await page.locator('#integrations-tabs a', { hasText: 'Agents A2A' }).click();
+  await currentTab(page, 'Agents A2A');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await currentTab(page, 'Agents A2A');
+  assert.deepEqual(await shownSections(page), ['a2a']);
+  await page.goBack();
+  await currentTab(page, 'Connexions MCP');
+  await context.close();
+});
+
+await check('Flux & intégrations : une recherche mène aux connexions MCP, et l’effacer y reste', async () => {
+  // Les liens « Voir la connexion » posent `q` sans onglet : ils ne doivent pas ouvrir les flux.
+  const { context, page } = await open('integrations?q=introuvable');
+  await currentTab(page, 'Connexions MCP');
+  assert.equal(await page.locator('#tools-search').inputValue(), 'introuvable');
+  await page.locator('#tools-search').fill('');
+  await page.waitForFunction(() => !location.hash.includes('q='));
+  await currentTab(page, 'Connexions MCP');
+  assert.deepEqual(await shownSections(page), ['mcp']);
+  await context.close();
+});
+
 await check('la carte des flux relie topics, groupes et services, chaque lien avec son origine', async () => {
   const { context, page } = await open('integrations');
   const map = page.locator('#flow-map .flow-map-svg');

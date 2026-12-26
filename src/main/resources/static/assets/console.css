@@ -3384,7 +3384,7 @@ body { background: var(--bg); }
 .timeline-event[data-state="RUNNING"] .timeline-mark { fill: var(--accent); }
 .timeline-list > summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-caption); }
 .incident-changes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 12px; }
-.incident-changes select { min-width: 220px; }
+.incident-changes select { width: auto; min-width: 220px; max-width: 100%; }
 
 /* ── Mémoire opérationnelle (P2) : validé par un opérateur / proposé par l'agent ──
    Même convention que les preuves et les hypothèses : bordure pleine pour ce qu'un humain a
