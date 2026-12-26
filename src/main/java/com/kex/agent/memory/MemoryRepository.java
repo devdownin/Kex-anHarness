@@ -24,8 +24,19 @@ interface MemoryRepository {
      */
     boolean supersede(String id, String bySupersedingId);
 
+    /** Variante bi-temporelle : enregistre aussi l'instant auquel le souvenir est devenu périmé. */
+    default boolean supersede(String id, String bySupersedingId, Instant supersededAt) {
+        return supersede(id, bySupersedingId);
+    }
+
     /** Du plus récent au plus ancien : ni périmés par l'âge ({@code since}), ni remplacés. */
     List<MemoryEntry> active(Instant since);
+
+    /**
+     * Souvenirs qui faisaient foi à l'instant {@code asOf} : créés dans {@code [since, asOf]} et
+     * soit non remplacés, soit remplacés strictement après {@code asOf}.
+     */
+    List<MemoryEntry> activeAt(Instant since, Instant asOf);
 
     /**
      * Supprime un souvenir sur décision d'un opérateur — une suppression réelle, pas un marquage :

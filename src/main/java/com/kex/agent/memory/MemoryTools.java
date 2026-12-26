@@ -45,9 +45,19 @@ public class MemoryTools {
     @Tool(name = "recall_facts", description = "Relit les faits déclarés, non vérifiés, avec provenance et validité, lors de conversations "
             + "précédentes, avec leur identifiant. À appeler en début d'échange si un souvenir "
             + "pourrait éviter de redemander une information déjà établie.")
-    public List<MemoryFact> recallFacts(ToolContext toolContext) {
+    public List<MemoryFact> recallFacts(
+            @ToolParam(required = false, description = "Date ISO-8601 (ex. 2026-09-15 ou 2026-09-15T10:00:00Z) "
+                    + "ou décalage relatif (-7d, -24h) pour relire l'état des faits connus à cet instant ; "
+                    + "laisser vide pour l'état actuel.") String asOf,
+            ToolContext toolContext) {
         TaskToolPolicy.check("recall_facts", toolContext);
-        return ToolCallRecorder.timed(toolContext, "recall_facts", () -> memory.recall(MemoryIdentity.from(toolContext)));
+        return ToolCallRecorder.timed(toolContext, "recall_facts",
+                () -> memory.recallAt(MemoryIdentity.from(toolContext), asOf));
+    }
+
+    /** Compatibilité pour les tests directs sans borne temporelle. */
+    public List<MemoryFact> recallFacts(ToolContext toolContext) {
+        return recallFacts(null, toolContext);
     }
 
     private static String conversationId(ToolContext toolContext) {

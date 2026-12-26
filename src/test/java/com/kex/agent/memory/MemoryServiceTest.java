@@ -158,6 +158,39 @@ class MemoryServiceTest {
     }
 
     @Test
+    void signale_un_conflit_potentiel_sans_replaces_et_relit_l_etat_historique_as_of() {
+        MemoryService service = service(200, 500, Duration.ofDays(30));
+        Instant t1 = clock.instant();
+        service.remember("retention_orders: 7 jours", null, "conv-1");
+        String firstId = service.recall().getFirst().id();
+
+        clock.advance(Duration.ofHours(2));
+        String warning = service.remember("retention_orders: 30 jours", null, "conv-2");
+        assertThat(warning).contains("Conflit potentiel détecté", firstId, "replaces=" + firstId);
+
+        // Résolution explicite avec replaces à t2 + 1h : à t1 + 1h, l'ancien fait faisait encore foi.
+        clock.advance(Duration.ofHours(1));
+        String replaced = service.remember("retention_orders: 14 jours", firstId, "conv-3");
+        assertThat(replaced).isEqualTo("Retenu, et le souvenir remplacé est marqué périmé.");
+
+        assertThat(service.recallAt("kex-internal", t1.plus(Duration.ofHours(1))))
+                .extracting(MemoryFact::content)
+                .containsExactly("retention_orders: 7 jours");
+        assertThat(service.listAt("kex-internal", t1.plus(Duration.ofHours(1)).toString()))
+                .extracting(MemoryView::content)
+                .containsExactly("retention_orders: 7 jours");
+        assertThat(service.recallAt("kex-internal", (String) null)).hasSize(2);
+        assertThat(service.listAt("kex-internal", "")).hasSize(2);
+
+        assertThatThrownBy(() -> service.recallAt("kex-internal", clock.instant().plusSeconds(60)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("futur");
+        assertThatThrownBy(() -> service.listAt("kex-internal", clock.instant().plusSeconds(60).toString()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("futur");
+    }
+
+    @Test
     void refuse_de_supprimer_un_identifiant_inconnu() {
         MemoryService service = service(200, 500, Duration.ofDays(30));
 

@@ -31,12 +31,17 @@ final class FileMemoryRepository implements MemoryRepository {
 
     @Override
     public synchronized boolean supersede(String id, String replacement) {
+        return supersede(id, replacement, null);
+    }
+
+    @Override
+    public synchronized boolean supersede(String id, String replacement, Instant supersededAt) {
         List<MemoryEntry> next = new ArrayList<>(entries);
         for (int i = 0; i < next.size(); i++) {
             MemoryEntry entry = next.get(i);
             if (entry.id().equals(id) && entry.supersededBy() == null) {
                 next.set(i, new MemoryEntry(id, entry.content(), entry.conversationId(), entry.createdAt(),
-                        replacement, entry.owner()));
+                        replacement, entry.owner(), supersededAt));
                 save(next);
                 return true;
             }
@@ -48,6 +53,15 @@ final class FileMemoryRepository implements MemoryRepository {
     public synchronized List<MemoryEntry> active(Instant since) {
         return entries.stream().filter(entry -> entry.supersededBy() == null)
                 .filter(entry -> !entry.createdAt().isBefore(since)).toList();
+    }
+
+    @Override
+    public synchronized List<MemoryEntry> activeAt(Instant since, Instant asOf) {
+        return entries.stream()
+                .filter(entry -> !entry.createdAt().isBefore(since) && !entry.createdAt().isAfter(asOf))
+                .filter(entry -> entry.supersededBy() == null
+                        || (entry.supersededAt() != null && entry.supersededAt().isAfter(asOf)))
+                .toList();
     }
 
     @Override

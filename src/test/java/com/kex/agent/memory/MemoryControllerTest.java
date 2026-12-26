@@ -59,6 +59,21 @@ class MemoryControllerTest {
     }
 
     @Test
+    void liste_les_souvenirs_a_une_date_as_of_et_refuse_une_date_invalide() {
+        given(memory.listAt("kex-internal", "2026-09-15")).willReturn(List.of(
+                new MemoryView("m-old", "fait historique", "conv-1", Instant.parse("2026-09-15T05:00:00Z"))));
+        willThrow(new IllegalArgumentException("Format asOf invalide"))
+                .given(memory).listAt("kex-internal", "invalide");
+
+        assertThat(mvc.get().uri("/api/agent/memory?asOf=2026-09-15"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$[0].id").isEqualTo("m-old");
+        assertThat(mvc.get().uri("/api/agent/memory?asOf=invalide"))
+                .hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
     void rend_404_pour_un_identifiant_inconnu_sans_rien_auditer() {
         willThrow(new UnknownMemoryException("inconnu")).given(memory).forget("inconnu");
 

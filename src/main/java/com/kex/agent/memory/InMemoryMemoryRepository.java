@@ -30,13 +30,18 @@ class InMemoryMemoryRepository implements MemoryRepository {
 
     @Override
     public synchronized boolean supersede(String id, String bySupersedingId) {
+        return supersede(id, bySupersedingId, null);
+    }
+
+    @Override
+    public synchronized boolean supersede(String id, String bySupersedingId, Instant supersededAt) {
         List<MemoryEntry> rebuilt = new ArrayList<>(entries.size());
         boolean marked = false;
         for (MemoryEntry entry : entries) {
             // Un souvenir déjà remplacé ne se remarque pas : le premier remplaçant garde la chaîne.
             if (!marked && entry.id().equals(id) && entry.supersededBy() == null) {
                 rebuilt.add(new MemoryEntry(entry.id(), entry.content(), entry.conversationId(),
-                        entry.createdAt(), bySupersedingId, entry.owner()));
+                        entry.createdAt(), bySupersedingId, entry.owner(), supersededAt));
                 marked = true;
             }
             else {
@@ -53,6 +58,15 @@ class InMemoryMemoryRepository implements MemoryRepository {
         return entries.stream()
                 .filter(entry -> entry.supersededBy() == null)
                 .filter(entry -> !entry.createdAt().isBefore(since))
+                .toList();
+    }
+
+    @Override
+    public synchronized List<MemoryEntry> activeAt(Instant since, Instant asOf) {
+        return entries.stream()
+                .filter(entry -> !entry.createdAt().isBefore(since) && !entry.createdAt().isAfter(asOf))
+                .filter(entry -> entry.supersededBy() == null
+                        || (entry.supersededAt() != null && entry.supersededAt().isAfter(asOf)))
                 .toList();
     }
 

@@ -62,15 +62,30 @@ public class MemoryService {
         String bounded = scrubbed.length() > properties.maxContentLength()
                 ? scrubbed.substring(0, properties.maxContentLength())
                 : scrubbed;
+        Instant now = clock.instant();
+        Instant since = now.minus(properties.retention());
+        List<MemoryEntry> activeForOwner = repository.active(since).stream()
+                .filter(entry -> owner.equals(entry.owner()))
+                .toList();
+        List<OperationalBeliefExtractor.Conflict> conflicts = !StringUtils.hasText(replaces)
+                ? OperationalBeliefExtractor.detectConflicts(bounded, activeForOwner)
+                : List.of();
+
         String id = UUID.randomUUID().toString();
-        repository.add(new MemoryEntry(id, bounded, conversationId, clock.instant(), null, owner));
+        repository.add(new MemoryEntry(id, bounded, conversationId, now, null, owner, null));
 
         if (!StringUtils.hasText(replaces)) {
-            return "Retenu.";
+            if (conflicts.isEmpty()) {
+                return "Retenu.";
+            }
+            OperationalBeliefExtractor.Conflict first = conflicts.getFirst();
+            return "Retenu. Conflit potentiel détecté avec le souvenir existant " + first.existingId()
+                    + " (" + first.normalizedKey() + " : « " + first.previousValue() + " » -> « " + first.newValue()
+                    + " ») : rappelle remember_fact avec replaces=" + first.existingId()
+                    + " s'il s'agit d'une mise à jour.";
         }
-        return repository.active(clock.instant().minus(properties.retention())).stream()
-                .anyMatch(entry -> owner.equals(entry.owner()) && entry.id().equals(replaces.strip()))
-                && repository.supersede(replaces.strip(), id)
+        return activeForOwner.stream().anyMatch(entry -> entry.id().equals(replaces.strip()))
+                && repository.supersede(replaces.strip(), id, now)
                 ? "Retenu, et le souvenir remplacé est marqué périmé."
                 : "Retenu, mais aucun souvenir valable ne porte cet identifiant : rien n'a été marqué périmé.";
     }
@@ -80,11 +95,26 @@ public class MemoryService {
     List<MemoryFact> recall(String owner) {
         MemoryIdentity.require(owner);
         Instant since = clock.instant().minus(properties.retention());
-        return repository.active(since).stream()
-                .filter(entry -> owner.equals(entry.owner()))
-                .map(entry -> new MemoryFact(entry.id(), entry.content(), entry.conversationId(), entry.createdAt(),
-                        entry.createdAt().plus(properties.retention()), "ASSERTED"))
-                .toList();
+        return toFacts(repository.active(since), owner);
+    }
+
+    List<MemoryFact> recallAt(String owner, String rawAsOf) {
+        if (!StringUtils.hasText(rawAsOf)) {
+            return recall(owner);
+        }
+        return recallAt(owner, OperationalBeliefExtractor.parseAsOf(rawAsOf, clock));
+    }
+
+    List<MemoryFact> recallAt(String owner, Instant asOf) {
+        MemoryIdentity.require(owner);
+        if (asOf == null) {
+            return recall(owner);
+        }
+        if (asOf.isAfter(clock.instant())) {
+            throw new IllegalArgumentException("Date asOf dans le futur");
+        }
+        Instant since = asOf.minus(properties.retention());
+        return toFacts(repository.activeAt(since, asOf), owner);
     }
 
     /** Pour le Control Center : plus de champs que {@link #recall()}, rien pour le modèle. */
@@ -93,7 +123,32 @@ public class MemoryService {
     public List<MemoryView> list(String owner) {
         MemoryIdentity.require(owner);
         Instant since = clock.instant().minus(properties.retention());
-        return repository.active(since).stream()
+        return toViews(repository.active(since), owner);
+    }
+
+    public List<MemoryView> listAt(String owner, String rawAsOf) {
+        MemoryIdentity.require(owner);
+        if (!StringUtils.hasText(rawAsOf)) {
+            return list(owner);
+        }
+        Instant asOf = OperationalBeliefExtractor.parseAsOf(rawAsOf, clock);
+        if (asOf.isAfter(clock.instant())) {
+            throw new IllegalArgumentException("Date asOf dans le futur");
+        }
+        Instant since = asOf.minus(properties.retention());
+        return toViews(repository.activeAt(since, asOf), owner);
+    }
+
+    private List<MemoryFact> toFacts(List<MemoryEntry> entries, String owner) {
+        return entries.stream()
+                .filter(entry -> owner.equals(entry.owner()))
+                .map(entry -> new MemoryFact(entry.id(), entry.content(), entry.conversationId(), entry.createdAt(),
+                        entry.createdAt().plus(properties.retention()), "ASSERTED"))
+                .toList();
+    }
+
+    private static List<MemoryView> toViews(List<MemoryEntry> entries, String owner) {
+        return entries.stream()
                 .filter(entry -> owner.equals(entry.owner()))
                 .map(entry -> new MemoryView(entry.id(), entry.content(), entry.conversationId(), entry.createdAt()))
                 .toList();

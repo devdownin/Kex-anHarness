@@ -87,33 +87,53 @@ public class KnowledgeService {
     }
     /** Filter BEFORE nearest-neighbor topK, then independently check every returned document. */
     public List<KnowledgeMatch> search(String query, Integer topK, KnowledgeAccess access) {
+        return search(query, topK, access, null);
+    }
+
+    public List<KnowledgeMatch> searchAt(String query, Integer topK, KnowledgeAccess access, String rawAsOf) {
+        if (rawAsOf == null || rawAsOf.isBlank()) {
+            return search(query, topK, access, null);
+        }
+        return search(query, topK, access, com.kex.agent.memory.OperationalBeliefExtractor.parseAsOf(rawAsOf, clock));
+    }
+
+    /**
+     * Recherche à un instant donné {@code asOf} ({@code null} = instant courant) : seuls les
+     * documents déjà observés à {@code asOf} et encore valides à {@code asOf} sont retenus.
+     */
+    public List<KnowledgeMatch> search(String query, Integer topK, KnowledgeAccess access, Instant asOf) {
         int count = topK == null ? properties.topK() : topK;
         if (count < 1 || count > 100 || query == null || query.isBlank()) throw new IllegalArgumentException("Recherche et topK (1 à 100) requis");
-        long now = clock.instant().toEpochMilli();
+        Instant reference = asOf == null ? clock.instant() : asOf;
+        if (reference.isAfter(clock.instant())) {
+            throw new IllegalArgumentException("Date asOf dans le futur");
+        }
+        long at = reference.toEpochMilli();
+        long earliest = reference.minus(properties.maxAge()).toEpochMilli();
         var f = new FilterExpressionBuilder();
         List<String> roles = new java.util.ArrayList<>(access.roles()); roles.add("TENANT");
         var expression = f.and(f.and(f.eq("owner", access.owner()), f.eq("environment", properties.environment())),
-                f.and(f.in("readRole", roles.toArray()), f.and(f.gt("validUntilEpoch", now),
-                        f.and(f.gte("observedEpoch", clock.instant().minus(properties.maxAge()).toEpochMilli()), f.lte("observedEpoch", now))))).build();
+                f.and(f.in("readRole", roles.toArray()), f.and(f.gt("validUntilEpoch", at),
+                        f.and(f.gte("observedEpoch", earliest), f.lte("observedEpoch", at))))).build();
         List<Document> results = vectorStore.similaritySearch(SearchRequest.builder().query(query)
                 .topK(Math.min(100, count * 3)).similarityThreshold(properties.similarityThreshold())
                 .filterExpression(expression).build());
         if (results == null) return List.of();
-        return results.stream().filter(document -> allowed(document, access, now))
-                .sorted(Comparator.<Document>comparingDouble(d -> rank(d, now)).reversed().thenComparing(Document::getId))
+        return results.stream().filter(document -> allowed(document, access, at, earliest))
+                .sorted(Comparator.<Document>comparingDouble(d -> rank(d, at)).reversed().thenComparing(Document::getId))
                 .limit(count).map(d -> new KnowledgeMatch(d.getId(), d.getText(), d.getMetadata(), d.getScore())).toList();
     }
-    private boolean allowed(Document document, KnowledgeAccess access, long now) {
+    private boolean allowed(Document document, KnowledgeAccess access, long at, long earliest) {
         Map<String, Object> m = document.getMetadata();
         return access.owner().equals(m.get("owner")) && properties.environment().equals(m.get("environment"))
                 && ("TENANT".equals(m.get("readRole")) || access.roles().contains(m.get("readRole")))
-                && m.get("observedEpoch") instanceof Number observed && observed.longValue() <= now
-                && observed.longValue() >= clock.instant().minus(properties.maxAge()).toEpochMilli()
-                && m.get("validUntilEpoch") instanceof Number expires && expires.longValue() > now
+                && m.get("observedEpoch") instanceof Number observed && observed.longValue() <= at
+                && observed.longValue() >= earliest
+                && m.get("validUntilEpoch") instanceof Number expires && expires.longValue() > at
                 && m.get("source") instanceof String source && !source.isBlank();
     }
-    private double rank(Document document, long now) {
-        double freshness = Math.max(0, 1 - (now - ((Number)document.getMetadata().get("observedEpoch")).longValue())
+    private double rank(Document document, long at) {
+        double freshness = Math.max(0, 1 - (at - ((Number)document.getMetadata().get("observedEpoch")).longValue())
                 / (double)properties.maxAge().toMillis());
         return 0.9 * (document.getScore() == null ? 0 : document.getScore()) + 0.1 * freshness;
     }

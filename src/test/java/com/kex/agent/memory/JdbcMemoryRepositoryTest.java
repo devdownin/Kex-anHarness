@@ -91,4 +91,19 @@ class JdbcMemoryRepositoryTest {
         assertThat(repository.supersede("ancien", "encore-un-autre")).isFalse();
         assertThat(repository.supersede("jamais-écrit", "nouveau")).isFalse();
     }
+
+    @Test
+    void relit_les_souvenirs_actifs_a_une_date_passee_as_of() {
+        JdbcMemoryRepository repository = repository(200);
+        Instant t1 = Instant.parse("2026-09-15T05:00:00Z");
+        Instant t2 = t1.plusSeconds(3600);
+        repository.add(new MemoryEntry("v1", "retention_orders: 7j", "conv-1", t1, null));
+        repository.add(new MemoryEntry("v2", "retention_orders: 14j", "conv-2", t2, null));
+        assertThat(repository.supersede("v1", "v2", t2)).isTrue();
+
+        assertThat(repository.activeAt(t1.minusSeconds(10), t1.plusSeconds(1800)))
+                .extracting(MemoryEntry::id).containsExactly("v1");
+        assertThat(repository.activeAt(t1.minusSeconds(10), t2))
+                .extracting(MemoryEntry::id).containsExactly("v2");
+    }
 }
