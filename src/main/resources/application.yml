@@ -655,6 +655,9 @@ kex:
         keep-recent-messages: 6
         summary-tokens: 1024
         max-history-characters: 2000000
+      delta:
+        enabled: false
+        max-sessions: 512
       discovery:
         enabled: false
         max-results: 8

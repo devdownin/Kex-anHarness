@@ -144,7 +144,7 @@ flowchart TB
 |---|---|
 | `AgentConfig` | `ChatClient` de l'agent (`MessageChatMemoryAdvisor`, `QuestionAnswerAdvisor` optionnel, `SimpleLoggerAdvisor` optionnel) et `ChatMemory` (`BoundedChatMemory`). |
 | `BudgetConfig` | `BeanPostProcessor` qui décore tout `ChatModel` (voir §7). |
-| `BudgetedChatModel`, `RoutingChatModel`, `LlmRoutingConfig` | Budget de jetons ; routage par profil de tâche (`kex.models`), filtrage par capacités, disjoncteur isolé par endpoint, Canary et Shadow Mode A. |
+| `BudgetedChatModel`, `RoutingChatModel`, `LlmRoutingConfig`, `LlmRoutingProperties` | Budget de jetons ; routage par profil de tâche (`kex.models`), filtrage par capacités et palier `CapabilityTier` (`SMALL_LOCAL`, `MID`, `FRONTIER`), disjoncteur isolé par endpoint, Canary et Shadow Mode A. |
 | `LlmCatalogService`, `LlmViewService`, `LlmView`, `LlmViewController`, `LlmProviderCheck` | Catalogue des modèles, vue console (routes, `ShadowView`, `CanaryView`), avertissement de démarrage sur la configuration du fournisseur. |
 | `SecurityConfig`, `ApiKeyAuthFilter`, `ApiKeyAuthenticationEntryPoint`, `ApiKeyAwareBearerTokenResolver`, `JwtActorConverter`, `ActorIdentity`, `ApiRole` | Authentification bearer / JWT, rôles, identité d'audit (§6), `Content-Security-Policy` de la console. |
 | `RateLimitFilter`, `TokenBucket`, `InMemoryRateLimiter`, `JdbcRateLimiter` | Limite de débit par clé, locale ou partagée. |
@@ -159,7 +159,7 @@ flowchart TB
 |---|---|
 | `ToolSelectionService` | Sous-ensemble d'outils pertinent pour une demande (éteint par défaut, trié par nom pour préserver le cache du fournisseur). |
 | `ToolInvocationPolicy` | Politiques `denied` (absolu) et `governed-only` (caché au modèle et à l'appel direct, atteignable seulement par `McpToolCatalog.callGoverned`). |
-| `ToolResultPreview`, `ToolControlProperties` | Troncature des résultats, réglages. |
+| `ToolOutputScrubber`, `ToolResultPreview`, `ToolControlProperties` | Masquage déterministe des secrets/PII (y compris paramètres d'URL sensibles, appliqué aussi avant persistance mémoire/connaissances), troncature des résultats, réglages. |
 
 ### 4.4 `mcp` — client, catalogue, serveur
 
@@ -185,17 +185,17 @@ stdio (commande, environnement, limites).
 
 | Classe | Rôle |
 |---|---|
-| `MemoryService`, `MemoryRepository` (`InMemory…`, `File…`, `Jdbc…`), `MemoryController` | Faits mémorisés par propriétaire. |
-| `LongTermMemoryService`, `LongTermMemoryController` | Résumés d'échanges `UNVERIFIED` → `VERIFIED` / `CONTRADICTED`. |
-| `LearningEntry`, `LearningRepository` (`File…`, `Jdbc…`), `LearningEvidence`, `SkillScope` (`INVARIANT`, `DOMAIN`), `SkillProbe` | Entrées apprises (compétences, résumés) et leurs preuves. |
-| `DurableContext`, `DurableFiles`, `MemoryTools` | Contexte durable injecté ; outils de mémoire exposés au modèle. |
+| `MemoryService`, `MemoryRepository` (`InMemory…`, `File…`, `Jdbc…`), `MemoryController`, `OperationalBeliefExtractor` | Faits mémorisés par propriétaire, masquage avant écriture, détection des conflits bi-temporels et lectures historiques `asOf` (`superseded_at`). |
+| `LongTermMemoryService`, `LongTermMemoryController` | Résumés d'échanges `UNVERIFIED` → `VERIFIED` / `CONTRADICTED`, façonnage du contexte durable selon `CapabilityTier` et déduplication de session. |
+| `LearningEntry`, `LearningRepository` (`File…`, `Jdbc…`), `LearningEvidence`, `SkillScope` (`INVARIANT`, `DOMAIN`), `SkillProbe`, `ProbeContract` | Entrées apprises (compétences, résumés), rejeux contrastifs et contrats de sortie déterministes (`contains:`, `not_contains:`, `regex:`, `json_keys:`, `manual:`). |
+| `DurableContext`, `DurableFiles`, `MemoryTools` | Contexte durable injecté ; outils de mémoire exposés au modèle (dont `asOf` sur `recall_facts`). |
 
 ### 4.7 `skills` — gouvernance des compétences
 
 | Classe | Rôle |
 |---|---|
 | `SkillsService` | Cycle de vie `PENDING` → `APPROVED` / `REJECTED` → `RETIRED`, classement (`ranked`), injection, déclencheurs normalisés, refus d'un texte déjà jugé (`SkillAlreadyJudgedException`). |
-| `SkillProbeService`, `ProbeSuggestion` | Rejeu contrastif d'une candidate (seule ou groupée), sans écriture en mémoire long-terme. |
+| `SkillProbeService`, `ProbeSuggestion`, `SkillPromotionDiagnostics` | Rejeu contrastif d'une candidate (seule ou groupée, avec contrat `ProbeContract` optionnel), sans écriture en mémoire long-terme, et diagnostic consultatif pré-approbation via `PromotionGate`. |
 | `SkillCurator`, `SkillCuration` | Ce qui est mesurable : active, dormante, doublon, non revue. Ne retire rien. |
 | `RefusalSkillProposer` | Transforme N refus concordants (`RepeatedRefusals`) en proposition déterministe. |
 | `McpSkillImporter`, `McpSkillImportController`, `McpSkillsExtensionClient` | Import des compétences qu'un serveur MCP publie : `skills/list` (extension SEP-2640, connexion 2026-07-28) ou la ressource `kex://skills`, puis `skill://{name}/SKILL.md` ; empreinte SHA-256 recalculée, frontmatter comparé, déclencheurs tirés du nom, entrée en revue `PENDING`. |
@@ -206,10 +206,11 @@ stdio (commande, environnement, limites).
 | Classe | Rôle |
 |---|---|
 | `ContextManagingChatModel`, `ContextCompactor`, `CompactingChatMemory`, `ContextSession` | Compaction de l'historique au-delà d'un seuil (`kex.agent.harness.compaction.enabled`). |
+| `SessionDeltaTracker`, `ContextDeltaReaderTool` | Déduplication par session (`kex.agent.harness.delta.enabled`) des blocs inchangés déjà livrés, relecture à la demande (`read_delivered_context`) et réinitialisation automatique après compaction. |
 | `ToolResultRepository` (`File…`, `Jdbc…`), `StoredToolResults`, `ToolResult`, `HarnessTools` | Résultats d'outils volumineux stockés hors contexte, relus à la demande. |
 | `ConversationLock` | Exclusion par conversation (table `kex_harness_lock` sous `shared-memory`). |
 | `UntrustedText` | Marquage du texte d'origine externe. |
-| `CompletionGate`, `ToolBudgetReminder`, `SelfImprovementMemory` | Verrou borné pré-clôture, rappel de budget d'outils à 80 % et journal SIM d'évolution du harnais (`docs/harness-sim.json`). |
+| `CompletionGate`, `ToolBudgetReminder`, `SelfImprovementMemory`, `PromotionGate` | Verrou borné pré-clôture, rappel de budget d'outils à 80 %, journal SIM (`docs/harness-sim.json`), porte anti-régression à 5 invariants et classifieur déterministe `FailureClass`. |
 
 ### 4.9 `knowledge`
 
@@ -379,6 +380,21 @@ Sous `kex.agent.argos.prometheus.alert.enabled`, `RequirementAlerts` suit chaque
 l'autre et dépose l'alerte dans le moteur par `AlertIntake`, que partage `AlertWebhookController`. Le
 moteur dédoublonne ; `WebhookNotifier` prévient.
 
+### 4.23 `investigation` — mémoire épisodique, rappel hybride et consolidation gouvernée
+
+Activé par `kex.agent.investigation.enabled` (`InvestigationConfiguration`, `InvestigationEngine`,
+`InvestigationRunner`, `InvestigationMemoryTools`). La mémoire épisodique (`EpisodicMemory`) ne
+retient que les investigations closes (`CLOSED`), masquées avant persistance. Lorsqu'un graphe
+topologique (`TopologyGraph`, voisinage BFS à 1–2 sauts) ou un modèle d'embeddings optionnel est
+disponible, le rappel bascule sur la fusion RRF pondérée 5 canaux (`HybridRecallFusion` : lexical,
+vectoriel avec repli transparent, topologique, temporel et garde-fou runbook) pondérée par
+`QueryIntentRouter` (`ProceduralMemory` exploite aussi les déclencheurs des runbooks validés).
+
+`MemoryConsolidationService` et `MemoryConsolidationController` exposent une consolidation
+déterministe réservée aux `ADMIN` (quasi-doublons entre faits actifs, ancres d'outils MCP obsolètes,
+grappes d'incidents récurrents sans runbook et conflits actifs), avec matérialisation explicite
+uniquement en brouillon `PENDING` soumis à validation humaine.
+
 ## 5. Surface HTTP
 
 Surface exposée sous le préfixe commun `/api/agent` :
@@ -392,13 +408,14 @@ Surface exposée sous le préfixe commun `/api/agent` :
 | `ProposalController` | `/supervision/proposals` | GET (`?state=`), `{id}`, `{id}/approve`, `{id}/reject` (motif obligatoire) : `403` hors ADMIN et représentants du propriétaire, `409` transition hors table — si `kex.agent.argos.manifests.enabled` |
 | `MetricSyncController` | `/supervision` | `proposals/{id}/plan` (commandes et ENF écartées, rien n'est envoyé), `POST proposals/{id}/apply` (`403` pour l'approbateur, `409` hors `APPROVED`/`FAILED`/`APPLYING`/`APPLIED`), `sync/drift` — si `kex.agent.argos.sync.enabled` |
 | `RequirementController` | `/supervision` | `requirements` : dernier verdict de chaque exigence mesurée dans Prometheus — si `kex.agent.argos.prometheus.enabled` |
-| `SkillsController` | `/skills` | GET, POST, `available`, `review-queue`, `curation`, `{id}/retire`, `{id}/probe-suggestion`, `{id}/precedents`, `{id}/probe`, `probe-together`, `{id}/approve`, `{id}/reject` |
+| `SkillsController` | `/skills` | GET, POST, `available`, `review-queue`, `curation`, `{id}/retire`, `{id}/probe-suggestion`, `{id}/precedents`, `{id}/promotion-check`, `{id}/probe`, `probe-together`, `{id}/approve`, `{id}/reject` |
+| `MemoryConsolidationController` | `/skills/consolidation` | `GET` (rapport déterministe de consolidation), `POST /draft-runbook` (brouillon `PENDING` audité) |
 | `McpSkillImportController` | `/skills/import` | `POST /{connection}` (`?name=` répétable) : importe les compétences publiées par un serveur MCP, en revue `PENDING` |
 | `CharterController` | `/charter` | GET, PUT, `versions` |
 | `TaskController` | `/tasks` | GET, POST, `{id}`, `bindings`, `plan`, `{id}/approve`, `{id}/run`, `{id}/cancel` |
 | `WorkspaceController`, `MissionController` | `/workspace/requests`, `/workspace/missions` | GET, `{id}`, `stream` (SSE), `{id}/recover/stream` (SSE), `{id}/plan`, missions guidées |
-| `MemoryController`, `LongTermMemoryController` | `/memory`, `/memory/summaries` | lecture, suppression, `contradict` |
-| `KnowledgeController` | `/knowledge` | GET, POST, DELETE |
+| `MemoryController`, `LongTermMemoryController` | `/memory`, `/memory/summaries` | lecture (avec `?asOf=` bi-temporel), suppression, `contradict` |
+| `KnowledgeController` | `/knowledge` | GET (avec `?asOf=`), POST, DELETE |
 | `McpCatalogController` | `/mcp/catalog` | GET, `{id}/install`, `discover`, `discover/{sourceId}/{candidateId}/install` |
 | `KexMcpServerController` | `/mcp-server` | GET (description), POST JSON-RPC |
 | `KafkaViewController`, `KafkaSqlAssistController` | `/kafka` | `topics`, `topics/{topic}/lag`, `POST /sql/assist` (génération Flink SQL + validation MCP bornée) |
@@ -666,6 +683,7 @@ outil est permis.
 | `V19__argos_manifests` | Manifestes de supervision ARGOS reçus, un par couple (composant, commit) |
 | `V20__argos_architecture_snapshots` | Instantanés du graphe d'architecture attendu |
 | `V21__argos_proposals` | Propositions de configuration ARGOS et leur machine à états |
+| `V22__memory_bitemporal` | Horodatage `superseded_at` sur les faits mémoire pour les lectures historiques `asOf` |
 
 Flyway n'est actif que sous `shared-memory` ; hors de ce profil, `DataSourceAutoConfiguration`
 et `FlywayAutoConfiguration` sont exclus. Les tests de dépôt JDBC rejouent la vraie migration
@@ -695,6 +713,7 @@ et `FlywayAutoConfiguration` sont exclus. Les tests de dépôt JDBC rejouent la 
 | `kex.agent.gmail.enabled` | `false` | Commandes par e-mail |
 | `kex.agent.rate-limit.enabled` | `true` | Limite de débit |
 | `kex.agent.harness.compaction.enabled` | `false` | Compaction du contexte |
+| `kex.agent.harness.delta.enabled` | `false` | Déduplication de session (`SessionDeltaTracker` et `ContextDeltaReaderTool`) |
 | `kex.mcp.server.enabled` | `false` | Argos Supervisor exposé comme serveur MCP |
 | `kex.mcp.health-check.enabled` | `true` | Sondes périodiques des serveurs MCP |
 | `kex.models.enabled` | `false` | Routage multi-modèle |
