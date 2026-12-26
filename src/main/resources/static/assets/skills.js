@@ -14,7 +14,7 @@ const SKILLS_BASE = '/api/agent/skills';
 const CHARTER_BASE = '/api/agent/charter';
 
 export async function governance() {
-  await Promise.all([charter(), reviewQueue(), curation()]);
+  await Promise.all([charter(), reviewQueue(), curation(), consolidation()]);
 }
 
 /* ── Qui je suis ───────────────────────────────────────────────────────── */
@@ -236,11 +236,19 @@ function reviewQueueCard(row) {
   const probes = row.probes || [];
   if (probes.length) card.append(probeSummary(probes[probes.length - 1], row.id));
 
+  const promotionBox = el('div', 'stack promotion-check');
+  promotionBox.setAttribute('aria-live', 'polite');
+  card.append(promotionBox);
+
   const actions = el('div', 'card-actions');
   const probe = el('button', 'ghost', 'Rejouer');
   probe.type = 'button';
   probe.setAttribute('aria-label', `Rejouer avec et sans : ${row.title}`);
   probe.addEventListener('click', () => busy(probe, () => probeSkill(row)));
+  const promotion = el('button', 'ghost', 'Diagnostic porte SIM');
+  promotion.type = 'button';
+  promotion.setAttribute('aria-label', `Diagnostic porte SIM : ${row.title}`);
+  promotion.addEventListener('click', () => busy(promotion, () => showPromotionCheck(row.id, promotionBox)));
   const reject = el('button', 'ghost danger', 'Rejeter');
   reject.type = 'button';
   reject.setAttribute('aria-label', `Rejeter : ${row.title}`);
@@ -249,9 +257,35 @@ function reviewQueueCard(row) {
   approve.type = 'button';
   approve.setAttribute('aria-label', `Approuver : ${row.title}`);
   approve.addEventListener('click', () => busy(approve, () => decideSkill(row, true)));
-  actions.append(probe, reject, approve);
+  actions.append(probe, promotion, reject, approve);
   card.append(actions);
   return card;
+}
+
+async function showPromotionCheck(id, host) {
+  try {
+    const check = await api(`${SKILLS_BASE}/${encodeURIComponent(id)}/promotion-check`);
+    const wrap = el('div', 'stack');
+    const verdict = check.decision?.accepted
+      ? 'Porte SIM : 5 invariants satisfaits (consultatif)'
+      : `Porte SIM : non satisfaite — ${check.decision?.rejectReason || 'motif non précisé'}`;
+    const banner = el('p', check.decision?.accepted ? 'banner' : 'banner always-on-warning', verdict);
+    banner.setAttribute('role', 'status');
+    wrap.append(banner);
+    const meta = [];
+    if (check.latestOutcome) meta.push(`Lecture : ${check.latestOutcome}`);
+    if (check.failureClass) meta.push(`Classe d’échec : ${check.failureClass}`);
+    if (check.latestContract) {
+      const c = check.latestContract;
+      meta.push(`Contrat : réf ${c.referencesPassed}/${c.referenceTotal}, cand ${c.candidatesPassed}/${c.candidateTotal}`);
+    }
+    if (meta.length) wrap.append(el('p', 'muted', meta.join(' · ')));
+    if (check.note) wrap.append(el('p', 'muted', check.note));
+    host.replaceChildren(wrap);
+  }
+  catch (error) {
+    host.replaceChildren(el('p', 'state error', error.message));
+  }
 }
 
 const PRECEDENT_VERBS = { REJECTED: 'rejetée', RETIRED: 'retirée' };
@@ -620,7 +654,148 @@ async function retireSkill(entry) {
   try {
     await api(`${SKILLS_BASE}/${encodeURIComponent(entry.id)}/retire`, { method: 'POST', body: { reason } });
     toast('Compétence retirée.');
-    await curation();
+    await Promise.all([curation(), consolidation()]);
+  }
+  catch (error) {
+    report(error);
+  }
+}
+
+/* ── Consolidation mémoire gouvernée ──────────────────────────────────── */
+
+async function consolidation() {
+  const host = $('#skills-consolidation');
+  if (!host) return;
+  if (!host.firstChild) host.replaceChildren(el('div', 'state loading skeleton skeleton-kpis'));
+  try {
+    const data = await api(`${SKILLS_BASE}/consolidation`);
+    host.replaceChildren(consolidationReport(data));
+  }
+  catch (error) {
+    if (error.status === 404) {
+      host.replaceChildren(empty('Consolidation désactivée.',
+        'Activez kex.agent.memory.enabled pour analyser la mémoire durable.'));
+      return;
+    }
+    host.replaceChildren(el('p', 'state error', error.message));
+  }
+}
+
+function consolidationReport(data) {
+  const wrap = el('div', 'stack');
+  const duplicates = data.quasiDuplicates || [];
+  const staleAnchors = data.staleAnchors || [];
+  const clusters = data.recurringIncidentClusters || [];
+  const conflicts = data.factConflicts || [];
+  const total = duplicates.length + staleAnchors.length + clusters.length + conflicts.length;
+
+  const tiles = el('div', 'tiles');
+  tiles.append(tile('Signaux détectés', total));
+  tiles.append(tile('Quasi-doublons', duplicates.length));
+  tiles.append(tile('Ancres MCP obsolètes', staleAnchors.length));
+  tiles.append(tile('Grappes récurrentes', clusters.length));
+  tiles.append(tile('Conflits de faits', conflicts.length));
+  wrap.append(tiles);
+
+  if (clusters.length) {
+    const group = el('div', 'stack');
+    group.append(el('h3', 'drawer-sub', 'Grappes d’incidents clos récurrents sans runbook'));
+    const list = el('ul', 'stack');
+    clusters.forEach((cluster) => {
+      const item = el('li', 'confirm-row');
+      item.append(el('span', 'label', cluster.alertName));
+      const tools = (cluster.commonTools || []).length
+        ? ` · outils : ${cluster.commonTools.join(', ')}` : '';
+      const causes = (cluster.sampleRootCauses || []).length
+        ? ` · causes : ${cluster.sampleRootCauses.join(' ; ')}` : '';
+      item.append(el('span', 'value muted',
+        `${cluster.incidentCount} incidents sur ${cluster.distinctInvestigations} investigations${tools}${causes}`));
+      const draftBtn = el('button', 'primary', 'Créer brouillon PENDING');
+      draftBtn.type = 'button';
+      draftBtn.setAttribute('aria-label', `Créer brouillon PENDING : ${cluster.alertName}`);
+      draftBtn.addEventListener('click', () => busy(draftBtn, () => draftConsolidatedRunbook(cluster)));
+      item.append(draftBtn);
+      list.append(item);
+    });
+    group.append(list);
+    wrap.append(group);
+  }
+
+  if (duplicates.length) {
+    const group = el('div', 'stack');
+    group.append(el('h3', 'drawer-sub', 'Quasi-doublons de compétences approuvées'));
+    const list = el('ul', 'stack');
+    duplicates.forEach((dup) => {
+      const item = el('li', 'confirm-row');
+      const pct = Math.round((dup.similarity || 0) * 100);
+      item.append(el('span', 'label', `${dup.firstTitle} ↔ ${dup.secondTitle}`));
+      item.append(el('span', 'value muted',
+        `similarité ${pct} % · lectures : ${dup.firstReads} / ${dup.secondReads}`));
+      list.append(item);
+    });
+    group.append(list);
+    wrap.append(group);
+  }
+
+  if (staleAnchors.length) {
+    const group = el('div', 'stack');
+    group.append(el('h3', 'drawer-sub', 'Ancres d’outils MCP absentes du catalogue'));
+    const list = el('ul', 'stack');
+    staleAnchors.forEach((anchor) => {
+      const item = el('li', 'confirm-row');
+      item.append(el('span', 'label', anchor.skillTitle));
+      const detail = el('span', 'value muted');
+      detail.append(document.createTextNode('outils introuvables : '));
+      (anchor.missingTools || []).forEach((tool, idx) => {
+        if (idx > 0) detail.append(document.createTextNode(', '));
+        detail.append(el('code', null, tool));
+      });
+      item.append(detail);
+      list.append(item);
+    });
+    group.append(list);
+    wrap.append(group);
+  }
+
+  if (conflicts.length) {
+    const group = el('div', 'stack');
+    group.append(el('h3', 'drawer-sub', 'Conflits actifs dans les faits mémoire'));
+    const list = el('ul', 'stack');
+    conflicts.forEach((conflict) => {
+      const item = el('li', 'confirm-row');
+      item.append(el('span', 'label', conflict.normalizedKey || conflict.existingId));
+      item.append(el('span', 'value muted',
+        `« ${conflict.previousValue} » ↔ « ${conflict.newValue} »`));
+      list.append(item);
+    });
+    group.append(list);
+    wrap.append(group);
+  }
+
+  if (!total) {
+    wrap.append(empty('Aucun signal de consolidation.',
+      'Aucun quasi-doublon, ancre MCP obsolète, grappe d’incidents sans runbook ni conflit actif détecté.'));
+  }
+  return wrap;
+}
+
+async function draftConsolidatedRunbook(cluster) {
+  const { confirmed } = await confirmAction({
+    title: 'Créer un brouillon de runbook en revue (PENDING)',
+    accept: `Créer brouillon PENDING : ${cluster.alertName}`,
+    lines: [
+      ['Alerte', cluster.alertName],
+      ['Preuve', `${cluster.incidentCount} incidents clos sur ${cluster.distinctInvestigations} investigations distinctes.`],
+      ['Gouvernance', 'Le brouillon est créé en statut PENDING et devra être relu et approuvé manuellement.'],
+    ],
+  });
+  if (!confirmed) return;
+  try {
+    await api(`${SKILLS_BASE}/consolidation/draft-runbook`, {
+      method: 'POST', body: { alertName: cluster.alertName },
+    });
+    toast(`Brouillon PENDING créé pour ${cluster.alertName}.`);
+    await Promise.all([reviewQueue(), consolidation()]);
   }
   catch (error) {
     report(error);
@@ -632,4 +807,8 @@ async function retireSkill(entry) {
 export function wire() {
   $('#charter-form').addEventListener('submit', saveCharter);
   $('#charter-history-toggle').addEventListener('click', toggleCharterHistory);
+  const refreshConsolidation = $('#skills-consolidation-refresh');
+  if (refreshConsolidation) {
+    refreshConsolidation.addEventListener('click', () => busy(refreshConsolidation, consolidation));
+  }
 }
