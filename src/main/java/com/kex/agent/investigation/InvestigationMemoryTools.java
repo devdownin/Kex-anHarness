@@ -60,7 +60,7 @@ public class InvestigationMemoryTools {
             if (consumerGroup != null && !consumerGroup.isBlank()) scope.put("consumer_group", consumerGroup.strip());
             String tenant = MemoryIdentity.from(toolContext);
             TopologyGraph graph = semantic == null ? TopologyGraph.EMPTY : semantic.graph();
-            var matches = graph.isEmpty()
+            var matches = (graph.isEmpty() && !episodic.hasEmbeddings())
                     ? episodic.search(tenant, alertName, scope, query, 5)
                     : episodic.searchHybrid(tenant, alertName, scope, query, graph, 5);
             List<Map<String, Object>> data = matches.stream().map(match -> {
