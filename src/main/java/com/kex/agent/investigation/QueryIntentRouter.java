@@ -23,6 +23,7 @@ public final class QueryIntentRouter {
 
     public enum Channel {
         LEXICAL,
+        VECTOR,
         TOPOLOGY,
         TEMPORAL,
         PROCEDURAL,
@@ -47,6 +48,7 @@ public final class QueryIntentRouter {
         switch (intent) {
             case EXACT_IDENTIFIER -> {
                 w.put(Channel.LEXICAL, 1.45);
+                w.put(Channel.VECTOR, 0.70);
                 w.put(Channel.TOPOLOGY, 0.90);
                 w.put(Channel.TEMPORAL, 0.65);
                 w.put(Channel.PROCEDURAL, 1.05);
@@ -54,6 +56,7 @@ public final class QueryIntentRouter {
             }
             case HOW_TO_RUNBOOK -> {
                 w.put(Channel.LEXICAL, 1.00);
+                w.put(Channel.VECTOR, 1.00);
                 w.put(Channel.TOPOLOGY, 0.85);
                 w.put(Channel.TEMPORAL, 0.80);
                 w.put(Channel.PROCEDURAL, 1.40);
@@ -61,6 +64,7 @@ public final class QueryIntentRouter {
             }
             case INCIDENT_DIAGNOSIS -> {
                 w.put(Channel.LEXICAL, 1.10);
+                w.put(Channel.VECTOR, 1.15);
                 w.put(Channel.TOPOLOGY, 1.35);
                 w.put(Channel.TEMPORAL, 1.15);
                 w.put(Channel.PROCEDURAL, 1.10);
@@ -68,6 +72,7 @@ public final class QueryIntentRouter {
             }
             case WHY_HISTORY -> {
                 w.put(Channel.LEXICAL, 0.85);
+                w.put(Channel.VECTOR, 1.05);
                 w.put(Channel.TOPOLOGY, 1.15);
                 w.put(Channel.TEMPORAL, 1.35);
                 w.put(Channel.PROCEDURAL, 0.90);
@@ -75,6 +80,7 @@ public final class QueryIntentRouter {
             }
             case BROAD_RECALL -> {
                 w.put(Channel.LEXICAL, 1.00);
+                w.put(Channel.VECTOR, 1.35);
                 w.put(Channel.TOPOLOGY, 1.00);
                 w.put(Channel.TEMPORAL, 0.95);
                 w.put(Channel.PROCEDURAL, 1.00);

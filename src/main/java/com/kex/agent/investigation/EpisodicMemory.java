@@ -13,9 +13,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import com.kex.agent.tools.ToolOutputScrubber;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.ai.embedding.EmbeddingModel;
 
 /**
  * Mémoire épisodique (§5.4, ADR-04) : les incidents résolus d'un locataire, et rien d'autre.
@@ -36,6 +40,10 @@ public final class EpisodicMemory {
     /** Un incident retrouvé et ce qui le rapproche de la recherche. */
     public record Match(IncidentRecord incident, double similarity, List<String> reasons) {}
 
+    private static final Logger log = LoggerFactory.getLogger(EpisodicMemory.class);
+    static final double MIN_VECTOR_SIMILARITY = 0.25;
+    private static final int MAX_EMBEDDING_CACHE = 512;
+
     private static final Set<String> STOP_WORDS = Set.of("le", "la", "les", "de", "des", "du", "un", "une", "sur", "et",
             "en", "par", "pour", "au", "aux", "the", "of", "on", "and", "a", "to", "in", "is");
 
@@ -43,8 +51,15 @@ public final class EpisodicMemory {
     private final ToolOutputScrubber scrubber;
     private final Duration retention;
     private final Clock clock;
+    private final EmbeddingModel embeddings;
+    private final Map<String, float[]> embeddingCache = new ConcurrentHashMap<>();
 
     public EpisodicMemory(IncidentStore store, ToolOutputScrubber scrubber, Duration retention, Clock clock) {
+        this(store, scrubber, retention, clock, null);
+    }
+
+    public EpisodicMemory(IncidentStore store, ToolOutputScrubber scrubber, Duration retention, Clock clock,
+                          EmbeddingModel embeddings) {
         if (retention == null || retention.isNegative() || retention.isZero()) {
             throw new IllegalArgumentException("La rétention de la mémoire épisodique doit être positive");
         }
@@ -52,6 +67,12 @@ public final class EpisodicMemory {
         this.scrubber = scrubber == null ? new ToolOutputScrubber() : scrubber;
         this.retention = retention;
         this.clock = clock;
+        this.embeddings = embeddings;
+    }
+
+    /** Indique si le 5e canal vectoriel ({@link QueryIntentRouter.Channel#VECTOR}) est disponible. */
+    public boolean hasEmbeddings() {
+        return embeddings != null;
     }
 
     /** Identifiant d'incident d'une investigation : stable, pour que la capture soit idempotente. */
@@ -158,6 +179,10 @@ public final class EpisodicMemory {
                 : topology.neighbourhood(wanted.values(), 2);
 
         List<HybridRecallFusion.Candidate> lexicalHits = new java.util.ArrayList<>();
+        List<HybridRecallFusion.Candidate> vectorHits = vectorCandidates(combinedQuery, pool);
+        Set<String> vectorIds = vectorHits.stream()
+                .map(HybridRecallFusion.Candidate::id)
+                .collect(Collectors.toSet());
         List<HybridRecallFusion.Candidate> topoHits = new java.util.ArrayList<>();
         List<HybridRecallFusion.Candidate> temporalHits = new java.util.ArrayList<>();
         List<HybridRecallFusion.Candidate> guardrailHits = new java.util.ArrayList<>();
@@ -211,8 +236,8 @@ public final class EpisodicMemory {
                 topoHits.add(new HybridRecallFusion.Candidate(inc.incidentId(), topo, topoReason));
             }
 
-            // Canal temporel + garde-fou runbook (uniquement si un signal lexical ou topologique existe).
-            if (lex > 0.0 || topo > 0.0) {
+            // Canal temporel + garde-fou runbook (uniquement si un signal lexical, topologique ou vectoriel existe).
+            if (lex > 0.0 || topo > 0.0 || vectorIds.contains(inc.incidentId())) {
                 double ageDays = Math.max(0.0, Duration.between(inc.closedAt(), now).toSeconds() / 86_400.0);
                 double recency = Math.exp(-ageDays / 30.0);
                 temporalHits.add(new HybridRecallFusion.Candidate(inc.incidentId(), recency, List.of()));
@@ -229,6 +254,9 @@ public final class EpisodicMemory {
 
         Map<QueryIntentRouter.Channel, List<HybridRecallFusion.Candidate>> channels = new java.util.EnumMap<>(QueryIntentRouter.Channel.class);
         channels.put(QueryIntentRouter.Channel.LEXICAL, lexicalHits);
+        if (!vectorHits.isEmpty()) {
+            channels.put(QueryIntentRouter.Channel.VECTOR, vectorHits);
+        }
         channels.put(QueryIntentRouter.Channel.TOPOLOGY, topoHits);
         channels.put(QueryIntentRouter.Channel.TEMPORAL, temporalHits);
         channels.put(QueryIntentRouter.Channel.GUARDRAIL, guardrailHits);
@@ -249,6 +277,74 @@ public final class EpisodicMemory {
                 .toList();
     }
 
+    /**
+     * Canal 5 ({@link QueryIntentRouter.Channel#VECTOR}) : similarité cosinus sur les embeddings
+     * d'incidents lorsqu'un {@link EmbeddingModel} est branché. En cas d'indisponibilité du
+     * fournisseur d'embeddings, dégrade silencieusement vers les 4 autres canaux déterministes.
+     */
+    private List<HybridRecallFusion.Candidate> vectorCandidates(String queryText, List<IncidentRecord> pool) {
+        if (embeddings == null || queryText == null || queryText.isBlank() || pool.isEmpty()) {
+            return List.of();
+        }
+        try {
+            float[] queryVec = embeddings.embed(queryText);
+            if (queryVec == null || queryVec.length == 0) {
+                return List.of();
+            }
+            List<HybridRecallFusion.Candidate> hits = new java.util.ArrayList<>();
+            for (IncidentRecord inc : pool) {
+                float[] incVec = incidentEmbedding(inc);
+                if (incVec == null || incVec.length != queryVec.length) continue;
+                double sim = cosine(queryVec, incVec);
+                if (sim >= MIN_VECTOR_SIMILARITY) {
+                    hits.add(new HybridRecallFusion.Candidate(inc.incidentId(), sim, "proximité vectorielle"));
+                }
+            }
+            hits.sort(Comparator.comparingDouble(HybridRecallFusion.Candidate::rawScore).reversed());
+            return hits;
+        }
+        catch (RuntimeException ex) {
+            log.debug("Canal vectoriel épisodique indisponible, repli sur 4 canaux : {}", ex.getClass().getSimpleName());
+            return List.of();
+        }
+    }
+
+    private float[] incidentEmbedding(IncidentRecord inc) {
+        float[] cached = embeddingCache.get(inc.incidentId());
+        if (cached != null) {
+            return cached;
+        }
+        String text = String.join(" ",
+                inc.alertName() == null ? "" : inc.alertName(),
+                inc.symptoms() == null ? "" : inc.symptoms(),
+                inc.rootCause() == null ? "" : inc.rootCause(),
+                inc.resolution() == null ? "" : inc.resolution()).strip();
+        if (text.isEmpty()) {
+            return null;
+        }
+        float[] vec = embeddings.embed(text);
+        if (vec != null && vec.length > 0) {
+            if (embeddingCache.size() >= MAX_EMBEDDING_CACHE) {
+                embeddingCache.clear();
+            }
+            embeddingCache.put(inc.incidentId(), vec);
+        }
+        return vec;
+    }
+
+    private static double cosine(float[] a, float[] b) {
+        double dot = 0.0;
+        double normA = 0.0;
+        double normB = 0.0;
+        for (int i = 0; i < a.length; i++) {
+            dot += a[i] * b[i];
+            normA += a[i] * a[i];
+            normB += b[i] * b[i];
+        }
+        double denom = Math.sqrt(normA) * Math.sqrt(normB);
+        return denom <= 1e-12 ? 0.0 : dot / denom;
+    }
+
     /** Incidents du locataire encore dans la rétention, les plus récents d'abord. */
     public List<IncidentRecord> list(String tenant) {
         Instant cutoff = clock.instant().minus(retention);
@@ -257,12 +353,17 @@ public final class EpisodicMemory {
 
     /** Droit à l'effacement : l'incident disparaît, pour toutes les recherches à venir. */
     public boolean forget(String tenant, String incidentId) {
+        embeddingCache.remove(incidentId);
         return store.delete(tenant, incidentId);
     }
 
     /** Purge ce qui a dépassé la rétention ; rend le nombre d'incidents effacés. */
     public int purge() {
-        return store.purgeBefore(clock.instant().minus(retention));
+        int removed = store.purgeBefore(clock.instant().minus(retention));
+        if (removed > 0) {
+            embeddingCache.clear();
+        }
+        return removed;
     }
 
     public Duration retention() {

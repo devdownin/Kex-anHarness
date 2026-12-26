@@ -103,4 +103,24 @@ class SkillsControllerTest {
                 "Le lag ?", null), principal)).containsExactly(entry);
         verify(supervision).auditAction("admin", "Compétences rejouées ensemble", "s-3, s-4");
     }
+
+    @Test
+    void le_rejeu_avec_contrat_transmet_le_contrat_et_promotion_check_evalue_la_porte() {
+        LearningEntry entry = new LearningEntry("s-5", "ops-console", "SKILL", "Check Lag", "Markdown",
+                "Evidence", null, Instant.now(), "PENDING", null, null, null);
+        given(probes.probe("s-5", "Le lag ?", 2, "admin", "cause", List.of("db_locks"), "fast", "contains:verrou"))
+                .willReturn(entry);
+        given(service.pending("s-5")).willReturn(entry);
+        given(service.precedents("s-5")).willReturn(List.of());
+
+        var req = new SkillsController.ProbeRequest("Le lag ?", 2, "cause", List.of("db_locks"), "fast",
+                "contains:verrou");
+        assertThat(controller.probe("s-5", req, principal)).isEqualTo(entry);
+        verify(probes).probe("s-5", "Le lag ?", 2, "admin", "cause", List.of("db_locks"), "fast", "contains:verrou");
+
+        var check = controller.promotionCheck("s-5");
+        assertThat(check.skillId()).isEqualTo("s-5");
+        assertThat(check.advisoryOnly()).isTrue();
+        assertThat(check.decision().accepted()).isFalse();
+    }
 }

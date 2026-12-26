@@ -16,6 +16,7 @@ import com.kex.agent.mcp.McpToolCatalog;
 import com.kex.agent.skills.SkillsService;
 import com.kex.agent.supervision.RiskLevel;
 import com.kex.agent.tools.ToolOutputScrubber;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -58,8 +59,10 @@ class InvestigationConfiguration {
     /** Masqué même quand le masquage des sorties d'outils est éteint : voir {@link EpisodicMemory}. */
     @Bean
     EpisodicMemory episodicMemory(IncidentStore store, ObjectProvider<ToolOutputScrubber> scrubber,
+                                  ObjectProvider<EmbeddingModel> embeddings,
                                   InvestigationProperties properties) {
-        return new EpisodicMemory(store, scrubber.getIfAvailable(), properties.memory().retention(), Clock.systemUTC());
+        return new EpisodicMemory(store, scrubber.getIfAvailable(), properties.memory().retention(),
+                Clock.systemUTC(), embeddings.getIfAvailable());
     }
 
     /** Sans revue des compétences ({@code kex.agent.memory.enabled=false}), aucun runbook n'est validé. */

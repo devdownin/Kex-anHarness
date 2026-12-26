@@ -79,6 +79,11 @@ public final class SkillProbeService {
 
     public LearningEntry probe(String id, String request, int repetitions, String actor,
                                String rootCause, List<String> predictedEffects, String routeId) {
+        return probe(id, request, repetitions, actor, rootCause, predictedEffects, routeId, null);
+    }
+
+    public LearningEntry probe(String id, String request, int repetitions, String actor,
+                               String rootCause, List<String> predictedEffects, String routeId, String contract) {
         String message = validated(request, repetitions, actor);
         Set<String> tools = tools();
         LearningEntry candidate = skills.pending(id);
@@ -93,7 +98,8 @@ public final class SkillProbeService {
                     () -> run(candidate.owner(), message, tools, candidate, route));
             SkillProbe.Provenance provenance = buildProvenance(rootCause, predictedEffects, route);
             SkillProbe probe = SkillProbe.of(clock.instant(), actor, message, joined(references), joined(withSkill),
-                    candidate.id(), readRequired(candidate), setting(candidate, List.of(candidate), message), provenance);
+                    candidate.id(), readRequired(candidate), setting(candidate, List.of(candidate), message),
+                    provenance, contract);
             return skills.attachProbe(id, probe);
         }
         finally {
