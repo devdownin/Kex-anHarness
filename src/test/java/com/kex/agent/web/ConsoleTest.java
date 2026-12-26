@@ -73,7 +73,7 @@ class ConsoleTest {
         // Les modules sont importés les uns par les autres : un seul 404 casse toute la console.
         for (String asset : List.of("forecasts.js", "console.js", "core.js", "supervision.js", "tools.js", "chat.js",
                 "kafka.js", "kafka-sql-assist.js", "kafka-sql-assist-view.js", "memory.js", "llm.js",
-                "console.css", "logo.png")) {
+                "console.css", "brand/supervisor.svg", "brand/supervisor-dark.svg", "brand/supervisor-180.png")) {
             assertThat(get("/assets/" + asset).statusCode()).as(asset).isEqualTo(200);
         }
     }

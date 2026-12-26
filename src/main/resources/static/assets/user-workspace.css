@@ -77,7 +77,9 @@ body::before{
   backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);
   box-shadow:var(--highlight),0 0 0 1px var(--hairline),var(--depth-1);
 }
-.brand img{border-radius:10px;box-shadow:0 0 0 1px var(--hairline)}
+.brand-mark{flex:none;width:36px;height:36px;border-radius:10px;box-shadow:0 0 0 1px var(--hairline);background:url("brand/supervisor.svg") center/contain no-repeat}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .brand-mark{background-image:url("brand/supervisor-dark.svg")}}
+:root[data-theme=dark] .brand-mark{background-image:url("brand/supervisor-dark.svg")}
 nav a{transition:background-color .18s ease,color .18s ease}
 nav a:hover{background:var(--control-bg)}
 nav a[aria-current=page]{background:var(--nav-active-bg);box-shadow:var(--highlight),0 0 0 1px var(--hairline),0 3px 10px rgb(20 30 50 / 6%)}

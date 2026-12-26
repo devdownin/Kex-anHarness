@@ -1,6 +1,11 @@
 <div align="center">
 
-# 🧭 Argos Supervisor
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/img/brand/supervisor-dark.svg">
+  <img src="site/img/brand/supervisor.svg" alt="" width="96">
+</picture>
+
+# Argos Supervisor
 
 ### Arrêtez de demander à l'IA de deviner. Donnez-lui de vrais outils.
 

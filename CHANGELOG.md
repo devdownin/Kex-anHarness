@@ -6,6 +6,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Icône de la suite Argos** dans la Control Center, l'espace utilisateur, le site et les README, en version claire et sombre. Elle remplace l'ancien logo.
 - **Croisement code × cluster Kafka** (`kafka_topology_crosscheck`, opt-in `kex.agent.kafka.topology-crosscheck.enabled`) : les topics et groupes qu'un dépôt déclare (MyArchitec) contre ceux du cluster (Explorer), par service. Les écarts sont des candidats, une file de rebut ou une lecture partielle n'est jamais une absence. `audit_output_dir` verse le résultat à l'audit MyArchitec (`import_kafka_crosscheck`) avec sa fiche de revue humaine.
   - CI : job `topology-crosscheck`, de bout en bout sur une vraie pile (`src/test/e2e/topology-crosscheck`).
   - Évaluation par un vrai modèle du choix de l'outil : suite `topology` de `scripts/evals-run.sh` (`docs/AGENT-EVALUATIONS.md`).
