@@ -49,7 +49,13 @@ public record LlmView(String provider, String label, String model, String baseUr
 
     public record RoutingEndpointView(String name, String provider, String model, String baseUrl,
                                       boolean toolCalling, boolean structuredOutput, boolean streaming,
-                                      Integer maxContextTokens, String circuitState) {
+                                      Integer maxContextTokens, String circuitState, String tier) {
+        public RoutingEndpointView(String name, String provider, String model, String baseUrl,
+                                   boolean toolCalling, boolean structuredOutput, boolean streaming,
+                                   Integer maxContextTokens, String circuitState) {
+            this(name, provider, model, baseUrl, toolCalling, structuredOutput, streaming,
+                    maxContextTokens, circuitState, LlmRoutingProperties.CapabilityTier.MID.name());
+        }
     }
 
     public record ShadowView(boolean enabled, String endpoint, double sampleRate, List<String> tasks) {

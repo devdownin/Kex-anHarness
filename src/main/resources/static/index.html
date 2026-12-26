@@ -375,7 +375,7 @@
         <button type="button" data-agent-tab="capabilities" aria-pressed="false">Autonomie</button>
         <button type="button" data-agent-tab="performance" aria-pressed="false">Performances</button>
         <button type="button" data-agent-tab="notifications" aria-pressed="false">Notifications</button>
-        <button type="button" data-agent-tab="governance" aria-pressed="false">Gouvernance</button>
+        <button type="button" data-agent-tab="governance" aria-pressed="false">Gouvernance <span class="badge tab-badge" id="governance-pending-badge" hidden></span></button>
         <button type="button" data-agent-tab="automations" aria-pressed="false">Automatisations</button>
       </nav>
       <div class="split">
@@ -429,6 +429,7 @@
             </div>
             <p class="hint">Mesuré sur la fenêtre d'historique conservée en mémoire, pas depuis le
               premier jour : ce sont des tendances récentes.</p>
+            <div id="delta-status"></div>
             <div id="performance" data-skeleton="kpis"></div>
           </section>
 
@@ -473,7 +474,7 @@
           </section>
 
           <section class="panel" data-agent-section="governance" hidden>
-            <div class="panel-head"><h2>File de revue</h2></div>
+            <div class="panel-head"><h2 id="skills-review-queue-heading" tabindex="-1">File de revue</h2></div>
             <p class="hint">Compétences en attente, tous propriétaires confondus, la plus ancienne
               d'abord. Approuver ou rejeter reste un geste transverse — voir
               <a href="swagger-ui.html" target="_blank" rel="noopener" aria-label="Ouvrir la documentation API">l'API</a> — précisément

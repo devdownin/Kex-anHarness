@@ -22,8 +22,17 @@ export function panel() {
   host.replaceChildren(build());
 }
 
+function toLocalInputValue(iso) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 function build() {
   const wrap = el('div', 'stack');
+  let selectedAsOf = null;
 
   const form = el('form', 'row-end');
   const input = el('input');
@@ -37,6 +46,57 @@ function build() {
   form.append(input, search, addToggle);
   wrap.append(form);
 
+  const timeBar = el('div', 'bitemporal-row');
+  const timeGroup = el('div', 'filters');
+  timeGroup.setAttribute('role', 'group');
+  timeGroup.setAttribute('aria-label', 'Vue temporelle de la base de connaissance');
+  const nowBtn = el('button', 'chip-toggle', 'Maintenant');
+  nowBtn.type = 'button';
+  nowBtn.setAttribute('aria-pressed', 'true');
+  const dayBtn = el('button', 'chip-toggle', '-24 h');
+  dayBtn.type = 'button';
+  dayBtn.setAttribute('aria-pressed', 'false');
+  const weekBtn = el('button', 'chip-toggle', '-7 j');
+  weekBtn.type = 'button';
+  weekBtn.setAttribute('aria-pressed', 'false');
+  const dateLabel = el('label', 'sr-only', 'Date historique pour la connaissance');
+  dateLabel.htmlFor = 'knowledge-asof-input';
+  const dateInput = el('input');
+  dateInput.type = 'datetime-local';
+  dateInput.id = 'knowledge-asof-input';
+  dateInput.className = 'bitemporal-input';
+
+  const banner = el('p', 'banner bitemporal-banner');
+  banner.setAttribute('role', 'status');
+  banner.hidden = true;
+
+  const updateTime = (mode, iso) => {
+    selectedAsOf = iso;
+    nowBtn.setAttribute('aria-pressed', String(mode === 'now'));
+    dayBtn.setAttribute('aria-pressed', String(mode === '24h'));
+    weekBtn.setAttribute('aria-pressed', String(mode === '7d'));
+    dateInput.value = iso ? toLocalInputValue(iso) : '';
+    if (iso) {
+      banner.textContent = `Vue historique au ${stamp(iso)} (lecture seule — retrait masqué).`;
+      banner.hidden = false;
+    }
+    else {
+      banner.textContent = '';
+      banner.hidden = true;
+    }
+  };
+  nowBtn.addEventListener('click', () => updateTime('now', null));
+  dayBtn.addEventListener('click', () => updateTime('24h', new Date(Date.now() - 86_400_000).toISOString()));
+  weekBtn.addEventListener('click', () => updateTime('7d', new Date(Date.now() - 7 * 86_400_000).toISOString()));
+  dateInput.addEventListener('change', () => {
+    if (!dateInput.value) { updateTime('now', null); return; }
+    const parsed = new Date(dateInput.value);
+    if (Number.isFinite(parsed.getTime())) updateTime('custom', parsed.toISOString());
+  });
+  timeGroup.append(nowBtn, dayBtn, weekBtn, dateLabel, dateInput);
+  timeBar.append(timeGroup);
+  wrap.append(timeBar, banner);
+
   const results = el('div');
   results.append(empty('Recherchez pour voir ce qu’un échange verrait.',
     'Les passages affichés sont ceux qu’une conversation retrouverait, avec les mêmes seuils.'));
@@ -45,19 +105,21 @@ function build() {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const query = input.value.trim();
-    if (query) runSearch(query, results, search);
+    if (query) runSearch(query, selectedAsOf, results, search);
   });
   addToggle.addEventListener('click', () => openAddPanel(wrap));
 
   return wrap;
 }
 
-async function runSearch(query, host, button) {
+async function runSearch(query, asOf, host, button) {
   await busy(button, async () => {
     host.replaceChildren(el('p', 'state loading', 'Recherche…'));
     try {
-      const matches = await api(`${BASE}?query=${encodeURIComponent(query)}`);
-      renderResults(matches, host);
+      const qs = new URLSearchParams({ query });
+      if (asOf) qs.set('asOf', asOf);
+      const matches = await api(`${BASE}?${qs.toString()}`);
+      renderResults(matches, host, Boolean(asOf));
     }
     catch (error) {
       if (error.status === 404) { host.replaceChildren(disabledMessage()); return; }
@@ -67,18 +129,18 @@ async function runSearch(query, host, button) {
   });
 }
 
-function renderResults(matches, host) {
+function renderResults(matches, host, readOnly) {
   if (!matches.length) {
     host.replaceChildren(empty('Aucun passage assez proche de la recherche.',
       'Un passage sans rapport vaut moins que pas de passage du tout : le seuil l’a écarté, comme il l’écarterait avant un échange réel.'));
     return;
   }
   const list = el('div', 'stack');
-  matches.forEach((match) => list.append(matchCard(match, list)));
+  matches.forEach((match) => list.append(matchCard(match, list, readOnly)));
   host.replaceChildren(list);
 }
 
-function matchCard(match, list) {
+function matchCard(match, list, readOnly) {
   const card = el('div', 'card');
   const header = el('header');
   header.append(el('h3', null, excerpt(match.text, 80)));
@@ -91,13 +153,15 @@ function matchCard(match, list) {
     Object.entries(match.metadata).forEach(([key, value]) => chips.append(el('code', 'chip', `${key} : ${value}`)));
     card.append(chips);
   }
-  const actions = el('div', 'card-actions');
-  const remove = el('button', 'ghost danger', 'Retirer');
-  remove.type = 'button';
-  remove.setAttribute('aria-label', `Retirer : ${excerpt(match.text, 40)}`);
-  remove.addEventListener('click', () => busy(remove, () => removeMatch(match, card, list)));
-  actions.append(remove);
-  card.append(actions);
+  if (!readOnly) {
+    const actions = el('div', 'card-actions');
+    const remove = el('button', 'ghost danger', 'Retirer');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `Retirer : ${excerpt(match.text, 40)}`);
+    remove.addEventListener('click', () => busy(remove, () => removeMatch(match, card, list)));
+    actions.append(remove);
+    card.append(actions);
+  }
   return card;
 }
 

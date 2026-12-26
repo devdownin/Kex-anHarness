@@ -150,10 +150,12 @@ public class LlmViewService implements ModelAvailability {
         routing.endpoints().forEach((name, ep) -> {
             LlmRoutingProperties.Capabilities caps = ep.capabilities() == null
                     ? LlmRoutingProperties.Capabilities.FULL : ep.capabilities();
+            LlmRoutingProperties.CapabilityTier tier = caps.tier() == null
+                    ? LlmRoutingProperties.CapabilityTier.MID : caps.tier();
             endpoints.add(new LlmView.RoutingEndpointView(
                     name, ep.provider().name(), ep.model(), safeUrl(ep.baseUrl()),
                     caps.toolCalling(), caps.structuredOutput(), caps.streaming(),
-                    caps.maxContextTokens(), circuitStates.getOrDefault(name, "UNKNOWN")));
+                    caps.maxContextTokens(), circuitStates.getOrDefault(name, "UNKNOWN"), tier.name()));
         });
         LlmView.ShadowView shadowView = routing.shadow() != null && routing.shadow().enabled()
                 ? new LlmView.ShadowView(true, routing.shadow().endpoint(), routing.shadow().sampleRate(),

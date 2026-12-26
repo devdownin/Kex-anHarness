@@ -224,6 +224,15 @@ async function search(query, host) {
   }
 }
 
+function reasonChannel(reason) {
+  const low = String(reason || '').toLowerCase();
+  if (low.includes('vectoriel')) return 'vector';
+  if (low.includes('topologique') || low.includes('label')) return 'topology';
+  if (low.includes('runbook')) return 'guardrail';
+  if (low.includes('convergence')) return 'convergence';
+  return 'lexical';
+}
+
 export function drawMatches(matches) {
   if (!matches.length) {
     return empty('Aucun incident clos proche.',
@@ -238,7 +247,17 @@ export function drawMatches(matches) {
       el('span', 'chip', `proximité ${similarity.toFixed(2)}`));
     node.append(head);
     if (incident.root_cause) node.append(el('p', null, `Cause retenue : ${incident.root_cause}`));
-    if (reasons?.length) node.append(el('p', 'hint', `Rapproché par : ${reasons.join(' · ')}`));
+    if (reasons?.length) {
+      const reasonLine = el('p', 'hint rrf-reasons');
+      reasonLine.append(document.createTextNode('Rapproché par : '));
+      reasons.forEach((reason, idx) => {
+        if (idx > 0) reasonLine.append(document.createTextNode(' '));
+        const chip = el('span', `chip rrf-chip rrf-${reasonChannel(reason)}`, reason);
+        chip.dataset.channel = reasonChannel(reason);
+        reasonLine.append(chip);
+      });
+      node.append(reasonLine);
+    }
     const lines = [`Clos le ${stamp(incident.closed_at)}`,
       incident.validated_by ? `confirmé par ${incident.validated_by}` : 'validateur non enregistré'];
     if (incident.runbook_id) lines.push(`runbook ${incident.runbook_id}`);

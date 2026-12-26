@@ -38,10 +38,40 @@ export async function whoami() {
       $('#scope-chip-tenant').textContent = data.tenant;
       chip.hidden = !data.tenant;
     }
+    renderDeltaStatus(data.features?.delta);
   }
   catch {
     label.hidden = true;
     if ($('#scope-chip')) $('#scope-chip').hidden = true;
+  }
+}
+
+function renderDeltaStatus(deltaEnabled) {
+  const host = $('#delta-status');
+  if (!host || deltaEnabled === undefined) return;
+  const wrap = el('p', 'inline delta-status');
+  wrap.append(deltaEnabled
+    ? stateTag('OK', 'Déduplication delta active')
+    : stateTag('UNKNOWN', 'Déduplication delta désactivée'));
+  wrap.append(el('span', 'hint', deltaEnabled
+    ? 'Les blocs de contexte inchangés sont remplacés par une référence compacte relisible.'
+    : 'kex.agent.harness.delta.enabled vaut false.'));
+  host.replaceChildren(wrap);
+}
+
+function updateGovernanceBadge(count) {
+  const badge = $('#governance-pending-badge');
+  if (!badge) return;
+  const safe = Number(count) || 0;
+  if (safe > 0) {
+    badge.textContent = String(safe);
+    badge.setAttribute('aria-label', `${safe} en attente de revue`);
+    badge.hidden = false;
+  }
+  else {
+    badge.textContent = '';
+    badge.removeAttribute('aria-label');
+    badge.hidden = true;
   }
 }
 
@@ -122,14 +152,20 @@ async function charterHistory() {
 
 /* ── File de revue ─────────────────────────────────────────────────────── */
 
-async function reviewQueue() {
+async function reviewQueue({ restoreFocus = false } = {}) {
   const host = $('#skills-review-queue');
   if (!host.firstChild) host.replaceChildren(el('div', 'state loading skeleton skeleton-list'));
   try {
     const rows = await api(`${SKILLS_BASE}/review-queue`);
+    updateGovernanceBadge(rows.length);
     host.replaceChildren(rows.length ? reviewQueueList(rows)
       : empty('Aucune compétence en attente.',
         'Une tâche aux résultats vérifiés peut en proposer une ; rien n’attend de décision pour l’instant.'));
+    if (restoreFocus) {
+      const nextTarget = host.querySelector('article.card button, article.card h3')
+        || $('#skills-review-queue-heading');
+      nextTarget?.focus();
+    }
   }
   catch (error) {
     host.replaceChildren(el('p', 'state error', error.message));
@@ -357,6 +393,20 @@ function probeSummary(probe, skillId) {
     probe.reading.reasons.forEach((reason) => reading.append(el('span', 'muted', reason)));
     wrap.append(definition('Lecture de l’écart', reading));
   }
+  if (probe.contractResult) {
+    const c = probe.contractResult;
+    const contractBox = el('div', 'stack');
+    const [contractState, contractLabel] = c.stableImprovement
+      ? ['OK', 'Amélioration stable']
+      : c.stableRegression
+        ? ['ERROR', 'Régression stable']
+        : ['INFO', 'Mesuré'];
+    contractBox.append(stateTag(contractState, contractLabel));
+    contractBox.append(el('span', 'muted',
+      `Référence : ${c.referencesPassed}/${c.referenceTotal} · Candidate : ${c.candidatesPassed}/${c.candidateTotal}`));
+    if (c.contract) contractBox.append(el('code', 'chip', c.contract));
+    wrap.append(definition('Contrat déterministe', contractBox));
+  }
   // Le contexte du prompt, connu avant toute exécution : ce que le modèle avait sous les yeux.
   if ((probe.companions || []).length) {
     wrap.append(definition('Rejouée avec', el('span', null, probe.companions.join(', '))));
@@ -468,7 +518,7 @@ async function probeSkill(row) {
     suggestion = null;
   }
   const triggers = suggestion?.triggers?.length ? suggestion.triggers : (row.triggers || []);
-  const { confirmed, reason } = await confirmAction({
+  const { confirmed, reason, extra: contract } = await confirmAction({
     title: 'Rejouer une demande avec et sans cette compétence',
     accept: `Rejouer : ${row.title}`,
     lines: [
@@ -482,10 +532,18 @@ async function probeSkill(row) {
     reasonLabel: 'Demande à rejouer (une question où la compétence devrait agir)',
     reasonRequired: true,
     reasonValue: suggestion?.request || '',
+    extraField: {
+      id: 'confirm-contract',
+      label: 'Contrat déterministe (optionnel)',
+      placeholder: 'ex. contains:verrou; regex:pid=\\d+',
+      hint: 'Clauses vérifiables : contains:, not_contains:, regex:, json_keys:, manual: (séparées par « ; »).',
+    },
   });
   if (!confirmed) return;
   try {
-    await api(`${SKILLS_BASE}/${encodeURIComponent(row.id)}/probe`, { method: 'POST', body: { request: reason, repetitions: PROBE_REPETITIONS } });
+    const body = { request: reason, repetitions: PROBE_REPETITIONS };
+    if (contract) body.contract = contract;
+    await api(`${SKILLS_BASE}/${encodeURIComponent(row.id)}/probe`, { method: 'POST', body });
     toast('Rejeu terminé : l’écart est joint à la compétence.');
     await reviewQueue();
   }
@@ -511,7 +569,7 @@ async function decideSkill(row, approve) {
     await api(`${SKILLS_BASE}/${encodeURIComponent(row.id)}/${approve ? 'approve' : 'reject'}`,
       { method: 'POST', body: { reason: approve ? 'Approuvée depuis la console' : 'Rejetée depuis la console' } });
     toast(approve ? 'Compétence approuvée.' : 'Compétence rejetée.');
-    await Promise.all([reviewQueue(), curation()]);
+    await Promise.all([reviewQueue({ restoreFocus: true }), curation(), consolidation()]);
   }
   catch (error) {
     report(error);
@@ -726,11 +784,26 @@ function consolidationReport(data) {
     group.append(el('h3', 'drawer-sub', 'Quasi-doublons de compétences approuvées'));
     const list = el('ul', 'stack');
     duplicates.forEach((dup) => {
-      const item = el('li', 'confirm-row');
+      const item = el('li', 'confirm-row consolidation-row');
       const pct = Math.round((dup.similarity || 0) * 100);
+      const leastUsed = (dup.firstReads || 0) <= (dup.secondReads || 0)
+        ? { id: dup.firstId, title: dup.firstTitle, reads: dup.firstReads || 0 }
+        : { id: dup.secondId, title: dup.secondTitle, reads: dup.secondReads || 0 };
       item.append(el('span', 'label', `${dup.firstTitle} ↔ ${dup.secondTitle}`));
       item.append(el('span', 'value muted',
         `similarité ${pct} % · lectures : ${dup.firstReads} / ${dup.secondReads}`));
+      const details = el('details', 'consolidation-compare');
+      details.append(el('summary', null, 'Comparer'));
+      const cmp = el('div', 'stack');
+      cmp.append(definition(dup.firstTitle, el('span', 'mono muted', `${dup.firstId} · ${dup.firstReads} lecture(s)`)));
+      cmp.append(definition(dup.secondTitle, el('span', 'mono muted', `${dup.secondId} · ${dup.secondReads} lecture(s)`)));
+      details.append(cmp);
+      item.append(details);
+      const retireBtn = el('button', 'ghost danger', 'Retirer la moins lue');
+      retireBtn.type = 'button';
+      retireBtn.setAttribute('aria-label', `Retirer la moins lue : ${leastUsed.title}`);
+      retireBtn.addEventListener('click', () => busy(retireBtn, () => retireSkill(leastUsed)));
+      item.append(retireBtn);
       list.append(item);
     });
     group.append(list);
@@ -742,7 +815,7 @@ function consolidationReport(data) {
     group.append(el('h3', 'drawer-sub', 'Ancres d’outils MCP absentes du catalogue'));
     const list = el('ul', 'stack');
     staleAnchors.forEach((anchor) => {
-      const item = el('li', 'confirm-row');
+      const item = el('li', 'confirm-row consolidation-row');
       item.append(el('span', 'label', anchor.skillTitle));
       const detail = el('span', 'value muted');
       detail.append(document.createTextNode('outils introuvables : '));
@@ -751,6 +824,17 @@ function consolidationReport(data) {
         detail.append(el('code', null, tool));
       });
       item.append(detail);
+      const inspectLink = el('a', 'ghost', 'Inspecter MCP');
+      inspectLink.href = '#/integrations';
+      inspectLink.setAttribute('aria-label', `Inspecter les serveurs MCP pour : ${anchor.skillTitle}`);
+      item.append(inspectLink);
+      const retireBtn = el('button', 'ghost danger', 'Retirer');
+      retireBtn.type = 'button';
+      retireBtn.setAttribute('aria-label', `Retirer : ${anchor.skillTitle}`);
+      retireBtn.addEventListener('click', () => busy(retireBtn, () => retireSkill({
+        id: anchor.skillId, title: anchor.skillTitle,
+      })));
+      item.append(retireBtn);
       list.append(item);
     });
     group.append(list);
@@ -762,10 +846,15 @@ function consolidationReport(data) {
     group.append(el('h3', 'drawer-sub', 'Conflits actifs dans les faits mémoire'));
     const list = el('ul', 'stack');
     conflicts.forEach((conflict) => {
-      const item = el('li', 'confirm-row');
-      item.append(el('span', 'label', conflict.normalizedKey || conflict.existingId));
+      const item = el('li', 'confirm-row consolidation-row');
+      const key = conflict.normalizedKey || conflict.existingId;
+      item.append(el('span', 'label', key));
       item.append(el('span', 'value muted',
         `« ${conflict.previousValue} » ↔ « ${conflict.newValue} »`));
+      const memoryLink = el('a', 'ghost', 'Voir dans Mémoire');
+      memoryLink.href = `#/knowledge?memoryFilter=${encodeURIComponent(key)}`;
+      memoryLink.setAttribute('aria-label', `Voir le conflit ${key} dans Mémoire`);
+      item.append(memoryLink);
       list.append(item);
     });
     group.append(list);
@@ -795,7 +884,7 @@ async function draftConsolidatedRunbook(cluster) {
       method: 'POST', body: { alertName: cluster.alertName },
     });
     toast(`Brouillon PENDING créé pour ${cluster.alertName}.`);
-    await Promise.all([reviewQueue(), consolidation()]);
+    await Promise.all([reviewQueue({ restoreFocus: true }), consolidation()]);
   }
   catch (error) {
     report(error);

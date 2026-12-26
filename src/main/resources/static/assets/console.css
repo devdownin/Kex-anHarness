@@ -3448,3 +3448,25 @@ body { background: var(--bg); }
 #incident-banner .banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 0; padding: 5px 12px; font-size: 13px; }
 #incident-banner .banner .ghost { flex: none; padding: 4px 10px; font-size: 13px; }
 #incident-banner .banner > span { flex: 1 1 280px; }
+
+/* ── Apports Locira UI/UX : badge Gouvernance, vue bi-temporelle, canaux RRF, paliers ── */
+.tab-badge { margin-left: 6px; vertical-align: middle; }
+.delta-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.bitemporal-bar { gap: 8px; margin-bottom: 10px; }
+.bitemporal-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
+.bitemporal-input { width: auto; min-width: 190px; max-width: 100%; }
+.bitemporal-banner { margin: 0; }
+.memory-search { flex: 1 1 220px; max-width: 340px; }
+.memory-search input { width: 100%; }
+.consolidation-row { flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.consolidation-compare { flex: 1 1 100%; font-size: var(--text-caption); }
+.consolidation-compare > summary { cursor: pointer; color: var(--ink-2); }
+.rrf-reasons { line-height: 1.9; }
+.rrf-chip { display: inline; margin-inline-end: 4px; vertical-align: baseline; white-space: nowrap; }
+.rrf-chip.rrf-vector { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent); }
+.rrf-chip.rrf-topology { border-color: color-mix(in srgb, var(--pending) 45%, var(--line)); color: var(--pending); }
+.rrf-chip.rrf-guardrail { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); color: var(--ok); }
+.rrf-chip.rrf-convergence { border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); color: var(--warn); font-weight: 600; }
+.tier-chip.tier-small_local { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); color: var(--warn); }
+.tier-chip.tier-frontier { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); color: var(--ok); }
+

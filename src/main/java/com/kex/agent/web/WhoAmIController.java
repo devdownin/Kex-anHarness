@@ -57,6 +57,9 @@ class WhoAmIController {
                 .toList();
         java.util.Map<String, Boolean> features = new java.util.TreeMap<>();
         OPTIONAL_FEATURES.forEach((feature, bean) -> features.put(feature, context.containsBean(bean)));
+        com.kex.agent.harness.SessionDeltaTracker deltaTracker = context
+                .getBeanProvider(com.kex.agent.harness.SessionDeltaTracker.class).getIfAvailable();
+        features.put("delta", deltaTracker != null && deltaTracker.enabled());
         return new WhoAmI(authentication.getName(), tenant, roles, features);
     }
 
