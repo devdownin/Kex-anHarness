@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.kex.agent.tools.ToolOutputScrubber;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
@@ -18,12 +19,26 @@ public class KnowledgeService {
     private final VectorStore vectorStore;
     private final KnowledgeProperties properties;
     private final Clock clock;
+    private final ToolOutputScrubber scrubber;
+
     public KnowledgeService(VectorStore vectorStore, KnowledgeProperties properties) {
-        this(vectorStore, properties, Clock.systemUTC());
+        this(vectorStore, properties, Clock.systemUTC(), null);
     }
+
     public KnowledgeService(VectorStore vectorStore, KnowledgeProperties properties, Clock clock) {
-        this.vectorStore = vectorStore; this.properties = properties; this.clock = clock;
+        this(vectorStore, properties, clock, null);
     }
+
+    public KnowledgeService(VectorStore vectorStore, KnowledgeProperties properties, Clock clock,
+                            ToolOutputScrubber scrubber) {
+        this.vectorStore = vectorStore;
+        this.properties = properties;
+        this.clock = clock;
+        // Masquage systématique avant écriture et vectorisation : un secret ne doit jamais être
+        // figé dans le magasin vectoriel ni renvoyé dans le contexte d'un futur échange.
+        this.scrubber = scrubber == null ? new ToolOutputScrubber() : scrubber;
+    }
+
     /** Trusted compatibility entry point for embedded code; HTTP always binds the authenticated owner. */
     public List<String> add(List<KnowledgeDocument> documents) { return add("kex-internal", documents); }
     public List<String> add(String owner, List<KnowledgeDocument> documents) {
@@ -60,7 +75,8 @@ public class KnowledgeService {
                     || !List.of("TENANT", "CHAT", "OPERATOR", "ADMIN", "INTERNAL").contains(metadata.get("readRole").toString())) {
                 throw new IllegalArgumentException("Source, environnement ou droit documentaire invalide");
             }
-            return Document.builder().text(document.text()).metadata(metadata).build();
+            String cleanText = scrubber.scrub(document.text()).text();
+            return Document.builder().text(cleanText).metadata(metadata).build();
         }).toList();
         vectorStore.add(converted);
         return converted.stream().map(Document::getId).toList();

@@ -54,4 +54,19 @@ class KnowledgeServiceTest {
         // et oriente le modèle à côté.
         assertThat(service.search("comment renouveler un certificat ?", null)).isEmpty();
     }
+
+    @Test
+    void masque_les_secrets_avant_indexation_vectorielle() {
+        KnowledgeService service = service();
+        service.add(List.of(new KnowledgeDocument(
+                "Runbook topic demo : contacter astreinte@example.org ou appeler https://kex.local/api?api_key=sk_live_secret999.",
+                Map.of("source", "runbook"))));
+
+        List<KnowledgeMatch> matches = service.search("runbook topic demo", null);
+
+        assertThat(matches).isNotEmpty();
+        assertThat(matches.getFirst().text())
+                .doesNotContain("astreinte@example.org", "sk_live_secret999")
+                .contains("[MASQUÉ:email]", "[MASQUÉ:url_query_secret]");
+    }
 }

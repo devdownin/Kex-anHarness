@@ -50,12 +50,16 @@ public class ToolOutputScrubber {
      */
     private static final List<Rule> RULES = List.of(
             rule("url_credentials", "\\b[a-zA-Z][a-zA-Z0-9+.-]{0,31}://[^/\\s:@]{1,256}:([^@\\s/]{1,256})@", 1),
+            rule("url_query_secret", "(?i)[?&](?:api[_-]?key|apikey|x[_-]api[_-]key|access[_-]?token|auth[_-]?token"
+                    + "|refresh[_-]?token|id[_-]?token|session[_-]?token|token|auth|secret|client[_-]?secret"
+                    + "|password|passwd|pwd|private[_-]?key|sig|signature)=([^&#\\s)\\]>]{4,256})", 1),
             rule("jwt", "\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}", 0),
             rule("authorization", "(?i)\\b(?:bearer|basic)\\s+([A-Za-z0-9._~+/=-]{16,})", 1),
             rule("api_key", "\\b(?:sk-(?:ant-|or-|proj-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}"
                     + "|github_pat_[A-Za-z0-9_]{30,}|xox[abprs]-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA)[0-9A-Z]{16})\\b", 0),
-            rule("secret", "(?i)(?:\"|\\b)(?:password|passwd|pwd|secret|client[_-]?secret|api[_-]?key|access[_-]?token"
-                    + "|refresh[_-]?token|token)\"?\\s*[:=]\\s*\"?([^\"\\s,;}&]{4,})", 1),
+            new Rule("secret", Pattern.compile("(?i)(?:\"|\\b)(?:password|passwd|pwd|secret|client[_-]?secret|api[_-]?key"
+                    + "|access[_-]?token|refresh[_-]?token|token)\"?\\s*[:=]\\s*\"?([^\"\\s,;}&]{4,})"), 1,
+                    value -> !value.startsWith("[MASQUÉ:")),
             rule("email", "\\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\\.[A-Za-z0-9-]{1,63}){0,8}\\.[A-Za-z]{2,24}\\b", 0),
             new Rule("iban", Pattern.compile("\\b[A-Z]{2}\\d{2}(?: ?[A-Z0-9]){11,30}\\b"), 0, ToolOutputScrubber::validIban),
             new Rule("card", Pattern.compile("\\b\\d(?:[ -]?\\d){12,18}\\b"), 0, ToolOutputScrubber::luhn));

@@ -12,6 +12,7 @@ import com.kex.agent.agent.AgentEvent;
 import com.kex.agent.skills.Charter;
 import com.kex.agent.skills.CharterService;
 import com.kex.agent.skills.SkillsService;
+import com.kex.agent.tools.ToolOutputScrubber;
 
 /** Additional persistent context, independent of the bounded conversation window. */
 public final class LongTermMemoryService {
@@ -20,14 +21,24 @@ public final class LongTermMemoryService {
     private final CharterService charter;
     private final MemoryProperties properties;
     private final Clock clock;
+    private final ToolOutputScrubber scrubber;
 
     public LongTermMemoryService(LearningRepository repository, SkillsService skills,
                                  CharterService charter, MemoryProperties properties, Clock clock) {
+        this(repository, skills, charter, properties, clock, null);
+    }
+
+    public LongTermMemoryService(LearningRepository repository, SkillsService skills,
+                                 CharterService charter, MemoryProperties properties, Clock clock,
+                                 ToolOutputScrubber scrubber) {
         this.repository = repository;
         this.skills = skills;
         this.charter = charter;
         this.properties = properties;
         this.clock = clock;
+        // Comme EpisodicMemory : résumés et procédures persistent bien après l'échange, aucun secret
+        // ou donnée personnelle ne doit entrer en clair dans la mémoire durable ou la file de revue.
+        this.scrubber = scrubber == null ? new ToolOutputScrubber() : scrubber;
     }
 
     /** A completed response is not proof that its operational objective was achieved. */
@@ -36,8 +47,10 @@ public final class LongTermMemoryService {
         MemoryIdentity.require(owner);
         if (answer == null || answer.isBlank()) return;
         boolean failed = calls.stream().anyMatch(AgentEvent.ToolCall::failed);
+        String cleanRequest = scrub(request);
+        String cleanAnswer = scrub(answer);
         repository.add(new LearningEntry(UUID.randomUUID().toString(), owner, "SUMMARY",
-                bounded(request, 160), "Demande : " + bounded(request, 600) + "\nRéponse : " + bounded(answer, 1400),
+                bounded(cleanRequest, 160), "Demande : " + bounded(cleanRequest, 600) + "\nRéponse : " + bounded(cleanAnswer, 1400),
                 "Réponse terminée ; objectif métier non vérifié", conversationId, clock.instant(),
                 failed ? "FAILED" : "UNVERIFIED", null, null, null,
                 new LearningEvidence(failed ? "FAILED" : "UNVERIFIED", conversationId,
@@ -55,27 +68,29 @@ public final class LongTermMemoryService {
         if (repository.list(task.owner(), "SUMMARY", java.time.Instant.EPOCH).stream()
                 .anyMatch(e -> task.id().equals(e.conversationId()))) return;
         var parameters = new java.util.LinkedHashMap<String, Object>();
-        task.plan().steps().forEach(step -> parameters.put(step.id(), step.arguments()));
+        task.plan().steps().forEach(step -> parameters.put(step.id(), scrubValue(step.arguments())));
+        List<String> preconditions = task.plan().preconditions().stream().map(this::scrub).toList();
         List<String> checks = results.stream().map(r -> r.id() + " @ " + r.observedAt()
-                + " sha256=" + r.evidenceHash() + " : " + r.detail()).toList();
+                + " sha256=" + r.evidenceHash() + " : " + scrub(r.detail())).toList();
+        String objective = scrub(task.plan().objective());
         LearningEvidence proof = new LearningEvidence("VERIFIED", "task:" + task.id(), task.updatedAt(),
                 clock.instant().plus(properties.retention()), List.of(), task.bindingFingerprint(), parameters,
-                task.plan().preconditions(), checks);
+                preconditions, checks);
         String evidence = bounded(String.join("\n", checks), 4000);
-        StringBuilder procedure = new StringBuilder("# ").append(task.plan().objective())
+        StringBuilder procedure = new StringBuilder("# ").append(objective)
                 .append("\n\n## Version\n").append(task.bindingFingerprint())
                 .append("\n\n## Paramètres observés\n").append(parameters)
-                .append("\n\n## Préconditions\n").append(String.join("\n", task.plan().preconditions()))
+                .append("\n\n## Préconditions\n").append(String.join("\n", preconditions))
                 .append("\n\n## Étapes\n");
         task.plan().steps().forEach(step -> procedure.append("- ").append(step.binding()).append(": ")
-                .append(step.description()).append("\n"));
+                .append(scrub(step.description())).append("\n"));
         procedure.append("\n## Vérifications observées\n").append(evidence);
         String markdown = bounded(procedure.toString(), 12000);
         repository.add(new LearningEntry(UUID.randomUUID().toString(), task.owner(), "SUMMARY",
-                bounded(task.plan().objective(), 160), markdown, evidence, task.id(), clock.instant(),
+                bounded(objective, 160), markdown, evidence, task.id(), clock.instant(),
                 "VERIFIED", null, null, null, proof));
         try {
-            skills.propose(task.owner(), bounded(task.plan().objective(), 160), markdown, evidence, task.id(), proof);
+            skills.propose(task.owner(), bounded(objective, 160), markdown, evidence, task.id(), proof);
         }
         catch (com.kex.agent.skills.SkillAlreadyJudgedException ex) {
             // Le résumé vérifié reste écrit : seule la procédure, identique à une procédure déjà
@@ -200,6 +215,25 @@ public final class LongTermMemoryService {
         }
         String text = section.toString();
         return text.length() <= 200 ? text : text.substring(0, 200);
+    }
+
+    private String scrub(String value) {
+        return value == null ? null : scrubber.scrub(value).text();
+    }
+
+    private Object scrubValue(Object value) {
+        if (value instanceof String text) {
+            return scrubber.scrub(text).text();
+        }
+        if (value instanceof Map<?, ?> map) {
+            Map<Object, Object> cleaned = new LinkedHashMap<>();
+            map.forEach((k, v) -> cleaned.put(k, scrubValue(v)));
+            return cleaned;
+        }
+        if (value instanceof List<?> list) {
+            return list.stream().map(this::scrubValue).toList();
+        }
+        return value;
     }
 
     private static String bounded(String value, int limit) {

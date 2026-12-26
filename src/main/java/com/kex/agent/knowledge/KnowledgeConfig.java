@@ -67,8 +67,9 @@ class KnowledgeConfig {
     }
 
     @Bean
-    KnowledgeService knowledgeService(VectorStore vectorStore, KnowledgeProperties properties, java.time.Clock clock) {
-        return new KnowledgeService(vectorStore, properties, clock);
+    KnowledgeService knowledgeService(VectorStore vectorStore, KnowledgeProperties properties, java.time.Clock clock,
+                                      org.springframework.beans.factory.ObjectProvider<com.kex.agent.tools.ToolOutputScrubber> scrubber) {
+        return new KnowledgeService(vectorStore, properties, clock, scrubber.getIfAvailable());
     }
 
     private static File file(KnowledgeProperties properties) {

@@ -145,6 +145,19 @@ class MemoryServiceTest {
     }
 
     @Test
+    void masque_les_secrets_et_emails_avant_persistance_et_troncature() {
+        MemoryService service = service(200, 120, Duration.ofDays(30));
+
+        service.remember("Contact ops@example.org avec https://api.internal/kex?token=SuperSecretTok99 et password=Hunter2Pass!",
+                null, "conv-1");
+
+        assertThat(contents(service)).singleElement().satisfies(saved -> {
+            assertThat(saved).doesNotContain("ops@example.org", "SuperSecretTok99", "Hunter2Pass");
+            assertThat(saved).contains("[MASQUÉ:email]", "[MASQUÉ:url_query_secret]");
+        });
+    }
+
+    @Test
     void refuse_de_supprimer_un_identifiant_inconnu() {
         MemoryService service = service(200, 500, Duration.ofDays(30));
 

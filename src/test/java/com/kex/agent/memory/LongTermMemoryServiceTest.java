@@ -63,4 +63,44 @@ class LongTermMemoryServiceTest {
         assertThat(service.context("user1")).doesNotContain("Markdown summary");
         assertThat(service.forget("user1", "s-1")).isTrue();
     }
+
+    @Test
+    void masque_les_secrets_dans_les_resumes_et_taches_verifiees() {
+        var captor = org.mockito.ArgumentCaptor.forClass(LearningEntry.class);
+        service.recordSuccessfulTask("user1", "conv-sec",
+                "Vérifier https://broker.local?token=TokSecret1234",
+                "Contact ops@example.org, Authorization: Bearer abcdefghijklmnopqrstuvwxyz",
+                List.of());
+        verify(repository).add(captor.capture());
+        assertThat(captor.getValue().title()).doesNotContain("TokSecret1234").contains("[MASQUÉ:url_query_secret]");
+        assertThat(captor.getValue().markdown())
+                .doesNotContain("TokSecret1234", "ops@example.org", "abcdefghijklmnopqrstuvwxyz")
+                .contains("[MASQUÉ:url_query_secret]", "[MASQUÉ:email]", "[MASQUÉ:authorization]");
+
+        var step = new com.kex.agent.execution.TaskPlan.Step("s1", "Vérifier ops@example.org", "kex:describe",
+                java.util.Map.of("url", "https://api.local?api_key=SecretKey9876",
+                        "nested", List.of("password=Hunter2Pass", 42),
+                        "meta", java.util.Map.of("contact", "admin@example.org")),
+                List.of(), null);
+        var plan = new com.kex.agent.execution.TaskPlan("Audit https://api.local?token=ObjTok555",
+                List.of("Précondition ops@example.org"), List.of(step));
+        var result = new com.kex.agent.execution.DurableTask.StepResult("s1",
+                com.kex.agent.execution.DurableTask.StepStatus.VERIFIED,
+                "out", "sha256-abc", clock.instant(), "OK pour ops@example.org");
+        var task = new com.kex.agent.execution.DurableTask("t-1", "user1", "alice", 1L, plan, "fp-1",
+                com.kex.agent.execution.DurableTask.Status.VERIFIED, List.of(result),
+                "alice", "v1", "w1", null, clock.instant(), clock.instant(), "ok");
+        given(repository.list("user1", "SUMMARY", Instant.EPOCH)).willReturn(List.of());
+
+        service.recordVerifiedTask(task);
+
+        var verifiedCaptor = org.mockito.ArgumentCaptor.forClass(LearningEntry.class);
+        verify(repository, org.mockito.Mockito.times(2)).add(verifiedCaptor.capture());
+        LearningEntry verified = verifiedCaptor.getAllValues().get(1);
+        assertThat(verified.markdown())
+                .doesNotContain("SecretKey9876", "Hunter2Pass", "admin@example.org", "ObjTok555", "ops@example.org")
+                .contains("[MASQUÉ:url_query_secret]", "[MASQUÉ:secret]", "[MASQUÉ:email]");
+        assertThat(verified.verification().parameters().toString())
+                .doesNotContain("SecretKey9876", "Hunter2Pass", "admin@example.org");
+    }
 }
