@@ -441,7 +441,8 @@ simply stops, which a client cannot tell apart from a finished answer. Exchanges
 | [`docs/AGENT-EVALUATIONS.md`](docs/AGENT-EVALUATIONS.md) | Agentic & structured evaluation suites, `p50`/`p95` thresholds and regression gates |
 | [`docs/USER-WORKSPACE.md`](docs/USER-WORKSPACE.md) | The `/app` user workspace: guided starters & missions, approvals, history and team skills |
 | [`docs/EXEMPLES.md`](docs/EXEMPLES.md) | Example prompts per capability, what the agent refuses, and a five-minute demo |
-| [`docs/guide/README.md`](docs/guide/README.md) | Beginner-friendly Word guide: roles, supervision cycle, algorithms, gains and constraints |
+| [`docs/GUIDE-COMPLET-AGENT.md`](docs/GUIDE-COMPLET-AGENT.md) | Pedagogical yet rigorous overview (FR): every capability, how to use it, what it improves, and honest limits |
+| [`docs/guide/README.md`](docs/guide/README.md) | Beginner-friendly Word guide: roles, supervision cycle, 26 algorithms, gains and constraints |
 
 ## 🧪 Tests
 

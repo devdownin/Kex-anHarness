@@ -6,12 +6,12 @@
 de l'agent à un lecteur sans connaissance préalable de l'IA : ses quatre rôles, le trajet d'une
 question (avec routage multi-modèle par tâche, Canary et Shadow Mode A), le cycle de supervision
 (en 1 ou 2 temps), les décisions sous autonomie gouvernée, l'assistant Flink SQL gouverné, les tâches durables,
-la mémoire, les compétences (dont celles que publie Argos Explorer et leur provenance SIM) et les missions guidées de l'espace `/app`,
-ainsi que l'orchestration multi-agents A2A v1.0.1. Il détaille aussi vingt-deux algorithmes, chacun avec son objectif,
-son principe et, le plus souvent, un exemple chiffré, puis les gains et les contraintes (y compris
+la mémoire (dont bi-temporelle et rappel hybride RRF à 5 canaux), les compétences (dont celles que publie Argos Explorer, `ProbeContract` et leur provenance SIM) et les missions guidées de l'espace `/app`,
+la consolidation mémoire gouvernée, ainsi que l'orchestration multi-agents A2A v1.0.1. Il détaille aussi vingt-six algorithmes, chacun avec son objectif,
+son principe et, le plus souvent, un exemple chiffré, puis les gains (en distinguant ce qui est garanti par construction, mesuré par banc déterministe ou à mesurer sur modèle réel) et les contraintes (y compris
 l'exploitation sur LLM local CPU).
 
-C'est un support de formation. La référence technique reste
+C'est un support de formation. Pour une vue d'ensemble Markdown complète et rigoureuse (comment chaque capacité est utilisée, ce qu'elle apporte et ses limites), lire [`GUIDE-COMPLET-AGENT.md`](../GUIDE-COMPLET-AGENT.md). La référence technique reste
 [`ARCHITECTURE-LOGICIELLE.md`](../ARCHITECTURE-LOGICIELLE.md) ; la carte visuelle complète
 des outils (quatre familles, parcours gouverné en six étapes et correspondances métier) est
 disponible dans [`CARTE-OUTILS.md`](../CARTE-OUTILS.md), l'orchestration multi-agents

@@ -186,11 +186,74 @@ En complément des quatre blocs ci-dessus, le harnais intègre trois mécanismes
   `SkillCurator.unverifiedForModel` repère les compétences approuvées jamais validées sur un nouveau
   modèle. Les réglages du harnais sont tracés dans [`docs/harness-sim.json`](harness-sim.json)
   (`SelfImprovementMemory`).
+- **Porte SIM à 5 invariants (`PromotionGate` & `SkillPromotionDiagnostics`)** : avant d'approuver
+  une compétence ou un changement de harnais, `GET /api/agent/skills/{id}/promotion-check` (`ADMIN`,
+  bouton **Diagnostic porte SIM** dans la console) évalue cinq garde-fous anti-régression
+  (gain cible `> minTargetGain` `0.01`, au moins une prédiction déclarée réalisée, chute *held-out*
+  `<= maxHeldoutDrop` `0.01`, latence `p95 <= latencyBudgetMs` `2500.0`, et au moins `confirmPasses`
+  `2` passes confirmées) et classe la cause d'échec via `FailureClass` (`STALE_CONTRADICTION`,
+  `INTERFACE_CONTRACT`, `COMPLETION_GATE`, `POLICY_CEILING`, `RETRIEVAL_MISS`,
+  `CONTEXT_DILUTION`, `UNKNOWN`) pour distinguer un défaut de harnais d'un vrai plafond du modèle.
+  Ce diagnostic est **strictement consultatif** : l'approbation finale reste humaine.
+
+## Déduplication de session (`--delta`)
+
+Sur une conversation de plusieurs tours, le même contexte durable (résumés vérifiés, charte,
+compétences `INVARIANT` et `DOMAIN`) est autrement renvoyé mot pour mot à chaque tour. Activée par
+`kex.agent.harness.delta.enabled=true` (désactivée par défaut ; `max-sessions: 512`), la
+déduplication de session (`SessionDeltaTracker`) mémorise par `(locataire, conversation)`
+l'empreinte SHA-256 et le numéro de tour de chaque bloc déjà livré :
+
+- **Tour 1 (ou contenu modifié)** : le bloc est injecté intégralement et enregistré.
+- **Tours suivants (contenu identique)** : le bloc est omis du prompt et remplacé par une référence
+  compacte relisible à la demande via `ContextDeltaReaderTool` (`read_context_delta`).
+- **Après compaction ou purge de conversation** : `SessionDeltaTracker.clear` réinitialise l'état
+  de la session afin de forcer la réinjection intégrale au tour suivant (un résumé de compaction ne
+  garantit pas que le détail exact d'une compétence est encore présent).
+- **Observabilité & visibilité** : compteurs `kex.harness.delta.blocks` (`delivered`/`omitted`),
+  `kex.harness.delta.chars.saved` et `kex.harness.delta.clears` ([OBSERVABILITE](OBSERVABILITE.md#outils)),
+  et drapeau `whoami.features.delta` lu par la console.
+
+**Ce qui est mesuré vs limite honnête** : sur le scénario déterministe de 6 tours
+(`BenchLociraImprovementsTest`, 4 résumés + 1 compétence invariante + 4 compétences de domaine),
+la déduplication réduit le volume de contexte durable de **plus de 60 %**, et réinjecte 100 % après
+compaction. En revanche, l'état vit **en mémoire locale de l'instance** (perdu au redémarrage) et
+ne réduit pas la facture d'un échange à tour unique.
+
+## Façonnage par palier (`CapabilityTier`)
+
+Chaque endpoint de `kex.models` peut déclarer son palier `capabilities.tier`
+([`LlmRoutingProperties.CapabilityTier`](../src/main/java/com/kex/agent/config/LlmRoutingProperties.java),
+défaut `MID`), exposé dans `GET /api/agent/llm` (`routing.endpoints[].tier`) et affiché sous forme
+de pastille dans **Paramètres → Modèle & routage** :
+
+| Palier | Résumés max | Compétences domaine max | Caractères / compétence | Plafond total / charte | `includeNegativeWarnings` |
+|---|---:|---:|---:|---:|---|
+| `SMALL_LOCAL` | `2` | `3` | `1 500` | `8 000` / `4 000` | `false` |
+| `MID` | `5` | `5` | `3 000` | `16 000` / `8 000` | `true` |
+| `FRONTIER` | `5` | `5` | `3 000` | `16 000` / `8 000` | `true` |
+
+`SMALL_LOCAL` borne strictement le contexte durable injecté (`BenchLociraImprovementsTest` vérifie
+`smallCtx.length() < midCtx.length()`) pour limiter la dilution d'attention et accélérer le
+pré-remplissage sur un petit modèle local CPU. À ce stade, `FRONTIER` partage les mêmes plafonds
+numériques que `MID` : l'étiquette prépare une différenciation ultérieure mesurée sans modifier
+le comportement existant.
+
+## Impact performance et compromis (synthèse)
+
+| Mécanisme | Effet attendu sur la performance | Statut de preuve | Compromis / limite |
+|---|---|---|---|
+| Résultats paginés (`results`) | Évite de repayer de gros JSON à chaque tour | Garanti par construction (`StoredToolResultsTest`) | Demande des appels `read_tool_result` si le modèle doit lire une page précise |
+| Compaction (`compaction`) | Empêche le dépassement de fenêtre sur de longues sessions | Garanti par construction (`ContextCompactorTest`) | Le résumé peut perdre une nuance (marqué `UNVERIFIED`) |
+| Déduplication `--delta` | `> 60 %` de caractères économisés sur le contexte durable (6 tours) | Mesuré par banc déterministe (`BenchLociraImprovementsTest`) | In-memory par instance ; aucun gain sur un échange d'un seul tour |
+| Façonnage `CapabilityTier` | Réduit le pré-remplissage sur `SMALL_LOCAL` | Mesuré par banc déterministe (`BenchLociraImprovementsTest`) | Gain de latence/qualité sur modèle réel à évaluer via Shadow Mode A |
+| `ToolReadCache` | Supprime les lectures MCP répétées sur les outils déclarés | Garanti par construction (exact match) | Risque de donnée datée dans le TTL (signalé par `age-seconds`) |
+| `CompletionGate` / `BudgetReminder` | Réduit les clôtures prématurées | Garanti par construction (borné anti-deadlock) | Peut ajouter au plus `max-rejections` tour(s) LLM |
 
 ## Vérification
 
 ```sh
-./mvnw -Dtest=StoredToolResultsTest,ContextCompactorTest,HarnessToolsTest,JdbcHarnessTest,ToolSelectionServiceTest test
+./mvnw -Dtest=StoredToolResultsTest,ContextCompactorTest,HarnessToolsTest,JdbcHarnessTest,ToolSelectionServiceTest,BenchLociraImprovementsTest,SkillPromotionDiagnosticsTest test
 ./mvnw verify
 ```
 
