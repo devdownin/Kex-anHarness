@@ -19,7 +19,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Persistance et migrations](#persistance-et-migrations) — 4
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 52
 - [Tests](#tests) — 15
-- [CI, image et publication](#ci-image-et-publication) — 11
+- [CI, image et publication](#ci-image-et-publication) — 12
 - [Protocole A2A](#protocole-a2a) — 19
 
 ## Démarrage et configuration
