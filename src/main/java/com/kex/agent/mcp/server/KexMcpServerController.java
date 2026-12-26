@@ -75,8 +75,8 @@ public class KexMcpServerController {
     // Phase 1 deliberately exposes observation only. Mutating supervision operations stay behind
     // Kex's operator API/console until MCP-specific approval and audit semantics are defined.
     private static final List<Map<String, Object>> PROMPTS = List.of(
-            Map.of("name", "harness_supervision_triage", "title", "Kex supervision triage",
-                    "description", "Guide a read-only investigation using Kex supervision tools and resources."));
+            Map.of("name", "harness_supervision_triage", "title", "Argos Supervisor triage",
+                    "description", "Guide a read-only investigation using Argos Supervisor tools and resources."));
     private static final Map<String, Object> STATUS_SCHEMA = McpServerCatalog.objectSchema(McpServerCatalog.schema(
             "state", McpServerCatalog.stringSchema(), "mode", McpServerCatalog.stringSchema(),
             "paused", McpServerCatalog.booleanSchema(), "analysing", McpServerCatalog.booleanSchema(),
@@ -130,7 +130,7 @@ public class KexMcpServerController {
             "kex_supervision_triage", "harness_supervision_triage");
 
     private static final List<Map<String, Object>> TOOLS = List.of(
-            McpServerCatalog.tool("harness_status", "Read Kex supervision status.", STATUS_SCHEMA),
+            McpServerCatalog.tool("harness_status", "Read Argos Supervisor status.", STATUS_SCHEMA),
             McpServerCatalog.tool("harness_overview", "Read the current supervision overview, including process states and counts.",
                     OVERVIEW_SCHEMA),
             McpServerCatalog.tool("harness_alerts", "Read the currently active supervision alerts.", ALERTS_SCHEMA),
@@ -389,8 +389,8 @@ public class KexMcpServerController {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("supportedVersions", SUPPORTED);
         result.put("capabilities", Map.of("tools", Map.of(), "resources", Map.of(), "prompts", Map.of()));
-        result.put("instructions", "Read-only Kex-anHarness supervision endpoint. Human approvals and all state changes "
-                + "stay in Kex's authenticated operator API and console.");
+        result.put("instructions", "Read-only Argos Supervisor endpoint. Human approvals and all state changes "
+                + "stay in Argos Supervisor's authenticated operator API and console.");
         return result;
     }
 
@@ -474,8 +474,8 @@ public class KexMcpServerController {
                 "serverInfo", Map.of("name", "Kex-anHarness", "version", serverVersion()),
                 "capabilities", Map.of("tools", Map.of("listChanged", false),
                         "resources", Map.of("listChanged", false), "prompts", Map.of("listChanged", false)),
-                "instructions", "Read-only Kex-anHarness supervision endpoint. Human approvals and all state changes "
-                        + "stay in Kex's authenticated operator API and console."));
+                "instructions", "Read-only Argos Supervisor endpoint. Human approvals and all state changes "
+                        + "stay in Argos Supervisor's authenticated operator API and console."));
     }
 
     private static String responseProtocol(ResponseEntity<Object> response) {
@@ -523,7 +523,7 @@ public class KexMcpServerController {
             return toolResult(id, name, value, mapper);
         }
         catch (RuntimeException | JsonProcessingException ex) {
-            return toolResult(id, "Kex could not complete the operation. Inspect the operator console.", true);
+            return toolResult(id, "Argos Supervisor could not complete the operation. Inspect the operator console.", true);
         }
     }
 
@@ -538,7 +538,7 @@ public class KexMcpServerController {
             return toolResult(id, "harness_diagnose_topic", service.lag(arguments.path("topic").asText()), mapper);
         }
         catch (RuntimeException | JsonProcessingException ex) {
-            return toolResult(id, "Kex could not complete the operation. Inspect the operator console.", true);
+            return toolResult(id, "Argos Supervisor could not complete the operation. Inspect the operator console.", true);
         }
     }
 
@@ -571,7 +571,7 @@ public class KexMcpServerController {
                     "isError", false));
         }
         catch (RuntimeException ex) {
-            return toolResult(id, "Kex could not complete the process diagnosis. Inspect the operator console.", true);
+            return toolResult(id, "Argos Supervisor could not complete the process diagnosis. Inspect the operator console.", true);
         }
     }
 
@@ -582,13 +582,13 @@ public class KexMcpServerController {
         if (params.has("arguments") && (!params.get("arguments").isObject() || !params.get("arguments").isEmpty())) {
             return error(id, -32602, "This prompt accepts no arguments");
         }
-        String text = "Investigate the current Kex supervision state without changing it. "
+        String text = "Investigate the current Argos Supervisor state without changing it. "
                 + "Start with harness_status and harness_overview, then inspect harness_alerts and harness_incidents. "
                 + "Use harness_pending_decisions only to identify decisions awaiting human review. "
                 + "Correlate the observations, distinguish facts from hypotheses, and propose diagnostic next steps. "
                 + "Do not approve decisions, pause supervision, run cycles, or perform any state-changing action.";
         return result(id, Map.of(
-                "description", "Read-only Kex supervision triage",
+                "description", "Read-only Argos Supervisor triage",
                 "messages", List.of(Map.of("role", "user",
                         "content", Map.of("type", "text", "text", text)))));
     }
@@ -600,14 +600,14 @@ public class KexMcpServerController {
                     "text", mapper.writeValueAsString(value)))));
         }
         catch (JsonProcessingException ex) {
-            return error(id, -32603, "Kex could not read the resource. Inspect the operator console.");
+            return error(id, -32603, "Argos Supervisor could not read the resource. Inspect the operator console.");
         }
     }
 
     private static List<Map<String, Object>> resourceTemplates() {
         return List.of(
                 Map.of("uriTemplate", "kex://supervision/processes/{processId}",
-                        "name", "Kex process snapshot",
+                        "name", "Argos Supervisor process snapshot",
                         "description", "Read the current supervision snapshot for one configured process.",
                         "mimeType", MediaType.APPLICATION_JSON_VALUE),
                 Map.of("uriTemplate", "kex://kafka/topics/{topic}",
@@ -626,11 +626,11 @@ public class KexMcpServerController {
 
     private List<Map<String, Object>> resources() {
         return List.of(
-                McpServerCatalog.resource("kex://supervision/status", "Kex supervision status"),
-                McpServerCatalog.resource("kex://supervision/overview", "Kex supervision overview"),
-                McpServerCatalog.resource("kex://supervision/alerts", "Kex active alerts"),
-                McpServerCatalog.resource("kex://supervision/incidents", "Kex correlated incidents"),
-                McpServerCatalog.resource("kex://supervision/decisions/pending", "Kex pending decisions"),
+                McpServerCatalog.resource("kex://supervision/status", "Argos Supervisor status"),
+                McpServerCatalog.resource("kex://supervision/overview", "Argos Supervisor overview"),
+                McpServerCatalog.resource("kex://supervision/alerts", "Argos Supervisor active alerts"),
+                McpServerCatalog.resource("kex://supervision/incidents", "Argos Supervisor correlated incidents"),
+                McpServerCatalog.resource("kex://supervision/decisions/pending", "Argos Supervisor pending decisions"),
                 McpServerCatalog.resource("kex://kafka/topics", "Kafka topics"));
     }
 
@@ -702,7 +702,7 @@ public class KexMcpServerController {
                     "text", mapper.writeValueAsString(value)))));
         }
         catch (RuntimeException | JsonProcessingException ex) {
-            return error(id, -32603, "Kex could not read the resource. Inspect the operator console.");
+            return error(id, -32603, "Argos Supervisor could not read the resource. Inspect the operator console.");
         }
     }
 

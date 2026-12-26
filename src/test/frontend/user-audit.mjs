@@ -14,7 +14,7 @@ const other = { id: 's3', title: 'Vérifier un processus de commandes' };
 const lookalike = { id: 's4', title: 'Mon software-architecture-audit maison' };
 
 assert.deepEqual(auditSkills([other, audit]), { audit, specs: null });
-assert.deepEqual(auditStarters([]), [], 'sans MyArchitec, pas d’encart');
+assert.deepEqual(auditStarters([]), [], 'sans Argos Architect, pas d’encart');
 assert.deepEqual(auditStarters(null), []);
 assert.deepEqual(auditStarters([lookalike]), [], 'le nom doit ouvrir le titre');
 assert.deepEqual(auditStarters([audit]).map((s) => s.starterKey), ['audit-readonly', 'architecture-map', 'kafka-flow', 'portfolio', 'project-dossier', 'audit-status', 'audit-compare']);
@@ -29,7 +29,7 @@ for (const starter of auditStarters([audit, specs])) {
 assert.equal(auditStarter('Comparer deux audits').starterKey, 'audit-compare', 'un favori se retrouve sans catalogue');
 assert.equal(auditStarter('inconnu'), null);
 
-// Le suivi ne se montre que sur une demande qui a appelé MyArchitec.
+// Le suivi ne se montre que sur une demande qui a appelé Argos Architect.
 assert.equal(auditProgress([{ tool: 'kex_consumer_lag' }]), null);
 assert.equal(auditProgress([]), null);
 assert.equal(auditProgress(undefined), null);

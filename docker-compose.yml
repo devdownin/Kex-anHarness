@@ -1,4 +1,4 @@
-# Stack complète : un broker Kafka, Kafka SQL Explorer (image publiée) avec son serveur MCP
+# Stack complète : un broker Kafka, Argos Explorer (image publiée) avec son serveur MCP
 # activé, et l'agent branché dessus.
 #
 #   export ANTHROPIC_API_KEY=sk-ant-...        # ou KEX_AGENT_LLM_PROVIDER=openai + OPENROUTER_API_KEY
@@ -89,7 +89,7 @@ services:
     restart: unless-stopped
 
   myarchitec-mcp:
-    # Serveur MCP MyArchitec (devdownin/myarchitect) : audit d'architecture, spécifications et
+    # Serveur MCP Argos Architect (devdownin/myarchitect) : audit d'architecture, spécifications et
     # catalogue Agent Skills (kex://skills + skill://{name}/SKILL.md).
     # Surcharger MYARCHITEC_BUILD_CONTEXT=../myarchitec pour un clone local, ou MYARCHITEC_IMAGE
     # pour une image déjà publiée.
@@ -153,12 +153,12 @@ services:
       # Le token doit être identique des deux côtés : c'est le même bearer.
       EXPLORER_MCP_AUTH_TOKEN: ${EXPLORER_MCP_AUTH_TOKEN:?requis, generer avec openssl rand -hex 32}
       KAFKA_EXPLORER_URL: http://explorer:8080
-      # MyArchitec MCP par défaut (audit d'architecture, spécifications et catalogue kex://skills).
+      # Argos Architect MCP par défaut (audit d'architecture, spécifications et catalogue kex://skills).
       MYARCHITEC_MCP_URL: http://myarchitec-mcp:8090
       MYARCHITEC_MCP_AUTH_TOKEN: ${MYARCHITEC_MCP_AUTH_TOKEN:-}
       KEX_GOVERN_MYARCHITEC_EXEC: ${KEX_GOVERN_MYARCHITEC_EXEC:-true}
       KEX_GOVERN_MYARCHITEC_REVIEW: ${KEX_GOVERN_MYARCHITEC_REVIEW:-true}
-      # Vues A2UI sous les réponses, et relais des livrables de MyArchitec : Kex les lit avec son jeton,
+      # Vues A2UI sous les réponses, et relais des livrables d'Argos Architect : Argos Supervisor les lit avec son jeton,
       # le navigateur n'a pas à joindre :8090.
       KEX_UI_A2UI_ENABLED: ${KEX_UI_A2UI_ENABLED:-false}
       KEX_UI_A2UI_AUDIT_REPORTS_UPSTREAM_URL: ${KEX_UI_A2UI_AUDIT_REPORTS_UPSTREAM_URL:-http://myarchitec-mcp:8090/reports/}

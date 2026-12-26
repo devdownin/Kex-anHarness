@@ -1,4 +1,4 @@
-# Kex-anHarness — Évolution vers A2A
+# Argos Supervisor — Évolution vers A2A
 
 > Document de cadrage architectural, matrice de conformité et feuille de route  
 > Version : 1.3 (**Phases P0, P1 & P2 livrées** — PRs #260 à #266 ; **audit et mise en conformité** — PRs #289 à #293)
@@ -12,9 +12,9 @@
 
 ## 1. Vision et objectifs
 
-L'intégration du protocole **A2A (Agent2Agent)** fait évoluer Kex-anHarness d'un agent autonome doté d'outils vers une plateforme d'orchestration et de gouvernance d'agents IA distribués, **tout en préservant intégralement ses garanties de sécurité, de vérifiabilité et de contrôle humain**.
+L'intégration du protocole **A2A (Agent2Agent)** fait évoluer Argos Supervisor d'un agent autonome doté d'outils vers une plateforme d'orchestration et de gouvernance d'agents IA distribués, **tout en préservant intégralement ses garanties de sécurité, de vérifiabilité et de contrôle humain**.
 
-Kex-anHarness doit pouvoir :
+Argos Supervisor doit pouvoir :
 
 - découvrir et enregistrer des agents internes et externes ;
 - inspecter et valider leurs capacités déclarées (Agent Card) ;
@@ -27,7 +27,7 @@ Kex-anHarness doit pouvoir :
 
 ### Principes directeurs
 
-- **MCP** : connecter les agents aux outils déterministes, données et services (ex. Kafka SQL Explorer).
+- **MCP** : connecter les agents aux outils déterministes, données et services (ex. Argos Explorer).
 - **A2A** : permettre la communication et la délégation entre agents autonomes dotés de leur propre raisonnement et cycle de tâche.
 - **Harness** : contrôler, sécuriser, orchestrer, auditer et superviser toutes les interactions, indépendamment du protocole.
 
@@ -37,10 +37,10 @@ A2A complète MCP sans le remplacer. Un outil déterministe reste un outil MCP ;
 
 ## 2. Positionnement fonctionnel
 
-Kex-anHarness joue les deux rôles A2A, chacun activable indépendamment par configuration :
+Argos Supervisor joue les deux rôles A2A, chacun activable indépendamment par configuration :
 
 1. **A2A Client** (`kex.a2a.client.enabled`, inactif par défaut tant qu'aucun agent n'est enregistré) : découvrir, valider et solliciter des agents distants.
-2. **A2A Server** (`kex.a2a.server.enabled=false` par défaut, sur le modèle de `kex.mcp.server.enabled`) : exposer les agents Kex à des plateformes externes.
+2. **A2A Server** (`kex.a2a.server.enabled=false` par défaut, sur le modèle de `kex.mcp.server.enabled`) : exposer les agents Argos Supervisor à des plateformes externes.
 
 Le moteur d'orchestration choisit, selon la demande et la politique applicable, entre :
 
@@ -59,7 +59,7 @@ Les détails protocolaires (JSON-RPC, SSE, polling) sont isolés derrière une a
 
 ```mermaid
 flowchart TB
-    subgraph Core["Kex-anHarness Core (existant)"]
+    subgraph Core["Argos Supervisor Core (existant)"]
         AS[AgentService et ChatClient]
         SK[SkillsService et CharterService]
         HR["harness/ : Compaction, StoredToolResults, UntrustedText"]
@@ -83,8 +83,8 @@ flowchart TB
     end
 
     subgraph Eco["Écosystème"]
-        MCP["Serveurs MCP : Kafka Explorer, APIs, DB"]
-        A2AEXT["Agents A2A : autres instances Kex, LangGraph, ADK"]
+        MCP["Serveurs MCP : Argos Explorer, APIs, DB"]
+        A2AEXT["Agents A2A : autres instances Argos Supervisor, LangGraph, ADK"]
     end
 
     Core --> Orch
@@ -96,7 +96,7 @@ flowchart TB
 
 ### 3.2 Cartographie de réutilisation (règle zéro moteur parallèle)
 
-| Capacité A2A | Composant Kex existant à réutiliser / étendre | Nouveau composant (`com.kex.agent.a2a`) |
+| Capacité A2A | Composant Argos Supervisor existant à réutiliser / étendre | Nouveau composant (`com.kex.agent.a2a`) |
 |---|---|---|
 | Suivi des tâches longues & reprise | `execution/` (`TaskService`, `DurableTask`, `TaskPlan`, `FileTaskRepository` / `JdbcTaskRepository`) et `workspace/` (`WorkspaceRequest`) | Adaptateur d'états A2A ↔ `DurableTask` / `WorkspaceRequest` |
 | Délégation interne / isolation contexte | `harness/` (`HarnessTools`, `StoredToolResults`, `ConversationLock`, `UntrustedText`) | Enveloppe `UntrustedText` sur messages et artefacts A2A |
@@ -136,14 +136,14 @@ Implémentation **Spring MVC + Jackson + `json-schema-validator` native** derri�
 
 Vérifié contre la spécification et le `specification/a2a.proto` de la version 1.0.1 du dépôt
 `a2aproject/A2A` (§3.6 versions, §5.3 méthodes, §5.4 codes d'erreur, §9 binding JSON-RPC). Les noms
-`message/send`, `tasks/get`… de la colonne « ancien nom » sont ceux de la 0.3 ; Kex les a parlés
+`message/send`, `tasks/get`… de la colonne « ancien nom » sont ceux de la 0.3 ; Argos Supervisor les a parlés
 jusqu'à la 0.43 et les garde en compatibilité.
 
-| Élément A2A v1.0 | Ancien nom (Kex ≤ 0.43) | Client | Serveur | Notes Kex |
+| Élément A2A v1.0 | Ancien nom (Argos Supervisor ≤ 0.43) | Client | Serveur | Notes Argos Supervisor |
 |---|---|---|---|---|
 | `GET /.well-known/agent-card.json` | — | Consommé (paresseux, validé) | Publié, **public** (`Cache-Control: max-age=300`) | Porte `securitySchemes` (Bearer), `defaultInputModes`/`defaultOutputModes`, `skills[].tags`, la version de l'agent ; aucune donnée interne |
 | `supportedInterfaces` (`JSONRPC`, `protocolVersion: "1.0"`) | — | Première interface JSONRPC 1.x ; `tenant` recopié dans chaque requête | Publié sur `/api/agent/a2a/v1` | Major.Minor seulement (§3.6) |
-| En-tête `A2A-Version` | — | Envoyé (`1.0`) à chaque requête | Une version nommée autre que 1.0 → `-32009` | En-tête absent toléré (clients Kex antérieurs) au lieu d'être lu comme 0.3 |
+| En-tête `A2A-Version` | — | Envoyé (`1.0`) à chaque requête | Une version nommée autre que 1.0 → `-32009` | En-tête absent toléré (clients Argos Supervisor antérieurs) au lieu d'être lu comme 0.3 |
 | `SendMessage` | `message/send` | Supporté, repli sur l'ancien nom si `-32601` | Supporté (bloquant) | `returnImmediately` → `-32004` ; partie non texte → `-32005` |
 | `GetTask` | `tasks/get` | Supporté (même repli) | Supporté | Isolation stricte par locataire (`ActorIdentity`) |
 | `CancelTask` | `tasks/cancel` | Supporté (même repli) | Supporté, interrompt l'exécution locale | Tâche terminée → `-32002` |
@@ -152,14 +152,14 @@ jusqu'à la 0.43 et les garde en compatibilité.
 | `ListTasks` | — | — | `-32004` | Non pris en charge |
 | `GetExtendedAgentCard` | — | — | `-32007` | Aucune carte étendue |
 | `*TaskPushNotificationConfig` | — | — | `-32003` | `capabilities.pushNotifications: false` ; exige signature HMAC et protection SSRF de retour avant toute ouverture |
-| `capabilities.extensions` | — | Lu (ignoré) | Extension A2UI `https://a2ui.org/a2a-extension/a2ui/v1.0`, non requise, si `kex.ui.a2ui.enabled` | Vues A2UI en `DataPart` `application/a2ui+json`, seulement pour un message qui annonce les deux catalogues de Kex dans `metadata.a2uiRendererCapabilities` — voir [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md) |
+| `capabilities.extensions` | — | Lu (ignoré) | Extension A2UI `https://a2ui.org/a2a-extension/a2ui/v1.0`, non requise, si `kex.ui.a2ui.enabled` | Vues A2UI en `DataPart` `application/a2ui+json`, seulement pour un message qui annonce les deux catalogues d'Argos Supervisor dans `metadata.a2uiRendererCapabilities` — voir [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md) |
 | Transports gRPC / HTTP+JSON | — | Non supportés | Non supportés | JSON-RPC + SSE |
 
-Boucle ou profondeur de délégation (en-têtes `X-Kex-A2A-*`) : code `-31001`, propre à Kex, hors de
+Boucle ou profondeur de délégation (en-têtes `X-Kex-A2A-*`) : code `-31001`, propre à Argos Supervisor, hors de
 la plage `-32001..-32099` réservée aux erreurs A2A (la 0.43 utilisait `-32002`, qui y signifie « tâche
 non annulable »).
 
-### 4.3 Mapping des états de tâche A2A v1.0.1 ↔ Kex
+### 4.3 Mapping des états de tâche A2A v1.0.1 ↔ Argos Supervisor
 
 | État A2A v1.0.1 | Catégorie | État `WorkspaceRequest` / `DurableTask` | Verdict supervision / consolidation |
 |---|---|---|---|
@@ -192,7 +192,7 @@ La trajectoire est progressive en quatre phases (**P0 → P3**), avec les garde-
   - publication de `/.well-known/agent-card.json` (expurgée) et endpoints `/api/agent/a2a/v1` derrière `kex.a2a.server.enabled=false` ;
   - authentification `ApiKeyAuthFilter` / JWT OIDC, `RateLimitFilter`, isolation par locataire ;
   - exécution strictement en lecture seule (aucune décision `PENDING_APPROVAL` : le serveur n'a pas de chemin d'écriture) ;
-  - démonstration reproductible entre deux instances Kex indépendantes.
+  - démonstration reproductible entre deux instances Argos Supervisor indépendantes.
 
 ### Phase P1 — Orchestration multi-agents (haute) — ✅ Livrée
 
@@ -208,19 +208,19 @@ La trajectoire est progressive en quatre phases (**P0 → P3**), avec les garde-
 ### Phase P3 — Écosystème ouvert d'agents (évolution produit)
 
 - **Lot I (Agent Catalog administré & interopérabilité)** : catalogue d'organisation (approbation/révocation), tests d'interopérabilité A2A v1.0.1 natifs (LangGraph, Google ADK, CrewAI, Semantic Kernel).
-- **Lot J (Publication multi-agents Kex & workflows réutilisables)** : cartes d'agents Kex spécialisées (*Kafka Operations*, *Forecast*, *Knowledge*, *Supervisor*) et bibliothèque de scénarios versionnés.
+- **Lot J (Publication multi-agents Argos Supervisor & workflows réutilisables)** : cartes d'agents Argos Supervisor spécialisées (*Kafka Operations*, *Forecast*, *Knowledge*, *Supervisor*) et bibliothèque de scénarios versionnés.
 
 ---
 
-## 6. MVP de référence — Kex Multi-Agent Kafka Diagnosis (MCP + A2A)
+## 6. MVP de référence — Argos Supervisor Multi-Agent Kafka Diagnosis (MCP + A2A)
 
 > « Mon consumer Kafka présente une augmentation du lag. Analyse la situation actuelle, indique si une saturation est probable dans les prochaines heures et confronte le diagnostic aux précédents documentés. »
 
 Acteurs mobilisés (complémentarité réelle MCP + A2A sans wrappers artificiels) :
 
-1. **Kex-anHarness Supervisor** : orchestre, applique politiques/quotas et consolide avec provenance.
-2. **Kafka SQL Explorer (via MCP — outil déterministe)** : collecte lag actuel, débit, état des consumers et couverture (`stopReason`).
-3. **Kex Forecast / Diagnostic Agent (via A2A — seconde instance Kex)** : analyse la tendance via TimesFM et restitue prévisions, horizon et incertitudes.
+1. **Argos Supervisor Supervisor** : orchestre, applique politiques/quotas et consolide avec provenance.
+2. **Argos Explorer (via MCP — outil déterministe)** : collecte lag actuel, débit, état des consumers et couverture (`stopReason`).
+3. **Argos Supervisor Forecast / Diagnostic Agent (via A2A — seconde instance Argos Supervisor)** : analyse la tendance via TimesFM et restitue prévisions, horizon et incertitudes.
 4. **Agent documentaire / RAG externe (via A2A — SpectraLLM ou agent externe)** : recherche runbooks et précédents datés.
 
 Toute contradiction (ex. prévision rassurante face à un lag critique mesuré) ou indisponibilité d'une branche est signalée explicitement ; toute action corrective passe par `PENDING_APPROVAL`.
@@ -252,7 +252,7 @@ Sans créer de nouvelles entrées top-level dans la sidebar (conservée en 3 sec
 - Spécification A2A v1.0.1 (26 mai 2026) : https://a2a-protocol.org/ et https://a2a-protocol.org/latest/ ; source normative lue pour la mise en conformité : `docs/specification.md` et `specification/a2a.proto` du tag `v1.0.1` de https://github.com/a2aproject/A2A
 - Dépôt A2A : https://github.com/a2aproject/A2A
 - Documentation MCP : https://modelcontextprotocol.io/
-- Documentation Kex-anHarness : [`ARCHITECTURE-LOGICIELLE.md`](ARCHITECTURE-LOGICIELLE.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`PIEGES.md`](PIEGES.md), [`DURABLE-TASKS.md`](DURABLE-TASKS.md), [`HARNESS-CONTEXT.md`](HARNESS-CONTEXT.md), [`MCP.md`](MCP.md)
+- Documentation Argos Supervisor : [`ARCHITECTURE-LOGICIELLE.md`](ARCHITECTURE-LOGICIELLE.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`PIEGES.md`](PIEGES.md), [`DURABLE-TASKS.md`](DURABLE-TASKS.md), [`HARNESS-CONTEXT.md`](HARNESS-CONTEXT.md), [`MCP.md`](MCP.md)
 
 ---
 
@@ -263,7 +263,7 @@ Audit du client et du serveur, puis mise en conformité (PRs #289, #290, #291, #
 
 | Sujet | Avant l'audit | Maintenant |
 |---|---|---|
-| Noms de méthode, flux | Noms de la 0.3 (`message/send`), flux sur `…/v1/stream` : aucun client conforme ne l'atteignait | v1.0 (`SendMessage`…), flux au même point d'entrée ; anciens noms servis pour les Kex ≤ 0.43 |
+| Noms de méthode, flux | Noms de la 0.3 (`message/send`), flux sur `…/v1/stream` : aucun client conforme ne l'atteignait | v1.0 (`SendMessage`…), flux au même point d'entrée ; anciens noms servis pour les Argos Supervisor ≤ 0.43 |
 | Carte d'agent | Authentifiée, sans `securitySchemes`, compétences figées | Publique, schéma Bearer, modes, étiquettes ; compétences selon les outils ouverts |
 | Destination approuvée | Une carte rafraîchie pouvait déplacer les appels (et le jeton) sans nouvelle approbation | URL JSON-RPC changée, première carte après approbation ou endpoint déplacé : retour en attente |
 | Lectures distantes | Délai sur les en-têtes seulement ; plafond d'octets après `readLine()` | `ReadDeadline` sur le corps, `stream-timeout`, plafond compté sur le flux ; délai d'un envoi bloquant tiré de l'échéance de la délégation |

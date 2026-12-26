@@ -132,7 +132,7 @@ configuré.
 D'où `kex.mcp.bearer-tokens[]`, une liste de couples `url-prefix` / `token` : le customizer ne pose
 l'en-tête que sur les requêtes dont l'URI commence par le préfixe déclaré. Un préfixe sans jeton
 reste filtré en silence — c'est la forme même d'un serveur MCP par défaut qui ne demande aucune
-authentification, celui de Kafka SQL Explorer dans `application.yml`. Un jeton déclaré sans préfixe, à
+authentification, celui d'Argos Explorer dans `application.yml`. Un jeton déclaré sans préfixe, à
 l'inverse, ne s'appliquera jamais à aucune requête ; un avertissement au démarrage le rapproche
 désormais du 401 qu'il cause côté serveur MCP, plutôt que de laisser les deux se découvrir
 séparément.
@@ -983,7 +983,7 @@ l'est pas. `CycleAnalysisTest` fixe chacun de ces cas.
 
 ### Un relevé partiel prouve une présence, jamais une absence
 
-Les outils MCP de Kafka SQL Explorer portent une enveloppe `coverage` : ce qui a été lu, ce qui ne
+Les outils MCP d'Argos Explorer portent une enveloppe `coverage` : ce qui a été lu, ce qui ne
 l'a pas été — **nommé, pas compté** — et pourquoi le relevé s'est arrêté. Elle existe pour une
 raison précise, que sa propre spécification place en tête de ses risques : un agent qui reçoit une
 liste vide conclut « ça n'existe pas » là où la phrase vraie est « ce n'était pas dans ce que j'ai
@@ -1005,7 +1005,7 @@ Côté lecture, `CycleAnalysis.concluded` applique l'asymétrie qui compte :
 - un `WARNING` ou un `ERROR` tiennent : ce qui a été vu a bien été vu ;
 - une couverture simplement **non remontée** (`NOT_REPORTED`) ne dégrade rien. La plupart des
   serveurs MCP ne portent pas d'enveloppe, et tout basculer en `UNKNOWN` rendrait le tableau de
-  bord inutilisable partout ailleurs que devant Kafka SQL Explorer. Ni complet, ni déclaré
+  bord inutilisable partout ailleurs que devant Argos Explorer. Ni complet, ni déclaré
   incomplet : l'écran le dit au lieu de trancher.
 
 Un `complete: true` sans `stopReason: EXHAUSTED` n'est pas retenu : le drapeau est une opinion du
@@ -1015,7 +1015,7 @@ Deux enveloppes portent le même nom et ne se lisent pas pareil, et les confondr
 
 - **l'enveloppe rendue par le modèle** dans son analyse de cycle : son schéma impose `complete`,
   et il faut le drapeau **et** `EXHAUSTED` — le drapeau seul est une affirmation invérifiable ;
-- **l'enveloppe rendue par un outil** de Kafka SQL Explorer : elle ne contient **pas** de champ
+- **l'enveloppe rendue par un outil** d'Argos Explorer : elle ne contient **pas** de champ
   `complete`. Côté Explorer, `complete()` est une méthode du record Java `Coverage`, pas un de ses
   composants, et Jackson ne sérialise que les composants. Seul `stopReason` part sur le fil.
 
@@ -1028,7 +1028,7 @@ fixtures avaient été écrites avec le champ imaginaire. Ces lecteurs déduisen
 complétude de `stopReason == EXHAUSTED` ; un `complete` présent doit valoir `true`, ce qui garde
 la porte fermée aux serveurs qui l'émettent à `false`. Leçon : une fixture de test se recopie
 depuis une réponse réelle du serveur, pas depuis l'idée qu'on s'en fait. Le détail du contrat est
-dans [MCP.md](MCP.md#lire-lenveloppe-coverage-de-kafka-sql-explorer).
+dans [MCP.md](MCP.md#lire-lenveloppe-coverage-dargos-explorer).
 
 Comme un relevé partiel donne `UNKNOWN`, il fait basculer l'agent en `DEGRADED` par le chemin qui
 existait déjà — un processus dont on ne sait rien ne ressemble pas à un processus sain.
@@ -1074,7 +1074,7 @@ ANTHROPIC_API_KEY=sk-ant-... ./mvnw test -Dtest=ModelJudgmentEvalTest -Dexcluded
 ### La vue technique traduit, elle ne recalcule pas
 
 `kafka/` appelle `kex_list_topics` et `kex_consumer_lag` et traduit leur réponse. Toute la
-sémantique Kafka reste chez Kafka SQL Explorer : les verdicts de retard (`CAUGHT_UP`, `BEHIND`,
+sémantique Kafka reste chez Argos Explorer : les verdicts de retard (`CAUGHT_UP`, `BEHIND`,
 `STALLED`) sont repris **tels quels** plutôt que relus depuis les nombres — c'est l'outil qui sait
 qu'un retard sans membre assigné ne se résorbera pas de lui-même, et le recalculer ici reviendrait
 à réimplémenter sa sémantique moins bien.
@@ -1095,7 +1095,7 @@ au lieu de l'informer.
 Les noms d'outils sont configurables. L'agent peut être branché sur un autre serveur MCP, et une
 vue qui échoue en nommant l'outil attendu se règle — une vue qui échoue en silence se contourne.
 
-### Ce que le serveur MCP de Kafka SQL Explorer expose réellement
+### Ce que le serveur MCP d'Argos Explorer expose réellement
 
 Vérifié dans son dépôt et par le journal de démarrage de l'image épinglée (2.9.6), pas dans sa
 spécification : **27 outils exposés, 7 retenus, `readonly=true`**, plus 3 ressources, 2 modèles de
@@ -1705,7 +1705,7 @@ identifiant dans l'audit, entrée par entrée, sans jamais savoir combien il en 
 `InboundApprovalController` (`POST /api/agent/channels/callback`) existe pour qu'un opérateur
 d'astreinte approuve depuis son téléphone sans ouvrir de navigateur. Mais jusqu'ici, rien de ce que
 `SlackChannelAdapter` postait ne pouvait déclencher cet appel : le seul bouton envoyé était
-« Examiner dans Kex », un lien vers la console — exactement la friction que la route existe pour
+« Examiner dans Argos Supervisor », un lien vers la console — exactement la friction que la route existe pour
 éviter.
 
 `SlackInteractivityController` (`POST /api/agent/channels/slack/interactivity`) reçoit le clic
@@ -1821,7 +1821,7 @@ limitent ce qu'un écart prouve. Un sélecteur « la meilleure des deux » par u
 
 Ce que le rejeu peut affirmer, en revanche, se mesure. *Harness²* classe chaque modification
 `helped`, `hurt`, `no observed effect` ou `confounded`, et préfère `confounded` dès qu'une seule
-exécution porte l'écart. Kex en garde la partie déterministe : `SkillProbe.Reading` dit si l'écart est
+exécution porte l'écart. Argos Supervisor en garde la partie déterministe : `SkillProbe.Reading` dit si l'écart est
 lisible (`CONFOUNDED`, `NO_OBSERVED_EFFECT`, `STABLE_DIFFERENCE`), jamais s'il est bon — `helped` et
 `hurt` demanderaient un juge. `CONFOUNDED` l'emporte sur tout écart : une passe unique, une candidate
 de domaine non lue à chaque passe ou des échecs épars empêchent d'attribuer l'écart à la procédure.
@@ -1852,7 +1852,7 @@ il ne s'attribue à aucune, et l'article lui-même réserve `confounded` à ce c
 (`evicted`, `displaced`) sont calculées par `SkillsService.injectable`, la sélection même du prompt,
 pour tout rejeu, seul ou groupé : elles sont déterministes et précèdent l'exécution.
 
-L'article tient enfin une bibliothèque d'expérience : ce qui a été retenu, et pourquoi. Kex avait le
+L'article tient enfin une bibliothèque d'expérience : ce qui a été retenu, et pourquoi. Argos Supervisor avait le
 pourquoi — le motif de chaque rejet et de chaque retrait — mais ne s'en servait jamais : un texte
 déjà rejeté repartait en revue, et une procédure de tâche vérifiée, dont le texte change à chaque
 exécution, revenait sans que le réviseur sache qu'il l'avait déjà écartée. `SkillsService.propose`
@@ -1862,13 +1862,13 @@ rapprochement reste textuel et déterministe : juger que deux procédures « dis
 demanderait le modèle, donc un verdict non reproductible.
 
 Le même article sélectionne parmi des candidats anonymes et mélangés, en rappelant que retenir la
-sortie du harness non modifié est une issue valable. Le réviseur humain de Kex avait le biais
+sortie du harness non modifié est une issue valable. Le réviseur humain d'Argos Supervisor avait le biais
 inverse sous les yeux : chaque réponse portait son côté, et il avait souvent proposé la compétence
 lui-même. `blind-review.js` tire au sort l'ordre des deux réponses de chaque passe et ne révèle le
 côté qu'après le choix, qui ne se refait pas. Le choix n'est pas persisté : une préférence de lecture
 n'est ni une mesure ni une approbation, et la faire peser dans `reading` y ferait entrer un juge.
 
-Ce que l'article fait et que Kex ne reprend pas : réécrire seul le prompt système et les garde-fous.
+Ce que l'article fait et qu'Argos Supervisor ne reprend pas : réécrire seul le prompt système et les garde-fous.
 Ici la surface modifiable reste la bibliothèque de compétences, et tout passe par une approbation
 humaine nommée.
 
@@ -2018,7 +2018,7 @@ Les décisions ci-dessus décrivaient une intention ; l'audit du client et du se
 - **« A2A v1.0.1 » se vérifie contre le `a2a.proto`.** Les noms de méthode étaient ceux de la 0.3 et
   le flux vivait à une URL que la spécification ne connaît pas. Le binding JSON-RPC suit désormais la
   v1.0 (méthodes, `StreamResponse`, `A2A-Version`, codes du §5.4), les anciens noms restant servis
-  pour les Kex ≤ 0.43. Le détail et ce qui reste ouvert sont dans
+  pour les Argos Supervisor ≤ 0.43. Le détail et ce qui reste ouvert sont dans
   [`A2A-ROADMAP.md`](A2A-ROADMAP.md#10-état-vérifié-au-2-décembre-2026).
 
 
@@ -2031,7 +2031,7 @@ préfixe la connexion là où celui de 2025 rend le nom simple.
 
 **Décisions.**
 
-- **Les deux époques coexistent, partout.** Le serveur MCP de Kex sert 2025-11-25 et 2026-07-28 sur le
+- **Les deux époques coexistent, partout.** Le serveur MCP d'Argos Supervisor sert 2025-11-25 et 2026-07-28 sur le
   même point d'accès, choisis par `MCP-Protocol-Version` (`KexMcpServerController`) ; côté client, le
   protocole se choisit par connexion (`protocol: MODERN`), `LEGACY` par défaut. Basculer d'un coup aurait
   coupé tout client ou tout serveur encore en 2025, c'est-à-dire presque tous.
@@ -2073,7 +2073,7 @@ un agent de décrire une interface que le client dessine avec un catalogue de co
   inchangé : copie, mémoire long terme et contrôle des chiffres continuent de porter sur lui, et un
   client qui ignore l'événement ne perd rien.
 - **Un rendu maison, sans build.** Les rendus officiels (Lit, Angular, Flutter) demandent une chaîne de
-  construction que la console n'a pas. Un sous-ensemble strict — cinq composants Kex, quatre du
+  construction que la console n'a pas. Un sous-ensemble strict — cinq composants Argos Supervisor, quatre du
   catalogue de base, liaisons `@path` — tient en deux modules, l'un sans DOM et testé sous Node.
 - **Éteint par défaut** (`kex.ui.a2ui.enabled`), la spécification venant de paraître.
 
@@ -2085,7 +2085,7 @@ un agent de décrire une interface que le client dessine avec un catalogue de co
   répond « expirée » plutôt que de relancer un appel qu'il ne connaît plus.
 
 - **Vers un pair A2A, seulement s'il les demande** (phase 3). L'extension A2UI est déclarée non requise ;
-  une vue ne part qu'à un message annonçant les deux catalogues de Kex, et sans ses boutons : un pair ne
+  une vue ne part qu'à un message annonçant les deux catalogues d'Argos Supervisor, et sans ses boutons : un pair ne
   peut pas les honorer, et un client qui n'annonce rien garde exactement le texte d'avant.
 
 **Conséquences et limites.** Chaque outil à restituer demande un présentateur écrit et testé ; c'est le

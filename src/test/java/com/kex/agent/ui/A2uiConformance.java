@@ -56,7 +56,7 @@ final class A2uiConformance {
             }
             else {
                 JsonNode definition = catalog.path("components").path(type);
-                assertThat(definition.isObject()).as("%s absent du catalogue Kex", type).isTrue();
+                assertThat(definition.isObject()).as("%s absent du catalogue Argos Supervisor", type).isTrue();
                 definition.get("required").forEach(required -> assertThat(component).as(type).containsKey(required.asText()));
                 Set<String> declared = new HashSet<>();
                 definition.get("properties").fieldNames().forEachRemaining(declared::add);

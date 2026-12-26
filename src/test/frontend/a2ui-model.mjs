@@ -12,7 +12,7 @@ const {
 
 // Les identifiants de catalogue sont ceux du serveur (A2ui.java) : une divergence ne dessinerait plus rien.
 const javaSource = await readFile(new URL('../../main/java/com/kex/agent/ui/A2ui.java', import.meta.url), 'utf8');
-assert.ok(javaSource.includes(`"${KEX_CATALOG}"`), 'catalogue Kex identique côté serveur');
+assert.ok(javaSource.includes(`"${KEX_CATALOG}"`), 'catalogue Argos Supervisor identique côté serveur');
 assert.ok(javaSource.includes(`"${BASIC_CATALOG}"`), 'catalogue de base identique côté serveur');
 assert.ok(javaSource.includes(`VERSION = "${A2UI_VERSION}"`), 'version identique côté serveur');
 
@@ -74,7 +74,7 @@ assert.equal(resolveDynamic({ '@call': 'formatString', args: {} }, model), undef
 const surface = { catalogId: KEX_CATALOG };
 assert.equal(catalogOf({ component: 'Text', '@catalogId': BASIC_CATALOG }, surface), BASIC_CATALOG);
 assert.ok(isSupported({ component: 'DataTable' }, surface));
-assert.ok(!isSupported({ component: 'Text' }, surface), 'Text n’est pas dans le catalogue Kex');
+assert.ok(!isSupported({ component: 'Text' }, surface), 'Text n’est pas dans le catalogue Argos Supervisor');
 assert.ok(!isSupported({ component: 'TextField', '@catalogId': BASIC_CATALOG }, surface), 'pas de saisie : la vue ne fait que montrer');
 assert.ok(!isSupported({ component: 'Title' }, { catalogId: null }));
 
@@ -134,9 +134,9 @@ assert.equal(externalHref('https://audit.example/reports/a%20b.docx'), 'https://
 assert.equal(externalHref('javascript:alert(1)'), null);
 assert.equal(externalHref('JaVaScRiPt:alert(1)'), null);
 assert.equal(externalHref('data:text/html,<script>alert(1)</script>'), null);
-assert.equal(externalHref('/reports/relatif.html'), null, 'seul le relais de Kex est admis en relatif');
+assert.equal(externalHref('/reports/relatif.html'), null, 'seul le relais d’Argos Supervisor est admis en relatif');
 assert.equal(externalHref('/api/agent/ui/audit-reports/1.YQ.c2ln/a/audit-dashboard.html'),
-  '/api/agent/ui/audit-reports/1.YQ.c2ln/a/audit-dashboard.html', 'le relais de Kex');
+  '/api/agent/ui/audit-reports/1.YQ.c2ln/a/audit-dashboard.html', 'le relais d’Argos Supervisor');
 assert.equal(externalHref('//evil.example/api/agent/ui/audit-reports/x'), null);
 assert.equal(externalHref('/api/agent/ui/audit-reports/x/\\evil.example'), null);
 assert.equal(externalHref('/api/agent/ui/audit-reports/x/\ta'), null, 'caractère de contrôle');
@@ -161,7 +161,7 @@ const surfaceKex = { catalogId: KEX_CATALOG };
 assert.ok(isSupported({ component: 'HopTimeline' }, surfaceKex));
 assert.ok(isSupported({ component: 'Freshness' }, surfaceKex));
 assert.ok(isSupported({ component: 'Button', '@catalogId': BASIC_CATALOG }, surfaceKex));
-assert.ok(!isSupported({ component: 'Button' }, surfaceKex), 'Button n’est pas du catalogue Kex');
+assert.ok(!isSupported({ component: 'Button' }, surfaceKex), 'Button n’est pas du catalogue Argos Supervisor');
 
 // Heures : illisible vaut null (jamais « 01/01/1970 »), lisible suit l'heure locale.
 assert.equal(formatTimestamp(null), null);
@@ -173,7 +173,7 @@ assert.equal(formatClock('pas une date'), null);
 assert.equal(formatClock(undefined), null);
 assert.match(formatClock('2026-12-08T10:15:30Z'), /^\d{2}:\d{2}:30$/);
 
-// Le catalogue Kex du serveur déclare tout ce que la console dessine sous son identifiant.
+// Le catalogue Argos Supervisor du serveur déclare tout ce que la console dessine sous son identifiant.
 const catalog = JSON.parse(await readFile(new URL('../../main/resources/a2ui/catalogs/kex/v1/catalog.json', import.meta.url), 'utf8'));
 for (const name of ['Title', 'StatusBadge', 'MeasuredValue', 'CoverageBanner', 'DataTable', 'HopTimeline', 'Freshness']) {
   assert.ok(catalog.components[name], `${name} déclaré dans le catalogue`);

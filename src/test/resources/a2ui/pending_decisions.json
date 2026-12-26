@@ -94,7 +94,7 @@
         "processId": "architecture",
         "processName": "Audit d'architecture",
         "capability": "MODIFY_CONFIGURATION",
-        "action": "Lancer l'analyse statique de MyArchitec sur Kafka SQL Explorer",
+        "action": "Lancer l'analyse statique d'Argos Architect sur Argos Explorer",
         "objective": "Confirmer les secrets potentiels signalés",
         "estimatedImpact": "Lecture du dépôt et exécution d'analyseurs dans un espace isolé",
         "confidence": 0.8,
@@ -172,12 +172,12 @@
             },
             {
               "label": "Délai",
-              "value": "défaut de MyArchitec : 180 s",
+              "value": "défaut d'Argos Architect : 180 s",
               "warning": false
             },
             {
               "label": "Espace de travail",
-              "value": "isolé, selon la description de l'outil — Kex ne le vérifie pas",
+              "value": "isolé, selon la description de l'outil — Argos Supervisor ne le vérifie pas",
               "warning": false
             }
           ]

@@ -322,16 +322,16 @@ function supportsMcpSkills(server) {
 function mcpSkillsLabels(server) {
   if (isKafkaExplorer(server)) {
     return {
-      heading: 'Compétences KafkaExplorer',
+      heading: 'Compétences Argos Explorer',
       importAll: 'Proposer toutes les compétences Kafka',
       chip: 'Kafka',
     };
   }
   if (isMyArchitec(server)) {
     return {
-      heading: 'Compétences MyArchitec',
-      importAll: 'Proposer toutes les compétences MyArchitec',
-      chip: 'MyArchitec',
+      heading: 'Compétences Argos Architect',
+      importAll: 'Proposer toutes les compétences Argos Architect',
+      chip: 'Argos Architect',
     };
   }
   return {
@@ -345,7 +345,7 @@ function mcpSkillsSection(server, managed) {
   const labels = mcpSkillsLabels(server);
   const section = el('section', 'mcp-kafka-skills stack');
   section.append(el('h4', null, labels.heading));
-  section.append(el('p', 'hint', 'Skills versionnés publiés par le serveur MCP. Leur lecture ne les active pas : Kex vérifie l’empreinte SHA-256 de chacune, puis la soumet à la revue humaine.'));
+  section.append(el('p', 'hint', 'Skills versionnés publiés par le serveur MCP. Leur lecture ne les active pas : Argos Supervisor vérifie l’empreinte SHA-256 de chacune, puis la soumet à la revue humaine.'));
   const discover = el('button', 'ghost', 'Découvrir les compétences');
   discover.type = 'button';
   discover.disabled = Boolean(managed && !managed.enabled) || !server.initialized;
@@ -447,12 +447,12 @@ function mcpSkillEntry(base, connection, entry, chipLabel = 'Skill') {
     definition('Taille annoncée', el('span', null, `${manifestFile.size ?? '—'} octets`)));
   const preview = el('details', 'advanced');
   preview.append(el('summary', null, 'Prévisualiser le SKILL.md'));
-  const content = el('pre', 'dump', 'Le contenu sera chargé à la demande. Kex vérifie son empreinte au moment de la proposition.');
+  const content = el('pre', 'dump', 'Le contenu sera chargé à la demande. Argos Supervisor vérifie son empreinte au moment de la proposition.');
   preview.append(content);
   const actions = el('div', 'row');
   const load = el('button', 'ghost', 'Lire le SKILL.md');
   load.type = 'button';
-  const propose = el('button', 'primary', 'Proposer à Kex');
+  const propose = el('button', 'primary', 'Proposer à Argos Supervisor');
   propose.type = 'button';
   propose.disabled = name.startsWith('kafkaexplorer-');
   load.addEventListener('click', () => busy(load, async () => {
@@ -550,17 +550,17 @@ function serviceDetails(server, tool) {
   if (server.retrievedAt) card.append(definition('Informations récupérées le', el('span', null, stamp(server.retrievedAt))));
 
   const permissions = el('div', 'stack');
-  permissions.append(el('p', null, 'Service autorisé par les filtres Kex.'),
+  permissions.append(el('p', null, 'Service autorisé par les filtres Argos Supervisor.'),
     el('p', 'muted', managed && !managed.enabled
       ? 'Connexion désactivée : ce service est indisponible pour l’agent.'
-      : 'Connexion active : les règles Kex restent appliquées lors de l’exécution.'));
+      : 'Connexion active : les règles Argos Supervisor restent appliquées lors de l’exécution.'));
   if (managed?.allowedTools?.length) permissions.append(el('p', 'muted',
     `Accès limité à ${managed.allowedTools.length} service(s) dans la configuration.`));
   card.append(definition('Permissions', permissions));
   const effects = el('ul');
   toolEffects(tool).forEach(label => effects.append(el('li', null, label)));
   card.append(definition('Effets de bord', effects), el('p', 'hint',
-    'Les déclarations du serveur ne remplacent pas les règles de permission et de validation Kex.'));
+    'Les déclarations du serveur ne remplacent pas les règles de permission et de validation Argos Supervisor.'));
   card.append(el('h5', null, 'Paramètres'));
   const rows = parameterRows(tool.inputSchema);
   if (rows.length) {
@@ -651,7 +651,7 @@ function openServerDrawer(server, updateUrl = true, inspected = false, refresh =
     const placeholder = empty(managed && !inspected ? 'Récupération des services…'
       : server.reportedToolCount > 0 ? 'Aucun outil autorisé' : 'Aucun outil exposé',
       managed && !inspected ? 'Chargement des services du serveur…'
-        : server.reportedToolCount > 0 ? 'Les permissions Kex excluent les services déclarés par ce serveur.'
+        : server.reportedToolCount > 0 ? 'Les permissions Argos Supervisor excluent les services déclarés par ce serveur.'
           : 'Ce serveur ne déclare aucun service dans son catalogue d’outils.');
     placeholder.dataset.mcpPreviewPlaceholder = '';
     body.append(placeholder);

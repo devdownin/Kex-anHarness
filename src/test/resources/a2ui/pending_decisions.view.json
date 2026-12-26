@@ -89,7 +89,7 @@
       "id" : "dec-c410",
       "processName" : "Audit d'architecture",
       "capability" : "MODIFY_CONFIGURATION",
-      "action" : "Action proposée : Lancer l'analyse statique de MyArchitec sur Kafka SQL Explorer",
+      "action" : "Action proposée : Lancer l'analyse statique d'Argos Architect sur Argos Explorer",
       "impact" : "Impact estimé : Lecture du dépôt et exécution d'analyseurs dans un espace isolé",
       "confidence" : {
         "measured" : true,
@@ -125,11 +125,11 @@
       }, {
         "tone" : "info",
         "label" : "Délai",
-        "value" : "défaut de MyArchitec : 180 s"
+        "value" : "défaut d'Argos Architect : 180 s"
       }, {
         "tone" : "info",
         "label" : "Espace de travail",
-        "value" : "isolé, selon la description de l'outil — Kex ne le vérifie pas"
+        "value" : "isolé, selon la description de l'outil — Argos Supervisor ne le vérifie pas"
       } ],
       "highlightsNote" : "",
       "arguments" : [ {

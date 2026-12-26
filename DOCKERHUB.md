@@ -1,4 +1,4 @@
-# Kex-anHarness
+# Argos Supervisor
 
 **Governed AI agent with MCP tools, task-based multi-model routing, A2A v1.0.1 multi-agent orchestration, supervision and human approvals.** It watches your integration
 processes — Kafka out of the box — explains what it sees, and asks a named human before it acts,
@@ -35,7 +35,7 @@ successful push says the layers left, not that the manifest is servable.
 
 ## Quick start
 
-Against a Kafka SQL Explorer you already run:
+Against an Argos Explorer you already run:
 
 ```bash
 docker run --rm -p 8081:8081 \
@@ -96,7 +96,7 @@ of inactivity by default.
 
 ## A2A v1.0.1 multi-agent orchestration
 
-Kex-anHarness supports the **Agent2Agent (A2A) v1.0.1** protocol (JSON-RPC 2.0 over HTTP + SSE)
+Argos Supervisor supports the **Agent2Agent (A2A) v1.0.1** protocol (JSON-RPC 2.0 over HTTP + SSE)
 with the same governance guarantees as MCP:
 
 - **Agent Registry & governed discovery** (`/api/agent/a2a/agents`, `/discover`) — encrypted file store on `/var/lib/kex` or PostgreSQL under `shared-memory`, SSRF protection (`Redirect.NEVER`), dedicated circuit breakers (`a2a-agent-<id>`), anti-loop headers and explicit `ADMIN` approval (discovered peers always start `UNTRUSTED`).
@@ -115,7 +115,7 @@ with the same governance guarantees as MCP:
 ## A second MCP server: SpectraLLM
 
 [SpectraLLM](https://github.com/devdownin/SpectraLLM) 0.10.0+ serves its indexed documentation over
-MCP. Point the agent at it as well as at Kafka SQL Explorer, and one question can trace a record
+MCP. Point the agent at it as well as at Argos Explorer, and one question can trace a record
 through the cluster, then find the runbook that explains it:
 
 ```bash
@@ -136,8 +136,7 @@ default (`KEX_SPECTRA_ASK_DENIED=false` / `KEX_SPECTRA_STATUS_DENIED=false` to r
 
 ## Kafka operational reviews
 
-On an agent image built after this feature is released, and with a compatible Kafka SQL
-Explorer MCP server connected, the agent can answer (check its advertised tools):
+On an agent image built after this feature is released, and with a compatible Argos Explorer MCP server connected, the agent can answer (check its advertised tools):
 
 | Ask | MCP evidence | Interpretation |
 |---|---|---|
@@ -145,12 +144,12 @@ Explorer MCP server connected, the agent can answer (check its advertised tools)
 | "Is this consumer falling behind?" | `kex_consumer_lag_trend(topic, groupId)` | Needs two complete readings; the first or an expired baseline has no measured trend. |
 | "Where does orders.dlq lead?" | `kex_dlq_review(queueTopic)` | Reads bounded Kafka evidence and reports the **declared** source, retry topics, monitoring reference and replay runbook. No automatic replay. |
 
-| "Does the cluster match what the code declares?" | `kafka_topology_crosscheck(repository)` (local, opt-in) | Crosses the topics and groups MyArchitec reads in the repository with those Explorer lists, per service. Undeclared groups and topics not found are **candidates**; DLQs and partial reads are never reported as absent. `audit_output_dir` files them into the MyArchitec audit for human review. |
+| "Does the cluster match what the code declares?" | `kafka_topology_crosscheck(repository)` (local, opt-in) | Crosses the topics and groups Argos Architect reads in the repository with those Explorer lists, per service. Undeclared groups and topics not found are **candidates**; DLQs and partial reads are never reported as absent. `audit_output_dir` files them into the Argos Architect audit for human review. |
 
-Configure topic policies and DLQ routes on **Kafka SQL Explorer**, not on the agent.
+Configure topic policies and DLQ routes on **Argos Explorer**, not on the agent.
 For a baseline that survives Explorer restarts or works across replicas, configure its
 shared lag history directory on a writable volume with interprocess locking.
-See [Kafka SQL Explorer's deployment example](https://github.com/devdownin/Kafkaexplorer/blob/main/docs/DOCKERHUB.md#operational-mcp-reviews)
+See [Argos Explorer's deployment example](https://github.com/devdownin/Kafkaexplorer/blob/main/docs/DOCKERHUB.md#operational-mcp-reviews)
 and [the agent's MCP guide](https://github.com/devdownin/Kex-anHarness/blob/main/docs/MCP.md).
 The agent distinguishes declarations from live observations and treats unavailable data
 as unmeasured.
@@ -161,7 +160,7 @@ as unmeasured.
 |---|---|
 | `KEX_AGENT_API_KEY` | Bearer for the agent's own API. **Without it every `/api/**` route answers `503`** — the agent refuses to serve rather than serve unauthenticated |
 | `ANTHROPIC_API_KEY` | Model provider key. Absent, the agent starts and reports itself `DEGRADED` rather than pretending to be healthy |
-| `KAFKA_EXPLORER_URL` | Base URL of the Kafka SQL Explorer MCP server |
+| `KAFKA_EXPLORER_URL` | Base URL of the Argos Explorer MCP server |
 | `EXPLORER_MCP_AUTH_TOKEN` | Bearer for that MCP server, when it requires one |
 | `KEX_AGENT_LLM_PROVIDER` | `anthropic` (default) or `openai` — the latter also covers OpenRouter-compatible gateways |
 | `KEX_MCP_STORAGE_KEY` | Encrypt and persist MCP connections created from the Control Center |
@@ -203,7 +202,7 @@ connections stay on disk either way, so the volume is never pointless.
 
 ## What it will not do
 
-The Kafka SQL Explorer MCP server is **read-only by default**. In front
+The Argos Explorer MCP server is **read-only by default**. In front
 of it the agent observes and recommends; it does not act. Where a capability can act, autonomy is
 declared per capability, an execution mode can only narrow it, and anything below the confidence
 floor goes back to a human. Nothing here is a default you inherit by accident: an unlisted capability
@@ -217,11 +216,11 @@ Three open-source projects, published under the same Docker Hub namespace, each 
 
 | Project | What it does | Image | License |
 |---|---|---|---|
-| [Kafka SQL Explorer](https://github.com/devdownin/Kafkaexplorer) | Explore Kafka, query it in Flink SQL, audit it with AI — and serve it to agents as a read-only MCP server | [`compagnonsdudev/kafkaexplorer`](https://hub.docker.com/r/compagnonsdudev/kafkaexplorer) | AGPL-3.0-or-later |
+| [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) | Explore Kafka, query it in Flink SQL, audit it with AI — and serve it to agents as a read-only MCP server | [`compagnonsdudev/kafkaexplorer`](https://hub.docker.com/r/compagnonsdudev/kafkaexplorer) | AGPL-3.0-or-later |
 | [SpectraLLM](https://github.com/devdownin/SpectraLLM) | Turn your documents into a private, fine-tuned AI — local RAG, fine-tuning, and an MCP server over the corpus | [`compagnonsdudev/spectrallm`](https://hub.docker.com/r/compagnonsdudev/spectrallm) | AGPL-3.0-or-later |
-| **Kex-anHarness** *(this project)* | A governed AI agent that works through MCP tools — supervision, human approvals, audit trail | [`compagnonsdudev/kex-agent-ai`](https://hub.docker.com/r/compagnonsdudev/kex-agent-ai) | GPL-3.0-or-later |
+| **Argos Supervisor** *(this project)* | A governed AI agent that works through MCP tools — supervision, human approvals, audit trail | [`compagnonsdudev/kex-agent-ai`](https://hub.docker.com/r/compagnonsdudev/kex-agent-ai) | GPL-3.0-or-later |
 
-How they fit: Kex-anHarness reads Kafka through Kafka SQL Explorer's MCP server and searches documents through SpectraLLM's; Kafka SQL Explorer can use SpectraLLM as its private LLM provider.
+How they fit: Argos Supervisor reads Kafka through Argos Explorer's MCP server and searches documents through SpectraLLM's; Argos Explorer can use SpectraLLM as its private LLM provider.
 
 **All three together**, from published images — nothing is built:
 
@@ -231,11 +230,11 @@ docker compose -f compose/spectra-hub.yml -f compose/spectra-hub.mcp.yml \
   -f compose/ecosystem.yml up -d
 ```
 
-Ports, one plan for the three: **8080** Kafka SQL Explorer · **8081** Kex-anHarness · **8088** / **8089** SpectraLLM UI / API · **9092** Kafka. SpectraLLM's own stack keeps 80 / 8080 when it runs alone; `SPECTRA_UI_PORT=8088 SPECTRA_API_PORT=8089` puts it beside the other two.
+Ports, one plan for the three: **8080** Argos Explorer · **8081** Argos Supervisor · **8088** / **8089** SpectraLLM UI / API · **9092** Kafka. SpectraLLM's own stack keeps 80 / 8080 when it runs alone; `SPECTRA_UI_PORT=8088 SPECTRA_API_PORT=8089` puts it beside the other two.
 <!-- ecosystem:end -->
 
 ## Project name
 
-The project is now called **Kex-anHarness**. The
+The project is now called **Argos Supervisor**. The
 [GitHub repository](https://github.com/devdownin/Kex-anHarness) uses the new name. Published images
 keep their existing `kex-agent-ai` names; deployment commands above continue to use those image names.

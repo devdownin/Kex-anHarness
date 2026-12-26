@@ -86,9 +86,9 @@ public record PlannedCall(String connection, String tool, boolean governedOnly, 
                 case "run_static_analysis" -> {
                     target(lines, arguments);
                     lines.add(new Highlight("Analyseurs exécutés", arguments.containsKey("tools")
-                            ? text(arguments.get("tools")) : "défaut de MyArchitec : gitleaks, semgrep, trivy", false));
+                            ? text(arguments.get("tools")) : "défaut d'Argos Architect : gitleaks, semgrep, trivy", false));
                     lines.add(new Highlight("Délai", arguments.containsKey("timeout_sec")
-                            ? text(arguments.get("timeout_sec")) + " s" : "défaut de MyArchitec : 180 s", false));
+                            ? text(arguments.get("timeout_sec")) + " s" : "défaut d'Argos Architect : 180 s", false));
                     isolation(lines);
                 }
                 case "run_architecture_rules" -> {
@@ -130,7 +130,7 @@ public record PlannedCall(String connection, String tool, boolean governedOnly, 
 
         private static void isolation(List<Highlight> lines) {
             lines.add(new Highlight("Espace de travail",
-                    "isolé, selon la description de l'outil — Kex ne le vérifie pas", false));
+                    "isolé, selon la description de l'outil — Argos Supervisor ne le vérifie pas", false));
         }
 
         private static String required(Map<String, Object> arguments, String name) {

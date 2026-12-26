@@ -29,7 +29,7 @@ try {
     const url = new URL(route.request().url());
     const path = url.pathname;
     let body = [];
-    if (path.endsWith('/mcp/servers')) body = [{ connection: 'kafka-explorer', serverName: 'Kafka SQL Explorer',
+    if (path.endsWith('/mcp/servers')) body = [{ connection: 'kafka-explorer', serverName: 'Argos Explorer',
       initialized: true, tools: [{ name: 'kex_list_topics', description: 'Topics' }] }];
     if (path.endsWith('/mcp/storage')) body = null;
     if (path.endsWith('/kafka-explorer/resources')) body = [{ uri: 'kex://skills', name: 'Catalogue' }];
@@ -54,16 +54,16 @@ try {
   await skills.locator('[data-skill-name="kafka-incident-triage"]').waitFor();
 
   const engineering = skills.locator('[data-skill-name="kafkaexplorer-release"]');
-  assert.equal(await engineering.getByRole('button', { name: 'Proposer à Kex' }).isDisabled(), true,
+  assert.equal(await engineering.getByRole('button', { name: 'Proposer à Argos Supervisor' }).isDisabled(), true,
     'une compétence d’ingénierie de l’éditeur ne se propose pas');
 
   const triage = skills.locator('[data-skill-name="kafka-incident-triage"]');
-  await triage.getByRole('button', { name: 'Proposer à Kex' }).click();
+  await triage.getByRole('button', { name: 'Proposer à Argos Supervisor' }).click();
   await triage.getByText(/Proposée : en attente de revue/).waitFor();
   assert.deepEqual(imports.at(-1), ['kafka-incident-triage']);
   // Le verrou se pose après la fin de busy(), qui rend le bouton : on l'attend, on ne le suppose pas.
   await page.waitForFunction(() => [...document.querySelectorAll('[data-skill-name="kafka-incident-triage"] button')]
-    .find(button => button.textContent === 'Proposer à Kex')?.disabled === true);
+    .find(button => button.textContent === 'Proposer à Argos Supervisor')?.disabled === true);
   console.log('✓ une compétence se propose par l’import serveur, nommée, et son constat s’affiche');
 
   await skills.getByRole('button', { name: 'Proposer toutes les compétences Kafka' }).click();

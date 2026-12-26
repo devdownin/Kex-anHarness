@@ -49,7 +49,7 @@ public final class SlackChannelAdapter implements ChannelAdapter {
         List<Map<String, Object>> actions = new ArrayList<>();
         if (message.actionUrl() != null) {
             actions.add(Map.of("type", "button",
-                    "text", plain("Examiner dans Kex"), "url", message.actionUrl().toASCIIString()));
+                    "text", plain("Examiner dans Argos Supervisor"), "url", message.actionUrl().toASCIIString()));
         }
         // decisionId conditionne aussi bien que interactive : un message générique (send()) n'en
         // porte pas, et rien à approuver n'a de sens pour lui même si Slack est configuré en retour.
@@ -62,7 +62,7 @@ public final class SlackChannelAdapter implements ChannelAdapter {
         if (!actions.isEmpty()) {
             blocks.add(Map.of("type", "actions", "elements", actions));
         }
-        return Map.of("text", "Notification Kex", "blocks", blocks, "unfurl_links", false, "unfurl_media", false);
+        return Map.of("text", "Notification Argos Supervisor", "blocks", blocks, "unfurl_links", false, "unfurl_media", false);
     }
 
     private static Map<String, String> plain(String text) {

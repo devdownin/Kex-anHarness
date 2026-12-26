@@ -52,7 +52,7 @@ class A2aServerLifecycleTest {
     private final SupervisionService supervision = mock(SupervisionService.class);
 
     private A2aServerService service(A2aServerTaskStore store, Clock clock) {
-        var serverProps = new A2aServerProperties(true, "Kex", "", "https://kex.example.com", 65536, 50,
+        var serverProps = new A2aServerProperties(true, "Argos Supervisor", "", "https://kex.example.com", 65536, 50,
                 Set.of(), Duration.ofMinutes(15));
         var clientProps = new A2aClientProperties("kex-b", Duration.ofSeconds(10), 65536, 2, true, List.of(),
                 ".kex/unused.enc", "");
@@ -347,7 +347,7 @@ class A2aServerLifecycleTest {
     void une_exception_inattendue_rend_une_erreur_json_rpc_et_pas_une_page_500() {
         var store = mock(A2aServerTaskStore.class);
         org.mockito.Mockito.doThrow(new IllegalStateException("détail interne")).when(store).create(anyString(), any());
-        var serverProps = new A2aServerProperties(true, "Kex", "", "https://kex.example.com", 65536, 50, Set.of());
+        var serverProps = new A2aServerProperties(true, "Argos Supervisor", "", "https://kex.example.com", 65536, 50, Set.of());
         var controller = new A2aServerController(service(store), serverProps);
 
         Map<String, Object> response = controller.call("""

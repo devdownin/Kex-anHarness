@@ -158,7 +158,7 @@ await check('Prévisions : le diagnostic s’ouvre seul, en clair, et la mise en
   const readiness = page.locator('#forecast-readiness');
   await readiness.getByText('Préparation MCP bloquée').waitFor();
   const text = await readiness.innerText();
-  assert.match(text, /Connexion à KafkaExplorer/);
+  assert.match(text, /Connexion à Argos Explorer/);
   assert.doesNotMatch(text, /\b(connection|visible-series) ·/);
   assert.equal(await readiness.locator('a', { hasText: 'Intégrations' }).getAttribute('href'), '#/integrations?q=kafka-explorer');
   assert.equal(await page.locator('#view-forecasts p.banner').count(), 0, 'la mise en garde reste en bandeau d’alerte');
@@ -171,7 +171,7 @@ await check('Prévisions : le diagnostic s’ouvre seul, en clair, et la mise en
   await context.close();
 });
 
-await check('un serveur MCP Kex éteint se dit désactivé, sans toast d’erreur', async () => {
+await check('un serveur MCP Argos Supervisor éteint se dit désactivé, sans toast d’erreur', async () => {
   const { context, page } = await open(desktop, 'settings');
   await page.locator('#mcp-server-disabled:not([hidden])').waitFor();
   assert.equal(await page.textContent('#mcp-server-status-label'), 'Désactivé');
@@ -420,7 +420,7 @@ await check('la mise en route dit ce qui est fait, garde la trace des étapes fa
   assert.match(await done.locator('li').allTextContents().then((items) => items.join('|')), /✓ Connecter le jeton API/);
   assert.equal(await done.locator('ul').isVisible(), false, 'le récapitulatif se déplie à la demande');
   const kafka = page.locator('#onboarding-steps .onboarding-step', { hasText: 'Connecter Kafka' });
-  assert.match(await kafka.innerText(), /Kafka SQL Explorer/);
+  assert.match(await kafka.innerText(), /Argos Explorer/);
   await context.close();
 });
 
@@ -652,10 +652,10 @@ await check('le détail d’un processus mène aux applications déclarées avec
     const response = await route.fetch();
     const rows = await response.json();
     await route.fulfill({ response, json: rows.map((row) => row.id === 'order-integration'
-      ? { ...row, links: [{ label: 'Topic dans KafkaExplorer', url: 'http://localhost:8080/topic/orders' }] } : row) });
+      ? { ...row, links: [{ label: 'Topic dans Argos Explorer', url: 'http://localhost:8080/topic/orders' }] } : row) });
   });
   await page.goto(`${BASE}/#/processes?processus=order-integration`);
-  const link = page.locator('.process-links a', { hasText: 'Topic dans KafkaExplorer' });
+  const link = page.locator('.process-links a', { hasText: 'Topic dans Argos Explorer' });
   await link.waitFor();
   assert.equal(await link.getAttribute('href'), 'http://localhost:8080/topic/orders');
   assert.equal(await link.getAttribute('target'), '_blank');

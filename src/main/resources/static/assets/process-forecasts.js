@@ -29,7 +29,7 @@ export function readinessPanel(status) {
       el('li', null, `Catalogue : ${status.catalogComplete ? 'complet' : 'incomplet ou indisponible'}`),
       el('li', null, `Séries autorisées : ${status.catalogComplete ? status.seriesCount : 'non vérifiées'}`));
     panel.append(checks);
-    if (!status.seriesCount && status.catalogComplete) panel.append(el('p', 'hint', 'Enrôlez une série dans KafkaExplorer et vérifiez les permissions MCP.'));
+    if (!status.seriesCount && status.catalogComplete) panel.append(el('p', 'hint', 'Enrôlez une série dans Argos Explorer et vérifiez les permissions MCP.'));
   }
   const configure = el('a', 'ghost', 'Vérifier la connexion et les outils MCP'); configure.href = '#/integrations?onglet=mcp';
   const explorer = el('a', 'ghost', 'Consulter les prévisions'); explorer.href = '#/forecasts';

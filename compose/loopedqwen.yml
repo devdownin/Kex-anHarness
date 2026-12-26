@@ -9,7 +9,7 @@
 #
 # Option B — Apple Silicon Mac (mlx-serve v26.11.4+ + plugin liblooped_qwen38.dylib, 24 Go+ RAM
 # unifiée en quantification Bonsai 1.76-bit) : démarrer mlx-serve sur l'hôte (port 11234) puis
-# brancher Kex sur `http://host.docker.internal:11234/v1` avec le modèle `Looped-Qwen3.8-27B`
+# brancher Argos Supervisor sur `http://host.docker.internal:11234/v1` avec le modèle `Looped-Qwen3.8-27B`
 # et `kex.models.allowed-private-hosts=host.docker.internal`.
 #
 # Gouvernance stricte conservée :

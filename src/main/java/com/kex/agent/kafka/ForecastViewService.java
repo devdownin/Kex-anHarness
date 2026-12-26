@@ -101,7 +101,7 @@ public class ForecastViewService {
 
     private Read call(String tool, Map<String, Object> arguments, boolean measured) {
         if (properties.connection() == null || properties.connection().isBlank()) {
-            return Read.failed("Connexion MCP KafkaExplorer non configurée");
+            return Read.failed("Connexion MCP Argos Explorer non configurée");
         }
         try {
             McpToolResult result = catalog.call(properties.connection(), tool, arguments);
@@ -177,9 +177,9 @@ public class ForecastViewService {
         try {
             if (!catalog.announcesTool(properties.connection(), tool)) {
                 return tool + " : outil non annoncé par « " + properties.connection()
-                        + " ». Vérifiez la version de KafkaExplorer et activez explorer.forecasting.pilot.enabled=true"
+                        + " ». Vérifiez la version d'Argos Explorer et activez explorer.forecasting.pilot.enabled=true"
                         + " avec l'historique, l'inférence et les séries approuvées configurés."
-                        + " Redémarrez KafkaExplorer puis actualisez son catalogue MCP.";
+                        + " Redémarrez Argos Explorer puis actualisez son catalogue MCP.";
             }
         }
         catch (RuntimeException ignored) { /* Le diagnostic ne doit pas masquer l'échec initial. */ }

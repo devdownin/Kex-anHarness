@@ -137,7 +137,7 @@ function agentCard(agent) {
         lines: [
           ['Endpoint', agent.endpoint],
           ['Niveau de confiance', 'Externe approuvé (APPROVED_EXTERNAL)'],
-          ['Conséquence', 'Autorise Kex à déléguer des requêtes en lecture à cet agent sous contrôle anti-boucles et disjoncteur dédié.'],
+          ['Conséquence', 'Autorise Argos Supervisor à déléguer des requêtes en lecture à cet agent sous contrôle anti-boucles et disjoncteur dédié.'],
         ],
       });
       if (!accepted) return;
@@ -184,7 +184,7 @@ function agentCard(agent) {
       accept: 'Supprimer définitivement',
       lines: [
         ['Endpoint', agent.endpoint],
-        ['Conséquence', 'Retire cet agent et son secret chiffré du registre Kex.'],
+        ['Conséquence', 'Retire cet agent et son secret chiffré du registre Argos Supervisor.'],
       ],
     });
     if (!accepted) return;

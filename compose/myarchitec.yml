@@ -1,4 +1,4 @@
-# Surcouche pour raccorder un serveur MCP MyArchitec déjà démarré sur l'hôte ou un autre service.
+# Surcouche pour raccorder un serveur MCP Argos Architect déjà démarré sur l'hôte ou un autre service.
 #
 #   MYARCHITEC_MCP_URL=http://host.docker.internal:8090 MYARCHITEC_MCP_AUTH_TOKEN=... \
 #     docker compose -f docker-compose.yml -f compose/myarchitec.yml up -d agent

@@ -1,7 +1,7 @@
 """Faux fournisseur compatible OpenAI : demande kafka_topology_crosscheck, puis écrit son résultat.
 
 Usage : python3 gateway.py SOURCE_PATH SORTIE [PORT] [AUDIT_OUTPUT_DIR]. Avec AUDIT_OUTPUT_DIR, l'appel
-demande aussi de verser le croisement à cet audit MyArchitec. Si l'outil n'est pas offert à la conversation,
+demande aussi de verser le croisement à cet audit Argos Architect. Si l'outil n'est pas offert à la conversation,
 la réponse le dit et la sortie reçoit {"error": ...} : check.py échoue sur la cause, pas sur un
 fichier absent.
 """

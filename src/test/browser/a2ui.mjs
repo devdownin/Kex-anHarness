@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Kex Agent AI Contributors
 
-// Les vues A2UI de kex_consumer_lag, kex_trace_key, kex_dlq_diagnosis, pending_decisions, kafka_topology_crosscheck et des outils MyArchitec, dessinées par la vraie console à partir des
+// Les vues A2UI de kex_consumer_lag, kex_trace_key, kex_dlq_diagnosis, pending_decisions, kafka_topology_crosscheck et des outils Argos Architect, dessinées par la vraie console à partir des
 // vues que le serveur produit (src/test/resources/a2ui/*.view.json, gardées à jour par les tests des
 // présentateurs). Le flux du chat et la route des actions sont simulés : ce qui se vérifie ici est le
 // rendu et le cycle d'un bouton.
@@ -426,7 +426,7 @@ await check('les décisions en attente : affirmations marquées, un lien vers la
   } finally { await context.close(); }
 });
 
-await check('les vues MyArchitec : non vérifiable à part, couverture non mesurée, livrables dans un nouvel onglet', async () => {
+await check('les vues Argos Architect : non vérifiable à part, couverture non mesurée, livrables dans un nouvel onglet', async () => {
   const tools = ['validate_audit_results', 'compare_audits', 'generate_audit_report', 'bootstrap_audit', 'dependency_graph',
     'analyze_debt_hotspots', 'architecture_map', 'export_review_sheet', 'kafka_flow_graph', 'run_pre_audit', 'get_audit_summary', 'get_review_queue',
     'generate_dex', 'generate_daa', 'generate_dat', 'build_project_dossier', 'system_landscape', 'kafka_landscape', 'validate_dossier_consistency'];

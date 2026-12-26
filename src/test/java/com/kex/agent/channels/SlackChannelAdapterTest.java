@@ -25,7 +25,7 @@ class SlackChannelAdapterTest {
 
         Map<String, Object> payload = SlackChannelAdapter.payload(message, false);
 
-        assertThat(actionTexts(payload)).containsExactly("Examiner dans Kex");
+        assertThat(actionTexts(payload)).containsExactly("Examiner dans Argos Supervisor");
     }
 
     @Test
@@ -34,7 +34,7 @@ class SlackChannelAdapterTest {
 
         Map<String, Object> payload = SlackChannelAdapter.payload(message, true);
 
-        assertThat(actionTexts(payload)).containsExactly("Examiner dans Kex", "Approuver", "Refuser");
+        assertThat(actionTexts(payload)).containsExactly("Examiner dans Argos Supervisor", "Approuver", "Refuser");
     }
 
     /** Un message générique n'a rien à approuver, même si Slack sait recevoir un clic. */
@@ -45,7 +45,7 @@ class SlackChannelAdapterTest {
 
         Map<String, Object> payload = SlackChannelAdapter.payload(message, true);
 
-        assertThat(actionTexts(payload)).containsExactly("Examiner dans Kex");
+        assertThat(actionTexts(payload)).containsExactly("Examiner dans Argos Supervisor");
     }
 
     /** La valeur du bouton porte l'identifiant que l'interactivité renverra au clic. */

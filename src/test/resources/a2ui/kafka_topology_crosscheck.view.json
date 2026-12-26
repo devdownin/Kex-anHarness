@@ -1,6 +1,6 @@
 {
   "dataModel" : {
-    "source" : "Dépôt /target, commit 4f2a9c1e0b7d — lu par MyArchitec ; cluster lu par Kafka SQL Explorer.",
+    "source" : "Dépôt /target, commit 4f2a9c1e0b7d — lu par Argos Architect ; cluster lu par Argos Explorer.",
     "partial" : "Un relevé partiel ne prouve pas une absence. Ici : 4 référence(s) du code n'ont pas de nom de topic lisible.",
     "declaredCount" : {
       "measured" : true,

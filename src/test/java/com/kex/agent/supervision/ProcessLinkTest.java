@@ -37,13 +37,13 @@ class ProcessLinkTest {
         Map<String, String> source = Map.of(
                 "kex.agent.supervision.processes[0].id", "pipeline-peage",
                 "kex.agent.supervision.processes[0].name", "Pipeline péage",
-                "kex.agent.supervision.processes[0].links[0].label", "Topic dans KafkaExplorer",
+                "kex.agent.supervision.processes[0].links[0].label", "Topic dans Argos Explorer",
                 "kex.agent.supervision.processes[0].links[0].url", "http://localhost:8080/topic/toll-events");
         List<MonitoredProcess> processes = new Binder(new MapConfigurationPropertySource(source))
                 .bind("kex.agent.supervision.processes", Bindable.listOf(MonitoredProcess.class)).get();
 
         assertThat(processes.getFirst().links()).containsExactly(
-                new ProcessLink("Topic dans KafkaExplorer", "http://localhost:8080/topic/toll-events"));
+                new ProcessLink("Topic dans Argos Explorer", "http://localhost:8080/topic/toll-events"));
     }
 
     /** Un fichier de processus écrit avant les liens se relit sans erreur, avec une liste vide. */

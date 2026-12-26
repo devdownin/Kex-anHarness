@@ -1,7 +1,6 @@
 # Essai de bout en bout du croisement code × cluster
 
-Le job `topology-crosscheck` de `.github/workflows/ci.yml` monte un vrai Kafka 4.4, le Kafka SQL
-Explorer épinglé (MCP), MyArchitec construit depuis `main` (MCP) et l'agent, puis demande
+Le job `topology-crosscheck` de `.github/workflows/ci.yml` monte un vrai Kafka 4.4, l'Argos Explorer épinglé (MCP), Argos Architect construit depuis `main` (MCP) et l'agent, puis demande
 `kafka_topology_crosscheck` sur le dépôt `shop/` de ce dossier.
 
 Le modèle est simulé (`gateway.py`) : il demande l'outil, puis écrit son résultat dans un fichier. Ce
@@ -26,5 +25,5 @@ python3 $d/gateway.py /target /tmp/crosscheck.json      # 4e argument : un dossi
 python3 $d/check.py /tmp/crosscheck.json
 ```
 
-Hors conteneur, `shop/` se donne tel quel à MyArchitec : un sous-dossier suivi d'un dépôt git y est
-lu seul, au commit du dépôt (MyArchitec 0.9.0). Une version antérieure lisait tout Kex à sa place.
+Hors conteneur, `shop/` se donne tel quel à Argos Architect : un sous-dossier suivi d'un dépôt git y est
+lu seul, au commit du dépôt (Argos Architect 0.9.0). Une version antérieure lisait tout Argos Supervisor à sa place.

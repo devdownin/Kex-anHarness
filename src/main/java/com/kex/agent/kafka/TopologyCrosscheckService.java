@@ -79,11 +79,11 @@ public class TopologyCrosscheckService {
             surfaces = body(tools.call(properties.connection(), properties.tool(), arguments));
         }
         catch (RuntimeException ex) {
-            result.put("error", "MyArchitec n'a pas pu lire le dépôt : " + ex.getMessage());
+            result.put("error", "Argos Architect n'a pas pu lire le dépôt : " + ex.getMessage());
             return result;
         }
         if (surfaces == null || surfaces.has("error") || !surfaces.path("surfaces").isObject()) {
-            result.put("error", "MyArchitec n'a pas rendu les surfaces du code"
+            result.put("error", "Argos Architect n'a pas rendu les surfaces du code"
                     + (surfaces != null && surfaces.has("error") ? " : " + surfaces.get("error").path("message").asText("") : ""));
             return result;
         }
@@ -117,10 +117,10 @@ public class TopologyCrosscheckService {
             report = body(tools.call(properties.connection(), IMPORT_TOOL, arguments));
         }
         catch (RuntimeException ex) {
-            return Map.of("imported", false, "reason", "MyArchitec n'a pas importé le croisement : " + ex.getMessage());
+            return Map.of("imported", false, "reason", "Argos Architect n'a pas importé le croisement : " + ex.getMessage());
         }
         if (report == null || report.has("error") || !report.path("findings").isArray()) {
-            return Map.of("imported", false, "reason", "MyArchitec n'a pas importé le croisement"
+            return Map.of("imported", false, "reason", "Argos Architect n'a pas importé le croisement"
                     + (report != null && report.has("error") ? " : " + report.get("error").path("message").asText("") : ""));
         }
         Map<String, Object> imported = new LinkedHashMap<>();
@@ -142,10 +142,10 @@ public class TopologyCrosscheckService {
             flow = body(tools.call(properties.connection(), properties.flowTool(), arguments));
         }
         catch (RuntimeException ex) {
-            return Map.of("read", false, "reason", "MyArchitec n'a pas rendu les flux par service : " + ex.getMessage());
+            return Map.of("read", false, "reason", "Argos Architect n'a pas rendu les flux par service : " + ex.getMessage());
         }
         if (flow == null || flow.has("error") || !flow.path("edges").isArray()) {
-            return Map.of("read", false, "reason", "MyArchitec n'a pas rendu les flux par service"
+            return Map.of("read", false, "reason", "Argos Architect n'a pas rendu les flux par service"
                     + (flow != null && flow.has("error") ? " : " + flow.get("error").path("message").asText("") : ""));
         }
         return FlowClusterCrosscheck.compare(flow, cluster, kafka::lag, Math.max(0, properties.maxLagTopics()));
@@ -252,7 +252,7 @@ public class TopologyCrosscheckService {
     private static void listener(String annotation, Map<String, Object> site,
                                  Map<String, List<Map<String, Object>>> declared, List<Map<String, Object>> unresolved) {
         if (annotation.length() >= ANNOTATION_CUT) {
-            unresolved.add(with(site, "reason", "annotation coupée par MyArchitec : la liste des topics peut manquer"));
+            unresolved.add(with(site, "reason", "annotation coupée par Argos Architect : la liste des topics peut manquer"));
         }
         if (annotation.contains("topicPattern")) {
             unresolved.add(with(site, "reason", "motif de topics (topicPattern), non résolu"));

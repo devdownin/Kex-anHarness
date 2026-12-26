@@ -7,14 +7,14 @@ préservation de la source, garde de version et vérification de propagation.
 ## Revues opérationnelles Kafka
 
 Pour une demande portant sur la configuration des topics, le lag ou les DLQ, l'agent
-dispose de procédures de lecture intégrées. Elles s'appuient sur les outils de
-Kafka SQL Explorer `kex_topic_configuration`, `kex_topic_policy_review`,
+dispose de procédures de lecture intégrées. Elles s'appuient sur les outils
+d'Argos Explorer `kex_topic_configuration`, `kex_topic_policy_review`,
 `kex_consumer_lag_trend` et `kex_dlq_review`
 en complément des diagnostics déjà présents. La configuration et les réplicas se
 lisent avec les exigences du cluster concerné ; un topic sans groupe consommateur
 n'est pas automatiquement orphelin. Une politique de topic n'est appliquée que si
 elle est configurée pour l'environnement demandé. Le premier relevé de lag n'a pas
-de tendance ; un volume partagé configuré dans Kafka SQL Explorer permet de retrouver
+de tendance ; un volume partagé configuré dans Argos Explorer permet de retrouver
 le relevé sur une autre instance ou après redémarrage. Une DLQ est échantillonnée,
 sans retraitement automatique ; ses liens source, retry, surveillance et runbook
 sont déclarés par l'opérateur et doivent être vérifiés dans les systèmes concernés.
@@ -56,7 +56,7 @@ application.
 
 **MCP (Model Context Protocol)** normalise ce contrat. Un serveur MCP déclare ce qu'il sait faire ;
 n'importe quel client MCP le découvre et l'utilise, sans code d'intégration. Ce que l'agent y gagne :
-brancher Kafka SQL Explorer coûte ici **six lignes de YAML**, pas un module.
+brancher Argos Explorer coûte ici **six lignes de YAML**, pas un module.
 
 ## Ce qu'un serveur MCP expose
 
@@ -68,7 +68,7 @@ brancher Kafka SQL Explorer coûte ici **six lignes de YAML**, pas un module.
 
 Cet agent consomme les **tools** (automatiquement présentés au modèle) et les **resources**
 (exposées en REST, pas injectées dans le prompt). Un serveur n'est pas obligé d'avoir les trois :
-Kafka SQL Explorer, par exemple, n'expose que des outils.
+Argos Explorer, par exemple, n'expose que des outils.
 
 ## Les trois transports
 
@@ -164,7 +164,7 @@ Un serveur qui n'attend pas de porteur nomme son en-tête avec `header` ; le jet
 [SpectraLLM](https://github.com/devdownin/SpectraLLM) expose depuis la 0.10.0 un serveur MCP en
 lecture seule : `spectra_search` (passages et scores, sans appel au LLM), `spectra_ask` (réponse
 RAG avec ses sources), `spectra_list_documents`, `spectra_preview_document`, `spectra_status`.
-À côté des outils de Kafka SQL Explorer, l'agent peut suivre un enregistrement dans le cluster et le
+À côté des outils d'Argos Explorer, l'agent peut suivre un enregistrement dans le cluster et le
 retrouver dans la documentation indexée.
 
 **L'agent n'en garde que trois** : `spectra_search`, `spectra_list_documents` et
@@ -179,7 +179,7 @@ s'applique au modèle comme aux appels directs de la console. Pour le lever :
 `KEX_SPECTRA_ASK_DENIED=false` ou `KEX_SPECTRA_STATUS_DENIED=false`.
 
 Côté SpectraLLM : `SPECTRA_MCP_ENABLED=true` et une `SPECTRA_API_KEY` — sans clé, son `/mcp`
-répond 503. Depuis le dépôt Kafka SQL Explorer, `compose/spectra-hub.yml` + `compose/spectra-hub.mcp.yml`
+répond 503. Depuis le dépôt Argos Explorer, `compose/spectra-hub.yml` + `compose/spectra-hub.mcp.yml`
 en démarrent un.
 
 Côté agent :
@@ -193,17 +193,17 @@ La surcouche ajoute la connexion `spectrallm` par variables d'environnement plut
 `application.yml`, pour qu'une installation sans SpectraLLM n'ait pas un serveur injoignable dans
 sa liste. La clé part en `X-API-Key` (entrée déjà déclarée dans `application.yml`, inerte tant
 que `SPECTRALLM_URL` est vide) : SpectraLLM ne lit pas `Authorization`. Hors Docker, déclarer la
-connexion comme celle de Kafka SQL Explorer ci-dessus, avec la clé `spectrallm`.
+connexion comme celle d'Argos Explorer ci-dessus, avec la clé `spectrallm`.
 
-Les trois projets partagent un plan de ports — 8080 Kafka SQL Explorer, 8081 l'agent, 8088/8089
-interface/API SpectraLLM, 9092 Kafka — si bien que cette pile et celle de Kafka SQL Explorer
+Les trois projets partagent un plan de ports — 8080 Argos Explorer, 8081 l'agent, 8088/8089
+interface/API SpectraLLM, 9092 Kafka — si bien que cette pile et celle d'Argos Explorer
 tournent côte à côte sans réglage : l'API Spectra y est publiée sur 8089. Pour les trois dans une
-seule pile, `compose/ecosystem.yml` du dépôt Kafka SQL Explorer (voir la section Écosystème du
+seule pile, `compose/ecosystem.yml` du dépôt Argos Explorer (voir la section Écosystème du
 README).
 
 Pour vérifier, dans l'ordre où les choses peuvent casser :
 
-1. **SpectraLLM sert-il `/mcp` ?** Depuis le dépôt Kafka SQL Explorer,
+1. **SpectraLLM sert-il `/mcp` ?** Depuis le dépôt Argos Explorer,
    `docker compose -f compose/spectra-hub.yml -f compose/spectra-hub.mcp.yml --profile probe run --rm spectra-mcp-probe`
    ouvre une session et liste les cinq outils. Un `404` y signifie une image antérieure à 0.10.0.
 2. **L'agent le voit-il ?** `GET /api/agent/mcp/servers` doit lister une connexion `spectrallm`
@@ -217,9 +217,9 @@ Pour vérifier, dans l'ordre où les choses peuvent casser :
    requêtes dont l'origine et le chemin commencent par ce préfixe, pour ne jamais fuiter vers un
    autre serveur.
 
-### MyArchitec
+### Argos Architect
 
-[MyArchitec](https://github.com/devdownin/myarchitect) est déclaré **par défaut** sous la connexion
+[Argos Architect](https://github.com/devdownin/myarchitect) est déclaré **par défaut** sous la connexion
 `myarchitec` (`MYARCHITEC_MCP_URL`, défaut `http://localhost:8090/mcp`, ou `http://myarchitec-mcp:8090`
 dans `docker-compose.yml`). Il apporte l'audit d'architecture logiciel, l'AST `tree-sitter`, la détection
 des dettes/cycles/EOL et la découverte des spécifications fonctionnelles et techniques (`01`/`02`/`03`).
@@ -229,17 +229,17 @@ des dettes/cycles/EOL et la découverte des spécifications fonctionnelles et te
   `review_dat_decision` et `manage_dat_mapping` (`KEX_GOVERN_MYARCHITEC_REVIEW=true`) sont retirés au
   modèle (`governed-only: true`) : il ne peut ni statuer ni déroger seul sur un constat. Les outils d'analyse en lecture seule (`bootstrap_audit`, `discover_topology`,
   `extract_spec_surfaces`, `repository_inventory`, etc.) restent accessibles à l'agent.
-- **Surcouche externe :** pour pointer vers un serveur MyArchitec déjà lancé sur l'hôte et activer
+- **Surcouche externe :** pour pointer vers un serveur Argos Architect déjà lancé sur l'hôte et activer
   son cache lecture seule, utiliser `docker compose -f docker-compose.yml -f compose/myarchitec.yml up -d agent`
   avec `MYARCHITEC_MCP_URL` et `MYARCHITEC_MCP_AUTH_TOKEN`.
 - **Compétences nativement importables :** `myarchitec-mcp` expose 14 compétences (`software-architecture-audit`,
   `software-specification-discovery`, les 6 `spec-*` et 6 transverses, dont `project-dossiers` pour le DAA, le DAT
   et le DEX) via `kex://skills` et `skill://{name}/SKILL.md`
   (`POST /api/agent/skills/import/myarchitec`, toujours en file `PENDING`). Après une
-  mise à jour de MyArchitec, relancer l'import puis approuver : le texte approuvé avant ne change pas seul.
+  mise à jour d'Argos Architect, relancer l'import puis approuver : le texte approuvé avant ne change pas seul.
 - **Vues et livrables :** `KEX_UI_A2UI_ENABLED=true` met en forme les résultats de 19 outils et relaie les
   documents produits ; déjà réglé dans `compose/myarchitec.yml`. Détail dans
-  [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md#myarchitec--laudit-darchitecture).
+  [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md#argos-architect--laudit-darchitecture).
 
 ### Administrer les serveurs depuis la console
 
@@ -254,7 +254,7 @@ requis ou facultatifs, un exemple à adapter et le contrat complet. Les informat
 est distinct de l'état d'activation : chargement, informations récupérées, aucun service exposé,
 aucun service autorisé ou échec de connexion avec relance.
 
-Les permissions Kex et les effets déclarés par le serveur sont présentés séparément. Une annotation
+Les permissions Argos Supervisor et les effets déclarés par le serveur sont présentés séparément. Une annotation
 de lecture ou d'effet destructif reste une déclaration ; une absence d'annotation est affichée
 comme un effet non précisé. Un outil déclaré destructeur n'est pas offert au modèle tant qu'aucune
 règle ne le classe ([TOOL-CONTROLS](TOOL-CONTROLS.md)). **Utiliser ce service** prépare un prompt dans le chat avec la connexion,
@@ -270,7 +270,7 @@ aucun prompt. Une catégorie non proposée est distinguée d'une liste vide.
 Le dernier catalogue complet est conservé **en mémoire côté serveur**, avec sa date de récupération.
 Rouvrir la fiche réutilise ce catalogue ; **Actualiser le catalogue** force une nouvelle découverte.
 Si celle-ci échoue, les dernières informations restent visibles avec leur date d'origine et un
-état obsolète explicite. Ce cache disparaît au redémarrage de Kex ; une modification de la connexion,
+état obsolète explicite. Ce cache disparaît au redémarrage d'Argos Supervisor ; une modification de la connexion,
 une rotation de ses secrets ou son retrait l'invalide. Les permissions sur les outils sont vérifiées
 à chaque restitution. L'API conserve `GET /api/agent/mcp/servers/{connection}/preview` et accepte
 `?refresh=true` pour forcer l'actualisation.
@@ -291,16 +291,16 @@ export KEX_MCP_STDIO_ALLOWED_COMMANDS=npx,uvx
 Les arguments ne passent jamais par un shell et l'environnement transmis est limité aux valeurs
 configurées, en plus de la liste minimale héritée par le SDK MCP.
 
-### Compétences Agent Skills de KafkaExplorer et MyArchitec
+### Compétences Agent Skills d'Argos Explorer et Argos Architect
 
-Kafka SQL Explorer (depuis la 2.9) et **MyArchitec** publient leurs compétences en ressources MCP : un
+Argos Explorer (depuis la 2.9) et **Argos Architect** publient leurs compétences en ressources MCP : un
 catalogue `kex://skills` (nom, description, URI et empreinte SHA-256 de chaque `SKILL.md`) et un gabarit
 `skill://{name}/SKILL.md` qui rend les octets publiés. La fiche de la connexion propose
-**Découvrir les compétences** : **Lire le SKILL.md** affiche le texte, **Proposer à Kex** (ou le bouton
+**Découvrir les compétences** : **Lire le SKILL.md** affiche le texte, **Proposer à Argos Supervisor** (ou le bouton
 d'import groupé) l'importe en revue `PENDING`.
 
 L'import se fait côté serveur — `POST /api/agent/skills/import/{connection}`, réservé à `ADMIN`,
-`?name=…` répétable pour n'en prendre que certaines (`McpSkillImporter`). Pour chaque entrée, Kex :
+`?name=…` répétable pour n'en prendre que certaines (`McpSkillImporter`). Pour chaque entrée, Argos Supervisor :
 
 1. refuse un nom ou une URI hors de la convention `skill://{nom}/SKILL.md` ;
 2. écarte les compétences d'ingénierie `kafkaexplorer-*` (réparer la CI de l'Explorer, publier sa
@@ -318,7 +318,7 @@ L'import se fait côté serveur — `POST /api/agent/skills/import/{connection}`
 La réponse donne un constat par compétence (`PROPOSED`, `KNOWN`, `JUDGED`, `SKIPPED`, `REFUSED`),
 et l'audit garde qui a importé. **Importer n'active rien** : la compétence attend l'approbation d'un
 administrateur dans la file de revue habituelle, et n'accorde aucun droit d'outil — ses appels restent
-soumis aux règles de Kex et à celles du serveur source. Un serveur sans `kex://skills` répond `409`
+soumis aux règles d'Argos Supervisor et à celles du serveur source. Un serveur sans `kex://skills` répond `409`
 (« pas de catalogue ici » n'est pas « aucune compétence »), un serveur sans ressources `501`.
 
 **L'extension Skills (SEP-2640) sur une connexion 2026-07-28.** Quand `server/discover` déclare
@@ -329,9 +329,9 @@ JSON-RPC, avec les en-têtes et le `_meta` du protocole, la pagination, et l'en-
 calculé par la règle de `kex.mcp.bearer-tokens`. Le titre d'une compétence importée porte son serveur
 d'origine (« … (serveur MCP kafka-explorer) ») : deux serveurs peuvent publier le même nom, et c'est
 ce titre que l'index des compétences montre au modèle. Un `allowed-tools` déclaré n'accorde rien :
-Kex n'a pas de droit d'outil attaché à une compétence, seules ses règles d'outils en accordent.
+Argos Supervisor n'a pas de droit d'outil attaché à une compétence, seules ses règles d'outils en accordent.
 
-### Prompts de KafkaExplorer
+### Prompts d'Argos Explorer
 
 L'Explorer publie six prompts qui décrivent un enchaînement d'outils : `kex_incident_triage`
 (`key`, `window`), `kex_dlq_postmortem` (`queue`, `window`), `kex_onboard_domain` (`prefix`),
@@ -340,8 +340,8 @@ L'Explorer publie six prompts qui décrivent un enchaînement d'outils : `kex_in
 prompt** appelle `POST /api/agent/mcp/servers/{connection}/prompts/{name}` (corps : table des
 arguments) et affiche le texte, à copier dans le chat.
 
-Rendre un prompt **n'exécute rien**, ni chez l'Explorer ni chez Kex : le texte part dans la
-conversation comme toute demande. Kex vérifie les arguments requis contre la liste que le serveur
+Rendre un prompt **n'exécute rien**, ni chez l'Explorer ni chez Argos Supervisor : le texte part dans la
+conversation comme toute demande. Argos Supervisor vérifie les arguments requis contre la liste que le serveur
 annonce avant de demander le rendu : un prompt rendu avec un trou partirait tel quel, et le modèle
 comblerait le trou lui-même.
 
@@ -488,9 +488,9 @@ Lire les codes de retour dans cet ordre évite de chercher au mauvais endroit :
 directement, et le diagnostic de la pile prévisions affichait `HTTP 400` sur une pile pourtant
 saine.
 
-## Lire l'enveloppe `coverage` de Kafka SQL Explorer
+## Lire l'enveloppe `coverage` d'Argos Explorer
 
-Chaque outil de Kafka SQL Explorer répond avec la même enveloppe :
+Chaque outil d'Argos Explorer répond avec la même enveloppe :
 
 ```json
 {
@@ -557,7 +557,7 @@ Les serveurs **ajoutés à chaud** depuis la console (ou par `POST /api/agent/mc
 leur protocole de la même façon : champ `protocol` de l'enregistrement, `LEGACY` par défaut — y compris
 pour un enregistrement persisté avant l'existence du champ — ou `MODERN`, réservé au transport HTTP (un
 processus stdio reste en 2025). La console montre un badge « MCP 2026-07-28 » et la version réellement
-négociée. Kex y joint le serveur avec le jeton et les en-têtes de l'enregistrement, et, s'il déclare
+négociée. Argos Supervisor y joint le serveur avec le jeton et les en-têtes de l'enregistrement, et, s'il déclare
 l'extension Skills, importe ses compétences par `skills/list` à la même adresse.
 
 **La trace de l'appelant suit.** Le contexte de trace courant part vers un serveur 2026-07-28 comme
@@ -566,9 +566,9 @@ requête sur un fil du pool réactif, où il n'y a pas de span courant, et un cu
 trouve rien. `McpModernTraceContext` le capture sur le fil de l'appelant et le dépose dans le
 `McpTransportContext` du SDK, que le customizer de requête relit.
 
-## Exposer Kex comme serveur MCP
+## Exposer Argos Supervisor comme serveur MCP
 
-Kex peut aussi être consommé par un autre client MCP. Cette surface est **opt-in et en lecture seule**
+Argos Supervisor peut aussi être consommé par un autre client MCP. Cette surface est **opt-in et en lecture seule**
 dans sa première phase. Les mêmes observations sont disponibles comme **tools** (`harness_status`, `harness_overview`,
 `harness_alerts`, `harness_incidents`, `harness_pending_decisions`) et comme **resources** stables :
 `kex://supervision/status`, `kex://supervision/overview`, `kex://supervision/alerts`,
@@ -583,7 +583,7 @@ export KEX_AGENT_API_KEY="$(openssl rand -hex 32)"
 ```
 
 Le point d'accès Streamable HTTP est `/api/agent/mcp-server` et réutilise l'authentification
-Bearer de Kex. Un appelant doit avoir le rôle `OPERATOR` ou `ADMIN`. Les requêtes de navigateur
+Bearer d'Argos Supervisor. Un appelant doit avoir le rôle `OPERATOR` ou `ADMIN`. Les requêtes de navigateur
 avec un en-tête `Origin` sont refusées sauf si l'origine est explicitement ajoutée à
 `kex.mcp.server.allowed-origins`; les clients serveur-à-serveur sans `Origin` ne sont pas
 concernés.
@@ -602,13 +602,13 @@ dépendant de l'appelant authentifié). Le client moderne du SDK Java officiel e
 d'accès (`KexMcpServerSdkModernInteropTest`).
 
 Cette séparation est intentionnelle : le protocole MCP devient un adaptateur entrant vers les
-services Kex existants, pas un second moteur de gouvernance. Les opérations mutantes seront ajoutées
+services Argos Supervisor existants, pas un second moteur de gouvernance. Les opérations mutantes seront ajoutées
 séparément lorsqu'elles pourront conserver les mêmes garanties d'autorisation, d'approbation et
 d'audit que l'API opérateur.
 
 ## Écrire son propre serveur MCP
 
-Le plus simple, en Java, est Spring AI côté serveur — c'est ce que fait Kafka SQL Explorer :
+Le plus simple, en Java, est Spring AI côté serveur — c'est ce que fait Argos Explorer :
 
 ```java
 @Component
@@ -671,8 +671,8 @@ The inbound server now separates protocol descriptors into `McpServerCatalog`, w
 controller remains responsible for transport and JSON-RPC dispatch. This keeps tool/resource
 schemas out of transport code and is the first boundary toward dedicated registries and dispatchers.
 
-A successful `initialize` returns an `Mcp-Session-Id`. Kex associates that session with the
-declared MCP `clientInfo` and records the client label separately from the authenticated Kex
+A successful `initialize` returns an `Mcp-Session-Id`. Argos Supervisor associates that session with the
+declared MCP `clientInfo` and records the client label separately from the authenticated Argos Supervisor
 actor in audit metadata. Authentication remains authoritative: a client-declared name never
 replaces the authenticated identity.
 
@@ -691,7 +691,7 @@ negotiation and discovery. Unknown protocol versions are rejected at the transpo
 
 ## Lectures TimesFM
 
-La connexion Kafka SQL Explorer fournit cinq outils canoniques : `kex_list_forecastable_metrics`,
+La connexion Argos Explorer fournit cinq outils canoniques : `kex_list_forecastable_metrics`,
 `kex_metric_history`, `kex_forecast_metric`, `kex_list_predicted_threshold_breaches` et
 `kex_get_forecast_quality`. Ils lisent des résultats persistés sans lancer d’inférence.
 Les ajouter à une éventuelle liste d’outils autorisés de la connexion configurée par
@@ -709,7 +709,7 @@ Voir le [guide TimesFM](TIMESFM.md) et les [exemples](EXEMPLES.md#timesfm--démo
 
 ## Migration : `kex_*` devient `harness_*`
 
-Les sept outils et le prompt de ce serveur ne portent plus le préfixe `kex_`, que Kafka SQL Explorer
+Les sept outils et le prompt de ce serveur ne portent plus le préfixe `kex_`, qu'Argos Explorer
 utilise déjà pour ses propres outils : un agent branché sur les deux voyait des noms en double.
 
 | Avant | Après |

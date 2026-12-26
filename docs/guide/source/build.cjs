@@ -157,7 +157,7 @@ const cover = [
 const s1 = [
   H1('1. Avant de commencer'),
   H2('1.1 À qui s’adresse ce guide'),
-  P('Ce guide explique, pas à pas, comment fonctionne Kex Agent AI : ce qu’il fait, comment il le fait, quels algorithmes il emploie, ce qu’il apporte et ce qu’il ne sait pas faire. Il s’adresse à trois lecteurs :'),
+  P('Ce guide explique, pas à pas, comment fonctionne Argos Supervisor : ce qu’il fait, comment il le fait, quels algorithmes il emploie, ce qu’il apporte et ce qu’il ne sait pas faire. Il s’adresse à trois lecteurs :'),
   ...bullets([
     '**l’exploitant**, qui veut savoir ce que l’agent surveille, quand il agit seul et quand il lui demande son avis ;',
     '**le développeur**, qui veut comprendre les mécanismes avant de modifier le code ;',
@@ -175,7 +175,7 @@ const s1 = [
 
 const s2 = [
   H1('2. L’agent en une page'),
-  P('Kex Agent AI est un **agent d’exploitation**. Il combine un grand modèle de langage (le « cerveau » qui comprend et rédige) avec des **outils** qui lui donnent accès à des données réelles. Par défaut, ces outils sont ceux de **Kafka SQL Explorer**, un service qui sait lire l’état d’un cluster Kafka : topics, consumers, retards de consommation, prévisions.'),
+  P('Argos Supervisor est un **agent d’exploitation**. Il combine un grand modèle de langage (le « cerveau » qui comprend et rédige) avec des **outils** qui lui donnent accès à des données réelles. Par défaut, ces outils sont ceux d’**Argos Explorer**, un service qui sait lire l’état d’un cluster Kafka : topics, consumers, retards de consommation, prévisions.'),
   P('L’agent joue quatre rôles dans le même programme :'),
   ...table(['Rôle', 'Ce qu’il fait', 'Qui le déclenche'], [
     ['**Assistant conversationnel**', 'Répond aux questions en interrogeant les outils, puis rédige une réponse sourcée.', 'Un humain, depuis la console (`/`) ou l’espace utilisateur (`/app`).'],
@@ -243,7 +243,7 @@ const s4 = [
   P('Le code est découpé en paquets qui correspondent aux chapitres de ce guide :'),
   ...table(['Paquet', 'Responsabilité'], [
     ['`agent`', 'Conversation : préparation de la demande, appel du modèle, flux de réponse, budget de jetons.'],
-    ['`tools`, `mcp`', 'Choix, contrôle et appel des outils ; inventaire des serveurs MCP ; catalogue d’installation ; Kex comme serveur MCP.'],
+    ['`tools`, `mcp`', 'Choix, contrôle et appel des outils ; inventaire des serveurs MCP ; catalogue d’installation ; Argos Supervisor comme serveur MCP.'],
     ['`a2a`', 'Protocole A2A v1.0.1 : client/serveur JSON-RPC & SSE, registre d’agents chiffré, découverte gouvernée, délégations durables, orchestration multi-agents et métriques.'],
     ['`supervision`', 'Cycle d’analyse, politique, décisions, validation humaine, vérification, audit, planification.'],
     ['`execution`', 'Tâches durables : planification, approbation, exécution reprenable.'],
@@ -259,7 +259,7 @@ const s4 = [
   P('Avec le profil `shared-memory`, tout l’état passe dans **PostgreSQL** : mémoire, décisions, audit, verrous, budgets, tâches. C’est la condition pour faire tourner plusieurs instances derrière un répartiteur de charge sans qu’elles se marchent dessus. Le schéma de la base est créé et mis à jour par des migrations Flyway versionnées.'),
   ...attention('Sans le profil `shared-memory`, chaque instance tient ses propres verrous et compteurs. Deux instances lanceraient chacune leur cycle, et leurs actions partiraient en double. Une seule réplique, donc, hors de ce profil.'),
   H2('4.4 La carte des outils à disposition'),
-  P('L’agent regroupe ses outils en quatre familles distinctes : outils locaux internes (`remember_fact`, `recall_facts` et outils optionnels du harnais), serveurs MCP consommés (Kafka SQL Explorer, TimesFM, SpectraLLM, Autoroutes ou serveurs dynamiques), serveur MCP exposé par Kex lui-même (`harness_*`), et pairs multi-agents A2A v1.0.1. Chaque famille possède son propre disjoncteur et ses règles d’autorisation.'),
+  P('L’agent regroupe ses outils en quatre familles distinctes : outils locaux internes (`remember_fact`, `recall_facts` et outils optionnels du harnais), serveurs MCP consommés (Argos Explorer, TimesFM, SpectraLLM, Autoroutes ou serveurs dynamiques), serveur MCP exposé par Argos Supervisor lui-même (`harness_*`), et pairs multi-agents A2A v1.0.1. Chaque famille possède son propre disjoncteur et ses règles d’autorisation.'),
   ...figure('f5', 'Les quatre familles d’outils à disposition dans l’agent'),
 ];
 
@@ -296,7 +296,7 @@ const s5 = [
   H2('5.4 Restitution'),
   P('La réponse arrive mot à mot dans la console par un flux SSE. Dès qu’un outil démarre, un événement `tool-start` nomme cet outil en direct afin que l’opérateur sache ce qui est interrogé au lieu de fixer un curseur immobile, et l’événement de métadonnées affiche la pastille de routage retenue (`resolvedTask`, endpoint, éventuelle bascule). À la fin, l’agent enregistre la consommation réelle de jetons, libère la part de budget non utilisée et dépose en mémoire long terme un **résumé non vérifié** de l’échange. Ce résumé ne devient « vérifié » qu’après confirmation. Dans l’espace utilisateur `/app`, des **missions guidées** préparent aussi des enquêtes cadrées avec rubrique de preuves et badges d’équipe.'),
   P('Deux garde-fous optionnels du harnais (désactivés par défaut) renforcent la boucle sur les échanges complexes : un **rappel unique de budget d’outils** à 80 % de `maxToolCalls` (algorithme 11.20) pour inviter le modèle à synthétiser avant coupure, et un **verrou borné pré-clôture** (`CompletionGate`) qui empêche de conclure en silence juste après un échec d’outil ou sans mesure.'),
-  ...attention('Si l’appel échoue (fournisseur injoignable, clé refusée, délai dépassé), l’agent rend une erreur **502** ou **504** qui le dit. Il ne recopie jamais le 401 du fournisseur : on confondrait sinon « votre clé Kex est refusée » et « la clé du fournisseur est fausse ».'),
+  ...attention('Si l’appel échoue (fournisseur injoignable, clé refusée, délai dépassé), l’agent rend une erreur **502** ou **504** qui le dit. Il ne recopie jamais le 401 du fournisseur : on confondrait sinon « votre clé Argos Supervisor est refusée » et « la clé du fournisseur est fausse ».'),
   H2('5.5 Les chiffres de la réponse sont contrôlés'),
   P('Un modèle peut écrire « 120 000 messages de retard » sans qu’aucun outil ait rien mesuré de tel, et la phrase se lit comme une mesure. Une fois la réponse terminée, l’agent compare donc les **chiffres qu’elle cite** à ceux que les outils ont réellement rendus (algorithme 11.14). Si certains ne s’y retrouvent pas, la console affiche une **note** sous la réponse : « Chiffres non retrouvés tels quels dans les résultats des outils ».'),
   ...attention('C’est une **alerte**, jamais un refus : la réponse reste affichée. Une somme ou un ratio calculé par le modèle à partir de mesures légitimes n’est pas retrouvé tel quel et sera signalé à tort. La note dit « tels quels » pour cette raison.'),
@@ -350,7 +350,7 @@ const s7 = [
     ['MODIFY_CONFIGURATION', 'Modifier une configuration.', 'Idem.'],
     ['DECLARE_ANOMALY / CLEAR_ANOMALY', 'Déclarer ou lever une anomalie sur un système tiers.', 'Outils « gouvernés », invisibles du modèle (voir 7.4).'],
   ], [34, 30, 36]),
-  ...attention('Le serveur MCP de Kafka SQL Explorer est en **lecture seule**. Devant lui seul, l’agent observe et recommande ; il n’agit pas. Les actions réelles exigent qu’un outil MCP capable d’agir soit lié à la capacité dans la configuration.'),
+  ...attention('Le serveur MCP d’Argos Explorer est en **lecture seule**. Devant lui seul, l’agent observe et recommande ; il n’agit pas. Les actions réelles exigent qu’un outil MCP capable d’agir soit lié à la capacité dans la configuration.'),
   H2('7.2 L’arbre de décision'),
   ...figure('f3', 'Comment une anomalie devient une action, une demande ou une recommandation', 560),
   P('Cinq règles structurent cet arbre :'),
@@ -397,7 +397,7 @@ const s8 = [
     'une étape d’**écriture** interrompue passe en UNKNOWN, et la tâche en **NEEDS_RECONCILIATION** : on ne sait pas si l’effet a eu lieu, donc on ne rejoue pas à l’aveugle une action qui pourrait se produire deux fois.',
   ]),
   P('Une tâche qui dépasse son budget de durée, ou dont la politique a changé, passe en **PAUSED** et attend un examen.'),
-  P('Pour chaque étape, si la sortie brute de l’outil dépasse `maxResultCharacters`, Kex applique une **troncature tête + queue** (`ToolResultPreview.bound`, algorithme 11.19) tout en conservant l’empreinte **SHA-256 du résultat complet** : les en-têtes initiaux et les erreurs ou bilans en fin de sortie restent lisibles tous les deux.'),
+  P('Pour chaque étape, si la sortie brute de l’outil dépasse `maxResultCharacters`, Argos Supervisor applique une **troncature tête + queue** (`ToolResultPreview.bound`, algorithme 11.19) tout en conservant l’empreinte **SHA-256 du résultat complet** : les en-têtes initiaux et les erreurs ou bilans en fin de sortie restent lisibles tous les deux.'),
   ...retenir('Une tâche durable ne rejoue jamais une action dont l’effet est incertain. Elle demande une réconciliation humaine.'),
 ];
 
@@ -428,11 +428,11 @@ const s9 = [
     '**les précédents** : les décisions passées comparables ;',
     '**la provenance SIM (`SkillProbe.Provenance`)** : chaque rejeu enregistre le couple `(provider, model)` qui l’a exécuté, la cause racine visée (`rootCause`) et les effets attendus avant l’essai (`predictedEffects`). Lors d’un changement de modèle (par exemple d’Anthropic vers un modèle local `gemma-4-e4b-it`), `SkillCurator.unverifiedForModel` signale les compétences approuvées jamais encore revalidées sur le nouveau modèle.',
   ]),
-  H2('9.4 Les compétences publiées par Kafka SQL Explorer'),
-  P('Depuis sa version 2.9, Kafka SQL Explorer publie ses propres compétences (« diagnostiquer un incident », « analyser une prévision », « relire une évolution de schéma »…) sous forme de **ressources MCP**, avec pour chacune une empreinte SHA-256. Depuis la fiche du serveur, l’administrateur peut les proposer à Kex une par une, ou toutes d’un coup : c’est l’algorithme 11.16.'),
+  H2('9.4 Les compétences publiées par Argos Explorer'),
+  P('Depuis sa version 2.9, Argos Explorer publie ses propres compétences (« diagnostiquer un incident », « analyser une prévision », « relire une évolution de schéma »…) sous forme de **ressources MCP**, avec pour chacune une empreinte SHA-256. Depuis la fiche du serveur, l’administrateur peut les proposer à Argos Supervisor une par une, ou toutes d’un coup : c’est l’algorithme 11.16.'),
   ...bullets([
     '**Rien n’agit tout de suite** : chaque compétence importée est PENDING, comme n’importe quelle autre. Il faut l’approbation d’un administrateur, avec le même rejeu et les mêmes précédents.',
-    '**Le texte est vérifié par Kex lui-même** : l’empreinte est recalculée sur ce que le serveur a envoyé. Un texte qui ne correspond pas à son catalogue est refusé.',
+    '**Le texte est vérifié par Argos Supervisor lui-même** : l’empreinte est recalculée sur ce que le serveur a envoyé. Un texte qui ne correspond pas à son catalogue est refusé.',
     '**Les compétences d’ingénierie sont écartées** : celles qui servent à réparer l’intégration continue de l’Explorer ou à publier ses versions n’ont rien à voir avec un cluster.',
     '**Les prompts du serveur** (six enchaînements d’outils : incident, file de rebut, onboarding d’un domaine…) peuvent aussi être rendus depuis la fiche du serveur. Rendre un prompt **n’exécute rien** : on obtient un texte, à relire puis à envoyer au chat.',
   ]),
@@ -442,16 +442,16 @@ const s9 = [
   P('Facultative (`kex.agent.knowledge.enabled`), elle indexe des documents dans un magasin vectoriel. À chaque question, les passages les plus proches en sens sont ajoutés au contexte du modèle. Elle exige un modèle d’embeddings.'),
   H2('9.7 Le journal d’évolution du harnais (SIM)'),
   P('Inspiré de *Self-Improvement Memory* (arXiv:2611.18856v1), le fichier versionné `docs/harness-sim.json` (modèle Java `SelfImprovementMemory`) consigne les évolutions importantes du harnais par **cause racine récurrente** : modification apportée, fichiers touchés, prédictions déclarées avant test (`predicted`), résultats réellement mesurés (`fixed` / `missed`) et provenance `(domain, model)`.'),
-  ...attention('Contrairement aux boucles de recherche où un modèle réécrit lui-même son code, Kex-anHarness **n’auto-modifie jamais son harnais en production**. Le journal SIM est un outil de gouvernance et de mémoire collective pour éviter de réintroduire un ancien défaut lors d’un changement de modèle ou de jeu de tâches.'),
+  ...attention('Contrairement aux boucles de recherche où un modèle réécrit lui-même son code, Argos Supervisor **n’auto-modifie jamais son harnais en production**. Le journal SIM est un outil de gouvernance et de mémoire collective pour éviter de réintroduire un ancien défaut lors d’un changement de modèle ou de jeu de tâches.'),
   ...retenir('L’agent propose, l’humain dispose : aucune règle apprise n’influence le comportement de l’agent sans l’accord explicite d’un administrateur, et chaque rejeu garde trace du modèle qui l’a produit.'),
 ];
 
 const s10a2a = [
   H1('10. L’orchestration multi-agents (A2A v1.0.1)'),
-  P('Kex-anHarness implémente le protocole standard **Agent2Agent (A2A) v1.0.1** (JSON-RPC 2.0 sur HTTP et flux SSE). L’agent peut ainsi collaborer avec d’autres instances Kex ou des agents spécialisés externes, tout en conservant exactement les mêmes garanties de sécurité et de contrôle humain.'),
+  P('Argos Supervisor implémente le protocole standard **Agent2Agent (A2A) v1.0.1** (JSON-RPC 2.0 sur HTTP et flux SSE). L’agent peut ainsi collaborer avec d’autres instances Argos Supervisor ou des agents spécialisés externes, tout en conservant exactement les mêmes garanties de sécurité et de contrôle humain.'),
   H2('10.1 MCP vs A2A : deux protocoles complémentaires'),
   ...table(['Protocole', 'À quoi il sert', 'Analogie'], [
-    ['**MCP**', 'Connecter un agent à des **outils déterministes**, données et services (ex. Kafka SQL Explorer, SpectraLLM).', 'Une boîte à outils de mesure : chaque outil fait une tâche précise.'],
+    ['**MCP**', 'Connecter un agent à des **outils déterministes**, données et services (ex. Argos Explorer, SpectraLLM).', 'Une boîte à outils de mesure : chaque outil fait une tâche précise.'],
     ['**A2A v1.0.1**', 'Faire dialoguer et collaborer des **agents autonomes** dotés de leur propre raisonnement et cycle de vie de tâche.', 'Un collègue spécialiste à qui l’on confie une question bornée et qui rend un compte-rendu vérifiable.'],
   ], [20, 48, 32]),
   ...retenir('A2A complète MCP sans jamais le remplacer : on n’enveloppe pas un outil MCP déterministe dans un agent A2A sans raison.'),
@@ -463,8 +463,8 @@ const s10a2a = [
     '**Politique par capacité (`A2aCapabilityPolicy`)** : un agent non approuvé, révoqué ou hors liste `allowedSkills` est refusé ; toute compétence déclarée mutante impose `REQUIRE_APPROVAL` (validation humaine obligatoire).',
     '**Résilience dédiée** : chaque agent possède son propre disjoncteur `a2a-agent-<id>`, un plafond de réponse (`{{a2a_max_response_bytes}}`) et un délai maximal (`{{a2a_timeout}}`).',
   ]),
-  H2('10.3 Exposer Kex en serveur A2A'),
-  P('Par défaut, le serveur A2A est **éteint** (`kex.a2a.server.enabled=false`). Une fois activé avec une URL publique explicite (`kex.a2a.server.public-base-url`), Kex publie :'),
+  H2('10.3 Exposer Argos Supervisor en serveur A2A'),
+  P('Par défaut, le serveur A2A est **éteint** (`kex.a2a.server.enabled=false`). Une fois activé avec une URL publique explicite (`kex.a2a.server.public-base-url`), Argos Supervisor publie :'),
   ...bullets([
     '`GET /.well-known/agent-card.json` : fiche Agent Card v1.0.1 expurgée de toute topologie interne (`capabilities.streaming=true`, `pushNotifications=false`) ;',
     '`POST /api/agent/a2a/v1` : méthodes JSON-RPC `message/send`, `tasks/get` et `tasks/cancel` ;',
@@ -472,13 +472,13 @@ const s10a2a = [
   ]),
   P('Toutes les requêtes entrantes s’exécutent **strictement en lecture seule** (`AgentService.askReadOnly` / `streamReadOnly`), isolées par locataire (`ActorIdentity`), bornées à {{a2a_server_max_tasks}} tâches par locataire, et protégées contre les boucles de délégation (`maxDepth={{a2a_max_depth}}`, algorithme 11.17).'),
   H2('10.4 Délégations durables, missions multi-agents et métriques'),
-  P('Au-delà d’un simple appel ponctuel, Kex gère deux niveaux d’orchestration :'),
+  P('Au-delà d’un simple appel ponctuel, Argos Supervisor gère deux niveaux d’orchestration :'),
   ...bullets([
     '**Délégations durables** (`/api/agent/a2a/delegations`, panneau **Délégations A2A** dans *Tâches*) : chaque délégation porte une clé d’idempotence, survit au redémarrage (`V13__a2a_delegations.sql` sous `shared-memory`), gère les échanges asynchrones (`poll`, `input` quand un pair demande une précision `TASK_STATE_INPUT_REQUIRED`, `cancel`) et enveloppe toute réponse distante dans `<tool_result trust="untrusted">` avec son empreinte SHA-256.',
     '**Missions multi-agents** (`POST /api/agent/a2a/missions` et `/missions/stream`) : combine outils MCP et agents A2A en mode **séquentiel** ou **parallèle**, isole les pannes entre branches et calcule un verdict consolidé honnête (`COMPLETE`, `PARTIAL`, `NEEDS_INPUT`, `FAILED`, `UNKNOWN`, algorithme 11.18).',
     '**Observabilité A2A** : métriques Micrometer/Prometheus (`kex_a2a_client_*`, `kex_a2a_server_*`, `kex_a2a_missions_*`) et synthèse instantanée sur `GET /api/agent/a2a/metrics`.',
   ]),
-  ...exemple('Une mission parallèle interroge Kafka SQL Explorer en MCP (lag actuel) et une seconde instance Kex en A2A (tendance de prévision). Si la branche A2A est indisponible, la branche MCP rend quand même ses mesures, mais le verdict global passe à `PARTIAL` — jamais à `COMPLETE`.'),
+  ...exemple('Une mission parallèle interroge Argos Explorer en MCP (lag actuel) et une seconde instance Argos Supervisor en A2A (tendance de prévision). Si la branche A2A est indisponible, la branche MCP rend quand même ses mesures, mais le verdict global passe à `PARTIAL` — jamais à `COMPLETE`.'),
 ];
 
 const algo = (title, objectif, principe, details, ex) => [
@@ -627,7 +627,7 @@ const s10 = [
     'La compétence `kafka-forecast-analyst` reçoit les déclencheurs « forecast », « prévision », « analyst » et « analyse ». Une demande « une prévision pour le topic orders » la rend éligible ; « liste mes topics Kafka » non. Et tant qu’un administrateur ne l’a pas approuvée, elle n’agit sur aucune conversation.'),
 
   ...algo('11.17 La protection anti-boucles et SSRF en délégation A2A',
-    'Empêcher qu’une chaîne d’agents A2A ne boucle indéfiniment (`A → B → A`) ou qu’une URL distante ne détourne Kex vers le réseau interne (SSRF).',
+    'Empêcher qu’une chaîne d’agents A2A ne boucle indéfiniment (`A → B → A`) ou qu’une URL distante ne détourne Argos Supervisor vers le réseau interne (SSRF).',
     'Avant tout appel sortant, `A2aEndpointValidator` résout et refuse les adresses privées, locales ou link-local (sauf liste blanche explicite) et `A2aHttpClient` interdit toute redirection (`Redirect.NEVER`). Chaque requête propage les en-têtes `X-Kex-A2A-Correlation-Id`, `X-Kex-A2A-Hop-Count`, `X-Kex-A2A-Max-Depth` (défaut {{a2a_max_depth}}) et `X-Kex-A2A-Visited`.',
     ['une redirection HTTP 302 vers `169.254.169.254` ou `127.0.0.1` est bloquée immédiatement ;',
       'le serveur A2A rejette toute requête dont `hopCount > maxDepth` ou dont son propre identifiant apparaît déjà avant le dernier maillon de `visited` (erreur JSON-RPC `-32002`) ;',
@@ -668,9 +668,9 @@ const s10 = [
 
   ...algo('11.22 L’assistant Flink SQL gouverné à validation bornée',
     'Rédiger une requête Flink SQL syntaxiquement et sémantiquement valide à partir d’une question en français sans jamais laisser un modèle exécuter du SQL ou modifier le cluster.',
-    'Sur `POST /api/agent/kafka/sql/assist` (et dans le volet **Flux & intégrations → Cluster Kafka**), l’agent route la rédaction vers le profil `SQL` avec **zéro outil exposé au modèle**. Le serveur exécute ensuite une boucle déterministe de validation MCP en lecture seule (`VALIDATE`/`EXPLAIN`) avec au plus **deux corrections automatiques** guidées par l’erreur retournée par Kafka SQL Explorer.',
+    'Sur `POST /api/agent/kafka/sql/assist` (et dans le volet **Flux & intégrations → Cluster Kafka**), l’agent route la rédaction vers le profil `SQL` avec **zéro outil exposé au modèle**. Le serveur exécute ensuite une boucle déterministe de validation MCP en lecture seule (`VALIDATE`/`EXPLAIN`) avec au plus **deux corrections automatiques** guidées par l’erreur retournée par Argos Explorer.',
     ['la boucle s’arrête au plus à 3 essais (1 rédaction initiale + 2 corrections) et renvoie le verdict explicite (`VALID`, `INVALID` ou `UNAVAILABLE`) ;',
-      'aucune requête générée n’est exécutée automatiquement : l’opérateur relit la requête et le plan dans Kafka SQL Explorer et choisit seul de la lancer ;',
+      'aucune requête générée n’est exécutée automatiquement : l’opérateur relit la requête et le plan dans Argos Explorer et choisit seul de la lancer ;',
       'le panneau de la console propose aussi de pré-remplir les topics Kafka observés pour cadrer la génération.'],
     'Question : « Compter les commandes par statut sur demo.orders ». Essai 1 : l’outil MCP `VALIDATE` signale une colonne inexistante ; le serveur réinjecte l’erreur ; essai 2 : `VALID` ; la requête validée s’affiche prête à copier, sans aucune exécution côté Flink.'),
 ];
@@ -689,7 +689,7 @@ const s11 = [
     ['**Chiffres qui se vérifient**', 'Un chiffre cité qui ne vient d’aucun résultat d’outil est signalé sous la réponse, au lieu de se lire comme une mesure.'],
     ['**Audit dont l’altération se voit**', 'Sous PostgreSQL, chaque entrée est liée à la précédente par une empreinte : une modification après coup est détectée et située.'],
     ['**Savoir de l’Explorer repris sans risque**', 'Ses compétences s’importent en un clic, empreinte recalculée par l’agent, et n’agissent qu’après revue humaine ; ses prompts se rendent sans rien exécuter.'],
-    ['**Ouverture**', 'Protocoles standards MCP et A2A v1.0.1 : nouveaux outils et pairs distants sans modifier l’agent ; Kex lui-même exposé en serveur MCP et A2A.'],
+    ['**Ouverture**', 'Protocoles standards MCP et A2A v1.0.1 : nouveaux outils et pairs distants sans modifier l’agent ; Argos Supervisor lui-même exposé en serveur MCP et A2A.'],
     ['**Transitions de modèle sécurisées**', 'Provenance SIM sur les rejeux de compétences, détection des compétences non vérifiées sur un nouveau modèle et journal `docs/harness-sim.json`.'],
     ['**Indépendance vis-à-vis du fournisseur**', 'Anthropic, OpenAI ou modèle local (Ollama, vLLM, llama-server) : un réglage, pas une réécriture.'],
     ['**Routage multi-modèle maîtrisé**', 'Un modèle rapide en chat, un spécialiste en SQL ou raisonnement : filtrage par capacités, disjoncteur isolé, Canary et Shadow Mode A sans impacter l’utilisateur.'],
@@ -736,7 +736,7 @@ const s12 = [
     'activer la **sélection d’outils** (`kex.agent.tools.selection-enabled=true`, par exemple 8 outils max) afin de réduire le pré-remplissage initial (~2 800 jetons au lieu de ~8 000 avec 21 schémas MCP) ;',
     'côté `llama-server` avec Gemma 4, désactiver la réflexion dans le gabarit de chat via `--chat-template-kwargs {"enable_thinking":false}` plutôt que `--reasoning-budget 0` seul, qui coupe la réflexion mais laisse une phrase de raisonnement interne dans le texte final ;',
     'adapter les trois délais emboîtés (`spring.ai.openai.timeout`, `kex.agent.request-timeout`, `spring.mvc.async.request-timeout`) et couper les réessais (`spring.ai.openai.max-retries=0`) ;',
-    'en sortie structurée avec outils, Kex n’impose plus la contrainte native `json_schema` ni le préambule exclusif « Réponds uniquement par un objet JSON… » tant que des outils MCP sont exposés (`JsonSchemaOutputConverter`), et propose `kex.agent.supervision.two-phase-reasoning=true` pour séparer collecte MCP (`DIAGNOSTIC`) et synthèse JSON (`REASONING`) lorsque le modèle peine à faire les deux dans le même tour.',
+    'en sortie structurée avec outils, Argos Supervisor n’impose plus la contrainte native `json_schema` ni le préambule exclusif « Réponds uniquement par un objet JSON… » tant que des outils MCP sont exposés (`JsonSchemaOutputConverter`), et propose `kex.agent.supervision.two-phase-reasoning=true` pour séparer collecte MCP (`DIAGNOSTIC`) et synthèse JSON (`REASONING`) lorsque le modèle peine à faire les deux dans le même tour.',
   ]),
   ...attention('Une fonctionnalité désactivée n’est pas une panne. Une route conditionnée par une propriété répond 404 quand la propriété est fausse ; la console le sait par `whoami` et n’affiche pas d’erreur.'),
 ];
@@ -748,7 +748,7 @@ const s13 = [
     'Fournir une clé de modèle (par exemple `ANTHROPIC_API_KEY`) et une clé d’API pour l’agent (`kex.agent.api-key`).',
     'Lancer l’agent : `./mvnw spring-boot:run`, ou l’image Docker ; il écoute sur le port 8081.',
     'Ouvrir la console dans un navigateur, saisir la clé d’API : la page « Premiers pas » liste ce qui reste à configurer.',
-    'Joindre un serveur MCP (Kafka SQL Explorer par défaut) depuis « Flux & intégrations ».',
+    'Joindre un serveur MCP (Argos Explorer par défaut) depuis « Flux & intégrations ».',
     'Déclarer au moins un processus à surveiller, puis lancer un premier cycle.',
     'Suivre le résultat dans « Incidents & anomalies » et trancher les actions proposées dans « Décisions & approbations », où chacune porte son niveau de risque.',
   ]),
@@ -771,8 +771,8 @@ const s13 = [
     ['`kex.agent.harness.compaction.enabled`', 'false', 'Compaction du contexte.'],
     ['`kex.agent.harness.completion-gate.enabled`', 'false', 'Verrou borné pré-clôture (1 relance max par défaut).'],
     ['`kex.agent.harness.budget-reminder.enabled`', 'false', 'Rappel unique de budget à 80 % de `maxToolCalls`.'],
-    ['`kex.mcp.server.enabled`', 'false', 'Exposer Kex comme serveur MCP.'],
-    ['`kex.a2a.server.enabled`', 'false', 'Exposer Kex comme serveur A2A v1.0.1 en lecture seule.'],
+    ['`kex.mcp.server.enabled`', 'false', 'Exposer Argos Supervisor comme serveur MCP.'],
+    ['`kex.a2a.server.enabled`', 'false', 'Exposer Argos Supervisor comme serveur A2A v1.0.1 en lecture seule.'],
     ['`kex.a2a.client.max-depth`', '{{a2a_max_depth}}', 'Profondeur maximale d’une chaîne de délégation A2A.'],
   ], [46, 14, 40]),
   H2('14.3 Pour aller plus loin'),
@@ -797,7 +797,7 @@ const all = [...s1, ...s2, ...s3, ...s4, ...s5, ...s6, ...s7, ...s8, ...s9, ...s
 const heading = (size, color, before, after) => ({ run: { font: FONT, size, bold: true, color }, paragraph: { spacing: { before, after }, keepNext: true, keepLines: true } });
 
 const doc = new Document({
-  creator: 'Kex Agent AI', title: 'Comprendre l’agent — guide pédagogique', language: 'fr-FR',
+  creator: 'Argos Supervisor', title: 'Comprendre l’agent — guide pédagogique', language: 'fr-FR',
   styles: {
     default: { document: { run: { font: FONT, size: 22, color: INK } } },
     paragraphStyles: [
@@ -819,7 +819,7 @@ const doc = new Document({
   },
   sections: [{
     properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } }, titlePage: true },
-    headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: 'Kex-anHarness — Guide pédagogique', size: 17, color: MUTED })] })] }) },
+    headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: 'Argos Supervisor — Guide pédagogique', size: 17, color: MUTED })] })] }) },
     footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: ['Page ', PageNumber.CURRENT, ' / ', PageNumber.TOTAL_PAGES], size: 17, color: MUTED })] })] }) },
     children: [...cover, ...all],
   }],

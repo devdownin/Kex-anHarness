@@ -44,12 +44,12 @@ Ne pas ouvrir d'issue publique pour une faille : voir [SECURITY.md](SECURITY.md)
 | Job | Portée |
 |---|---|
 | `build` | `./mvnw verify` sur JDK 21 : format, licences, tests, couverture, SBOM |
-| `mcp-interop` | Contrat du serveur MCP Kex, puis appel par le SDK MCP officiel |
+| `mcp-interop` | Contrat du serveur MCP Argos Supervisor, puis appel par le SDK MCP officiel |
 | `browser` | Les suites Playwright de `src/test/browser/` contre un agent démarré (`first-run.mjs`, `console.mjs`…) |
 | `docker` | Image construite, conteneur démarré sans serveur MCP, stack de fumée montée |
-| `mcp-browser` | La console du serveur MCP Kex, serveur activé (`mcp-server.mjs`) |
+| `mcp-browser` | La console du serveur MCP Argos Supervisor, serveur activé (`mcp-server.mjs`) |
 | `stack` | La stack Kafka + Explorer + TimesFM, et son diagnostic (`scripts/forecast-stack.py`) |
-| `explorer-contract` | Le contrat réel (`KafkaExplorerLiveContractTest`) contre l'image Kafka SQL Explorer épinglée, puis les captures du site (artefact `site-screenshots`, `site/capture.mjs`) |
+| `explorer-contract` | Le contrat réel (`KafkaExplorerLiveContractTest`) contre l'image Argos Explorer épinglée, puis les captures du site (artefact `site-screenshots`, `site/capture.mjs`) |
 | `refresh-screenshots` | Sur main seulement : compare les captures d'`explorer-contract` à `site/img/` et ouvre la PR `chore/site-screenshots` au-delà de 3 % de pixels changés |
 | `repository-links` | Aucune URL vers l'ancien nom du dépôt, section Écosystème conforme, épinglage de l'Explorer identique partout, README EN et FR de même charpente |
 | `analyze` | CodeQL |

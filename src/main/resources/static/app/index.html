@@ -5,7 +5,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Kex-anHarness · Espace utilisateur</title>
+  <title>Argos Supervisor · Espace utilisateur</title>
   <link rel="icon" href="/assets/logo.png">
   <link rel="stylesheet" href="/assets/user-workspace.css">
   <script type="module" src="/assets/user-workspace.js"></script>
@@ -13,7 +13,7 @@
 <body>
 <a class="skip" href="#main">Aller au contenu</a>
 <header class="app-header">
-  <a class="brand" href="/app"><img src="/assets/logo.png" width="36" height="36" alt=""><span><strong>Kex-anHarness</strong><small>Espace utilisateur</small></span></a>
+  <a class="brand" href="/app"><img src="/assets/logo.png" width="36" height="36" alt=""><span><strong>Argos Supervisor</strong><small>Espace utilisateur</small></span></a>
   <div class="header-actions"><span id="identity"></span><button id="theme-toggle" type="button" aria-label="Changer le thème">Thème : système</button><a href="/#/chat" id="expert">Console experte</a><button id="account" type="button">Se connecter</button></div>
 </header>
 <nav aria-label="Navigation utilisateur">
@@ -44,7 +44,7 @@
       <h2 id="onboarding-title" tabindex="-1">Votre première demande, pas à pas</h2>
       <ol class="onboarding-steps">
         <li><strong>Décrivez votre besoin</strong><p>Choisissez un exemple ou écrivez votre demande. Précisez le processus, la période et le résultat attendu, puis sélectionnez Lancer.</p></li>
-        <li><strong>Suivez et examinez le résultat</strong><p>Kex peut demander une précision. Consultez les faits, les sources et les limites : une réponse reçue ne signifie pas que l’objectif est vérifié.</p></li>
+        <li><strong>Suivez et examinez le résultat</strong><p>Argos Supervisor peut demander une précision. Consultez les faits, les sources et les limites : une réponse reçue ne signifie pas que l’objectif est vérifié.</p></li>
         <li><strong>Décidez avant d’agir</strong><p id="onboarding-approval"></p></li>
       </ol>
       <h3>Trois exemples pour commencer</h3><p id="onboarding-note" role="status"></p><div id="onboarding-examples" class="actions-grid"></div>
@@ -58,15 +58,15 @@
         <label for="context-period">Période</label><input id="context-period" maxlength="500" placeholder="Exemple : depuis ce matin">
         <label for="context-environment">Environnement</label><input id="context-environment" maxlength="200" placeholder="Exemple : production">
         <label for="context-files">Pièces jointes texte</label><input id="context-files" type="file" multiple accept=".txt,.csv,.json,.md,.log,.yaml,.yml">
-        <p class="muted">3 fichiers maximum, 5000 caractères par fichier. Formats texte, CSV, JSON, Markdown, journaux et YAML. Le contenu sera envoyé à Kex avec votre demande.</p>
+        <p class="muted">3 fichiers maximum, 5000 caractères par fichier. Formats texte, CSV, JSON, Markdown, journaux et YAML. Le contenu sera envoyé à Argos Supervisor avec votre demande.</p>
         <div id="context-preview"></div><p id="context-error" role="alert"></p>
       </details>
       <p id="context-summary" role="status"></p>
       <p id="selected-action" class="muted" hidden></p>
-      <div class="row"><button class="primary" id="send" type="submit" disabled>Lancer</button><span class="muted">Kex vous demandera les précisions nécessaires.</span></div>
+      <div class="row"><button class="primary" id="send" type="submit" disabled>Lancer</button><span class="muted">Argos Supervisor vous demandera les précisions nécessaires.</span></div>
     </form>
     <h2>Pour commencer</h2><div id="starters" class="actions-grid"></div>
-    <section id="audit-panel" class="panel" hidden aria-labelledby="audit-title"><h2 id="audit-title">Audit d’architecture</h2><p class="muted">Avec MyArchitec, en lecture seule. Les livrables s’ouvrent depuis la réponse ; toute analyse qui exécute du code attend une validation.</p><div id="audit-starters" class="actions-grid"></div></section>
+    <section id="audit-panel" class="panel" hidden aria-labelledby="audit-title"><h2 id="audit-title">Audit d’architecture</h2><p class="muted">Avec Argos Architect, en lecture seule. Les livrables s’ouvrent depuis la réponse ; toute analyse qui exécute du code attend une validation.</p><div id="audit-starters" class="actions-grid"></div></section>
   </section>
   <section id="actions" hidden aria-labelledby="actions-title">
     <h1 id="actions-title">Actions prêtes à l’emploi</h1>

@@ -238,6 +238,6 @@ public class TopologyCrosscheckServiceTest {
         given(tools.call(eq("myarchitec"), eq("import_kafka_crosscheck"), any()))
                 .willThrow(new com.kex.agent.mcp.McpToolForbiddenException("myarchitec", "import_kafka_crosscheck"));
         assertThat(service.importIntoAudit(crosscheck, null, "/audit").get("reason").toString())
-                .startsWith("MyArchitec n'a pas importé le croisement : ");
+                .startsWith("Argos Architect n'a pas importé le croisement : ");
     }
 }

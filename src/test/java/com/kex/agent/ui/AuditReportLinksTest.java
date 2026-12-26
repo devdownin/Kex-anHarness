@@ -30,7 +30,7 @@ class AuditReportLinksTest {
                 "/audit-output/./x", "C:\\audit\\x.docx", "")) {
             assertThat(links.row("x", path).get("href")).as(path).isNull();
         }
-        assertThat(links.row("x", "/etc/passwd").get("access")).isEqualTo("hors du dossier publié par MyArchitec");
+        assertThat(links.row("x", "/etc/passwd").get("access")).isEqualTo("hors du dossier publié par Argos Architect");
         // Un chemin déjà relatif au dossier publié reste ouvrable.
         assertThat(links.row("x", "evidence/x.png").get("href")).isEqualTo("http://localhost:8090/reports/evidence/x.png");
     }

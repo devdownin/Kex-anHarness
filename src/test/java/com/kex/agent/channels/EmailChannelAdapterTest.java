@@ -35,6 +35,6 @@ class EmailChannelAdapterTest {
         assertThat(sent.getFrom()).isEqualTo("ops@example.com");
         assertThat(sent.getTo()).containsExactly("admin@example.com");
         assertThat(sent.getSubject()).isEqualTo("Alert");
-        assertThat(sent.getText()).contains("Body details", "Expire : ", "Examiner dans Kex : https://action.example");
+        assertThat(sent.getText()).contains("Body details", "Expire : ", "Examiner dans Argos Supervisor : https://action.example");
     }
 }

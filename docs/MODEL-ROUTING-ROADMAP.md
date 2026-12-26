@@ -1,9 +1,9 @@
-# Évolution de l'architecture IA de Kex-anHarness et KafkaExplorer — RFC v2
+# Évolution de l'architecture IA d'Argos Supervisor et Argos Explorer — RFC v2
 
 ## Roadmap d'évaluation de LoopedQwen et durcissement du Model Router multi-modèles
 
-- **Statut :** RFC v2 — révisée après audit d'architecture sur le dépôt `Kex-anHarness`
-- **Périmètre :** `Kex-anHarness`, `KafkaExplorer` et leurs intégrations MCP / A2A v1.0.1
+- **Statut :** RFC v2 — révisée après audit d'architecture sur le dépôt Argos Supervisor
+- **Périmètre :** Argos Supervisor, Argos Explorer et leurs intégrations MCP / A2A v1.0.1
 - **Priorité initiale :** P0 (POC isolé) + P0.5 (verdict rapide sur le harnais existant)
 - **Principe directeur :** réutiliser le socle Spring AI 2 existant (`ChatModel` + décorateurs), rendre les capacités IA mesurables et interchangeables, et garder la gouvernance strictement hors du LLM.
 
@@ -13,21 +13,21 @@
 
 Cette évolution poursuit deux objectifs complémentaires :
 
-1. **Évaluer LoopedQwen** comme candidat pour les tâches de raisonnement complexe de `Kex-anHarness`, puis éventuellement pour certains diagnostics et analyses de `KafkaExplorer`.
-2. **Durcir l'architecture multi-modèles déjà présente dans `Kex-anHarness`** (`RoutingChatModel`) afin d'orchestrer plusieurs modèles par profil de tâche sans coupler les Skills, les outils MCP ou les workflows à un fournisseur unique.
+1. **Évaluer LoopedQwen** comme candidat pour les tâches de raisonnement complexe d'Argos Supervisor, puis éventuellement pour certains diagnostics et analyses d'Argos Explorer.
+2. **Durcir l'architecture multi-modèles déjà présente dans Argos Supervisor** (`RoutingChatModel`) afin d'orchestrer plusieurs modèles par profil de tâche sans coupler les Skills, les outils MCP ou les workflows à un fournisseur unique.
 
 ### Réorientation clé de cette v2
 
-L'audit du dépôt montre que **`Kex-anHarness` dispose déjà d'environ 70 % du socle multi-modèles et d'évaluation** : routage par tâche (`kex.models.*`), décorateurs `ChatModel` pour les budgets et la compaction, corpus d'évaluation anti-fuite à 10 scénarios (`scripts/evals-run.sh`), traçabilité de provenance des Skills par modèle (`SkillProbe.Provenance`, `SkillCurator.unverifiedForModel`) et serveur/client A2A v1.0.1.
+L'audit du dépôt montre que **Argos Supervisor dispose déjà d'environ 70 % du socle multi-modèles et d'évaluation** : routage par tâche (`kex.models.*`), décorateurs `ChatModel` pour les budgets et la compaction, corpus d'évaluation anti-fuite à 10 scénarios (`scripts/evals-run.sh`), traçabilité de provenance des Skills par modèle (`SkillProbe.Provenance`, `SkillCurator.unverifiedForModel`) et serveur/client A2A v1.0.1.
 
 En conséquence :
 - **Ne pas réécrire** une abstraction `ModelProvider` / `ModelGateway` parallèle : `ChatModel` de Spring AI 2 *est* déjà ce contrat commun.
 - **Découpler les deux paris via P0.5** : tester LoopedQwen en moins d'une semaine sur le harnais existant avant de lancer le chantier de durcissement P2. Même si LoopedQwen obtient un No-Go, le durcissement de `RoutingChatModel` reste intégralement rentable.
-- **Préserver les frontières de `KafkaExplorer`** : `TimesFM` demeure le moteur de prévision numérique, et `KafkaExplorer` consomme `Kex-anHarness` comme unique passerelle IA plutôt que d'embarquer un second routeur.
+- **Préserver les frontières d'Argos Explorer** : `TimesFM` demeure le moteur de prévision numérique, et Argos Explorer consomme Argos Supervisor comme unique passerelle IA plutôt que d'embarquer un second routeur.
 
 ---
 
-## 2. État de l'existant dans `Kex-anHarness`
+## 2. État de l'existant dans Argos Supervisor
 
 Avant d'ajouter de nouveaux composants, l'évolution s'appuie sur les briques déjà en production :
 
@@ -38,7 +38,7 @@ Avant d'ajouter de nouveaux composants, l'évolution s'appuie sur les briques d�
 | **Budgets & contexte** | `BudgetedChatModel` et `ContextManagingChatModel` | Conserver la chaîne de décorateurs `ChatModel`, compatible avec `ToolCallingAdvisor` et Micrometer. |
 | **Corpus d'évaluation** | `AgentReliabilityEvalTest`, `AgentEvalScoringTest`, `src/test/resources/evals/agent-scenarios.json`, `scripts/evals-run.sh` ([`docs/AGENT-EVALUATIONS.md`](AGENT-EVALUATIONS.md)) | Exécuter P0.5 immédiatement puis étendre le corpus en P1 (multi-tours, Flink SQL, p95). |
 | **Provenance des Skills** | `SkillProbe.Provenance`, `SkillCurator.unverifiedForModel`, rejeu `routeId` via `kex.model-task` | Raccorder la promotion d'un nouveau modèle dans une route à l'alerte opérateur `unverifiedForModel`. |
-| **Intégration inter-agents** | Protocole **A2A v1.0.1** (serveur/client JSON-RPC & SSE) et API REST/SSE ([`docs/A2A-ROADMAP.md`](A2A-ROADMAP.md)) | Point d'entrée unique si `KafkaExplorer` délègue des analyses complexes à `Kex-anHarness`. |
+| **Intégration inter-agents** | Protocole **A2A v1.0.1** (serveur/client JSON-RPC & SSE) et API REST/SSE ([`docs/A2A-ROADMAP.md`](A2A-ROADMAP.md)) | Point d'entrée unique si Argos Explorer délègue des analyses complexes à Argos Supervisor. |
 
 > **Règle d'architecture :** dans Spring AI 2, `ToolCallingAdvisor` orchestre la boucle d'outils au-dessus de `ChatModel`. Conserver `ChatModel` comme frontière unique évite de casser le `ToolContext` (`kex.model-task`, `ToolCallRecorder`), les budgets de jetons et les observations Micrometer.
 
@@ -48,7 +48,7 @@ Avant d'ajouter de nouveaux composants, l'évolution s'appuie sur les briques d�
 
 ### 3.1 Hypothèse et risques runtime à vérifier
 
-`LoopedQwen` (`https://github.com/jasontitus/loopedqwen`) repose sur des passages récurrents internes visant à améliorer le raisonnement et la génération de code. Ces gains publiés restent une **hypothèse** tant qu'ils ne sont pas reproduits sur le matériel cible et les scénarios Kafka/MCP réels de `Kex-anHarness`.
+`LoopedQwen` (`https://github.com/jasontitus/loopedqwen`) repose sur des passages récurrents internes visant à améliorer le raisonnement et la génération de code. Ces gains publiés restent une **hypothèse** tant qu'ils ne sont pas reproduits sur le matériel cible et les scénarios Kafka/MCP réels d'Argos Supervisor.
 
 Deux risques techniques spécifiques doivent être encadrés dès P0 :
 1. **Compatibilité vLLM :** un modèle à passages internes récurrents n'est pas garanti compatible *out-of-the-box* avec le KV-cache de `vLLM` standard. **Plan B obligatoire en P0 :** prévoir un serveur OpenAI-compatible isolé basé sur Transformers / FastAPI (ou le runtime officiel du dépôt) si `vLLM` ne charge pas l'architecture.
@@ -58,19 +58,19 @@ Deux risques techniques spécifiques doivent être encadrés dès P0 :
 
 | Domaine | Usage à évaluer | Critère attendu |
 | --- | --- | --- |
-| `Kex-anHarness` | Diagnostic Kafka multi-étapes | Hypothèses cohérentes, étayées par les outils et citations `[source:<id>]` |
-| `Kex-anHarness` | Planification et sélection MCP | Arguments conformes aux schémas, moins d'appels redondants ou de boucles |
-| `Kex-anHarness` | Synthèse hétérogène et `UNKNOWN` | Distinction stricte fait / incertitude ; aucune invention de zéro sur erreur MCP |
-| `Kex-anHarness` | Génération / correction de code | Modifications correctes, strictement bornées au périmètre demandé |
-| `KafkaExplorer` | Génération / correction Flink SQL | Syntaxe valide vérifiée par outil MCP `VALIDATE/EXPLAIN` avant proposition |
-| `KafkaExplorer` | Interprétation métriques & `TimesFM` | Lecture fidèle aux valeurs, unités et intervalles sans remplacer `TimesFM` |
+| Argos Supervisor | Diagnostic Kafka multi-étapes | Hypothèses cohérentes, étayées par les outils et citations `[source:<id>]` |
+| Argos Supervisor | Planification et sélection MCP | Arguments conformes aux schémas, moins d'appels redondants ou de boucles |
+| Argos Supervisor | Synthèse hétérogène et `UNKNOWN` | Distinction stricte fait / incertitude ; aucune invention de zéro sur erreur MCP |
+| Argos Supervisor | Génération / correction de code | Modifications correctes, strictement bornées au périmètre demandé |
+| Argos Explorer | Génération / correction Flink SQL | Syntaxe valide vérifiée par outil MCP `VALIDATE/EXPLAIN` avant proposition |
+| Argos Explorer | Interprétation métriques & `TimesFM` | Lecture fidèle aux valeurs, unités et intervalles sans remplacer `TimesFM` |
 
 ### 3.3 Ce que LoopedQwen ne doit jamais remplacer
 
 - **`TimesFM`** demeure le seul moteur de prévision numérique des séries temporelles.
-- **Les outils `KafkaExplorer`** restent la source de vérité pour les métriques, configurations et états du cluster.
+- **Les outils Argos Explorer** restent la source de vérité pour les métriques, configurations et états du cluster.
 - **Les serveurs MCP** restent l'unique interface d'accès aux systèmes externes.
-- **`Kex-anHarness`** conserve l'application des politiques (`ToolInvocationPolicy`), budgets, verrous d'autonomie et validations humaines.
+- **Argos Supervisor** conserve l'application des politiques (`ToolInvocationPolicy`), budgets, verrous d'autonomie et validations humaines.
 - **La mémoire long-terme et les Skills** restent stockées indépendamment du modèle actif.
 
 ### 3.4 Critères quantitatifs de Go / No-Go (avant P1/P3)
@@ -100,7 +100,7 @@ flowchart TB
     CB2 --> B2["BudgetedChatModel -> LoopedQwen (vLLM / bridge)"]
     A --> P["ToolInvocationPolicy & Validations humaines"]
     A --> T["McpToolCatalog & Serveurs MCP"]
-    T --> K["KafkaExplorer MCP (métriques, SQL, TimesFM)"]
+    T --> K["Argos Explorer MCP (métriques, SQL, TimesFM)"]
     RC --> O["Micrometer / Audit / AgentAnswer"]
     T --> O
 ```
@@ -141,7 +141,7 @@ flowchart LR
     P1["P1<br/>Extension corpus<br/>(multi-tours, SQL, p95)"]
     P2["P2<br/>Durcissement RoutingChatModel<br/>(CB/endpoint, capabilities, traces)"]
     P3["P3<br/>Shadow replay + Canary<br/>+ alerte unverifiedForModel"]
-    P4["P4<br/>KafkaExplorer client Kex<br/>via API / A2A (TimesFM intact)"]
+    P4["P4<br/>Argos Explorer client Argos Supervisor<br/>via API / A2A (TimesFM intact)"]
 
     P0 --> P05 --> GATE
     GATE -->|"No-Go LoopedQwen"| P2
@@ -157,7 +157,7 @@ flowchart LR
 - **Travaux :** lancer `scripts/evals-run.sh` (`KEX_AGENT_LLM_PROVIDER=openai`) contre le modèle actuel sur les 10 scénarios versionnés de `src/test/resources/evals/agent-scenarios.json` (`KEX_EVAL_REPETITIONS=3`).
 - **Sortie :** tableau comparatif `<rapport>.comparison.json` et décision documentée **Go / Reasoner-only / No-Go** avant d'investir dans P1.
 
-### Phase P1 — Extension du benchmark `Kex-anHarness`
+### Phase P1 — Extension du benchmark Argos Supervisor
 - **Travaux :** compléter le corpus existant avec des scénarios multi-tours de diagnostic Kafka complexe, des tâches de génération/correction Flink SQL (validées par grammaire/outil MCP) et des mesures automatisées de latence p50/p95, coût estimé et dégradation en mode *Reasoner-only*.
 - **Critère de sortie :** séparation claire entre score de raisonnement, score de `tool_calling` et taux d'abstention `UNKNOWN`.
 
@@ -168,22 +168,22 @@ flowchart LR
 ### Phase P3 — Shadow replay, activation progressive et Skills
 - **Travaux :** activer le *Shadow Mode A* (replay sur captures d'outils) puis le déploiement *canary* par profil de tâche (`reasoning`, `sql`, `summarization`), afficher `RoutingDecision` dans l'historique opérateur et coupler toute promotion de modèle à `SkillCurator.unverifiedForModel` (rejeu contrastif `routeId` sur les compétences critiques avant bascule).
 
-### Phase P4 — Architecture tranchée pour `KafkaExplorer` (`ADR-P4` : `Kex-anHarness` unique gateway IA)
+### Phase P4 — Architecture tranchée pour Argos Explorer (`ADR-P4` : Argos Supervisor unique gateway IA)
 
 #### Décision actée (`ADR-P4`)
 
-**`Kex-anHarness` est l'unique passerelle IA, plan de routage et plan de gouvernance.** `KafkaExplorer` ne doit embarquer ni client LLM direct, ni clés API de fournisseurs de modèles, ni logique de `ModelRouter`, ni historique de prompts concurrent.
+**Argos Supervisor est l'unique passerelle IA, plan de routage et plan de gouvernance.** Argos Explorer ne doit embarquer ni client LLM direct, ni clés API de fournisseurs de modèles, ni logique de `ModelRouter`, ni historique de prompts concurrent.
 
 #### Justification architecturale
 
 1. **Gouvernance et sécurité non dupliquées :** `ToolInvocationPolicy`, `AutonomyLevel`, confirmations humaines et filtrage anti-injection (`<tool_result untrusted>`) restent appliqués en un point unique avant tout effet de bord.
 2. **Budgets et observabilité unifiés :** `TokenBudgetService` et `SupervisionService` (journal d'audit horodaté) comptabilisent l'ensemble des coûts, jetons et décisions sur un flux unique au lieu de fragmenter la facturation entre deux services.
-3. **Déploiement et évaluation factorisés :** toute évolution du routeur (`RoutingChatModel`, `LoopedQwen`, bascule locale/hébergée) profite immédiatement aux usages de `KafkaExplorer` sans redéploiement ni divergence de prompts.
-4. **Mode dégradé sûr :** si `Kex-anHarness` est éteint, en pause ou injoignable, `KafkaExplorer` reste 100 % opérationnel sur toutes ses fonctions cœur (clusters, métriques, requêtes SQL, prévisions `TimesFM`).
+3. **Déploiement et évaluation factorisés :** toute évolution du routeur (`RoutingChatModel`, `LoopedQwen`, bascule locale/hébergée) profite immédiatement aux usages d'Argos Explorer sans redéploiement ni divergence de prompts.
+4. **Mode dégradé sûr :** si Argos Supervisor est éteint, en pause ou injoignable, Argos Explorer reste 100 % opérationnel sur toutes ses fonctions cœur (clusters, métriques, requêtes SQL, prévisions `TimesFM`).
 
 #### Répartition stricte des responsabilités
 
-| Plan | `Kex-anHarness` (Passerelle IA unique) | `KafkaExplorer` (Données, SQL & `TimesFM`) | Strictement interdit côté `KafkaExplorer` |
+| Plan | Argos Supervisor (Passerelle IA unique) | Argos Explorer (Données, SQL & `TimesFM`) | Strictement interdit côté Argos Explorer |
 | --- | --- | --- | --- |
 | **Routage & modèles** | Sélection par profil (`diagnostic`, `sql`, `reasoning`), fallback, circuit breaker | Aucune connaissance des modèles ni des clés API | Appeler OpenAI, Anthropic, Ollama ou `LoopedQwen` directement |
 | **Outils & validation** | Invocation MCP, garde-fous, budgets, citations `[source:<id>]` | Exposition MCP des données cluster, `VALIDATE/EXPLAIN` Flink SQL, `TimesFM` | Laisser un LLM exécuter du DDL/DML sans validation ni confirmation humaine |
@@ -194,11 +194,11 @@ flowchart LR
 
 ```mermaid
 sequenceDiagram
-    actor U as "Opérateur (UI KafkaExplorer)"
-    participant KE as "KafkaExplorer Backend / UI"
-    participant KEX as "Kex-anHarness Gateway"
+    actor U as "Opérateur (UI Argos Explorer)"
+    participant KE as "Argos Explorer Backend / UI"
+    participant KEX as "Argos Supervisor Gateway"
     participant R as "RoutingChatModel + Endpoint"
-    participant MCP as "KafkaExplorer MCP Server"
+    participant MCP as "Argos Explorer MCP Server"
 
     U->>KE: "Demande diagnostic / Flink SQL / lecture TimesFM"
     KE->>KEX: "POST /api/agent/chat/structured ou A2A v1.0.1 (Bearer + profil)"
@@ -212,19 +212,19 @@ sequenceDiagram
 
 #### Contrats des trois lots P4
 
-- **Lot A — Diagnostic assisté :** `KafkaExplorer` envoie le contexte cible (cluster, topic, groupe de consommateurs, fenêtre temporelle) vers le profil `diagnostic` ou `reasoning` de `Kex-anHarness`. La réponse suit le contrat structuré (`observations` avec nom d'outil + unité + période, `uncertainties` avec `UNKNOWN` explicite sur mesure manquante, `nextAction`).
-- **Lot B — Flink SQL gouverné :** boucle déterministe bornée côté `Kex-anHarness` :
+- **Lot A — Diagnostic assisté :** Argos Explorer envoie le contexte cible (cluster, topic, groupe de consommateurs, fenêtre temporelle) vers le profil `diagnostic` ou `reasoning` d'Argos Supervisor. La réponse suit le contrat structuré (`observations` avec nom d'outil + unité + période, `uncertainties` avec `UNKNOWN` explicite sur mesure manquante, `nextAction`).
+- **Lot B — Flink SQL gouverné :** boucle déterministe bornée côté Argos Supervisor :
   1. Génération de la requête SQL candidate (profil `sql`) ;
-  2. Validation syntaxique et sémantique via l'outil MCP déterministe de `KafkaExplorer` (`VALIDATE` / `EXPLAIN`, lecture seule) ;
+  2. Validation syntaxique et sémantique via l'outil MCP déterministe d'Argos Explorer (`VALIDATE` / `EXPLAIN`, lecture seule) ;
   3. Au plus **2 tentatives de correction** sur erreur retournée par le moteur ;
-  4. Restitution de la requête validée et de son plan d'exécution à l'utilisateur — **toute exécution effective reste déclenchée par l'opérateur dans `KafkaExplorer`**.
-- **Lot C — Interprétation des prévisions `TimesFM` :** `KafkaExplorer` calcule les prévisions numériques via `TimesFM` puis transmet séries observées, intervalles et horodatages en données en lecture à `Kex-anHarness`. Le modèle explique écarts, tendances et limites sans jamais recalculer ni modifier une valeur numérique produite par `TimesFM`.
+  4. Restitution de la requête validée et de son plan d'exécution à l'utilisateur — **toute exécution effective reste déclenchée par l'opérateur dans Argos Explorer**.
+- **Lot C — Interprétation des prévisions `TimesFM` :** Argos Explorer calcule les prévisions numériques via `TimesFM` puis transmet séries observées, intervalles et horodatages en données en lecture à Argos Supervisor. Le modèle explique écarts, tendances et limites sans jamais recalculer ni modifier une valeur numérique produite par `TimesFM`.
 
 #### Sécurité, identité et résilience inter-services
 
-- **Identité propagée :** `KafkaExplorer` s'authentifie auprès de `Kex-anHarness` avec un jeton nommé dédié (`api-keys`) ou un jeton OIDC utilisateur conservant son locataire (`ActorIdentity.tenantOf`), afin que chaque action reste imputée au bon acteur et soumise au bon quota.
-- **Aucune élévation de privilège :** un appel initié depuis `KafkaExplorer` ne peut invoquer que les outils explicitement autorisés par la politique de `Kex-anHarness` (`ToolInvocationPolicy`) pour ce rôle.
-- **Timeouts et dégradation :** délai HTTP/SSE borné côté `KafkaExplorer` ; en cas d'indisponibilité de `Kex-anHarness`, l'interface affiche l'état « assistance IA indisponible » sans bloquer les écrans cluster, SQL ou `TimesFM`.
+- **Identité propagée :** Argos Explorer s'authentifie auprès d'Argos Supervisor avec un jeton nommé dédié (`api-keys`) ou un jeton OIDC utilisateur conservant son locataire (`ActorIdentity.tenantOf`), afin que chaque action reste imputée au bon acteur et soumise au bon quota.
+- **Aucune élévation de privilège :** un appel initié depuis Argos Explorer ne peut invoquer que les outils explicitement autorisés par la politique d'Argos Supervisor (`ToolInvocationPolicy`) pour ce rôle.
+- **Timeouts et dégradation :** délai HTTP/SSE borné côté Argos Explorer ; en cas d'indisponibilité d'Argos Supervisor, l'interface affiche l'état « assistance IA indisponible » sans bloquer les écrans cluster, SQL ou `TimesFM`.
 
 ### Phase P5 — Gouvernance continue et anti-régression
 - **Travaux :** seuils de non-régression automatisés avant promotion d'une nouvelle version de modèle ou de quantification, quotas cumulés par locataire et par profil de tâche, tableau de bord latence/coût/fallback et invalidation automatique du statut vérifié des Skills impactées par un changement de modèle.
@@ -297,7 +297,7 @@ kex:
 | Panne d'un modèle expérimental bloquant le trafic | Élevée (sans P2) | `CircuitBreaker` isolé par endpoint |
 | Double charge / dérive d'état en Shadow Mode | Moyenne | Replay asynchrone sur captures d'outils + budget `kex-shadow` |
 | Dérive silencieuse des Skills après bascule | Moyenne | Signalement `SkillCurator.unverifiedForModel` + rejeu contrastif `routeId` |
-| Duplication du routeur dans `KafkaExplorer` | Moyenne | Frontière unique via MCP + A2A v1.0.1 / REST ; `TimesFM` préservé |
+| Duplication du routeur dans Argos Explorer | Moyenne | Frontière unique via MCP + A2A v1.0.1 / REST ; `TimesFM` préservé |
 
 | Phase | Priorité | Livrable clé | Condition de passage |
 | --- | --- | --- | --- |
@@ -306,7 +306,7 @@ kex:
 | **P1** | P1 | Corpus étendu multi-tours + Flink SQL + latence p95 | 0 régression sécurité et critères Go/No-Go chiffrés |
 | **P2** | P1 | Durcissement `RoutingChatModel` (5 chantiers) | CB/endpoint, `Capabilities` et `RoutingDecision` testés |
 | **P3** | P1 | Shadow replay + canary + couplage `unverifiedForModel` | Aucun impact latence ni quota locataire |
-| **P4** | P2 | Intégration `KafkaExplorer` via Kex (SQL validé + `TimesFM`) | Zéro régression métier et preuves complètes |
+| **P4** | P2 | Intégration Argos Explorer via Argos Supervisor (SQL validé + `TimesFM`) | Zéro régression métier et preuves complètes |
 | **P5** | P2 | Non-régression automatisée pré-promotion & quotas | Gouvernance par tenant/environnement vérifiée |
 
 ---

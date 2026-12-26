@@ -55,7 +55,7 @@ class A2aViewsTest {
     private A2aServerService service;
 
     private A2aServerController controller(boolean viewsEnabled) {
-        var serverProps = new A2aServerProperties(true, "Kex", "Instance Kex", "https://kex.example.com", 8192, 50,
+        var serverProps = new A2aServerProperties(true, "Argos Supervisor", "Instance Argos Supervisor", "https://kex.example.com", 8192, 50,
                 Set.of("kex_consumer_lag"));
         var clientProps = new A2aClientProperties("kex-b", Duration.ofSeconds(10), 65536, 2, true, List.of(),
                 ".kex/unused.enc", "");

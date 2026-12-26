@@ -63,7 +63,7 @@ final class KafkaOperationalPlaybooks {
                     kex_diagnose_consumer pour l'état, kex_catch_up_estimate pour savoir si le retard
                     se résorbe au rythme actuel, puis kex_consumer_lag_trend pour comparer
                     deux relevés espacés. Le premier relevé n'a pas de tendance ; un répertoire
-                    d'historique partagé doit être configuré côté KafkaExplorer pour comparer entre
+                    d'historique partagé doit être configuré côté Argos Explorer pour comparer entre
                     instances ou après redémarrage. Une tendance indisponible n'est pas stable.
                     Distinguer débit produit, débit consommé et
                     variation du backlog ; ne pas attribuer de cause sans preuve supplémentaire.

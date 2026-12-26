@@ -6,8 +6,8 @@ le geste réel qu'il déclenche : rien ici ne suppose une capacité qui n'existe
 Deux choses à savoir avant de démarrer une démonstration.
 
 **Les outils disponibles dépendent des connexions MCP et de leurs permissions.** Les outils
-`remember_fact` et `recall_facts` gèrent la mémoire ; les lectures Kafka et TimesFM viennent de
-[Kafka SQL Explorer](https://github.com/devdownin/Kafkaexplorer). Vérifier le catalogue actif
+`remember_fact` et `recall_facts` gèrent la mémoire ; les lectures Kafka et TimesFM viennent 
+d'[Argos Explorer](https://github.com/devdownin/Kafkaexplorer). Vérifier le catalogue actif
 avant la démonstration plutôt que supposer un nombre fixe d’outils.
 
 **Tout ne passe pas par un prompt.** Le cycle de supervision, la validation d'une décision et la
@@ -83,9 +83,9 @@ Le cycle de supervision privilégie alors `kex_process_health`, `kex_topic_activ
 `kex_diagnose_consumer` et `kex_flow_health`. S'il détecte une anomalie, il peut consolider
 les faits avec `kex_incident_evidence`. Après une action, `kex_compare_process_state` ne sert
 qu'avec une baseline explicite : conserver le `measurementId` rendu par la mesure « avant » et le
-transmettre en `beforeMeasurementId` avec les mêmes stages et la même fenêtre. Kafka SQL Explorer vérifie
+transmettre en `beforeMeasurementId` avec les mêmes stages et la même fenêtre. Argos Explorer vérifie
 que la mesure « après » porte sur une fenêtre postérieure. La comparaison doit viser la même instance
-Kafka SQL Explorer (snapshots temporaires en mémoire) ; un résultat `UNKNOWN` ne confirme pas la résolution.
+Argos Explorer (snapshots temporaires en mémoire) ; un résultat `UNKNOWN` ne confirme pas la résolution.
 
 Pour une DLQ, déclarer la relation dans le hint au lieu de laisser l'agent l'inférer :
 
@@ -94,7 +94,7 @@ Diagnostique demo.orders.dlq avec demo.orders comme topic source, puis compare
 les 15 dernières minutes aux 15 minutes précédentes sur demo.orders et demo.orders.dlq.
 ```
 
-Kex privilégie alors `kex_dlq_diagnosis` pour la mesure de la file et `kex_compare_windows` pour
+Argos Supervisor privilégie alors `kex_dlq_diagnosis` pour la mesure de la file et `kex_compare_windows` pour
 la tendance. Les signatures d'erreur, clés répétées et partitions sont celles d'un échantillon
 récent borné ; elles ne décrivent pas toute la DLQ. Si la source n'est pas fournie, la part
 DLQ/source reste non mesurée. Une baseline nulle, une couverture incomplète ou un historique de
@@ -192,15 +192,15 @@ répétitives. Le curateur peut signaler une compétence devenue inutile, mais s
 retirer, avec un motif. Une procédure écrite ou importée suit le même circuit d'approbation qu'une
 procédure apprise.
 
-**Kex comme serveur MCP.** Avec `kex.mcp.server.enabled=true`, un client MCP peut se connecter à
-`/api/agent/mcp-server`. Kex expose volontairement une surface d'observation bornée : état de
+**Argos Supervisor comme serveur MCP.** Avec `kex.mcp.server.enabled=true`, un client MCP peut se connecter à
+`/api/agent/mcp-server`. Argos Supervisor expose volontairement une surface d'observation bornée : état de
 supervision, vue d'ensemble, alertes, incidents, décisions en attente et diagnostics de
 topic/processus. Une décision en attente peut être lue, jamais approuvée par MCP.
 
-Exemples depuis un client MCP connecté à Kex :
+Exemples depuis un client MCP connecté à Argos Supervisor :
 
 ```
-Donne-moi l'état de supervision Kex et les alertes actives.
+Donne-moi l'état de supervision Argos Supervisor et les alertes actives.
 ```
 
 ```
@@ -231,12 +231,12 @@ concrète : **connexion → découverte → appel → résultat → trace**.
 
 ## Slack, Teams et e-mail
 
-Les alertes et demandes d'approbation peuvent sortir de la console. Kex sait notifier Slack, Teams
+Les alertes et demandes d'approbation peuvent sortir de la console. Argos Supervisor sait notifier Slack, Teams
 et e-mail ; `GET /api/agent/channels/status` indique ce qui est effectivement configuré sans exposer
 les secrets.
 
 Un bon scénario consiste à provoquer une décision `SUPERVISED` puis à montrer qu'elle conserve son
-identité, son contexte et son audit lorsqu'elle est relayée hors de Kex. Les intégrations entrantes
+identité, son contexte et son audit lorsqu'elle est relayée hors d'Argos Supervisor. Les intégrations entrantes
 activées traitent les réponses supportées sans transformer le canal de messagerie en passe-droit.
 
 ## Tâches planifiées
@@ -310,14 +310,14 @@ supprimerait la validation humaine qu'il est censé demander.
 4. **Charte** — montrer une règle d'exploitation et son historique versionné.
 5. **Appel MCP direct** — dans Intégrations → Détails, découvrir outils/resources, sélectionner un
    resource template et exécuter un appel sans modèle.
-6. **Kex devient serveur MCP** — depuis un client externe, lire les alertes ou diagnostiquer un
-   processus via les outils Kex, puis montrer la session dans la console.
+6. **Argos Supervisor devient serveur MCP** — depuis un client externe, lire les alertes ou diagnostiquer un
+   processus via les outils Argos Supervisor, puis montrer la session dans la console.
 7. **Décision supervisée** — la retrouver dans la console et, si configuré, dans Slack, Teams ou
    e-mail.
 8. **Audit** — retrouver les appels, la décision humaine, la politique et les motifs.
 
 Le fil conducteur reste **observer → comprendre → décider → faire valider → tracer**. Les fonctions
-MCP montrent que cette gouvernance reste visible aussi bien quand Kex consomme des outils externes
+MCP montrent que cette gouvernance reste visible aussi bien quand Argos Supervisor consomme des outils externes
 que lorsqu'il devient lui-même un outil pour un autre agent.
 
 ## Une démonstration de cinq minutes
@@ -337,7 +337,7 @@ qu'il ne se permet pas de faire seul.
 ## TimesFM : démonstration et prompts opérationnels
 
 Prérequis : suivre le [guide TimesFM](TIMESFM.md), autoriser les cinq outils et disposer d’une
-série enrôlée dans Kafka SQL Explorer. Remplacer `<series-id>` et `<environnement>` par une paire
+série enrôlée dans Argos Explorer. Remplacer `<series-id>` et `<environnement>` par une paire
 exacte du catalogue autorisé ; ces placeholders ne sont pas des identifiants exécutables.
 
 | Demande à l’agent | Lectures attendues et interprétation |
@@ -392,7 +392,7 @@ outils manquants ; l’agent ne choisit pas automatiquement une série à partir
 
 Si le catalogue est indisponible, tronqué ou incomplet, le wizard propose de continuer sans
 prévision. Corriger la connexion ou les permissions et relancer le parcours pour choisir une
-série ; l’administration et l’enrôlement des séries restent dans Kafka SQL Explorer.
+série ; l’administration et l’enrôlement des séries restent dans Argos Explorer.
 
 ## Plans durables et preuves de réussite
 

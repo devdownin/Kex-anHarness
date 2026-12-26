@@ -234,7 +234,7 @@ class A2aHardeningFollowUpTest {
 
     @Test
     void un_corps_au_dela_de_la_limite_n_est_pas_lu_en_entier() throws Exception {
-        var serverProps = new A2aServerProperties(true, "Kex", "", "https://kex.example.com", 1024, 10, Set.of());
+        var serverProps = new A2aServerProperties(true, "Argos Supervisor", "", "https://kex.example.com", 1024, 10, Set.of());
         var clientProps = new A2aClientProperties("kex-b", Duration.ofSeconds(5), 65536, 1, true, List.of(),
                 ".kex/unused.enc", "");
         var service = new A2aServerService(serverProps, clientProps, mock(com.kex.agent.agent.AgentService.class),

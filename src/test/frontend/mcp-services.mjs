@@ -17,7 +17,7 @@ assert.deepEqual(parameterRows(null), []);
 assert.deepEqual(toolEffects({ name: 'delete_everything' }), ['Effets non précisés']);
 assert.deepEqual(toolEffects({ annotations: { readOnlyHint: true } }), ['Lecture seule déclarée par le serveur']);
 assert.ok(toolEffects({ annotations: { destructiveHint: true } }).some(label => label.includes('suppression')));
-assert.ok(toolEffects({ readOnlyByPolicy: true }).some(label => label.includes('politique Kex')));
+assert.ok(toolEffects({ readOnlyByPolicy: true }).some(label => label.includes('politique Argos Supervisor')));
 assert.equal(discoveryState({ tools: [] }, 'loading').label, 'Récupération des informations…');
 assert.equal(discoveryState({ tools: [] }, 'error').label, 'Échec de connexion');
 assert.equal(discoveryState({ tools: [], reportedToolCount: 2 }, 'ready').label, 'Aucun service autorisé');
@@ -29,7 +29,7 @@ assert.match(discoveryState({ stale: true }, 'ready').label, /actualisation en �
 assert.match(discoveryState({ retrievedAt: '2026-10-04T19:00:00Z' }, 'error').label, /catalogue conservé/);
 const prompt = servicePrompt({ connection: 'my-mcp' }, { name: 'search', description: 'Rechercher les topics', inputSchema: schema });
 assert.match(prompt, /my-mcp/); assert.match(prompt, /search/); assert.match(prompt, /"topic": "orders"/);
-assert.match(prompt, /\[à compléter\]/); assert.match(prompt, /validations Kex/);
+assert.match(prompt, /\[à compléter\]/); assert.match(prompt, /validations Argos Supervisor/);
 console.log('✓ services MCP : paramètres, exemples, états et effets déclarés sans déduction du nom');
 
 const { serviceAvailability, expectedResult, discoveryFailure } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));

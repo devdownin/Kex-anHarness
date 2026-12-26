@@ -28,7 +28,7 @@ public final class EmailChannelAdapter implements ChannelAdapter {
         mail.setSubject(message.subject());
         mail.setText(message.body()
                 + (message.expiresAt() == null ? "" : "\n\nExpire : " + message.expiresAt())
-                + (message.actionUrl() == null ? "" : "\n\nExaminer dans Kex : " + message.actionUrl()));
+                + (message.actionUrl() == null ? "" : "\n\nExaminer dans Argos Supervisor : " + message.actionUrl()));
         sender.send(mail);
     }
 }

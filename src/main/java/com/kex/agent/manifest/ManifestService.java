@@ -73,7 +73,7 @@ public class ManifestService {
             reasons.add("schema_version absente ou hors du format MAJEUR.MINEUR.CORRECTIF");
         } else if (Integer.parseInt(version.group(1)) != SUPPORTED_MAJOR) {
             reasons.add("schema_version " + schemaVersion + " : seule la version majeure " + SUPPORTED_MAJOR
-                    + " est lue par ce Kex");
+                    + " est lue par cette instance d'Argos Supervisor");
         }
         String componentId = text(manifest.path("component"), "component_id");
         if (componentId == null || !COMPONENT_ID.matcher(componentId).matches()) {

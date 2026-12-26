@@ -1,6 +1,6 @@
-# Outils proposés au serveur MCP de Kafka SQL Explorer
+# Outils proposés au serveur MCP d'Argos Explorer
 
-Ce que l'agent demande à Kafka SQL Explorer et que son catalogue ne sert pas encore. Relevé sur
+Ce que l'agent demande à Argos Explorer et que son catalogue ne sert pas encore. Relevé sur
 `main` de l'Explorer le 4 décembre 2026 : une cinquantaine d'outils, dont `kex_consumer_lag`,
 `kex_consumer_lag_trend`, `kex_topic_activity`, `kex_diagnose_consumer`, `kex_dlq_review`,
 `kex_compare_process_state` et `kex_produce_message`. Aucun ne répond aux six besoins ci-dessous.

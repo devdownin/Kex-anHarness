@@ -61,7 +61,7 @@ kex:
           read-only: true
 ```
 
-`requestId` doit être accepté et honoré par le serveur : Kex ne peut pas garantir l'idempotence
+`requestId` doit être accepté et honoré par le serveur : Argos Supervisor ne peut pas garantir l'idempotence
 à sa place. Sa valeur stable est `taskId:stepId`. Le vérificateur est distinct de la mutation.
 Ses paramètres sont configurés par l'exploitant ; `$taskId` et `$stepId` sont remplacés dans
 les valeurs de premier niveau. Aucun résultat d'outil n'est interpolé comme commande.
@@ -99,8 +99,8 @@ les dépendances et les postconditions configurées.
 Les postconditions utilisent un objet `structuredContent`, un pointeur JSON et une valeur
 scalaire, sans jugement LLM. Une enveloppe `coverage` présente doit annoncer
 `stopReason:EXHAUSTED` et aucune ressource non atteinte ; un champ `complete`, s'il existe, doit
-valoir `true` — Kafka SQL Explorer ne l'émet pas, et c'est `stopReason` qui fait foi (voir
-[Lire l'enveloppe `coverage`](MCP.md#lire-lenveloppe-coverage-de-kafka-sql-explorer)). Une
+valoir `true` — Argos Explorer ne l'émet pas, et c'est `stopReason` qui fait foi (voir
+[Lire l'enveloppe `coverage`](MCP.md#lire-lenveloppe-coverage-dargos-explorer)). Une
 couverture partielle rend le résultat indéterminé — `PAUSED` après une lecture,
 `NEEDS_RECONCILIATION` après une mutation — plutôt que `VERIFIED` ou `FAILED`. Une preuve manquante n'est pas un échec
 métier mesuré. Pour une action, la preuve doit être datée après son acceptation et avant l'heure
@@ -128,7 +128,7 @@ Les sorties sont bornées et datées, avec SHA-256 du résultat complet lorsque 
 ## Stockage, accès et API
 
 En mono-instance : fichiers atomiques privés sous `kex.agent.tasks.store-path`, par défaut
-`${user.home}/.kex-agent-ai/tasks`. Dans Docker : `/var/lib/kex/tasks`, sur le volume Kex existant.
+`${user.home}/.kex-agent-ai/tasks`. Dans Docker : `/var/lib/kex/tasks`, sur le volume Argos Supervisor existant.
 Sauvegarder ce volume. Ne pas partager ces fichiers entre processus ; utiliser `shared-memory`
 pour plusieurs répliques. La migration V4 crée `kex_task` en PostgreSQL ; le remplacement
 conditionné par la version arbitre les réservations concurrentes. La fenêtre de liste est bornée

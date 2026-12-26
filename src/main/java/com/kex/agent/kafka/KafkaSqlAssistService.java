@@ -81,8 +81,8 @@ public class KafkaSqlAssistService {
         }
 
         String nextAction = verdict.validated()
-                ? "Relire la requête validée puis l'exécuter manuellement dans Kafka SQL Explorer."
-                : "Valider la syntaxe et les schémas manuellement avant toute exécution dans Kafka SQL Explorer.";
+                ? "Relire la requête validée puis l'exécuter manuellement dans Argos Explorer."
+                : "Valider la syntaxe et les schémas manuellement avant toute exécution dans Argos Explorer.";
         return new KafkaSqlAssistResponse(
                 conversationId, dialect, sql, explanation, verdict.validated(),
                 verdict.status(), verdict.output(), attempts, uncertainties, nextAction, routing);

@@ -1,7 +1,7 @@
 """Serveur MCP streamable-HTTP minimal, protégé par bearer.
 
 Sert à vérifier en CI que la stack compose se monte et se parle : l'agent doit découvrir ce
-serveur et son outil, jeton compris. Utiliser Kafka SQL Explorer ici ferait dépendre la CI d'un
+serveur et son outil, jeton compris. Utiliser Argos Explorer ici ferait dépendre la CI d'un
 pull Docker Hub anonyme et de son quota par IP, pour ne rien tester de plus côté agent.
 """
 import json

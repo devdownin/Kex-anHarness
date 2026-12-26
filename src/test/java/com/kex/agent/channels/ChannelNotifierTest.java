@@ -172,7 +172,7 @@ class ChannelNotifierTest {
         ChannelMessage msg = new ChannelMessage("subject text", "body text", URI.create("https://action.example"), Instant.parse("2026-09-20T13:00:00Z"), null);
 
         Map<String, Object> slackPayload = SlackChannelAdapter.payload(msg, false);
-        assertThat(slackPayload).containsEntry("text", "Notification Kex");
+        assertThat(slackPayload).containsEntry("text", "Notification Argos Supervisor");
 
         Map<String, Object> teamsPayload = TeamsChannelAdapter.payload(msg);
         assertThat(teamsPayload).containsEntry("type", "message");

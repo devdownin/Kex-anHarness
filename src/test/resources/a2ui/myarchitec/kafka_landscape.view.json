@@ -66,7 +66,7 @@
       "href" : "http://localhost:8090/reports/portfolio/kafka-landscape.mmd",
       "access" : "ouvrir"
     } ],
-    "filesNote" : "Les liens ouvrent la route /reports/ du serveur MyArchitec, dans un nouvel onglet."
+    "filesNote" : "Les liens ouvrent la route /reports/ du serveur Argos Architect, dans un nouvel onglet."
   },
   "components" : [ {
     "id" : "root",

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Kex Agent AI Contributors
 
-// L'audit d'architecture dans l'espace utilisateur, quand MyArchitec est raccordé : des demandes guidées
+// L'audit d'architecture dans l'espace utilisateur, quand Argos Architect est raccordé : des demandes guidées
 // et le suivi des étapes d'un audit. Module pur, sans DOM, pour être testé sans navigateur.
 //
-// Le raccordement se lit dans les compétences approuvées : MyArchitec les publie (kex://skills), un
+// Le raccordement se lit dans les compétences approuvées : Argos Architect les publie (kex://skills), un
 // humain les approuve, et leur titre commence par leur nom. Un utilisateur CHAT ne voit pas les serveurs
 // MCP ; il voit les compétences qu'il peut utiliser, et c'est exactement ce qu'il faut savoir.
 
@@ -13,13 +13,13 @@ const SPEC_SKILL = 'software-specification-discovery';
 
 const startsWith = (skill, name) => typeof skill?.title === 'string' && skill.title.startsWith(name);
 
-/** Les compétences MyArchitec approuvées, ou null pour chacune absente. */
+/** Les compétences Argos Architect approuvées, ou null pour chacune absente. */
 export function auditSkills(skills) {
   const rows = Array.isArray(skills) ? skills : [];
   return { audit: rows.find((s) => startsWith(s, AUDIT_SKILL)) || null, specs: rows.find((s) => startsWith(s, SPEC_SKILL)) || null };
 }
 
-// Chaque demande reprend un prompt MCP de MyArchitec (audit-readonly, audit-compare, spec-discovery) :
+// Chaque demande reprend un prompt MCP d’Argos Architect (audit-readonly, audit-compare, spec-discovery) :
 // lecture seule d'abord, les analyses qui exécutent du code restent derrière une validation humaine.
 const SAFETY = 'Reste en lecture seule : ne lance ni run_static_analysis ni run_architecture_rules, et signale ce qui n’a pas pu être vérifié au lieu de le supposer conforme.';
 
@@ -50,7 +50,7 @@ const STARTERS = [
     prompt: `Suis la compétence ${SPEC_SKILL}. Reconstitue les spécifications fonctionnelles et techniques du dépôt indiqué, en citant pour chacune le fichier qui la fonde. ${SAFETY}` },
 ];
 
-/** Les demandes guidées que permettent les compétences approuvées ; aucune sans MyArchitec. */
+/** Les demandes guidées que permettent les compétences approuvées ; aucune sans Argos Architect. */
 export function auditStarters(skills) {
   const found = auditSkills(skills);
   return STARTERS.filter((starter) => found[starter.skill]).map(({ key, skill, ...starter }) => ({ ...starter, starterKey: key }));
@@ -64,7 +64,7 @@ export function auditStarter(title) {
   return { ...starter, starterKey: key };
 }
 
-// Les étapes d'un audit, reconnues aux outils de MyArchitec appelés pendant la demande. run_pre_audit
+// Les étapes d'un audit, reconnues aux outils d’Argos Architect appelés pendant la demande. run_pre_audit
 // enchaîne collecte, contrôle et livrables en un appel : il coche les trois.
 const PHASES = [
   { label: 'Collecte du dépôt', tools: ['bootstrap_audit', 'run_pre_audit', 'repository_inventory', 'bootstrap_spec_workspace'] },
@@ -76,7 +76,7 @@ const KNOWN = new Set(PHASES.flatMap((phase) => phase.tools));
 
 /**
  * Le suivi d'un audit : une ligne par étape, « faite », « en échec » ou « pas encore ». Null si la
- * demande n'a appelé aucun outil de MyArchitec : le suivi ne se montre pas sur une demande ordinaire.
+ * demande n'a appelé aucun outil d’Argos Architect : le suivi ne se montre pas sur une demande ordinaire.
  * Une étape sautée n'est pas « faite » : seul un appel reçu la coche.
  */
 export function auditProgress(tools, runningTool = null) {

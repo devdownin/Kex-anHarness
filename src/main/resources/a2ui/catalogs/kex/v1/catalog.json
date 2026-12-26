@@ -3,9 +3,9 @@
   "$id": "https://github.com/devdownin/Kex-anHarness/a2ui/catalogs/kex/v1/catalog.json",
   "catalogId": "https://github.com/devdownin/Kex-anHarness/a2ui/catalogs/kex/v1/catalog.json",
   "protocolVersion": "1.0",
-  "title": "Kex Agent Catalog",
+  "title": "Argos Supervisor Catalog",
   "description": "Ce que le catalogue de base ne sait pas dire d'un résultat d'outil d'exploitation : une mesure absente, une couverture partielle, un verdict. Se combine au catalogue de base (Text, Row, Column, Card) dans une même surface.",
-  "instructions": "Ces composants sont produits par le code de Kex à partir des résultats d'outils, jamais par le modèle. Une mesure non mesurée s'affiche comme telle avec sa raison, jamais comme zéro. Une couverture partielle accompagne toujours le tableau qu'elle limite.",
+  "instructions": "Ces composants sont produits par le code d'Argos Supervisor à partir des résultats d'outils, jamais par le modèle. Une mesure non mesurée s'affiche comme telle avec sa raison, jamais comme zéro. Une couverture partielle accompagne toujours le tableau qu'elle limite.",
   "components": {
     "Title": {
       "type": "object",

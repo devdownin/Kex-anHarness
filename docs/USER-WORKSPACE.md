@@ -282,7 +282,7 @@ observées il y a plus de sept jours sont signalées. Une source ancienne n’es
 
 L’état des consultations distingue les appels terminés et les échecs. « Reprendre uniquement
 cette lecture » est proposé pour la dernière réponse si l’outil en échec est explicitement
-classé en lecture seule dans la politique serveur Kex. Le POST
+classé en lecture seule dans la politique serveur Argos Supervisor. Le POST
 `/api/agent/workspace/requests/{id}/recover/stream` reçoit `{revision, tool}` : ownership,
 révision, dernier tour, état courant et politique sont recontrôlés. La reprise crée un nouveau
 tour dans le même contexte, avec une liste d’outils autorisés contenant uniquement l’outil choisi ;

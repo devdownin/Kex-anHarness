@@ -22,7 +22,7 @@ public final class MissionCatalog {
                     "Découverte Kafka",
                     List.of(
                             "Cadrage : choisir le topic et la question",
-                            "Collecte : Kex interroge les outils en lecture autorisés",
+                            "Collecte : Argos Supervisor interroge les outils en lecture autorisés",
                             "Vérification : examiner les observations et les limites",
                             "Validation : confirmer la synthèse sourcée"),
                     List.of(
