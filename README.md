@@ -23,8 +23,8 @@
 
 ---
 
-> **Argos Supervisor is the new name of Kex.** It is one of the four [ARGOS](https://github.com/devdownin/Argos)
-> applications (code `AS-SUP`). Only the displayed name changes: the
+> **Argos Supervisor is the new name of Kex.** It is part of the [Argos suite](#-the-argos-suite)
+> (code `AS-SUP`). Only the displayed name changes: the
 > [devdownin/Kex-anHarness](https://github.com/devdownin/Kex-anHarness) repository, the `kex-agent-ai` images, the Maven artifacts and
 > the `kex.*` / `KEX_*` configuration keys keep their identifiers.
 
@@ -229,6 +229,17 @@ a deny-list, rate limiting and an audit trail — **the agent inherits those, it
 More prompts — durable memory across conversations, structured output, how a reusable skill is born,
 and the refusals that are the real demo — are in [`docs/EXEMPLES.md`](docs/EXEMPLES.md), together
 with the capabilities that are *not* prompts at all.
+
+## 🧭 The Argos suite
+
+Argos Supervisor is one of the four applications of the [Argos suite](https://devdownin.github.io/Argos/), whose goal is to check that what runs in production is what the architecture said would run. Each application also works on its own. See the [project overview (French)](https://github.com/devdownin/Argos/blob/main/argos.md).
+
+| Application | Code | Role in the suite | Links |
+|---|---|---|---|
+| Argos Portal | `AS-PTL` | **Entry point.** Presents the suite and starts it as one stack | [website](https://devdownin.github.io/Argos/) · [repository](https://github.com/devdownin/Argos) |
+| Argos Explorer | `AS-EXP` | **Observation.** Explores Kafka, measures flows and serves them to agents, read-only | [website](https://devdownin.github.io/Kafkaexplorer/) · [repository](https://github.com/devdownin/Kafkaexplorer) |
+| **Argos Supervisor** *(this one)* | `AS-SUP` | **Supervision.** Turns the design into the monitoring it needs, and acts under human approval | [website](https://devdownin.github.io/Kex-anHarness/) · [repository](https://github.com/devdownin/Kex-anHarness) |
+| Argos Architect | `AS-ARC` | **Design.** Documents and audits the architecture from the code, and exports the supervision manifest | [website](https://devdownin.github.io/myarchitect/) · [repository](https://github.com/devdownin/myarchitect) |
 
 <!-- ecosystem:start -->
 ## 🧩 Ecosystem

@@ -1,5 +1,7 @@
 # Configuration
 
+> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+
 Toutes les propriétés, les variables d'environnement, les profils, et comment lancer l'agent
 hors Docker.
 

@@ -1,5 +1,7 @@
 # Stack locale complète Argos Explorer + TimesFM
 
+> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+
 Prérequis : Docker avec Compose v2, BuildKit, Git, Python 3 et OpenSSL. Prévoir 4 CPU et 8 Gio
 pour TimesFM **en plus** de Kafka, des deux JVM, PostgreSQL et des constructions.
 Le premier démarrage télécharge le modèle épinglé et vérifie son SHA-256 ; sa durée
