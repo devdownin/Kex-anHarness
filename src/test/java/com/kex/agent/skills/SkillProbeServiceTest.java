@@ -287,6 +287,24 @@ class SkillProbeServiceTest {
     }
 
     @Test
+    void le_rejeu_avec_contrat_attache_le_resume_deterministe() {
+        given(agent.probe(eq("ops-console"), eq("lag ?"), eq(TOOLS), isNull()))
+                .willReturn(new AgentProbe(new AgentAnswer("ref", "aucun détail", List.of(), null, "end_turn"), List.of()));
+        given(agent.probe(eq("ops-console"), eq("lag ?"), eq(TOOLS), notNull()))
+                .willReturn(new AgentProbe(new AgentAnswer("cand", "verrou pid=42 détecté", List.of(), null, "end_turn"),
+                        List.of(pending.id())));
+
+        LearningEntry probed = service(TOOLS).probe(pending.id(), "lag ?", 2, "admin",
+                "interface contract", List.of("contains:verrou"), null, "contains:verrou; regex:pid=\\d+");
+
+        SkillProbe probe = probed.probes().getFirst();
+        assertThat(probe.contractResult()).isNotNull();
+        assertThat(probe.contractResult().referencesPassed()).isZero();
+        assertThat(probe.contractResult().candidatesPassed()).isEqualTo(2);
+        assertThat(probe.contractResult().stableImprovement()).isTrue();
+    }
+
+    @Test
     void les_repetitions_sont_bornees() {
         assertThatThrownBy(() -> service(TOOLS).probe(pending.id(), "lag ?", 0, "admin"))
                 .isInstanceOf(IllegalArgumentException.class);

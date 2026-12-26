@@ -43,7 +43,7 @@ public record SkillProbe(Instant observedAt, String actor, String request,
                          List<Run> candidates,
                          List<String> toolsAdded, List<String> toolsDropped, List<ToolFrequency> tools,
                          Reading reading, List<String> companions, List<String> evicted, List<String> displaced,
-                         Provenance provenance) {
+                         Provenance provenance, ProbeContract.RunSummary contractResult) {
 
     @com.fasterxml.jackson.annotation.JsonCreator
     public SkillProbe {
@@ -57,12 +57,21 @@ public record SkillProbe(Instant observedAt, String actor, String request,
         displaced = displaced == null ? List.of() : List.copyOf(displaced);
     }
 
+    /** Compatibilité ascendante pour les appelants et tests sans contrat déterministe. */
+    public SkillProbe(Instant observedAt, String actor, String request, List<Run> references, List<Run> candidates,
+                      List<String> toolsAdded, List<String> toolsDropped, List<ToolFrequency> tools,
+                      Reading reading, List<String> companions, List<String> evicted, List<String> displaced,
+                      Provenance provenance) {
+        this(observedAt, actor, request, references, candidates, toolsAdded, toolsDropped, tools,
+                reading, companions, evicted, displaced, provenance, null);
+    }
+
     /** Compatibilité ascendante pour les appelants et tests sans provenance SIM. */
     public SkillProbe(Instant observedAt, String actor, String request, List<Run> references, List<Run> candidates,
                       List<String> toolsAdded, List<String> toolsDropped, List<ToolFrequency> tools,
                       Reading reading, List<String> companions, List<String> evicted, List<String> displaced) {
         this(observedAt, actor, request, references, candidates, toolsAdded, toolsDropped, tools,
-                reading, companions, evicted, displaced, null);
+                reading, companions, evicted, displaced, null, null);
     }
 
     /**
@@ -114,6 +123,12 @@ public record SkillProbe(Instant observedAt, String actor, String request,
     public static SkillProbe of(Instant observedAt, String actor, String request, List<Run> references,
                                 List<Run> candidates, String skillId, boolean readRequired, Setting setting,
                                 Provenance provenance) {
+        return of(observedAt, actor, request, references, candidates, skillId, readRequired, setting, provenance, null);
+    }
+
+    public static SkillProbe of(Instant observedAt, String actor, String request, List<Run> references,
+                                List<Run> candidates, String skillId, boolean readRequired, Setting setting,
+                                Provenance provenance, String contract) {
         Set<String> seen = new LinkedHashSet<>();
         references.forEach(run -> seen.addAll(run.tools()));
         candidates.forEach(run -> seen.addAll(run.tools()));
@@ -123,9 +138,15 @@ public record SkillProbe(Instant observedAt, String actor, String request,
                 frequency -> frequency.inCandidates() == candidates.size() && frequency.inReferences() == 0);
         List<String> dropped = stable(tools,
                 frequency -> frequency.inReferences() == references.size() && frequency.inCandidates() == 0);
-        return new SkillProbe(observedAt, actor, request, references, candidates, added, dropped, tools,
+        SkillProbe base = new SkillProbe(observedAt, actor, request, references, candidates, added, dropped, tools,
                 Reading.of(references, candidates, added, dropped, skillId, readRequired, setting),
-                setting.companions(), setting.evicted(), setting.displaced(), provenance);
+                setting.companions(), setting.evicted(), setting.displaced(), provenance, null);
+        if (contract == null || contract.isBlank()) {
+            return base;
+        }
+        ProbeContract.RunSummary summary = ProbeContract.evaluateProbe(contract, base);
+        return new SkillProbe(observedAt, actor, request, references, candidates, added, dropped, tools,
+                base.reading(), setting.companions(), setting.evicted(), setting.displaced(), provenance, summary);
     }
 
     private static int count(List<Run> runs, String tool) {

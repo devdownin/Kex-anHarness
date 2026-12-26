@@ -161,7 +161,8 @@ class SecurityConfig {
                         // ordinaire de compétences.
                         .requestMatchers(HttpMethod.GET, "/api/agent/skills/review-queue",
                                 "/api/agent/skills/consolidation",
-                                "/api/agent/skills/*/probe-suggestion", "/api/agent/skills/*/precedents").hasRole("ADMIN")
+                                "/api/agent/skills/*/probe-suggestion", "/api/agent/skills/*/precedents",
+                                "/api/agent/skills/*/promotion-check").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/agent/memory/*",
                                 "/api/agent/memory/summaries/*", "/api/agent/knowledge")
                                 .hasRole("ADMIN")

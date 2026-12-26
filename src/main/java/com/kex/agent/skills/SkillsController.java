@@ -124,15 +124,30 @@ class SkillsController {
         return skills.precedents(id);
     }
 
+    /**
+     * Diagnostic consultatif pré-approbation combinant le dernier rejeu, son éventuel contrat
+     * déterministe et la porte anti-régression à 5 invariants. Ne tranche jamais à la place de
+     * l'administrateur.
+     */
+    @GetMapping("/{id}/promotion-check")
+    SkillPromotionDiagnostics.PromotionCheck promotionCheck(@PathVariable String id) {
+        return SkillPromotionDiagnostics.evaluate(skills.pending(id), skills.precedents(id));
+    }
+
     @PostMapping("/{id}/probe")
     LearningEntry probe(@PathVariable String id, @Valid @RequestBody ProbeRequest request, Principal principal) {
         String actor = actor(principal);
         int repetitions = request.repetitions() == null ? 1 : request.repetitions();
+        boolean hasContract = request.contract() != null && !request.contract().isBlank();
         boolean hasRoute = request.routeId() != null && !request.routeId().isBlank();
         boolean hasSimMetadata = (request.rootCause() != null && !request.rootCause().isBlank())
                 || (request.predictedEffects() != null && !request.predictedEffects().isEmpty());
         LearningEntry entry;
-        if (hasRoute) {
+        if (hasContract) {
+            entry = probes.probe(id, request.request(), repetitions, actor, request.rootCause(),
+                    request.predictedEffects(), request.routeId(), request.contract());
+        }
+        else if (hasRoute) {
             entry = probes.probe(id, request.request(), repetitions, actor, request.rootCause(),
                     request.predictedEffects(), request.routeId());
         }
@@ -216,13 +231,19 @@ class SkillsController {
             @Min(1) @Max(SkillProbeService.MAX_REPETITIONS) Integer repetitions,
             @Size(max = 300) String rootCause,
             @Size(max = 10) List<@Size(max = 200) String> predictedEffects,
-            @Size(max = 80) String routeId) {
+            @Size(max = 80) String routeId,
+            @Size(max = 500) String contract) {
         ProbeRequest(String request, Integer repetitions) {
-            this(request, repetitions, null, null, null);
+            this(request, repetitions, null, null, null, null);
         }
 
         ProbeRequest(String request, Integer repetitions, String rootCause, List<String> predictedEffects) {
-            this(request, repetitions, rootCause, predictedEffects, null);
+            this(request, repetitions, rootCause, predictedEffects, null, null);
+        }
+
+        ProbeRequest(String request, Integer repetitions, String rootCause, List<String> predictedEffects,
+                String routeId) {
+            this(request, repetitions, rootCause, predictedEffects, routeId, null);
         }
     }
 
