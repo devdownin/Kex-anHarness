@@ -1,5 +1,7 @@
 # Argos Supervisor
 
+> Part of the [Argos suite](https://devdownin.github.io/Argos/): [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+
 **Governed AI agent with MCP tools, task-based multi-model routing, A2A v1.0.1 multi-agent orchestration, supervision and human approvals.** It watches your integration
 processes — Kafka out of the box — explains what it sees, and asks a named human before it acts,
 every decision carrying its confidence, its evidence and an audit trail.

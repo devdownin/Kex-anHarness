@@ -1,5 +1,7 @@
 # Mémoire vérifiée et budgets partagés
 
+> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+
 ## Réponse terminée et résultat vérifié
 
 Une réponse normale, bloquante, structurée ou en flux, conserve un résumé `UNVERIFIED`.

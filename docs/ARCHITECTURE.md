@@ -1,5 +1,7 @@
 # Architecture
 
+> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+
 Ce document explique **comment l'agent est construit et pourquoi**. Les décisions y sont données
 avec la raison qui les a produites — souvent un comportement observé, pas une préférence.
 

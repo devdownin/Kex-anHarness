@@ -25,6 +25,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 - **Lot 6 : impact métier.** Par processus, `kex.agent.supervision.processes[].business` déclare une criticité (`CRITICAL` → `LOW`), une échéance du jour (`deadline`, `zone`) et un impact en une phrase. Les alertes, les symptômes d'un incident et la carte d'approbation l'affichent comme déclaré (« il reste 42 min », « passée depuis 1 h 15 », « Impact déclaré : … ») ; à gravité égale, le processus le plus critique passe devant, côté serveur pour les alertes comme côté console pour les incidents. Le modèle ne le reçoit pas. Servi dans `business` de la vue d'ensemble.
 
 ### Modifié
+- **La documentation situe Argos Supervisor dans la suite Argos** : section dédiée dans les README, rappel en tête des guides, de la page Docker Hub et du site, avec les liens vers les trois autres applications.
 - **Kex s'appelle désormais Argos Supervisor**, dans la console, l'espace utilisateur, les notifications et la documentation. Explorer et MyArchitec deviennent Argos Explorer et Argos Architect. Le dépôt, les images, les artefacts Maven, les clés `kex.*` / `KEX_*`, les outils `kex_*`, le nom annoncé par le serveur MCP et l'objet des commandes par e-mail (« to Kex from … ») ne changent pas. Le nom par défaut de la carte A2A devient « Argos Supervisor ».
 - **Console : chronologie en tête d'un incident, onglets dans Flux & intégrations.**
   - *Incidents* : la chronologie (symptômes, cycle, décisions, déploiements, changements Kafka) ouvre la fiche, avant l'action recommandée.

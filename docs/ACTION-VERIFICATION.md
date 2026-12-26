@@ -1,5 +1,7 @@
 # Vérification indépendante des actions
 
+> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+
 Une réponse MCP sans erreur confirme l'acceptation d'un appel. Elle ne prouve pas que le processus est revenu sous ses seuils. Chaque liaison d'action peut maintenant définir une postcondition administrateur, évaluée sans LLM par un second outil en lecture seule.
 
 | État | Signification |

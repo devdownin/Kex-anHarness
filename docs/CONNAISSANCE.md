@@ -1,5 +1,7 @@
 # Base de connaissance (RAG)
 
+> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+
 Les outils MCP disent ce qui **est** dans le cluster. Ils ne disent pas ce que votre équipe **sait** :
 la convention de nommage des topics, le runbook d'une DLQ qui se remplit, la raison pour laquelle
 `demo.orders` a une rétention de 7 jours. C'est ce que cette base apporte.
