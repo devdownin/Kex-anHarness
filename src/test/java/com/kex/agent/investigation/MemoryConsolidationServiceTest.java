@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Kex Agent AI Contributors
-package com.kex.agent.skills;
+package com.kex.agent.investigation;
 
 import java.nio.file.Path;
 import java.time.Clock;
@@ -11,10 +11,6 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.kex.agent.investigation.EpisodicMemory;
-import com.kex.agent.investigation.FileIncidentStore;
-import com.kex.agent.investigation.IncidentRecord;
-import com.kex.agent.investigation.IncidentStore;
 import com.kex.agent.mcp.McpServerInfo;
 import com.kex.agent.mcp.McpToolCatalog;
 import com.kex.agent.mcp.McpToolInfo;
@@ -22,6 +18,7 @@ import com.kex.agent.memory.LearningEntry;
 import com.kex.agent.memory.MemoryService;
 import com.kex.agent.memory.MemoryView;
 import com.kex.agent.memory.SkillScope;
+import com.kex.agent.skills.SkillsService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

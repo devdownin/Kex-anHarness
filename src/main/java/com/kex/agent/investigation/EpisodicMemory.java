@@ -180,7 +180,7 @@ public final class EpisodicMemory {
                 }
             }
             if (lex > 0.0) {
-                lexicalHits.add(new HybridRecallFusion.Candidate(inc.incidentId(), lex, String.join(", ", lexReasons)));
+                lexicalHits.add(new HybridRecallFusion.Candidate(inc.incidentId(), lex, lexReasons));
             }
 
             // Canal topologique : périmètre direct + voisinage 1–2 sauts dans TopologyGraph.
@@ -215,7 +215,7 @@ public final class EpisodicMemory {
             if (lex > 0.0 || topo > 0.0) {
                 double ageDays = Math.max(0.0, Duration.between(inc.closedAt(), now).toSeconds() / 86_400.0);
                 double recency = Math.exp(-ageDays / 30.0);
-                temporalHits.add(new HybridRecallFusion.Candidate(inc.incidentId(), recency, null));
+                temporalHits.add(new HybridRecallFusion.Candidate(inc.incidentId(), recency, List.of()));
                 if (inc.runbookId() != null && !inc.runbookId().isBlank()) {
                     guardrailHits.add(new HybridRecallFusion.Candidate(inc.incidentId(), 1.0,
                             "runbook validé : " + inc.runbookId()));

@@ -26,7 +26,15 @@ public final class HybridRecallFusion {
     static final double ALPHA_CONVERGENCE = 0.25;
     static final double BETA_SPREAD = 0.15;
 
-    public record Candidate(String id, double rawScore, String reason) {}
+    public record Candidate(String id, double rawScore, List<String> reasons) {
+        public Candidate {
+            reasons = reasons == null ? List.of() : List.copyOf(reasons);
+        }
+
+        public Candidate(String id, double rawScore, String reason) {
+            this(id, rawScore, reason == null || reason.isBlank() ? List.of() : List.of(reason));
+        }
+    }
 
     public record Edge(String sourceId, String targetId, double weight) {}
 
@@ -60,8 +68,10 @@ public final class HybridRecallFusion {
                 Accumulator acc = fused.computeIfAbsent(hit.id(), ignored -> new Accumulator());
                 acc.channels.add(channel);
                 acc.score += rrf;
-                if (hit.reason() != null && !hit.reason().isBlank()) {
-                    acc.reasons.add(hit.reason());
+                for (String r : hit.reasons()) {
+                    if (r != null && !r.isBlank()) {
+                        acc.reasons.add(r);
+                    }
                 }
             }
         });

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Kex Agent AI Contributors
-package com.kex.agent.skills;
+package com.kex.agent.investigation;
 
 import java.security.Principal;
 
 import com.kex.agent.config.ActorIdentity;
 import com.kex.agent.memory.LearningEntry;
+import com.kex.agent.skills.SkillAlreadyJudgedException;
 import com.kex.agent.supervision.SupervisionService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;

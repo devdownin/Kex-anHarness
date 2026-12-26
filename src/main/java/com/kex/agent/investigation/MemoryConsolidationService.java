@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Kex Agent AI Contributors
-package com.kex.agent.skills;
+package com.kex.agent.investigation;
 
 import java.text.Normalizer;
 import java.time.Clock;
@@ -18,8 +18,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import com.kex.agent.investigation.EpisodicMemory;
-import com.kex.agent.investigation.IncidentRecord;
 import com.kex.agent.mcp.McpServerInfo;
 import com.kex.agent.mcp.McpToolCatalog;
 import com.kex.agent.mcp.McpToolInfo;
@@ -29,6 +27,7 @@ import com.kex.agent.memory.MemoryService;
 import com.kex.agent.memory.MemoryView;
 import com.kex.agent.memory.OperationalBeliefExtractor;
 import com.kex.agent.memory.SkillScope;
+import com.kex.agent.skills.SkillsService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
