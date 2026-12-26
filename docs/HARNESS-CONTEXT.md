@@ -206,13 +206,31 @@ l'empreinte SHA-256 et le numéro de tour de chaque bloc déjà livré :
 
 - **Tour 1 (ou contenu modifié)** : le bloc est injecté intégralement et enregistré.
 - **Tours suivants (contenu identique)** : le bloc est omis du prompt et remplacé par une référence
-  compacte relisible à la demande via `ContextDeltaReaderTool` (`read_context_delta`).
+  compacte relisible à la demande via `ContextDeltaReaderTool` (`read_delivered_context`).
 - **Après compaction ou purge de conversation** : `SessionDeltaTracker.clear` réinitialise l'état
   de la session afin de forcer la réinjection intégrale au tour suivant (un résumé de compaction ne
   garantit pas que le détail exact d'une compétence est encore présent).
 - **Observabilité & visibilité** : compteurs `kex.harness.delta.blocks` (`delivered`/`omitted`),
   `kex.harness.delta.chars.saved` et `kex.harness.delta.clears` ([OBSERVABILITE](OBSERVABILITE.md#outils)),
   et drapeau `whoami.features.delta` lu par la console.
+
+![Déduplication de session --delta et paliers CapabilityTier](images/delta-et-capability-tier.png)
+
+```mermaid
+sequenceDiagram
+    participant U as Utilisateur
+    participant H as Harnais (SessionDeltaTracker)
+    participant C as ContextCompactor
+    participant L as LLM
+    U->>H: Tour 1 (contexte durable complet)
+    H->>L: Blocs intégraux + mémorisation SHA-256
+    U->>H: Tours 2..6 (blocs inchangés)
+    H->>L: Références compactes (read_delivered_context si besoin)
+    Note over C,H: Seuil 75 % atteint : compaction
+    C->>H: clear(sessionScope)
+    U->>H: Tour suivant après compaction
+    H->>L: Réinjection intégrale garantie
+```
 
 **Ce qui est mesuré vs limite honnête** : sur le scénario déterministe de 6 tours
 (`BenchLociraImprovementsTest`, 4 résumés + 1 compétence invariante + 4 compétences de domaine),
@@ -240,6 +258,8 @@ numériques que `MID` : l'étiquette prépare une différenciation ultérieure m
 le comportement existant.
 
 ## Impact performance et compromis (synthèse)
+
+![Parcours gouverné d’un appel d’outil en six garde-fous](images/parcours-gouverne-outils.png)
 
 | Mécanisme | Effet attendu sur la performance | Statut de preuve | Compromis / limite |
 |---|---|---|---|

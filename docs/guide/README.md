@@ -22,9 +22,12 @@ détaillée dans [`A2A-ROADMAP.md`](../A2A-ROADMAP.md), le routeur multi-modèle
 journal d'évolution SIM dans [`HARNESS-CONTEXT.md`](../HARNESS-CONTEXT.md) et
 [`harness-sim.json`](../harness-sim.json).
 
-Le document intègre sept schémas générés depuis [`source/figs.html`](source/figs.html) (architecture
-générale, trajet d'une question, cycle de supervision, arbre de décision, carte des 4 familles
-d'outils, parcours gouverné d'un appel d'outil et matrice question → outil).
+Le document intègre onze schémas haute densité générés depuis [`source/figs.html`](source/figs.html)
+(architecture générale, trajet d'une question, cycle de supervision, arbre de décision N0–N3, carte
+des 4 familles d'outils, parcours gouverné d'un appel d'outil, matrice question → outil,
+déduplication `--delta` & paliers `CapabilityTier`, mémoire en 4 couches & bi-temporel `asOf`,
+rappel hybride RRF à 5 canaux, et consolidation/porte SIM à 5 invariants). Les six schémas de
+synthèse sont aussi publiés dans [`docs/images/`](../images/) pour les documents Markdown.
 
 Les seuils et délais cités viennent de [`source/values.json`](source/values.json), où chacun est
 rattaché à sa propriété. `scripts/check-guide-values.py`, lancé en CI, échoue dès qu'une valeur
@@ -35,7 +38,7 @@ de `application.yml` change sans que `values.json` et le document suivent.
 Playwright et la bibliothèque `docx` sont hors du projet, comme pour les tests navigateur :
 
 ```bash
-node docs/guide/source/figs.cjs /tmp/guide            # rend les sept schémas en PNG
+node docs/guide/source/figs.cjs /tmp/guide            # rend les onze schémas en PNG (×2)
 python3 docs/guide/source/optimize.py /tmp/guide       # palette de 256 couleurs (Pillow, facultatif)
 node docs/guide/source/build.cjs docs/guide/Kex-Agent-Guide-pedagogique.docx /tmp/guide
 ```

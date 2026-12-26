@@ -412,6 +412,7 @@ const s9 = [
     '**Masquage avant persistance (`ToolOutputScrubber`)** : avant toute écriture en mémoire ou dans le magasin de résultats, les secrets courants et paramètres sensibles d’URL (`url_query_secret`, ex. `token=`, `sig=`, `password=`, `api_key=`, `X-Amz-Signature=`) sont masqués par motifs réguliers.',
     '**Mémoire bi-temporelle (`superseded_at`, `?asOf=`)** : lorsqu’un nouveau fait contredit un fait actif sur la même clé détectée par `OperationalBeliefExtractor`, l’ancien fait n’est pas écrasé mais clôturé temporellement (`superseded_at`). La vue courante ne montre que les faits actifs, tandis que le filtre `?asOf=` (API et sélecteur d’instant dans les onglets **Mémoire** et **Connaissances** de la console) rejoue l’état connu à un instant passé.',
   ]),
+  ...figure('f9', 'Quatre couches mémoire séparées, masquage pré-persistance et chronologie bi-temporelle (asOf)'),
   H2('9.3 Les compétences'),
   P('Une compétence est une procédure ou une règle écrite en texte, injectée dans le contexte du modèle. Elle suit un circuit de revue strict :'),
   ...table(['Statut', 'Signification'], [
@@ -449,6 +450,7 @@ const s9 = [
   ...attention('Contrairement aux boucles de recherche où un modèle réécrit lui-même son code, Argos Supervisor **n’auto-modifie jamais son harnais en production**. Le journal SIM est un outil de gouvernance et de mémoire collective pour éviter de réintroduire un ancien défaut lors d’un changement de modèle ou de jeu de tâches.'),
   H2('9.8 La consolidation mémoire gouvernée'),
   P('Plutôt que de réécrire silencieusement ses runbooks, `MemoryConsolidationService` (`/api/agent/skills/consolidation`, algorithme 11.26) lance à la demande quatre passes déterministes en lecture seule : **quasi-doublons**, **ancres d’outils périmées**, **grappes d’incidents récurrents** et **conflits de faits**. Matérialiser une grappe crée uniquement un brouillon **`PENDING`** — la console affiche un badge des éléments à traiter dans **Gouvernance**.'),
+  ...figure('f11', 'Consolidation mémoire en 4 passes, ProbeContract et porte SIM consultative à 5 invariants'),
   ...retenir('L’agent propose, l’humain dispose : aucune règle apprise n’influence le comportement de l’agent sans l’accord explicite d’un administrateur, et chaque rejeu garde trace du modèle qui l’a produit.'),
 ];
 
@@ -682,7 +684,7 @@ const s10 = [
 
   ...algo('11.23 La déduplication de session (--delta)',
     'Éviter de renvoyer mot pour mot les mêmes résumés, la même charte et les mêmes compétences à chaque tour d’une conversation longue.',
-    'Activée par `kex.agent.harness.delta.enabled={{delta_enabled}}` (jusqu’à {{delta_max_sessions}} sessions en mémoire), `SessionDeltaTracker` conserve pour chaque `(locataire, conversation)` l’empreinte SHA-256 et le numéro de tour de chaque bloc durable déjà transmis. Un bloc inchangé est omis du prompt et remplacé par une référence relisible à la demande via `read_context_delta` (`ContextDeltaReaderTool`).',
+    'Activée par `kex.agent.harness.delta.enabled={{delta_enabled}}` (jusqu’à {{delta_max_sessions}} sessions en mémoire), `SessionDeltaTracker` conserve pour chaque `(locataire, conversation)` l’empreinte SHA-256 et le numéro de tour de chaque bloc durable déjà transmis. Un bloc inchangé est omis du prompt et remplacé par une référence relisible à la demande via `read_delivered_context` (`ContextDeltaReaderTool`).',
     ['après compaction ou purge de session, `tracker.clear()` efface l’état et force une réinjection intégrale au tour suivant ;',
       'compteurs exposés : `kex.harness.delta.blocks` (`delivered`/`omitted`), `kex.harness.delta.chars.saved`, `kex.harness.delta.clears` ;',
       'drapeau `whoami.features.delta` lu par la console ; aucun gain sur un échange d’un seul tour.'],
@@ -696,12 +698,16 @@ const s10 = [
       'exposé dans `GET /api/agent/llm` (`routing.endpoints[].tier`) et affiché dans **Paramètres → Modèle & routage**.'],
     'Sur un même jeu de souvenirs (`BenchLociraImprovementsTest`), le contexte produit pour `SMALL_LOCAL` est strictement plus court que celui de `MID` (`smallCtx.length() < midCtx.length()`), ce qui réduit le pré-remplissage CPU.'),
 
+  ...figure('f8', 'Économie de contexte par déduplication --delta et plafonds CapabilityTier'),
+
   ...algo('11.25 Le rappel hybride à 5 canaux par RRF pondéré',
     'Retrouver les incidents clos pertinents même quand la requête emploie des synonymes ou vise un service voisin dans la topologie.',
-    '`QueryIntentRouter` déduit l’intention de la requête et pondère jusqu’à 5 canaux : **alerte exacte**, **labels structurés**, **lexical**, **topologie** (`TopologyGraph`, BFS 1–2 sauts) et **vectoriel optionnel (`VECTOR`)**. `HybridRecallFusion` combine ensuite les rangs de chaque canal par *Reciprocal Rank Fusion* pondérée.',
-    ['si aucun `EmbeddingModel` n’est configuré, le système se replie gracieusement sur les 4 canaux déterministes sans erreur ;',
-      'la console affiche la provenance de chaque rapprochement en puces inline (`même alerte`, `label commun`, `voisinage topologique`, `similarité sémantique`).'],
+    '`QueryIntentRouter` classe l’intention (`< 1 ms`, sans LLM) et pondère jusqu’à 5 canaux : **`LEXICAL`** (alerte & mots), **`VECTOR`** *(optionnel)*, **`TOPOLOGY`** (`TopologyGraph`, BFS 1–2 sauts), **`TEMPORAL`** (décroissance selon l’âge) et **`GUARDRAIL`** (bonus runbook validé). `HybridRecallFusion` combine ensuite les rangs par *Reciprocal Rank Fusion* pondérée (`K = 60`, convergence `α = 0,25` ; propagation `β = 0,15` prête mais appelée avec `List.of()` aujourd’hui).',
+    ['si aucun `EmbeddingModel` n’est configuré (ou en cas d’erreur), le système se replie gracieusement sur les 4 canaux déterministes sans erreur ;',
+      'la console affiche la provenance de chaque rapprochement en puces inline (`même alerte`, `voisin topologique`, `proximité vectorielle`, `runbook validé`).'],
     'Dans `BenchLociraImprovementsTest` (embeddings déterministes à 4 axes conceptuels sur requêtes à synonymes), la fusion avec canal `VECTOR` atteint `Recall@1 = 1.0` et `MRR = 1.0` là où le lexical pur échoue.'),
+
+  ...figure('f10', 'Rappel hybride RRF à 5 canaux et dégradation gracieuse sans EmbeddingModel'),
 
   ...algo('11.26 La consolidation mémoire gouvernée en 4 passes',
     'Assainir la mémoire opérationnelle et repérer les incidents récurrents sans jamais réécrire ni supprimer silencieusement le savoir de l’équipe.',

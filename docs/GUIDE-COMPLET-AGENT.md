@@ -44,11 +44,23 @@ Un modèle de langage (LLM) nu échoue en exploitation pour quatre raisons struc
 
 Pour la carte technique des classes, routes et tables SQL, voir [`ARCHITECTURE-LOGICIELLE.md`](ARCHITECTURE-LOGICIELLE.md). Pour la prise en main sans prérequis, voir le [Guide pédagogique Word](guide/README.md).
 
+![Vue d’ensemble d’Argos Supervisor — harnais gouverné](images/architecture-vue-ensemble.png)
+
 ---
 
 ## 2. Chaîne d’appel modèle, routage multi-modèle et paliers `CapabilityTier`
 
 ### Comment ça marche
+
+```mermaid
+flowchart LR
+    Q["Requête / Cycle"] --> B["BudgetedChatModel<br/>(réservation avant appel)"]
+    B --> R["RoutingChatModel<br/>(8 profils + Capabilities)"]
+    R -->|"filtre toolCalling<br/>+ disjoncteur isolé"| P["Endpoint primaire<br/>(tier SMALL_LOCAL / MID / FRONTIER)"]
+    P -->|"429 / 5xx / timeout"| F["Endpoint de secours"]
+    R -.->|"hash SHA-256"| C["Canary"]
+    R -.->|"async, 0 outil MCP<br/>budget kex-shadow"| S["Shadow Mode A"]
+```
 
 Tout appel LLM traverse une pile de décorateurs câblés au démarrage (`BudgetConfig`, `LlmRoutingConfig`) :
 
@@ -117,6 +129,10 @@ Quand l’estimation conservative (octets UTF-8 messages + contrats d’outils +
 - **`ToolBudgetReminder`** (`budget-reminder.enabled`, `trigger-fraction=0.8`) : émet une notice unique à 80 % de `maxToolCalls` pour pousser le modèle à synthétiser au lieu de boucler jusqu’à la coupure sèche.
 - **`CompletionGate`** (`completion-gate.enabled`, `max-rejections=1`) : intercepte au plus une fois (anti-deadlock) une réponse qui omet l’échec du dernier outil appelé ou cite des chiffres sans aucun appel d’outil alors que des outils en lecture sont disponibles.
 
+![Déduplication de session --delta et paliers CapabilityTier](images/delta-et-capability-tier.png)
+
+![Parcours gouverné d’un appel d’outil en six garde-fous](images/parcours-gouverne-outils.png)
+
 Pour la configuration complète de ces sept briques, voir [`HARNESS-CONTEXT.md`](HARNESS-CONTEXT.md).
 
 ---
@@ -142,6 +158,8 @@ Inspirée de la gestion bi-temporelle de Locira :
 - Les lectures historiques **`asOf`** (`MemoryTools.recall_facts(asOf=…)`, `GET /api/agent/memory?asOf=…`, `GET /api/agent/knowledge?asOf=…`) restituent exactement l’état actif à une date passée (les dates futures sont refusées en HTTP `400`).
 - **Console** : dans **Connaissance**, les panneaux **Mémoire long-terme** et **Base de connaissance** offrent les raccourcis `Maintenant`, `-24 h`, `-7 j`, un sélecteur `datetime-local`, un bandeau `role="status"` « lecture seule » (boutons `Oublier` / `Retirer` masqués dans le passé) et un filtre texte instantané `<search>`.
 
+![Quatre couches mémoire, masquage pré-persistance et chronologie bi-temporelle](images/memoire-4-couches-bitemporelle.png)
+
 ### 4.3 Rappel hybride 5 canaux (RRF pondéré + `QueryIntentRouter` + `TopologyGraph`)
 La recherche lexicale pure échoue sur les incidents à **vocabulaire décalé** : un symptôme `ConsumerStalled` sur `order-processor` ne partage parfois aucun mot avec l’incident résolu `PostgresLockContention` sur la base amont `pg-orders-prod`.
 
@@ -156,8 +174,10 @@ Avant fusion, **`QueryIntentRouter`** classe la requête en `< 1 ms` (lexical d�
 
 **`HybridRecallFusion`** applique ensuite :
 - **Weighted RRF** ($K = 60$) : agrège des scores d’échelles incomparables à partir des rangs plutôt que des valeurs brutes.
-- **Propagation** (`beta = 0,15`) et **bonus de convergence** (`alpha = 0,25`) lorsqu’un même incident ressort sur plusieurs canaux indépendants.
+- **Propagation** (`beta = 0,15`, prête dans la classe mais appelée aujourd’hui avec `List.of()` dans `EpisodicMemory.searchHybrid`) et **bonus de convergence** (`alpha = 0,25`) lorsqu’un même incident ressort sur plusieurs canaux indépendants.
 - **Explicabilité** : chaque résultat expose la liste individuelle de ses raisons (`même alerte`, `voisin topologique (1 saut(s))`, `proximité vectorielle`, `runbook validé`, `convergence N canaux`), affichées sous forme de **puces typées** dans **Connaissance → Incidents similaires**.
+
+![Rappel hybride RRF à 5 canaux et dégradation gracieuse](images/rappel-hybride-rrf-5-canaux.png)
 
 **Performance mesurée (`BenchLociraImprovementsTest`)** : sur des requêtes à vocabulaire décalé (alerte aval sans mot commun, requête sémantique ouverte, contention transactionnelle), le rappel hybride 5 canaux atteint **Recall@1 = 1,0 et MRR = 1,0**, strictement supérieur à la recherche lexicale historique. En parallèle, `ProceduralMemory.search` exploite désormais les `triggers()` de `LearningEntry` pour mieux retrouver les runbooks validés.
 
@@ -201,11 +221,23 @@ Trois couches de qualification aident l’administrateur à trancher **sur des f
 | **Grappes récurrentes sans runbook** | `>= 3` incidents `CLOSED` répartis sur `>= 2` investigations distinctes pour une même alerte sans runbook | `Créer brouillon PENDING` (`POST /api/agent/skills/consolidation/draft-runbook`, audité) |
 | **Conflits actifs** | Contradiction détectée entre faits actifs par `OperationalBeliefExtractor.detectViewConflicts` | Lien `Voir dans Mémoire` (`#/knowledge?memoryFilter=<clé>`) |
 
+![Consolidation gouvernée en 4 passes, ProbeContract et porte SIM à 5 invariants](images/gouvernance-skills-sim-consolidation.png)
+
 L’onglet **Gouvernance** porte une pastille de comptage (`#governance-pending-badge`) du nombre de compétences `PENDING` en attente, et restaure automatiquement le focus clavier sur la carte suivante (ou le titre de section) après approbation, rejet ou création de brouillon.
 
 ---
 
 ## 7. Supervision, échelle N0–N3, tâches durables et investigations
+
+```mermaid
+flowchart LR
+    A["Anomalie sourcée<br/>(outil MCP réussi)"] --> P["Politique & risque N0–N3<br/>(arguments libres -> SUPERVISED)"]
+    P -->|"N3 / FORBIDDEN"| B["BLOCKED<br/>(recommandation seule)"]
+    P -->|"N2 / confiance basse"| H["PENDING_APPROVAL<br/>(décision humaine)"]
+    P -->|"N0–N1 & confiance >= seuil"| E["Exécution"]
+    H -->|"Approuvé"| E
+    E --> V["Vérification post-action<br/>VERIFIED · FAILED · UNVERIFIED"]
+```
 
 - **Cycle de supervision** : garde-fous → relevé → tri des preuves (une lecture partielle `coverage` ne vaut jamais `OK`) → états des processus (contexte métier déclaré : criticité, échéance, impact) → décision (autonomie par capacité, le mode ne peut que restreindre, le plancher propre à une capacité ne peut que relever le global `0.85`) → audit. En multi-instance, la planification exige un verrou distribué PostgreSQL (`shared-memory`).
 - **Échelle de risque N0–N3** : affichée à côté de chaque capacité et décision ; une capacité non déclarée est interdite.

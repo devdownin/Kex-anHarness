@@ -1,164 +1,990 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Copyright (C) 2026 Kex Agent AI Contributors --><html><head><meta charset="utf-8"><style>
-body{margin:0;font-family:"DejaVu Sans",Arial,sans-serif;background:#fff;color:#1b2333}
-.fig{width:1000px;padding:28px;box-sizing:border-box;background:#fff}
-.box{border:2px solid #167d73;border-radius:14px;padding:12px 14px;background:#eef8f6;text-align:center;font-size:15px}
-.box b{display:block;font-size:16px;margin-bottom:4px}
-.grey{border-color:#7a8797;background:#f3f5f8}
-.warn{border-color:#b45309;background:#fdf3e6}
-.red{border-color:#b42318;background:#fcebea}
-.violet{border-color:#6d28d9;background:#f2edfc}
-.arrow{font-size:26px;color:#4c586b;text-align:center;line-height:1}
-.row{display:flex;gap:14px;align-items:stretch;justify-content:center}
-.col{display:flex;flex-direction:column;gap:10px}
-.cap{font-size:13px;color:#4c586b;margin-top:4px}
-.center{border-width:3px;background:#dcf2ee;font-size:16px}
-.lbl{font-size:12px;color:#4c586b;text-align:center}
-code{font-family:"Consolas","DejaVu Sans Mono",monospace;font-size:13px;background:rgba(22,125,115,.1);color:#0f5f57;padding:1px 5px;border-radius:4px}
-</style></head><body>
+<!-- Copyright (C) 2026 Kex Agent AI Contributors -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<style>
+  :root {
+    --teal: #167D73;
+    --teal-dark: #0F5F57;
+    --teal-soft: #EEF8F6;
+    --teal-mid: #D8F0EC;
+    --ink: #1B2333;
+    --muted: #526074;
+    --line: #CBD5E1;
+    --bg-soft: #F8FAFC;
+    --violet: #6D28D9;
+    --violet-soft: #F5F3FF;
+    --amber: #B45309;
+    --amber-soft: #FFFBEB;
+    --red: #B42318;
+    --red-soft: #FEF2F2;
+    --emerald: #047857;
+    --emerald-soft: #ECFDF5;
+    --blue: #1D4ED8;
+    --blue-soft: #EFF6FF;
+  }
 
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px;
+    background: #E2E8F0;
+    font-family: "DejaVu Sans", Arial, sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .fig {
+    width: 1040px;
+    margin: 0 0 32px 0;
+    padding: 26px 28px 22px;
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  }
+
+  /* Header bandeau */
+  .fig-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+    border-bottom: 2px solid #E2E8F0;
+  }
+  .fig-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--teal);
+    margin-bottom: 3px;
+  }
+  .fig-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ink);
+    margin: 0;
+    line-height: 1.25;
+  }
+  .fig-sub {
+    font-size: 12.5px;
+    color: var(--muted);
+    margin: 4px 0 0;
+    line-height: 1.4;
+  }
+  .fig-tag {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--teal-soft);
+    color: var(--teal-dark);
+    border: 1px solid #B7E4DD;
+    white-space: nowrap;
+  }
+  .fig-tag.violet { background: var(--violet-soft); color: var(--violet); border-color: #DDD6FE; }
+  .fig-tag.amber { background: var(--amber-soft); color: var(--amber); border-color: #FDE68A; }
+
+  /* Footer / légende */
+  .fig-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 11px;
+    border-top: 1px solid #E2E8F0;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+  .lg {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    display: inline-block;
+    border: 1.5px solid transparent;
+  }
+  .dot.teal { background: var(--teal-soft); border-color: var(--teal); }
+  .dot.violet { background: var(--violet-soft); border-color: var(--violet); }
+  .dot.amber { background: var(--amber-soft); border-color: var(--amber); }
+  .dot.red { background: var(--red-soft); border-color: var(--red); }
+  .dot.emerald { background: var(--emerald-soft); border-color: var(--emerald); }
+  .dot.grey { background: var(--bg-soft); border-color: #94A3B8; }
+  .dot.blue { background: var(--blue-soft); border-color: var(--blue); }
+
+  /* Layout helpers */
+  .row { display: flex; gap: 12px; align-items: stretch; justify-content: center; }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+  .grow { flex: 1; min-width: 0; }
+  .center-x { align-items: center; }
+
+  /* Cards */
+  .card {
+    background: var(--bg-soft);
+    border: 1.5px solid #CBD5E1;
+    border-top: 3.5px solid #64748B;
+    border-radius: 10px;
+    padding: 11px 13px;
+    font-size: 12.5px;
+    line-height: 1.42;
+    color: var(--ink);
+  }
+  .card.teal { background: var(--teal-soft); border-color: #9FD5CD; border-top-color: var(--teal); }
+  .card.teal-strong { background: var(--teal-mid); border: 2px solid var(--teal); border-top-width: 4px; }
+  .card.violet { background: var(--violet-soft); border-color: #C4B5FD; border-top-color: var(--violet); }
+  .card.amber { background: var(--amber-soft); border-color: #FCD34D; border-top-color: var(--amber); }
+  .card.red { background: var(--red-soft); border-color: #FCA5A5; border-top-color: var(--red); }
+  .card.emerald { background: var(--emerald-soft); border-color: #6EE7B7; border-top-color: var(--emerald); }
+  .card.blue { background: var(--blue-soft); border-color: #93C5FD; border-top-color: var(--blue); }
+  .card.left-teal { border-top: 1.5px solid #CBD5E1; border-left: 4px solid var(--teal); background: #FFFFFF; }
+  .card.left-violet { border-top: 1.5px solid #C4B5FD; border-left: 4px solid var(--violet); background: #FFFFFF; }
+  .card.left-amber { border-top: 1.5px solid #FCD34D; border-left: 4px solid var(--amber); background: #FFFFFF; }
+  .card.left-red { border-top: 1.5px solid #FCA5A5; border-left: 4px solid var(--red); background: #FFFFFF; }
+  .card.left-emerald { border-top: 1.5px solid #6EE7B7; border-left: 4px solid var(--emerald); background: #FFFFFF; }
+
+  .card-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 5px;
+  }
+  .card-title.center { justify-content: center; }
+  .card-desc { font-size: 12px; color: #334155; line-height: 1.42; }
+  .card-note { font-size: 11px; color: var(--muted); margin-top: 5px; line-height: 1.35; }
+  .tac { text-align: center; }
+
+  .num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 21px;
+    height: 21px;
+    border-radius: 50%;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    background: var(--teal);
+    flex-shrink: 0;
+  }
+  .num.grey { background: #475569; }
+  .num.violet { background: var(--violet); }
+  .num.amber { background: var(--amber); }
+  .num.red { background: var(--red); }
+  .num.emerald { background: var(--emerald); }
+  .num.blue { background: var(--blue); }
+
+  code {
+    font-family: "DejaVu Sans Mono", Consolas, monospace;
+    font-size: 10.8px;
+    background: rgba(22, 125, 115, 0.09);
+    color: var(--teal-dark);
+    padding: 1px 4px;
+    border-radius: 4px;
+  }
+  .violet code { background: rgba(109, 40, 217, 0.09); color: #5B21B6; }
+  .amber code { background: rgba(180, 83, 9, 0.10); color: #92400E; }
+  .red code { background: rgba(180, 35, 24, 0.09); color: #991B1B; }
+  .emerald code { background: rgba(4, 120, 87, 0.10); color: #065F46; }
+  .blue code { background: rgba(29, 78, 216, 0.09); color: #1E40AF; }
+
+  .pill {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #E2E8F0;
+    color: #334155;
+    margin: 2px 2px 0 0;
+    white-space: nowrap;
+  }
+  .pill.teal { background: #CCF0EA; color: var(--teal-dark); }
+  .pill.violet { background: #EDE9FE; color: #5B21B6; }
+  .pill.amber { background: #FEF3C7; color: #92400E; }
+  .pill.red { background: #FEE2E2; color: #991B1B; }
+  .pill.emerald { background: #D1FAE5; color: #065F46; }
+  .pill.blue { background: #DBEAFE; color: #1E40AF; }
+
+  /* Crisp arrow helpers */
+  .arr-h {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 22px;
+  }
+  .arr-v {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 22px;
+  }
+  .arr-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+    background: #fff;
+    padding: 0 5px;
+  }
+
+  /* Bar charts */
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 7px 0;
+  }
+  .bar-label {
+    width: 118px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink);
+    flex-shrink: 0;
+  }
+  .bar-track {
+    flex: 1;
+    height: 22px;
+    background: #E2E8F0;
+    border-radius: 6px;
+    overflow: hidden;
+    display: flex;
+    position: relative;
+  }
+  .bar-fill {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    padding-left: 8px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #fff;
+    white-space: nowrap;
+  }
+  .bar-val {
+    width: 112px;
+    text-align: right;
+    font-size: 11px;
+    color: var(--muted);
+    flex-shrink: 0;
+    font-weight: 700;
+  }
+
+  /* Mini table inside diagram */
+  .mini-tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+  }
+  .mini-tbl th {
+    text-align: left;
+    padding: 6px 8px;
+    background: #E6F4F1;
+    color: var(--teal-dark);
+    font-weight: 700;
+    border-bottom: 1.5px solid #9FD5CD;
+  }
+  .mini-tbl td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #E2E8F0;
+    color: #334155;
+    vertical-align: top;
+  }
+  .mini-tbl tr:last-child td { border-bottom: none; }
+
+  /* Band / container */
+  .zone {
+    border: 1.5px dashed #94A3B8;
+    border-radius: 12px;
+    padding: 12px 14px;
+    background: #F8FAFC;
+  }
+  .zone.teal { border-color: #167D73; background: #F0FAF8; }
+  .zone.violet { border-color: #7C3AED; background: #F7F4FF; }
+  .zone-lbl {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .zone.teal .zone-lbl { color: var(--teal-dark); }
+  .zone.violet .zone-lbl { color: var(--violet); }
+  .zone-lbl code { text-transform: none; font-size: 10.5px; letter-spacing: 0; }
+  .kpi-row { display: flex; gap: 10px; margin-top: 8px; }
+  .kpi {
+    flex: 1;
+    background: #fff;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    padding: 8px 10px;
+    text-align: center;
+  }
+  .kpi b { display: block; font-size: 16px; color: var(--teal-dark); }
+  .kpi span { font-size: 10.5px; color: var(--muted); }
+  .kpi.emerald { border-color: #6EE7B7; background: var(--emerald-soft); }
+  .kpi.emerald b { color: var(--emerald); }
+  .kpi.amber { border-color: #FCD34D; background: var(--amber-soft); }
+  .kpi.amber b { color: var(--amber); }
+</style>
+</head>
+<body>
+
+<!-- ==================== F1 : Architecture d'ensemble ==================== -->
 <div class="fig" id="f1">
- <div class="row">
-  <div class="box grey" style="flex:1"><b>Opérateurs</b>Console web (navigateur)</div>
-  <div class="box grey" style="flex:1"><b>Clients API, CI</b>Clé API ou jeton OIDC</div>
-  <div class="box grey" style="flex:1"><b>Autres agents, IDE</b>Argos Supervisor vu comme serveur MCP</div>
- </div>
- <div class="arrow">↓ ↓ ↓</div>
- <div class="box center"><b>Argos Supervisor (Spring Boot, port 8081)</b>
-  <div class="row" style="margin-top:8px">
-   <div class="box" style="flex:1"><b>Conversation</b>répondre aux questions</div>
-   <div class="box" style="flex:1"><b>Supervision</b>cycles, décisions, audit</div>
-   <div class="box" style="flex:1"><b>Apprentissage</b>mémoire, compétences</div>
-   <div class="box" style="flex:1"><b>Tâches durables</b>plans approuvés</div>
-  </div></div>
- <div class="arrow">↓ ↓ ↓ ↓</div>
- <div class="row">
-  <div class="box violet" style="flex:1"><b>Fournisseur de modèle</b>Anthropic, OpenAI, Ollama, vLLM</div>
-  <div class="box" style="flex:1"><b>Serveurs MCP</b>Argos Explorer (lecture seule), autres</div>
-  <div class="box grey" style="flex:1"><b>PostgreSQL</b>facultatif : profil shared-memory</div>
-  <div class="box warn" style="flex:1"><b>Canaux</b>Slack, Teams, e-mail, webhook</div>
- </div>
+  <div class="fig-head">
+    <div>
+      <div class="fig-kicker">Figure 1 · Architecture générale</div>
+      <h2 class="fig-title">Vue d’ensemble d’Argos Supervisor (harnais gouverné)</h2>
+      <p class="fig-sub">Le modèle de langage reste interchangeable et non fiable ; le harnais Java porte sécurité, budget, preuves et audit.</p>
+    </div>
+    <span class="fig-tag">Java 21 · Spring Boot 4 · Spring AI 2</span>
+  </div>
+
+  <div class="row">
+    <div class="card grow tac"><div class="card-title center">Opérateurs SRE / Dev</div><div class="card-desc">Console web (<code>/</code>, <code>/app</code>)<br>Approbations, mémoire &amp; audit</div></div>
+    <div class="card grow tac"><div class="card-title center">Clients API &amp; CI</div><div class="card-desc">Clé API nommée / OIDC JWT<br>Isolation stricte par locataire</div></div>
+    <div class="card grow tac"><div class="card-title center">Autres agents &amp; IDE</div><div class="card-desc">Serveur MCP lecture seule<br>Serveur A2A v1.0.1 (opt-in)</div></div>
+  </div>
+
+  <div class="arr-v">
+    <svg width="820" height="22" viewBox="0 0 820 22">
+      <line x1="130" y1="2" x2="130" y2="17" stroke="#64748B" stroke-width="2"/><polygon points="125,14 135,14 130,21" fill="#64748B"/>
+      <line x1="410" y1="2" x2="410" y2="17" stroke="#64748B" stroke-width="2"/><polygon points="405,14 415,14 410,21" fill="#64748B"/>
+      <line x1="690" y1="2" x2="690" y2="17" stroke="#64748B" stroke-width="2"/><polygon points="685,14 695,14 690,21" fill="#64748B"/>
+    </svg>
+  </div>
+
+  <div class="zone teal">
+    <div class="zone-lbl">Argos Supervisor (port 8081) — Harnais déterministe</div>
+    <div class="row">
+      <div class="card teal grow tac"><div class="card-title center">Conversation &amp; Contexte</div><div class="card-desc">Compaction, pages, <code>--delta</code>,<br><code>CapabilityTier</code>, cache exact</div></div>
+      <div class="card teal grow tac"><div class="card-title center">Supervision &amp; Décisions</div><div class="card-desc">Cycles, preuves, échelle N0–N3,<br>vérification &amp; audit chaîné</div></div>
+      <div class="card teal grow tac"><div class="card-title center">Mémoire &amp; Compétences</div><div class="card-desc">4 couches, bi-temporel <code>asOf</code>,<br>RRF 5 canaux, porte SIM</div></div>
+      <div class="card teal grow tac"><div class="card-title center">Tâches &amp; Orchestration</div><div class="card-desc">Plans durables, investigations,<br>Flink SQL, missions A2A</div></div>
+    </div>
+    <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px;justify-content:center">
+      <div class="pill teal">ActorIdentity &amp; RBAC</div>
+      <div class="pill red">ToolOutputScrubber + url_query_secret</div>
+      <div class="pill amber">Micrometer / Prometheus</div>
+      <div class="pill violet">Resilience4j par connexion / endpoint</div>
+    </div>
+  </div>
+
+  <div class="arr-v">
+    <svg width="880" height="22" viewBox="0 0 880 22">
+      <line x1="110" y1="2" x2="110" y2="17" stroke="#6D28D9" stroke-width="2"/><polygon points="105,14 115,14 110,21" fill="#6D28D9"/>
+      <line x1="330" y1="2" x2="330" y2="17" stroke="#167D73" stroke-width="2"/><polygon points="325,14 335,14 330,21" fill="#167D73"/>
+      <line x1="550" y1="2" x2="550" y2="17" stroke="#64748B" stroke-width="2"/><polygon points="545,14 555,14 550,21" fill="#64748B"/>
+      <line x1="770" y1="2" x2="770" y2="17" stroke="#B45309" stroke-width="2"/><polygon points="765,14 775,14 770,21" fill="#B45309"/>
+    </svg>
+  </div>
+
+  <div class="row">
+    <div class="card violet grow tac"><div class="card-title center">Modèles LLM (routés)</div><div class="card-desc">Anthropic · OpenAI · Ollama<br>vLLM · llama-server (CPU/GPU)</div></div>
+    <div class="card teal grow tac"><div class="card-title center">Serveurs MCP &amp; A2A</div><div class="card-desc">Argos Explorer (lecture seule)<br>SpectraLLM · Pairs A2A approuvés</div></div>
+    <div class="card grow tac"><div class="card-title center">Stockage (V1–V22)</div><div class="card-desc">Fichiers locaux par défaut<br>PostgreSQL (<code>shared-memory</code>)</div></div>
+    <div class="card amber grow tac"><div class="card-title center">Alertes &amp; Canaux</div><div class="card-desc">Slack (interactif) · Teams<br>E-mail · Webhook signé</div></div>
+  </div>
+
+  <div class="fig-foot">
+    <div class="legend">
+      <span class="lg"><span class="dot teal"></span>Harnais déterministe / MCP</span>
+      <span class="lg"><span class="dot violet"></span>Inférence probabiliste (LLM)</span>
+      <span class="lg"><span class="dot amber"></span>Gouvernance / notifications</span>
+      <span class="lg"><span class="dot grey"></span>Clients &amp; persistance</span>
+    </div>
+    <span>Argos Supervisor · Démarrage garanti même sans serveur MCP</span>
+  </div>
 </div>
 
+<!-- ==================== F2 : Cycle de supervision ==================== -->
 <div class="fig" id="f2">
- <div class="col">
-  <div class="row">
-   <div class="box grey" style="flex:1"><b>1. Garde-fous</b>pause ? cycle déjà en cours ? budget de jetons ?</div>
-   <div class="arrow" style="align-self:center">→</div>
-   <div class="box" style="flex:1"><b>2. Relevé</b>un échange avec le modèle par processus ; il appelle les outils MCP</div>
-   <div class="arrow" style="align-self:center">→</div>
-   <div class="box" style="flex:1"><b>3. Tri des preuves</b>une anomalie sans appel d'outil réussi est écartée</div>
+  <div class="fig-head">
+    <div>
+      <div class="fig-kicker">Figure 2 · Cycle de supervision</div>
+      <h2 class="fig-title">Les six étapes déterministes d’un cycle de supervision</h2>
+      <p class="fig-sub">Un relevé partiel ou une anomalie sans appel d’outil réussi ne produit jamais un faux <code>OK</code> ni une fausse alerte.</p>
+    </div>
+    <span class="fig-tag">Garanti par construction</span>
   </div>
-  <div class="arrow">↓</div>
+
   <div class="row">
-   <div class="box warn" style="flex:1"><b>6. Trace</b>audit, historique, notification de validation</div>
-   <div class="arrow" style="align-self:center">←</div>
-   <div class="box violet" style="flex:1"><b>5. Décision</b>par anomalie : bloquer, demander, ou agir</div>
-   <div class="arrow" style="align-self:center">←</div>
-   <div class="box" style="flex:1"><b>4. États</b>OK, WARNING, ERROR ou UNKNOWN par processus ; maintenance appliquée</div>
+    <div class="card grow"><div class="card-title"><span class="num grey">1</span>Garde-fous</div><div class="card-desc">Vérifie : agent en pause ? cycle déjà actif (verrou <code>JdbcCycleLock</code>) ? budget de jetons disponible ?</div></div>
+    <div class="arr-h"><svg width="20" height="16"><line x1="1" y1="8" x2="15" y2="8" stroke="#64748B" stroke-width="2"/><polygon points="12,3 19,8 12,13" fill="#64748B"/></svg></div>
+    <div class="card teal grow"><div class="card-title"><span class="num">2</span>Relevé (1 ou 2 temps)</div><div class="card-desc">Un échange par processus avec outils MCP. Option <code>two-phase-reasoning</code> : collecte puis synthèse JSON.</div></div>
+    <div class="arr-h"><svg width="20" height="16"><line x1="1" y1="8" x2="15" y2="8" stroke="#64748B" stroke-width="2"/><polygon points="12,3 19,8 12,13" fill="#64748B"/></svg></div>
+    <div class="card red grow"><div class="card-title"><span class="num red">3</span>Tri des preuves</div><div class="card-desc">Toute anomalie sans appel d’outil réussi est écartée. Une lecture partielle (<code>coverage</code>) bloque le statut <code>OK</code>.</div></div>
   </div>
- </div>
+
+  <div style="display:flex; justify-content:flex-end; padding-right:155px;" class="arr-v">
+    <svg width="24" height="22"><line x1="12" y1="2" x2="12" y2="17" stroke="#64748B" stroke-width="2"/><polygon points="7,14 17,14 12,21" fill="#64748B"/></svg>
+  </div>
+
+  <div class="row">
+    <div class="card amber grow"><div class="card-title"><span class="num amber">6</span>Trace &amp; notifications</div><div class="card-desc">Audit chaîné PostgreSQL (<code>V11</code>), historique, alertes Slack / Teams / e-mail et demandes de validation humaine.</div></div>
+    <div class="arr-h"><svg width="20" height="16"><line x1="19" y1="8" x2="5" y2="8" stroke="#64748B" stroke-width="2"/><polygon points="8,3 1,8 8,13" fill="#64748B"/></svg></div>
+    <div class="card violet grow"><div class="card-title"><span class="num violet">5</span>Décision N0–N3</div><div class="card-desc">Par anomalie sourcée : bloquer (<code>N3</code>), demander approbation humaine (<code>N2</code>) ou agir puis vérifier.</div></div>
+    <div class="arr-h"><svg width="20" height="16"><line x1="19" y1="8" x2="5" y2="8" stroke="#64748B" stroke-width="2"/><polygon points="8,3 1,8 8,13" fill="#64748B"/></svg></div>
+    <div class="card teal grow"><div class="card-title"><span class="num">4</span>Calcul des états</div><div class="card-desc">Statut honnête par processus (<code>OK</code>, <code>WARNING</code>, <code>ERROR</code>, <code>UNKNOWN</code>), fenêtres de maintenance appliquées.</div></div>
+  </div>
+
+  <div class="fig-foot">
+    <div class="legend">
+      <span class="lg"><span class="dot grey"></span>Pré-contrôles</span>
+      <span class="lg"><span class="dot teal"></span>Observation sourcée</span>
+      <span class="lg"><span class="dot red"></span>Filtrage anti-hallucination</span>
+      <span class="lg"><span class="dot violet"></span>Politique de décision</span>
+      <span class="lg"><span class="dot amber"></span>Audit &amp; escalade</span>
+    </div>
+    <span>Cadence adaptative : s’accélère sur dégradation</span>
+  </div>
 </div>
 
+<!-- ==================== F3 : Arbre de décision ==================== -->
 <div class="fig" id="f3">
- <div class="col" style="align-items:center">
-  <div class="box" style="width:560px"><b>Anomalie sourcée</b>capacité recommandée (NOTIFY par défaut)</div>
-  <div class="arrow">↓</div>
-  <div class="box grey" style="width:560px"><b>Autonomie de la capacité</b>politique, éventuellement restreinte par le mode d'exécution</div>
-  <div class="arrow">↓</div>
-  <div class="box grey" style="width:560px"><b>Le modèle a-t-il écrit des arguments ?</b>si oui, AUTOMATIC devient SUPERVISED</div>
-  <div class="arrow">↓</div>
-  <div class="row" style="width:960px">
-   <div class="box red" style="flex:1"><b>FORBIDDEN</b>BLOCKED : recommandation seule</div>
-   <div class="box violet" style="flex:1"><b>SUPERVISED, ou AUTOMATIC sous le plancher</b>PENDING_APPROVAL : un humain tranche</div>
-   <div class="box" style="flex:1"><b>AUTOMATIC et confiance ≥ plancher</b>exécution, puis vérification</div>
+  <div class="fig-head">
+    <div>
+      <div class="fig-kicker">Figure 3 · Gouvernance des actions</div>
+      <h2 class="fig-title">De l’anomalie sourcée à la décision vérifiée (échelle N0–N3)</h2>
+      <p class="fig-sub">Le mode d’exécution et le plancher propre à chaque capacité ne peuvent que <strong>restreindre</strong> l’autonomie, jamais l’élargir.</p>
+    </div>
+    <span class="fig-tag amber">Sécurité opérationnelle</span>
   </div>
-  <div class="arrow">↓</div>
-  <div class="box" style="width:760px"><b>Après exécution</b>VERIFIED · VERIFICATION_FAILED · VERIFICATION_UNKNOWN · EXECUTED_UNVERIFIED · FAILED · SIMULATED</div>
- </div>
+
+  <div class="col center-x">
+    <div class="card teal" style="width:660px;text-align:center"><div class="card-title center">Anomalie sourcée par un outil MCP</div><div class="card-desc">Capacité recommandée (<code>NOTIFY</code> par défaut) · capacité non déclarée = refusée</div></div>
+    <div class="arr-v"><svg width="24" height="22"><line x1="12" y1="2" x2="12" y2="17" stroke="#64748B" stroke-width="2"/><polygon points="7,14 17,14 12,21" fill="#64748B"/></svg></div>
+    <div class="card grow" style="width:660px;text-align:center"><div class="card-title center">Autonomie effective &amp; niveau de risque (N0–N3)</div><div class="card-desc">Politique de la capacité ∩ restriction du mode d’exécution · confiance ≥ <code>max(global, capacité)</code></div></div>
+    <div class="arr-v"><svg width="24" height="22"><line x1="12" y1="2" x2="12" y2="17" stroke="#64748B" stroke-width="2"/><polygon points="7,14 17,14 12,21" fill="#64748B"/></svg></div>
+    <div class="card amber" style="width:660px;text-align:center"><div class="card-title center">Le modèle a-t-il rédigé des arguments libres ?</div><div class="card-desc">Si <strong>oui</strong> : <code>AUTOMATIC</code> est automatiquement rétrogradé en <code>SUPERVISED</code> (garde humaine obligatoire)</div></div>
+
+    <div class="arr-v">
+      <svg width="960" height="24" viewBox="0 0 960 24">
+        <path d="M480 0 V10 H160 V19" fill="none" stroke="#B42318" stroke-width="2"/><polygon points="155,16 165,16 160,23" fill="#B42318"/>
+        <path d="M480 0 V19" fill="none" stroke="#6D28D9" stroke-width="2"/><polygon points="475,16 485,16 480,23" fill="#6D28D9"/>
+        <path d="M480 0 V10 H800 V19" fill="none" stroke="#047857" stroke-width="2"/><polygon points="795,16 805,16 800,23" fill="#047857"/>
+      </svg>
+    </div>
+
+    <div class="row" style="width:980px">
+      <div class="card red grow tac"><div class="card-title center">FORBIDDEN / N3</div><div class="card-desc"><code>BLOCKED</code><br>Recommandation seule.<br>Aucune exécution possible.</div></div>
+      <div class="card violet grow tac"><div class="card-title center">SUPERVISED / N2 ou confiance basse</div><div class="card-desc"><code>PENDING_APPROVAL</code><br>Un opérateur humain tranche dans la console ou via Slack.</div></div>
+      <div class="card emerald grow tac"><div class="card-title center">AUTOMATIC (N0–N1) et confiance ≥ plancher</div><div class="card-desc">Exécution contrôlée, puis vérification mesurée post-action.</div></div>
+    </div>
+
+    <div class="arr-v"><svg width="24" height="22"><line x1="12" y1="2" x2="12" y2="17" stroke="#64748B" stroke-width="2"/><polygon points="7,14 17,14 12,21" fill="#64748B"/></svg></div>
+
+    <div class="card teal" style="width:980px;text-align:center">
+      <div class="card-title center">Verdict post-exécution (toujours honnête)</div>
+      <div style="margin-top:4px">
+        <span class="pill emerald">VERIFIED</span>
+        <span class="pill red">VERIFICATION_FAILED</span>
+        <span class="pill amber">VERIFICATION_UNKNOWN</span>
+        <span class="pill">EXECUTED_UNVERIFIED</span>
+        <span class="pill red">FAILED</span>
+        <span class="pill blue">SIMULATED</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="fig-foot">
+    <span>Sans vérificateur lié à la capacité, une action réussie reste <code>EXECUTED_UNVERIFIED</code> — jamais <code>VERIFIED</code>.</span>
+    <span>Référence : <code>docs/ACTION-VERIFICATION.md</code></span>
+  </div>
 </div>
 
+<!-- ==================== F4 : Trajet d'une question ==================== -->
 <div class="fig" id="f4">
- <div class="row">
-  <div class="box grey" style="flex:1"><b>1. Entrée</b>authentification, limite de débit</div>
-  <div class="arrow" style="align-self:center">→</div>
-  <div class="box" style="flex:1"><b>2. Préparation</b>budget réservé, outils choisis, compétences, connaissance</div>
-  <div class="arrow" style="align-self:center">→</div>
-  <div class="box violet" style="flex:1"><b>3. Boucle modèle</b>le modèle répond ou demande un outil, autant de tours que nécessaire</div>
-  <div class="arrow" style="align-self:center">→</div>
-  <div class="box" style="flex:1"><b>4. Restitution</b>texte en direct (SSE), consommation, résumé non vérifié</div>
- </div>
+  <div class="fig-head">
+    <div>
+      <div class="fig-kicker">Figure 4 · Flux conversationnel</div>
+      <h2 class="fig-title">Trajet d’une question, de la requête HTTP au flux SSE vérifié</h2>
+      <p class="fig-sub">Budget réservé avant l’appel, routage par profil de tâche et restitution temps réel avec provenance.</p>
+    </div>
+    <span class="fig-tag violet">Routage multi-modèle</span>
+  </div>
+
+  <div class="row">
+    <div class="card grow"><div class="card-title"><span class="num grey">1</span>Entrée &amp; droits</div><div class="card-desc">Auth (clé API / OIDC), <code>ActorIdentity</code>, seau à jetons (HTTP 429 si dépassé).</div></div>
+    <div class="arr-h"><svg width="20" height="16"><line x1="1" y1="8" x2="15" y2="8" stroke="#64748B" stroke-width="2"/><polygon points="12,3 19,8 12,13" fill="#64748B"/></svg></div>
+    <div class="card teal grow"><div class="card-title"><span class="num">2</span>Préparation harnais</div><div class="card-desc">Réservation budget, sélection outils, <code>--delta</code>, <code>CapabilityTier</code>, RAG filtré par rôle &amp; fraîcheur.</div></div>
+    <div class="arr-h"><svg width="20" height="16"><line x1="1" y1="8" x2="15" y2="8" stroke="#64748B" stroke-width="2"/><polygon points="12,3 19,8 12,13" fill="#64748B"/></svg></div>
+    <div class="card violet grow"><div class="card-title"><span class="num violet">3</span>Routage &amp; boucle LLM</div><div class="card-desc"><code>RoutingChatModel</code> (8 profils, Canary, Shadow A) + boucle MCP + rappel budget (80 %) + <code>CompletionGate</code>.</div></div>
+    <div class="arr-h"><svg width="20" height="16"><line x1="1" y1="8" x2="15" y2="8" stroke="#64748B" stroke-width="2"/><polygon points="12,3 19,8 12,13" fill="#64748B"/></svg></div>
+    <div class="card emerald grow"><div class="card-title"><span class="num emerald">4</span>Restitution SSE</div><div class="card-desc">Texte + métadonnées (<code>resolvedTask</code>, <code>sources</code>), contrôle des chiffres (≥ 3), résumé <code>UNVERIFIED</code>.</div></div>
+  </div>
+
+  <div class="row" style="margin-top:12px">
+    <div class="pill grey">Isolation : locataire + rôles</div>
+    <div class="pill teal">Cache exact : ToolReadCache (si TTL &gt; 0 et état frais non demandé)</div>
+    <div class="pill violet">Disjoncteur isolé : agent-model-&lt;endpoint&gt;</div>
+    <div class="pill amber">Shadow Mode A : budget isolé kex-shadow, 0 outil MCP</div>
+  </div>
+
+  <div class="fig-foot">
+    <span>Un chiffre ≥ 3 caractères absent des résultats d’outils est signalé sous la réponse.</span>
+    <span>Zéro appel LLM payant dans les tests déterministes</span>
+  </div>
 </div>
 
+<!-- ==================== F5 : Les 4 familles d'outils ==================== -->
 <div class="fig" id="f5">
- <div class="col">
-  <div class="box center"><b>Harnais gouverné Argos Supervisor — Les 4 familles d’outils à disposition</b>
-   <div class="cap">Le modèle choisit un outil ; le harnais contrôle droits, disjoncteurs et restitution</div>
+  <div class="fig-head">
+    <div>
+      <div class="fig-kicker">Figure 5 · Écosystème d’outils</div>
+      <h2 class="fig-title">Les quatre familles d’outils gouvernées par Argos Supervisor</h2>
+      <p class="fig-sub">Une frontière claire entre outils internes, serveurs MCP consommés, exposition MCP et pairs multi-agents A2A v1.0.1.</p>
+    </div>
+    <span class="fig-tag">MCP + A2A v1.0.1</span>
   </div>
+
   <div class="row">
-   <div class="box violet" style="flex:1">
-    <b>1. Outils locaux (interne · local-tool)</b>
-    Mémoire : <code>remember_fact</code>, <code>recall_facts</code><br/>
-    Harnais (opt-in) : <code>read_tool_result</code>, <code>discover_tools</code>, <code>invoke_discovered_tool</code>, <code>delegate_diagnostic</code>
-   </div>
-   <div class="box" style="flex:1">
-    <b>2. MCP consommés (mcp-tool-&lt;connexion&gt;)</b>
-    Argos Explorer : topics, SQL, lag, DLQ, audits &amp; TimesFM (25 outils)<br/>
-    SpectraLLM : <code>spectra_search</code>… (<code>spectra_ask</code> refusé)<br/>
-    Autoroutes : <code>consulter_anomalies</code> · <code>declarer_anomalies</code> (governed-only)
-   </div>
+    <div class="card violet grow">
+      <div class="card-title"><span class="num violet">1</span>Outils locaux (<code>local-tool</code>)</div>
+      <div class="card-desc">
+        <strong>Mémoire :</strong> <code>remember_fact</code>, <code>recall_facts</code> (avec <code>asOf</code>)<br>
+        <strong>Compétences &amp; delta :</strong> <code>read_skill</code>, <code>read_delivered_context</code><br>
+        <strong>Harnais (opt-in) :</strong> <code>read_tool_result</code>, <code>discover_tools</code>, <code>invoke_discovered_tool</code>, <code>delegate_diagnostic</code>
+      </div>
+    </div>
+    <div class="card teal grow">
+      <div class="card-title"><span class="num">2</span>MCP consommés (<code>mcp-tool-&lt;conn&gt;</code>)</div>
+      <div class="card-desc">
+        <strong>Argos Explorer :</strong> topics, SQL, lag, DLQ, audits &amp; TimesFM (25 outils)<br>
+        <strong>SpectraLLM :</strong> <code>spectra_search</code>… (<code>spectra_ask</code> refusé)<br>
+        <strong>Autoroutes :</strong> <code>consulter_anomalies</code> · <code>declarer_anomalies</code> (<code>governed-only</code>)
+      </div>
+    </div>
   </div>
-  <div class="row">
-   <div class="box grey" style="flex:1">
-    <b>3. Argos Supervisor comme serveur MCP (kex.mcp.server.enabled)</b>
-    7 outils lecture (<code>harness_status</code>, <code>harness_overview</code>, <code>harness_alerts</code>…)<br/>
-    + <code>harness_approve_decision</code> / <code>harness_reject_decision</code> gouvernés
-   </div>
-   <div class="box warn" style="flex:1">
-    <b>4. Pairs multi-agents A2A v1.0.1 (a2a-agent-&lt;id&gt;)</b>
-    Registre approuvé ADMIN · JSON-RPC &amp; SSE · <code>Redirect.NEVER</code><br/>
-    Anti-boucles (<code>hopCount</code>/<code>visited</code>) · Missions MCP + A2A
-   </div>
+  <div class="row" style="margin-top:12px">
+    <div class="card grow">
+      <div class="card-title"><span class="num grey">3</span>Argos Supervisor serveur MCP</div>
+      <div class="card-desc">
+        Activé par <code>kex.mcp.server.enabled=true</code><br>
+        <strong>Lecture :</strong> <code>harness_status</code>, <code>harness_overview</code>, <code>harness_alerts</code>…<br>
+        <strong>Gouvernés :</strong> <code>harness_approve_decision</code>, <code>harness_reject_decision</code>
+      </div>
+    </div>
+    <div class="card amber grow">
+      <div class="card-title"><span class="num amber">4</span>Pairs A2A v1.0.1 (<code>a2a-agent-&lt;id&gt;</code>)</div>
+      <div class="card-desc">
+        Registre approuvé <code>ADMIN</code> (<strong>découverte ≠ approbation</strong>)<br>
+        JSON-RPC 2.0 &amp; SSE · <code>Redirect.NEVER</code> · protection SSRF<br>
+        Anti-boucle (<code>hopCount</code> / <code>visited</code>) · missions MCP + A2A
+      </div>
+    </div>
   </div>
- </div>
+
+  <div class="fig-foot">
+    <span>Un outil inconnu ou non autorisé n’est jamais exposé au modèle.</span>
+    <span>Référence : <code>docs/CARTE-OUTILS.md</code> &amp; <code>docs/A2A-ROADMAP.md</code></span>
+  </div>
 </div>
 
+<!-- ==================== F6 : Parcours gouverné d'un appel d'outil ==================== -->
 <div class="fig" id="f6">
- <div class="col">
-  <div class="row">
-   <div class="box grey" style="flex:1"><b>1. Sélection</b>catalogue autorisé ou top-K lexical</div>
-   <div class="arrow" style="align-self:center">→</div>
-   <div class="box red" style="flex:1"><b>2. Politique</b>exclut <code>denied</code> ; cache <code>governed-only</code> au modèle</div>
-   <div class="arrow" style="align-self:center">→</div>
-   <div class="box warn" style="flex:1"><b>3. Disjoncteur</b><code>mcp-tool-&lt;connexion&gt;</code>, <code>local-tool</code> ou A2A</div>
+  <div class="fig-head">
+    <div>
+      <div class="fig-kicker">Figure 6 · Défense en profondeur</div>
+      <h2 class="fig-title">Le parcours gouverné d’un appel d’outil, en six garde-fous</h2>
+      <p class="fig-sub">Même si un résultat distant contient une injection de prompt ou un secret en clair, six barrières déterministes protègent le système.</p>
+    </div>
+    <span class="fig-tag">Zero-Trust MCP</span>
   </div>
-  <div class="arrow">↓</div>
+
   <div class="row">
-   <div class="box violet" style="flex:1"><b>6. Contrôles finaux</b>vérif. des chiffres (≥ 3) &amp; ancrage outil</div>
-   <div class="arrow" style="align-self:center">←</div>
-   <div class="box" style="flex:1"><b>5. Enveloppe</b><code>&lt;tool_result trust="untrusted"&gt;</code> (donnée, pas consigne)</div>
-   <div class="arrow" style="align-self:center">←</div>
-   <div class="box grey" style="flex:1"><b>4. Troncature</b>coupe tête+queue + SHA-256 ou pages</div>
+    <div class="card grow"><div class="card-title"><span class="num grey">1</span>Sélection &amp; cache</div><div class="card-desc">Allowlist + top-K lexical (trié par nom pour le cache fournisseur) + <code>ToolReadCache</code> exact.</div></div>
+    <div class="arr-h"><svg width="20" height="16"><line x1="1" y1="8" x2="15" y2="8" stroke="#64748B" stroke-width="2"/><polygon points="12,3 19,8 12,13" fill="#64748B"/></svg></div>
+    <div class="card red grow"><div class="card-title"><span class="num red">2</span>Politique d’accès</div><div class="card-desc">Exclut <code>denied</code>, masque <code>governed-only</code> au modèle, revalide les règles d’arguments.</div></div>
+    <div class="arr-h"><svg width="20" height="16"><line x1="1" y1="8" x2="15" y2="8" stroke="#64748B" stroke-width="2"/><polygon points="12,3 19,8 12,13" fill="#64748B"/></svg></div>
+    <div class="card amber grow"><div class="card-title"><span class="num amber">3</span>Disjoncteur isolé</div><div class="card-desc">Circuit isolé par connexion (<code>mcp-tool-&lt;conn&gt;</code>), timeout strict, erreur jamais cachée.</div></div>
   </div>
- </div>
+
+  <div style="display:flex; justify-content:flex-end; padding-right:155px;" class="arr-v">
+    <svg width="24" height="22"><line x1="12" y1="2" x2="12" y2="17" stroke="#64748B" stroke-width="2"/><polygon points="7,14 17,14 12,21" fill="#64748B"/></svg>
+  </div>
+
+  <div class="row">
+    <div class="card violet grow"><div class="card-title"><span class="num violet">6</span>Contrôles finaux</div><div class="card-desc">Vérification des chiffres (≥ 3), <code>CompletionGate</code> (1 relance max), enregistrement dans le collecteur.</div></div>
+    <div class="arr-h"><svg width="20" height="16"><line x1="19" y1="8" x2="5" y2="8" stroke="#64748B" stroke-width="2"/><polygon points="8,3 1,8 8,13" fill="#64748B"/></svg></div>
+    <div class="card teal grow"><div class="card-title"><span class="num">5</span>Enveloppe non fiable</div><div class="card-desc"><code>&lt;tool_result trust="untrusted"&gt;</code> + <code>cached</code> / <code>age-seconds</code> : traitée comme donnée, jamais consigne.</div></div>
+    <div class="arr-h"><svg width="20" height="16"><line x1="19" y1="8" x2="5" y2="8" stroke="#64748B" stroke-width="2"/><polygon points="8,3 1,8 8,13" fill="#64748B"/></svg></div>
+    <div class="card red grow"><div class="card-title"><span class="num red">4</span>Masquage &amp; coupe</div><div class="card-desc"><code>ToolOutputScrubber</code> (dont <code>url_query_secret</code>) puis coupe tête + queue + SHA-256 complet / pages.</div></div>
+  </div>
+
+  <div class="fig-foot">
+    <span>Le masquage intervient <strong>avant</strong> la troncature et <strong>avant</strong> toute persistance.</span>
+    <span>Référence : <code>docs/TOOL-CONTROLS.md</code></span>
+  </div>
 </div>
 
+<!-- ==================== F7 : Matrice question -> outil ==================== -->
 <div class="fig" id="f7">
- <div class="col">
-  <div class="box center"><b>De la question métier à l’outil appelé et au résultat vérifiable</b></div>
-  <div class="row">
-   <div class="box" style="flex:1"><b>Explorer &amp; Schéma</b>« Que contient demo.orders ? » → <code>kex_preview_messages</code>, <code>kex_infer_schema</code></div>
-   <div class="box violet" style="flex:1"><b>Flink SQL gouverné</b>« Agrège les commandes » → <code>POST /kafka/sql/assist</code> (boucle <code>VALIDATE</code>, 0 exéc. auto)</div>
+  <div class="fig-head">
+    <div>
+      <div class="fig-kicker">Figure 7 · Cas d’usage métier</div>
+      <h2 class="fig-title">De la question métier à l’outil gouverné et au résultat vérifiable</h2>
+      <p class="fig-sub">Six intentions courantes et la manière exacte dont Argos Supervisor y répond sans inventer de donnée.</p>
+    </div>
+    <span class="fig-tag">Guide opérateur</span>
   </div>
+
   <div class="row">
-   <div class="box" style="flex:1"><b>Lag &amp; DLQ</b>« Le retard monte-t-il ? » → <code>kex_consumer_lag_trend</code>, <code>kex_dlq_review</code></div>
-   <div class="box grey" style="flex:1"><b>Prévisions TimesFM</b>« Seuils dépassés demain ? » → <code>kex_list_predicted_threshold_breaches</code></div>
+    <div class="card left-teal grow"><div class="card-title">Explorer &amp; schéma</div><div class="card-desc">« Que contient <code>demo.orders</code> ? »<br>→ <code>kex_preview_messages</code>, <code>kex_infer_schema</code></div></div>
+    <div class="card left-violet grow"><div class="card-title">Flink SQL gouverné</div><div class="card-desc">« Agrège les commandes par statut »<br>→ <code>POST /kafka/sql/assist</code> (boucle <code>VALIDATE</code>, 0 exéc. auto)</div></div>
   </div>
-  <div class="row">
-   <div class="box grey" style="flex:1"><b>Runbooks (SpectraLLM)</b>« Quelle procédure suivre ? » → <code>spectra_search</code>, <code>spectra_preview_document</code></div>
-   <div class="box warn" style="flex:1"><b>Action supervisée &amp; A2A</b>« Déclare l’anomalie » → <code>declarer_anomalies</code> (humain) ou mission A2A</div>
+  <div class="row" style="margin-top:10px">
+    <div class="card left-teal grow"><div class="card-title">Lag &amp; DLQ</div><div class="card-desc">« Le retard monte-t-il sur orders-sync ? »<br>→ <code>kex_consumer_lag_trend</code>, <code>kex_dlq_review</code></div></div>
+    <div class="card left-emerald grow"><div class="card-title">Prévisions TimesFM</div><div class="card-desc">« Quels seuils seront dépassés demain ? »<br>→ <code>kex_list_predicted_threshold_breaches</code></div></div>
   </div>
- </div>
+  <div class="row" style="margin-top:10px">
+    <div class="card left-teal grow"><div class="card-title">Runbooks (RAG / SpectraLLM)</div><div class="card-desc">« Quelle procédure suivre sur une DLQ ? »<br>→ RAG interne filtré par rôle ou <code>spectra_search</code></div></div>
+    <div class="card left-amber grow"><div class="card-title">Action supervisée &amp; mission A2A</div><div class="card-desc">« Déclare l’anomalie » / diagnostic croisé<br>→ <code>declarer_anomalies</code> (humain) ou mission MCP + A2A</div></div>
+  </div>
+
+  <div class="fig-foot">
+    <span>En mode Flink SQL assisté, le modèle n’a accès à <strong>aucun outil</strong> : le serveur orchestre jusqu’à 2 corrections via <code>VALIDATE</code>/<code>EXPLAIN</code>.</span>
+    <span>Argos Supervisor</span>
+  </div>
 </div>
-</body></html>
+
+<!-- ==================== F8 : --delta & CapabilityTier (NEW) ==================== -->
+<div class="fig" id="f8">
+  <div class="fig-head">
+    <div>
+      <div class="fig-kicker">Figure 8 · Sobriété de contexte</div>
+      <h2 class="fig-title">Déduplication de session <code>--delta</code> &amp; paliers <code>CapabilityTier</code></h2>
+      <p class="fig-sub">Mesures issues du banc déterministe <code>BenchLociraImprovementsTest</code> (zéro appel LLM payant).</p>
+    </div>
+    <span class="fig-tag">Mesuré par banc déterministe</span>
+  </div>
+
+  <div class="row">
+    <!-- Left: --delta -->
+    <div class="zone teal" style="flex:1.25">
+      <div class="zone-lbl">1. Déduplication de session (--delta · opt-in)</div>
+      <div class="card-desc" style="margin-bottom:8px">
+        Sur 6 tours identiques (4 résumés + 1 compétence invariante + 4 compétences domaine),
+        <code>SessionDeltaTracker</code> compare l’empreinte SHA-256 de chaque bloc :
+      </div>
+
+      <div class="bar-row">
+        <div class="bar-label">Sans <code>--delta</code></div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#64748B">100 % renvoyé à chaque tour (T1 → T6)</div></div>
+        <div class="bar-val">Baseline</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Tour 1 (<code>--delta</code>)</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#167D73">Livraison intégrale + SHA-256 mémorisé</div></div>
+        <div class="bar-val">delivered</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Tours 2 → 6</div>
+        <div class="bar-track" style="align-items:center"><div class="bar-fill" style="width:28%;background:#047857;justify-content:center;padding:0">&lt; 40 %</div><span style="font-size:10.5px;font-weight:700;color:#065F46;padding-left:8px;white-space:nowrap">Réf. compacte</span></div>
+        <div class="bar-val" style="color:#047857">omitted</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label">Après compaction</div>
+        <div class="bar-track"><div class="bar-fill" style="width:100%;background:#B45309">clear() → réinjection intégrale garantie</div></div>
+        <div class="bar-val" style="color:#B45309">100 % sûr</div>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi emerald"><b>&gt; 60 %</b><span>caractères économisés (6 tours)</span></div>
+        <div class="kpi"><b>512</b><span>sessions LRU en mémoire</span></div>
+        <div class="kpi amber"><b>0 %</b><span>gain sur un tour unique</span></div>
+      </div>
+      <div class="card-note" style="margin-top:8px">
+        Outil de relecture borné au tour : <code>read_delivered_context(id)</code> · Métriques : <code>kex.harness.delta.*</code>
+      </div>
+    </div>
+
+    <!-- Right: CapabilityTier -->
+    <div class="zone" style="flex:1">
+      <div class="zone-lbl">2. Budgets par palier (CapabilityTier)</div>
+      <div class="card-desc" style="margin-bottom:8px">
+        <code>LongTermMemoryService</code> adapte automatiquement la taille du contexte durable au palier déclaré sur l’endpoint :
+      </div>
+      <table class="mini-tbl">
+        <thead>
+          <tr><th>Paramètre</th><th><code>SMALL_LOCAL</code></th><th><code>MID</code> / <code>FRONTIER</code>*</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Résumés max</td><td><strong>2</strong></td><td>5</td></tr>
+          <tr><td>Compétences domaine</td><td><strong>3</strong></td><td>5</td></tr>
+          <tr><td>Caractères / skill</td><td><strong>1 500</strong></td><td>3 000</td></tr>
+          <tr><td>Plafond total</td><td><strong>8 000</strong></td><td>16 000</td></tr>
+          <tr><td>Plafond charte</td><td><strong>4 000</strong></td><td>8 000</td></tr>
+          <tr><td>Exemples négatifs</td><td><code>false</code></td><td><code>true</code></td></tr>
+        </tbody>
+      </table>
+      <div style="margin-top:10px">
+        <div class="bar-row" style="margin:5px 0">
+          <div class="bar-label" style="width:94px"><code>SMALL_LOCAL</code></div>
+          <div class="bar-track" style="height:18px"><div class="bar-fill" style="width:50%;background:#167D73">plafond 8 000</div></div>
+        </div>
+        <div class="bar-row" style="margin:5px 0">
+          <div class="bar-label" style="width:94px"><code>MID/FRONTIER</code></div>
+          <div class="bar-track" style="height:18px"><div class="bar-fill" style="width:100%;background:#6D28D9">plafond 16 000</div></div>
+        </div>
+      </div>
+      <div class="card-note">* <code>FRONTIER</code> partage les mêmes plafonds numériques que <code>MID</code> à ce stade.</div>
+    </div>
+  </div>
+
+  <div class="fig-foot">
+    <span><strong>Limite honnête :</strong> l’état <code>--delta</code> est en mémoire locale (perdu au redémarrage) ; le gain de latence sur modèle réel reste à mesurer en Shadow Mode A.</span>
+    <span><code>kex.agent.harness.delta.enabled=false</code></span>
+  </div>
+</div>
+
+<!-- ==================== F9 : Mémoire 4 couches & bi-temporel (NEW) ==================== -->
+<div class="fig" id="f9">
+  <div class="fig-head">
+    <div>
+      <div class="fig-kicker">Figure 9 · Mémoire fiable</div>
+      <h2 class="fig-title">Quatre couches séparées, masquage pré-persistance &amp; bi-temporalité (<code>asOf</code>)</h2>
+      <p class="fig-sub">Un fait périmé n’est jamais détruit ni confondu avec une procédure approuvée par un humain.</p>
+    </div>
+    <span class="fig-tag">Migration V22 · Zero secret</span>
+  </div>
+
+  <!-- 4 layers -->
+  <div class="row">
+    <div class="card left-amber grow"><div class="card-title"><span class="num amber">1</span>Faits mémoire</div><div class="card-desc"><code>MemoryService</code><br>Écrits par <code>remember_fact</code>.<br>Clôturés via <code>superseded_at</code>.</div></div>
+    <div class="card left-teal grow"><div class="card-title"><span class="num">2</span>Résumés durables</div><div class="card-desc"><code>LongTermMemoryService</code><br><code>UNVERIFIED</code> → <code>VERIFIED</code> ou <code>CONTRADICTED</code>.</div></div>
+    <div class="card left-violet grow"><div class="card-title"><span class="num violet">3</span>Incidents &amp; topologie</div><div class="card-desc">Mémoire épisodique / procédurale.<br>Clôture <code>CLOSED</code> uniquement.</div></div>
+    <div class="card left-emerald grow"><div class="card-title"><span class="num emerald">4</span>Base RAG documentaire</div><div class="card-desc"><code>KnowledgeService</code><br>Filtrée par locataire, <code>readRole</code>, environnement &amp; <code>max-age</code>.</div></div>
+  </div>
+
+  <div class="arr-v" style="height:18px"><span class="arr-lbl">▼ Avant TOUTE écriture : masquage systématique ToolOutputScrubber (incl. url_query_secret : token=, sig=, password=, X-Amz-Signature=)</span></div>
+
+  <!-- Bi-temporal timeline -->
+  <div class="zone teal" style="padding:14px 18px">
+    <div class="zone-lbl">Chronologie bi-temporelle d’un fait opérationnel (<code>V22__memory_bitemporal.sql</code>)</div>
+    <svg width="950" height="164" viewBox="0 0 950 164" style="display:block;margin:0 auto">
+      <!-- Time axis -->
+      <line x1="30" y1="128" x2="920" y2="128" stroke="#64748B" stroke-width="2"/>
+      <polygon points="914,123 924,128 914,133" fill="#64748B"/>
+      <text x="900" y="148" font-size="11" fill="#526074" text-anchor="end" font-family="DejaVu Sans">Temps</text>
+
+      <!-- Ticks -->
+      <line x1="120" y1="122" x2="120" y2="134" stroke="#64748B" stroke-width="2"/>
+      <text x="120" y="150" font-size="11" fill="#1B2333" text-anchor="middle" font-weight="bold" font-family="DejaVu Sans">t1 · J-7</text>
+
+      <line x1="350" y1="122" x2="350" y2="134" stroke="#1D4ED8" stroke-width="2"/>
+      <text x="350" y="150" font-size="11" fill="#1D4ED8" text-anchor="middle" font-weight="bold" font-family="DejaVu Sans">?asOf=J-3</text>
+
+      <line x1="560" y1="122" x2="560" y2="134" stroke="#B45309" stroke-width="2"/>
+      <text x="560" y="150" font-size="11" fill="#B45309" text-anchor="middle" font-weight="bold" font-family="DejaVu Sans">t2 · Remplacement</text>
+
+      <line x1="820" y1="122" x2="820" y2="134" stroke="#167D73" stroke-width="2"/>
+      <text x="820" y="150" font-size="11" fill="#167D73" text-anchor="middle" font-weight="bold" font-family="DejaVu Sans">Maintenant</text>
+
+      <!-- asOf vertical line (behind rects so text stays crisp) -->
+      <line x1="350" y1="32" x2="350" y2="122" stroke="#1D4ED8" stroke-width="1.8" stroke-dasharray="5,3"/>
+      <rect x="275" y="10" width="150" height="22" rx="6" fill="#EFF6FF" stroke="#1D4ED8" stroke-width="1.2"/>
+      <text x="350" y="25" font-size="10.5" font-weight="bold" fill="#1E40AF" text-anchor="middle" font-family="DejaVu Sans">Lit v1 en lecture seule</text>
+
+      <!-- Fact v1 bar (superseded) -->
+      <rect x="120" y="64" width="440" height="42" rx="8" fill="#FEF3C7" stroke="#B45309" stroke-width="1.8"/>
+      <text x="136" y="83" font-size="12" font-weight="bold" fill="#92400E" font-family="DejaVu Sans">Fait v1 : retention(demo.orders) = 7 jours</text>
+      <text x="136" y="99" font-size="10.5" fill="#92400E" font-family="DejaVu Sans">superseded_at = t2 · visible uniquement via ?asOf=&lt; t2</text>
+
+      <!-- Fact v2 bar (active) -->
+      <rect x="560" y="16" width="320" height="42" rx="8" fill="#D1FAE5" stroke="#047857" stroke-width="2"/>
+      <text x="576" y="35" font-size="12" font-weight="bold" fill="#065F46" font-family="DejaVu Sans">Fait v2 : retention(demo.orders) = 14 jours</text>
+      <text x="576" y="51" font-size="10.5" fill="#065F46" font-family="DejaVu Sans">superseded_at = NULL · actif (vue courante)</text>
+
+      <!-- Conflict callout -->
+      <line x1="560" y1="58" x2="560" y2="122" stroke="#B45309" stroke-width="1.5" stroke-dasharray="4,3"/>
+
+      <!-- Conflict warning pill -->
+      <rect x="615" y="72" width="265" height="32" rx="7" fill="#FEF2F2" stroke="#B42318" stroke-width="1.2"/>
+      <text x="747" y="92" font-size="10.5" font-weight="bold" fill="#991B1B" text-anchor="middle" font-family="DejaVu Sans">Sans replaces : conflit détecté &amp; signalé</text>
+    </svg>
+  </div>
+
+  <div class="fig-foot">
+    <span><strong>Limite honnête :</strong> <code>OperationalBeliefExtractor</code> est heuristique (paires clé/valeur reconnues) ; une contradiction en prose libre reste en deux entrées.</span>
+    <span><code>kex.memory.bitemporal.*</code></span>
+  </div>
+</div>
+
+<!-- ==================== F10 : Rappel hybride RRF 5 canaux (NEW) ==================== -->
+<div class="fig" id="f10">
+  <div class="fig-head">
+    <div>
+      <div class="fig-kicker">Figure 10 · Rappel épisodique hybride</div>
+      <h2 class="fig-title">Fusion RRF pondérée sur 5 canaux &amp; dégradation gracieuse</h2>
+      <p class="fig-sub">Retrouver un incident résolu même lorsque l’alerte aval ne partage aucun mot exact avec la cause racine amont.</p>
+    </div>
+    <span class="fig-tag violet">Recall@1 = 1,0 · MRR = 1,0 (banc)</span>
+  </div>
+
+  <div class="row" style="align-items:center">
+    <!-- Input query -->
+    <div class="card" style="width:170px;text-align:center">
+      <div class="card-title center">Requête SRE</div>
+      <div class="card-desc">Alerte, labels,<br>question libre,<br>service cible</div>
+      <div style="margin-top:6px"><span class="pill blue">&lt; 1 ms · 0 LLM</span></div>
+    </div>
+
+    <div class="arr-h"><svg width="20" height="16"><line x1="1" y1="8" x2="15" y2="8" stroke="#64748B" stroke-width="2"/><polygon points="12,3 19,8 12,13" fill="#64748B"/></svg></div>
+
+    <!-- Intent router -->
+    <div class="card blue" style="width:185px">
+      <div class="card-title center">QueryIntentRouter</div>
+      <div class="card-desc" style="font-size:11px">
+        5 intentions classées :<br>
+        • <code>EXACT_IDENTIFIER</code><br>
+        • <code>HOW_TO_RUNBOOK</code><br>
+        • <code>INCIDENT_DIAGNOSIS</code><br>
+        • <code>WHY_HISTORY</code><br>
+        • <code>BROAD_RECALL</code>
+      </div>
+      <div class="card-note tac">Pondère chaque canal</div>
+    </div>
+
+    <div class="arr-h"><svg width="20" height="16"><line x1="1" y1="8" x2="15" y2="8" stroke="#64748B" stroke-width="2"/><polygon points="12,3 19,8 12,13" fill="#64748B"/></svg></div>
+
+    <!-- 5 channels -->
+    <div class="col" style="width:270px;gap:6px">
+      <div class="card left-teal" style="padding:7px 10px"><strong>1. <code>LEXICAL</code></strong> — alerte &amp; recouvrement de mots</div>
+      <div class="card left-violet" style="padding:7px 10px"><strong>2. <code>VECTOR</code></strong> <span class="pill amber" style="margin:0">opt-in</span> — cosinus (cache 512)<div style="font-size:10px;color:#526074">Panne / absent → repli 4 canaux sans erreur</div></div>
+      <div class="card left-teal" style="padding:7px 10px"><strong>3. <code>TOPOLOGY</code></strong> — <code>TopologyGraph</code> BFS 1–2 sauts</div>
+      <div class="card left-teal" style="padding:7px 10px"><strong>4. <code>TEMPORAL</code></strong> — décroissance selon l’âge</div>
+      <div class="card left-emerald" style="padding:7px 10px"><strong>5. <code>GUARDRAIL</code></strong> — bonus runbook validé</div>
+    </div>
+
+    <div class="arr-h"><svg width="20" height="16"><line x1="1" y1="8" x2="15" y2="8" stroke="#64748B" stroke-width="2"/><polygon points="12,3 19,8 12,13" fill="#64748B"/></svg></div>
+
+    <!-- Fusion + Output -->
+    <div class="col" style="width:240px;gap:10px">
+      <div class="card teal-strong tac">
+        <div class="card-title center">HybridRecallFusion</div>
+        <div class="card-desc">
+          Weighted RRF (<code>K = 60</code>)<br>
+          + convergence (<code>α = 0,25</code>)<br>
+          <span style="font-size:10.5px;color:#475569">(propagation <code>β=0,15</code> prête, arêtes vides ici)</span>
+        </div>
+      </div>
+      <div class="card emerald tac">
+        <div class="card-title center">Résultats explicables</div>
+        <div style="margin-top:3px">
+          <span class="pill teal">même alerte</span>
+          <span class="pill violet">proximité vectorielle</span>
+          <span class="pill blue">voisin 1 saut</span>
+          <span class="pill emerald">runbook validé</span>
+        </div>
+        <div class="card-note">Marqués <code>documentary: true</code> (jamais preuve seule)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fig-foot">
+    <span>Métriques : <code>kex_recall_intent_total</code>, <code>kex_recall_channel_hits_total{channel}</code>, <code>kex_recall_vector_fallback_total</code></span>
+    <span><code>BenchLociraImprovementsTest</code></span>
+  </div>
+</div>
+
+<!-- ==================== F11 : Gouvernance Skills, Porte SIM & Consolidation (NEW) ==================== -->
+<div class="fig" id="f11">
+  <div class="fig-head">
+    <div>
+      <div class="fig-kicker">Figure 11 · Apprentissage gouverné</div>
+      <h2 class="fig-title">Consolidation en 4 passes, <code>ProbeContract</code> &amp; porte SIM à 5 invariants</h2>
+      <p class="fig-sub">L’agent assainit et diagnostique à la demande ; <strong>aucune règle</strong> n’agit sans validation humaine explicite.</p>
+    </div>
+    <span class="fig-tag amber">advisoryOnly = true</span>
+  </div>
+
+  <!-- Top track: Consolidation -->
+  <div class="zone" style="margin-bottom:14px">
+    <div class="zone-lbl">Voie A · Consolidation mémoire gouvernée (<code>GET /api/agent/skills/consolidation</code> · ADMIN à la demande)</div>
+    <div class="row" style="align-items:stretch">
+      <div class="card left-amber grow tac"><strong>1. Quasi-doublons</strong><div class="card-note">Jaccard ≥ <code>0,70</code><br>Retirer la moins lue</div></div>
+      <div class="card left-red grow tac"><strong>2. Ancres mortes</strong><div class="card-note">Outil <code>kex_*</code>/<code>kafka_*</code><br>absent du catalogue</div></div>
+      <div class="card left-teal grow tac"><strong>3. Grappes d’incidents</strong><div class="card-note">≥ <code>3</code> incidents <code>CLOSED</code><br>sur ≥ <code>2</code> investigations</div></div>
+      <div class="card left-violet grow tac"><strong>4. Conflits actifs</strong><div class="card-note">Faits contradictoires<br><code>detectViewConflicts</code></div></div>
+      <div class="arr-h" style="align-self:center"><svg width="20" height="16"><line x1="1" y1="8" x2="15" y2="8" stroke="#B45309" stroke-width="2"/><polygon points="12,3 19,8 12,13" fill="#B45309"/></svg></div>
+      <div class="card amber" style="width:155px;text-align:center"><strong>Brouillon</strong><br><span class="pill amber" style="margin-top:4px">PENDING</span><div class="card-note">Jamais auto-approuvé</div></div>
+    </div>
+  </div>
+
+  <!-- Bottom track: PromotionGate -->
+  <div class="zone teal">
+    <div class="zone-lbl">Voie B · Qualification d’une compétence avant décision humaine (<code>SkillProbeService</code> + <code>PromotionGate</code>)</div>
+    <div class="row" style="align-items:center">
+      <div class="card violet" style="width:205px">
+        <div class="card-title center">Rejeu contrastif A/B</div>
+        <div class="card-desc">1 à 3 passes en parallèle (avec vs sans). Provenance <code>(provider, model)</code> + revue à l’aveugle.</div>
+      </div>
+      <div class="arr-h"><svg width="20" height="16"><line x1="1" y1="8" x2="15" y2="8" stroke="#167D73" stroke-width="2"/><polygon points="12,3 19,8 12,13" fill="#167D73"/></svg></div>
+      <div class="card teal" style="width:215px">
+        <div class="card-title center"><code>ProbeContract</code></div>
+        <div class="card-desc" style="font-size:11px">
+          Clauses vérifiables :<br>
+          <code>contains:</code> · <code>not_contains:</code><br>
+          <code>regex:</code> (anti-ReDoS)<br>
+          <code>json_keys:</code> · <code>manual:</code>
+        </div>
+      </div>
+      <div class="arr-h"><svg width="20" height="16"><line x1="1" y1="8" x2="15" y2="8" stroke="#167D73" stroke-width="2"/><polygon points="12,3 19,8 12,13" fill="#167D73"/></svg></div>
+      <div class="card grow">
+        <div class="card-title center">Porte SIM · 5 invariants</div>
+        <div class="card-desc" style="font-size:11px">
+          1. Gain cible &gt; <code>0,01</code><br>
+          2. Prédiction déclarée réalisée<br>
+          3. Chute <em>held-out</em> ≤ <code>0,01</code><br>
+          4. Latence <code>p95</code> ≤ <code>2 500 ms</code><br>
+          5. Confirmation ≥ <code>2</code> passes
+        </div>
+        <div class="card-note">Classe d’échec : <code>FailureClass</code></div>
+      </div>
+      <div class="arr-h"><svg width="20" height="16"><line x1="1" y1="8" x2="15" y2="8" stroke="#047857" stroke-width="2"/><polygon points="12,3 19,8 12,13" fill="#047857"/></svg></div>
+      <div class="card emerald" style="width:165px;text-align:center">
+        <div class="card-title center">Décision ADMIN</div>
+        <div style="margin-top:4px">
+          <span class="pill emerald">APPROVED</span><br>
+          <span class="pill red">REJECTED</span>
+          <span class="pill">RETIRED</span>
+        </div>
+        <div class="card-note">Texte rejeté bloqué</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="fig-foot">
+    <span><strong>Garde-fou :</strong> la porte SIM est strictement consultative ; aucun <code>@Scheduled</code> nu ni auto-modification en production.</span>
+    <span><code>GET /api/agent/skills/{id}/promotion-check</code></span>
+  </div>
+</div>
+
+</body>
+</html>
