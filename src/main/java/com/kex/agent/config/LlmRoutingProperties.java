@@ -44,19 +44,57 @@ public record LlmRoutingProperties(
 
     public enum Provider { OPENAI, ANTHROPIC, OLLAMA, VLLM }
 
+    /**
+     * Palier de capacité d'un modèle pour calibrer le contexte injecté (inspiré de Locira
+     * {@code CapabilityTier} / {@code --small-model}) :
+     * <ul>
+     *   <li>{@code SMALL_LOCAL} : budgets compacts, règles positives impératives sans exemples négatifs verbeux ;</li>
+     *   <li>{@code MID} : réglages équilibrés par défaut ;</li>
+     *   <li>{@code FRONTIER} : ancres minimales sans sur-échafaudage défensif.</li>
+     * </ul>
+     */
+    public enum CapabilityTier {
+        SMALL_LOCAL(2, 3, 1500, false),
+        MID(5, 5, 3000, true),
+        FRONTIER(5, 5, 3000, true);
+
+        private final int maxSummaries;
+        private final int maxDomainSkills;
+        private final int charactersPerSkill;
+        private final boolean includeNegativeWarnings;
+
+        CapabilityTier(int maxSummaries, int maxDomainSkills, int charactersPerSkill, boolean includeNegativeWarnings) {
+            this.maxSummaries = maxSummaries;
+            this.maxDomainSkills = maxDomainSkills;
+            this.charactersPerSkill = charactersPerSkill;
+            this.includeNegativeWarnings = includeNegativeWarnings;
+        }
+
+        public int maxSummaries() { return maxSummaries; }
+        public int maxDomainSkills() { return maxDomainSkills; }
+        public int charactersPerSkill() { return charactersPerSkill; }
+        public boolean includeNegativeWarnings() { return includeNegativeWarnings; }
+    }
+
     public record Capabilities(
             @DefaultValue("true") boolean toolCalling,
             @DefaultValue("true") boolean structuredOutput,
             @DefaultValue("true") boolean streaming,
-            Integer maxContextTokens) {
+            Integer maxContextTokens,
+            @DefaultValue("MID") CapabilityTier tier) {
 
-        public static final Capabilities FULL = new Capabilities(true, true, true, null);
+        public static final Capabilities FULL = new Capabilities(true, true, true, null, CapabilityTier.MID);
 
         @ConstructorBinding
         public Capabilities {
             if (maxContextTokens != null && maxContextTokens < 1024) {
                 throw new IllegalArgumentException("maxContextTokens doit être >= 1024");
             }
+            tier = tier == null ? CapabilityTier.MID : tier;
+        }
+
+        public Capabilities(boolean toolCalling, boolean structuredOutput, boolean streaming, Integer maxContextTokens) {
+            this(toolCalling, structuredOutput, streaming, maxContextTokens, CapabilityTier.MID);
         }
     }
 
@@ -167,6 +205,17 @@ public record LlmRoutingProperties(
 
     public List<String> route(Task task) {
         return routes.getOrDefault(task, routes.get(Task.CHAT));
+    }
+
+    /** Palier de capacité de la destination principale pour {@code task}, ou {@code MID} par défaut. */
+    public CapabilityTier primaryTier(Task task) {
+        if (!enabled) return CapabilityTier.MID;
+        List<String> route = route(task == null ? Task.CHAT : task);
+        if (route == null || route.isEmpty()) return CapabilityTier.MID;
+        Endpoint primary = endpoints.get(route.getFirst());
+        return primary == null || primary.capabilities() == null
+                ? CapabilityTier.MID
+                : primary.capabilities().tier();
     }
 
     /**

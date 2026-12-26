@@ -124,6 +124,15 @@ public class AgentService {
     void deltaTracker(com.kex.agent.harness.SessionDeltaTracker tracker) {
         deltaTracker = tracker;
     }
+    private com.kex.agent.config.LlmRoutingProperties routingProperties;
+    /** Palier de capacité modèle par tâche pour adapter le gabarit de contexte durable. */
+    @Autowired(required = false)
+    void routingProperties(org.springframework.beans.factory.ObjectProvider<com.kex.agent.config.LlmRoutingProperties> provider) {
+        routingProperties = provider.getIfAvailable();
+    }
+    void routingProperties(com.kex.agent.config.LlmRoutingProperties routing) {
+        routingProperties = routing;
+    }
 
     @Autowired
     AgentService(ChatClient chatClient, ChatMemory chatMemory, AgentProperties properties,
@@ -463,10 +472,16 @@ public class AgentService {
         java.util.function.BiFunction<String, String, java.util.OptionalInt> deltaLookup = deltaTurn == null ? null
                 : (key, body) -> deltaTurn.checkOrRecord(key, body, omittedContext);
 
+        com.kex.agent.config.LlmRoutingProperties.CapabilityTier activeTier = routingProperties == null
+                || !routingProperties.enabled()
+                ? com.kex.agent.config.LlmRoutingProperties.CapabilityTier.MID
+                : routingProperties.primaryTier(com.kex.agent.config.LlmRoutingProperties.Task.parseOrDefault(conversation.task()));
+
         DurableContext durable = longTermMemory == null ? DurableContext.EMPTY
-                : deltaLookup == null
+                : (deltaLookup == null && activeTier == com.kex.agent.config.LlmRoutingProperties.CapabilityTier.MID)
                         ? longTermMemory.durable(conversation.owner(), message, conversation.candidates(), readable)
-                        : longTermMemory.durable(conversation.owner(), message, conversation.candidates(), readable, deltaLookup);
+                        : longTermMemory.durable(conversation.owner(), message, conversation.candidates(), readable,
+                                deltaLookup, activeTier);
         java.util.List<com.kex.agent.knowledge.KnowledgeMatch> matches = knowledge == null ? java.util.List.of()
                 : knowledge.search(message, null, conversation.knowledgeAccess());
         conversation.evidence().set(matches.stream().map(com.kex.agent.knowledge.KnowledgeSource::from).toList());

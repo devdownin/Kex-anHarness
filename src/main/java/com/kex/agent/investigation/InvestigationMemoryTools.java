@@ -58,7 +58,11 @@ public class InvestigationMemoryTools {
             if (service != null && !service.isBlank()) scope.put("service", service.strip());
             if (topic != null && !topic.isBlank()) scope.put("topic", topic.strip());
             if (consumerGroup != null && !consumerGroup.isBlank()) scope.put("consumer_group", consumerGroup.strip());
-            var matches = episodic.search(MemoryIdentity.from(toolContext), alertName, scope, query, 5);
+            String tenant = MemoryIdentity.from(toolContext);
+            TopologyGraph graph = semantic == null ? TopologyGraph.EMPTY : semantic.graph();
+            var matches = graph.isEmpty()
+                    ? episodic.search(tenant, alertName, scope, query, 5)
+                    : episodic.searchHybrid(tenant, alertName, scope, query, graph, 5);
             List<Map<String, Object>> data = matches.stream().map(match -> {
                 Map<String, Object> row = new LinkedHashMap<>();
                 IncidentRecord incident = match.incident();

@@ -70,6 +70,38 @@ public final class TopologyGraph {
     }
 
     /**
+     * Voisinage borné à {@code maxHops} sauts (parcours en largeur) à partir de {@code seeds} :
+     * rend chaque nœud atteint avec sa distance minimale ({@code 1..maxHops}), sans inclure les
+     * graines elles-mêmes. Sert la propagation topologique dans la mémoire épisodique.
+     */
+    public Map<String, Integer> neighbourhood(Collection<String> seeds, int maxHops) {
+        if (seeds == null || seeds.isEmpty() || maxHops < 1 || adjacency.isEmpty()) {
+            return Map.of();
+        }
+        Set<String> visited = new LinkedHashSet<>();
+        List<String> frontier = new java.util.ArrayList<>();
+        for (String seed : seeds) {
+            if (seed != null && adjacency.containsKey(seed) && visited.add(seed)) {
+                frontier.add(seed);
+            }
+        }
+        Map<String, Integer> reached = new LinkedHashMap<>();
+        for (int hop = 1; hop <= maxHops && !frontier.isEmpty(); hop++) {
+            List<String> next = new java.util.ArrayList<>();
+            for (String node : frontier) {
+                for (String neighbour : neighbours(node)) {
+                    if (visited.add(neighbour)) {
+                        reached.put(neighbour, hop);
+                        next.add(neighbour);
+                    }
+                }
+            }
+            frontier = next;
+        }
+        return Map.copyOf(reached);
+    }
+
+    /**
      * Ce qui relie deux périmètres : un nœud commun, sinon un couple de voisins directs ; {@code null}
      * s'ils ne se touchent pas. Les valeurs inconnues du graphe ne comptent que si elles sont égales.
      */
