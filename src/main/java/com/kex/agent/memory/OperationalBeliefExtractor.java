@@ -114,6 +114,30 @@ public final class OperationalBeliefExtractor {
         return List.copyOf(conflicts);
     }
 
+    /** Détecte les conflits actifs deux à deux parmi une liste de {@link MemoryView} d'un même locataire. */
+    public static List<Conflict> detectViewConflicts(List<MemoryView> activeViews) {
+        if (activeViews == null || activeViews.size() < 2) return List.of();
+        List<List<Triple>> extracted = activeViews.stream().map(v -> extract(v.content())).toList();
+        List<Conflict> conflicts = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        for (int i = 0; i < activeViews.size(); i++) {
+            for (int j = i + 1; j < activeViews.size(); j++) {
+                MemoryView newer = activeViews.get(i);
+                MemoryView older = activeViews.get(j);
+                for (Triple tNew : extracted.get(i)) {
+                    for (Triple tOld : extracted.get(j)) {
+                        if (tNew.normalizedKey().equals(tOld.normalizedKey())
+                                && valuesConflict(tOld.value(), tNew.value())
+                                && seen.add(older.id() + "|" + newer.id() + "|" + tNew.normalizedKey())) {
+                            conflicts.add(new Conflict(older.id(), tNew.normalizedKey(), tOld.value(), tNew.value()));
+                        }
+                    }
+                }
+            }
+        }
+        return List.copyOf(conflicts);
+    }
+
     /** Deux valeurs pour un même {@code (sujet, prédicat)} divergent réellement après normalisation. */
     public static boolean valuesConflict(String oldValue, String newValue) {
         String a = normToken(oldValue);

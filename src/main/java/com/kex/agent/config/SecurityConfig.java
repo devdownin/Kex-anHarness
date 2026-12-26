@@ -139,6 +139,7 @@ class SecurityConfig {
                                 "/api/agent/knowledge", "/api/agent/skills/*/approve",
                                 "/api/agent/skills/*/reject", "/api/agent/skills/*/probe", "/api/agent/skills/probe-together",
                                 "/api/agent/skills/*/retire", "/api/agent/skills/import/*",
+                                "/api/agent/skills/consolidation/draft-runbook",
                                 "/api/agent/memory/summaries/*/contradict").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/agent/mcp/servers",
                                 "/api/agent/supervision/processes",
@@ -159,6 +160,7 @@ class SecurityConfig {
                         // au même niveau d'accès que trancher elle-même, pas celui d'une lecture
                         // ordinaire de compétences.
                         .requestMatchers(HttpMethod.GET, "/api/agent/skills/review-queue",
+                                "/api/agent/skills/consolidation",
                                 "/api/agent/skills/*/probe-suggestion", "/api/agent/skills/*/precedents").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/agent/memory/*",
                                 "/api/agent/memory/summaries/*", "/api/agent/knowledge")
