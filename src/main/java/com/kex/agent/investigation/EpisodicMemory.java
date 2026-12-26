@@ -17,6 +17,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import com.kex.agent.tools.ToolOutputScrubber;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -52,14 +54,20 @@ public final class EpisodicMemory {
     private final Duration retention;
     private final Clock clock;
     private final EmbeddingModel embeddings;
+    private final MeterRegistry meters;
     private final Map<String, float[]> embeddingCache = new ConcurrentHashMap<>();
 
     public EpisodicMemory(IncidentStore store, ToolOutputScrubber scrubber, Duration retention, Clock clock) {
-        this(store, scrubber, retention, clock, null);
+        this(store, scrubber, retention, clock, null, null);
     }
 
     public EpisodicMemory(IncidentStore store, ToolOutputScrubber scrubber, Duration retention, Clock clock,
                           EmbeddingModel embeddings) {
+        this(store, scrubber, retention, clock, embeddings, null);
+    }
+
+    public EpisodicMemory(IncidentStore store, ToolOutputScrubber scrubber, Duration retention, Clock clock,
+                          EmbeddingModel embeddings, MeterRegistry meters) {
         if (retention == null || retention.isNegative() || retention.isZero()) {
             throw new IllegalArgumentException("La rétention de la mémoire épisodique doit être positive");
         }
@@ -68,6 +76,7 @@ public final class EpisodicMemory {
         this.retention = retention;
         this.clock = clock;
         this.embeddings = embeddings;
+        this.meters = meters;
     }
 
     /** Indique si le 5e canal vectoriel ({@link QueryIntentRouter.Channel#VECTOR}) est disponible. */
@@ -260,6 +269,7 @@ public final class EpisodicMemory {
         channels.put(QueryIntentRouter.Channel.TOPOLOGY, topoHits);
         channels.put(QueryIntentRouter.Channel.TEMPORAL, temporalHits);
         channels.put(QueryIntentRouter.Channel.GUARDRAIL, guardrailHits);
+        recordHybridMetrics(plan.intent(), channels);
 
         List<HybridRecallFusion.FusedItem> fused = HybridRecallFusion.fuse(channels, plan, List.of());
         if (fused.isEmpty()) return List.of();
@@ -275,6 +285,25 @@ public final class EpisodicMemory {
                     return new Match(byId.get(item.id()), normalized, List.copyOf(reasons));
                 })
                 .toList();
+    }
+
+    private void recordHybridMetrics(QueryIntentRouter.Intent intent,
+                                     Map<QueryIntentRouter.Channel, List<HybridRecallFusion.Candidate>> channels) {
+        if (meters == null) return;
+        Counter.builder("kex.recall.intent")
+                .description("Distribution des intentions classées par QueryIntentRouter lors du rappel hybride")
+                .tag("intent", intent.name().toLowerCase(Locale.ROOT))
+                .register(meters)
+                .increment();
+        channels.forEach((channel, hits) -> {
+            if (hits != null && !hits.isEmpty()) {
+                Counter.builder("kex.recall.channel.hits")
+                        .description("Recherches hybrides ayant produit au moins un candidat par canal RRF")
+                        .tag("channel", channel.name().toLowerCase(Locale.ROOT))
+                        .register(meters)
+                        .increment();
+            }
+        });
     }
 
     /**
@@ -304,6 +333,12 @@ public final class EpisodicMemory {
             return hits;
         }
         catch (RuntimeException ex) {
+            if (meters != null) {
+                Counter.builder("kex.recall.vector.fallback")
+                        .description("Replis du canal vectoriel épisodique vers les 4 canaux déterministes")
+                        .register(meters)
+                        .increment();
+            }
             log.debug("Canal vectoriel épisodique indisponible, repli sur 4 canaux : {}", ex.getClass().getSimpleName());
             return List.of();
         }

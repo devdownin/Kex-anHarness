@@ -42,8 +42,9 @@ class MemoryConfig {
 
     @Bean
     MemoryService memoryService(MemoryRepository repository, MemoryProperties properties, Clock clock,
-                                org.springframework.beans.factory.ObjectProvider<com.kex.agent.tools.ToolOutputScrubber> scrubber) {
-        return new MemoryService(repository, properties, clock, scrubber.getIfAvailable());
+                                org.springframework.beans.factory.ObjectProvider<com.kex.agent.tools.ToolOutputScrubber> scrubber,
+                                org.springframework.beans.factory.ObjectProvider<io.micrometer.core.instrument.MeterRegistry> meters) {
+        return new MemoryService(repository, properties, clock, scrubber.getIfAvailable(), meters.getIfAvailable());
     }
 
     @Bean

@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.UUID;
 
 import com.kex.agent.tools.ToolOutputScrubber;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.util.StringUtils;
 
 /**
@@ -28,18 +30,25 @@ public class MemoryService {
     private final MemoryProperties properties;
     private final Clock clock;
     private final ToolOutputScrubber scrubber;
+    private final MeterRegistry meters;
 
     MemoryService(MemoryRepository repository, MemoryProperties properties, Clock clock) {
-        this(repository, properties, clock, null);
+        this(repository, properties, clock, null, null);
     }
 
     MemoryService(MemoryRepository repository, MemoryProperties properties, Clock clock, ToolOutputScrubber scrubber) {
+        this(repository, properties, clock, scrubber, null);
+    }
+
+    MemoryService(MemoryRepository repository, MemoryProperties properties, Clock clock,
+                  ToolOutputScrubber scrubber, MeterRegistry meters) {
         this.repository = repository;
         this.properties = properties;
         this.clock = clock;
         // Comme EpisodicMemory : un souvenir persiste au-delà d'un tour, le masquage s'applique
         // toujours à l'écriture même si le masquage des sorties d'outils est coupé.
         this.scrubber = scrubber == null ? new ToolOutputScrubber() : scrubber;
+        this.meters = meters;
     }
 
     /**
@@ -70,6 +79,12 @@ public class MemoryService {
         List<OperationalBeliefExtractor.Conflict> conflicts = !StringUtils.hasText(replaces)
                 ? OperationalBeliefExtractor.detectConflicts(bounded, activeForOwner)
                 : List.of();
+        if (!conflicts.isEmpty() && meters != null) {
+            Counter.builder("kex.memory.bitemporal.conflicts")
+                    .description("Conflits de croyances opérationnelles détectés lors de l'écriture mémoire")
+                    .register(meters)
+                    .increment(conflicts.size());
+        }
 
         String id = UUID.randomUUID().toString();
         repository.add(new MemoryEntry(id, bounded, conversationId, now, null, owner, null));
@@ -94,6 +109,7 @@ public class MemoryService {
 
     List<MemoryFact> recall(String owner) {
         MemoryIdentity.require(owner);
+        recordRead("current");
         Instant since = clock.instant().minus(properties.retention());
         return toFacts(repository.active(since), owner);
     }
@@ -113,8 +129,19 @@ public class MemoryService {
         if (asOf.isAfter(clock.instant())) {
             throw new IllegalArgumentException("Date asOf dans le futur");
         }
+        recordRead("as_of");
         Instant since = asOf.minus(properties.retention());
         return toFacts(repository.activeAt(since, asOf), owner);
+    }
+
+    private void recordRead(String mode) {
+        if (meters != null) {
+            Counter.builder("kex.memory.bitemporal.reads")
+                    .description("Lectures mémoire de faits (état courant ou vue historique asOf)")
+                    .tag("mode", mode)
+                    .register(meters)
+                    .increment();
+        }
     }
 
     /** Pour le Control Center : plus de champs que {@link #recall()}, rien pour le modèle. */
