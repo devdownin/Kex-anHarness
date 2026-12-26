@@ -15,24 +15,35 @@ const KEY_STATES = {
   false: { state: 'ERROR', label: 'Absente' },
 };
 
+let hintCounter = 0;
+
+function accessibleHint(label, detail) {
+  const wrap = el('span', 'inline');
+  const id = `llm-hint-${++hintCounter}`;
+  const value = el('span', 'unmeasured', label);
+  value.tabIndex = 0;
+  value.setAttribute('aria-describedby', id);
+  const hint = el('span', 'sr-only', detail);
+  hint.id = id;
+  wrap.append(value, hint);
+  return wrap;
+}
+
 /**
  * Une valeur non configurée n'est pas une valeur nulle : c'est le défaut du fournisseur qui
  * s'applique, et afficher « 0 » ou « — » ferait croire à une limite qu'on n'a pas posée.
  */
 function orDefault(value, format = String) {
   if (value === null || value === undefined) {
-    const node = el('span', 'unmeasured', 'défaut du fournisseur');
-    node.title = 'Aucune valeur configurée ici : c’est le fournisseur qui tranche.';
-    return node;
+    return accessibleHint('défaut du fournisseur',
+      'Aucune valeur configurée ici : c’est le fournisseur qui tranche.');
   }
   return el('span', 'mono', format(value));
 }
 
 /** Ce que l'agent n'a pas su lire ne s'affiche pas vide : vide se lirait « rien ». */
 function unread(detail) {
-  const node = el('span', 'unmeasured', 'non lu');
-  node.title = detail;
-  return node;
+  return accessibleHint('non lu', detail);
 }
 
 function isoDuration(value) {
@@ -213,18 +224,33 @@ function routingSummary(routing) {
     stack.append(definition('Shadow Mode A',
       el('span', 'mono', `${routing.shadow.endpoint} · échantillon ${sample} · ${tasks}`)));
   }
+  const TIER_LABELS = {
+    SMALL_LOCAL: { label: 'SMALL_LOCAL', detail: '2 résumés, 3 compétences, 1 500 car./comp.' },
+    MID: { label: 'MID', detail: '5 résumés, 5 compétences, 3 000 car./comp.' },
+    FRONTIER: { label: 'FRONTIER', detail: '5 résumés, 5 compétences, 3 000 car./comp., en-tête compact' },
+  };
+
   (routing.endpoints || []).forEach((ep) => {
     const row = el('div', 'confirm-row');
     const circuit = CIRCUIT_STATES[ep.circuitState] || { state: 'UNKNOWN', label: ep.circuitState || 'Inconnu' };
+    const tierInfo = TIER_LABELS[ep.tier] || TIER_LABELS.MID;
     const caps = [
       ep.toolCalling ? 'Outils' : 'Sans outils',
       ep.structuredOutput ? 'JSON' : 'Texte libre',
       ep.streaming ? 'Stream' : 'Bloquant',
       ep.maxContextTokens ? `Ctx ${ep.maxContextTokens}` : null,
     ].filter(Boolean).join(' · ');
+    const tierChip = el('span', `chip tier-chip tier-${(ep.tier || 'MID').toLowerCase()}`, `Palier ${tierInfo.label}`);
+    const tierHintId = `llm-hint-${++hintCounter}`;
+    const tierHint = el('span', 'sr-only', tierInfo.detail);
+    tierHint.id = tierHintId;
+    tierChip.tabIndex = 0;
+    tierChip.setAttribute('aria-describedby', tierHintId);
     row.append(
       el('span', 'label mono', ep.name),
       stateTag(circuit.state, `Disjoncteur : ${circuit.label}`),
+      tierChip,
+      tierHint,
       el('span', 'value muted', `${ep.provider} / ${ep.model} · ${caps}`),
     );
     stack.append(row);

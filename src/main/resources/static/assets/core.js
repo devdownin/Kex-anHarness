@@ -774,7 +774,9 @@ export function dismissDrawer() {
  * l'abandon, ce que la balise porte déjà. `reasonValue` pré-remplit le champ, que l'utilisateur
  * garde la main pour corriger.
  */
-export function confirmAction({ title, lines, accept, reasonLabel, reasonRequired = false, reasonValue = '' }) {
+export function confirmAction({
+  title, lines, accept, reasonLabel, reasonRequired = false, reasonValue = '', extraField = null,
+}) {
   const dialog = $('#confirm');
   $('#confirm-title').textContent = title;
   $('#confirm-accept').textContent = accept;
@@ -797,11 +799,37 @@ export function confirmAction({ title, lines, accept, reasonLabel, reasonRequire
     wrap.append(label, reasonField);
     body.append(wrap);
   }
+  let extraInput = null;
+  if (extraField?.label) {
+    const wrap = el('div', 'stack');
+    const label = el('label', null, extraField.label);
+    extraInput = el('input');
+    extraInput.type = 'text';
+    extraInput.id = extraField.id || 'confirm-extra';
+    extraInput.value = extraField.value || '';
+    if (extraField.placeholder) extraInput.placeholder = extraField.placeholder;
+    label.htmlFor = extraInput.id;
+    wrap.append(label, extraInput);
+    if (extraField.hint) {
+      const hintId = `${extraInput.id}-hint`;
+      const hint = el('span', 'hint', extraField.hint);
+      hint.id = hintId;
+      extraInput.setAttribute('aria-describedby', hintId);
+      wrap.append(hint);
+    }
+    body.append(wrap);
+  }
   dialog.showModal();
   return new Promise((resolve) => {
     dialog.addEventListener('close', () => {
       const confirmed = dialog.returnValue === 'confirm';
-      resolve(reasonLabel ? { confirmed, reason: reasonField.value.trim() } : confirmed);
+      if (!reasonLabel && !extraInput) {
+        resolve(confirmed);
+        return;
+      }
+      const out = { confirmed, reason: reasonField ? reasonField.value.trim() : '' };
+      if (extraInput) out.extra = extraInput.value.trim();
+      resolve(out);
     }, { once: true });
   });
 }
