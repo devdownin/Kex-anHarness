@@ -158,7 +158,7 @@ await check('Prévisions : le diagnostic s’ouvre seul, en clair, et la mise en
   const readiness = page.locator('#forecast-readiness');
   await readiness.getByText('Préparation MCP bloquée').waitFor();
   const text = await readiness.innerText();
-  assert.match(text, /Connexion à KafkaExplorer/);
+  assert.match(text, /Connexion à Argos Explorer/);
   assert.doesNotMatch(text, /\b(connection|visible-series) ·/);
   assert.equal(await readiness.locator('a', { hasText: 'Intégrations' }).getAttribute('href'), '#/integrations?q=kafka-explorer');
   assert.equal(await page.locator('#view-forecasts p.banner').count(), 0, 'la mise en garde reste en bandeau d’alerte');
@@ -420,7 +420,7 @@ await check('la mise en route dit ce qui est fait, garde la trace des étapes fa
   assert.match(await done.locator('li').allTextContents().then((items) => items.join('|')), /✓ Connecter le jeton API/);
   assert.equal(await done.locator('ul').isVisible(), false, 'le récapitulatif se déplie à la demande');
   const kafka = page.locator('#onboarding-steps .onboarding-step', { hasText: 'Connecter Kafka' });
-  assert.match(await kafka.innerText(), /Kafka SQL Explorer/);
+  assert.match(await kafka.innerText(), /Argos Explorer/);
   await context.close();
 });
 
