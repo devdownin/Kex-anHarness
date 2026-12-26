@@ -6,6 +6,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Icône de la suite Argos** dans la Control Center, l'espace utilisateur, le site et les README, en version claire et sombre. Elle remplace l'ancien logo.
 - **Croisement code × cluster Kafka** (`kafka_topology_crosscheck`, opt-in `kex.agent.kafka.topology-crosscheck.enabled`) : les topics et groupes qu'un dépôt déclare (MyArchitec) contre ceux du cluster (Explorer), par service. Les écarts sont des candidats, une file de rebut ou une lecture partielle n'est jamais une absence. `audit_output_dir` verse le résultat à l'audit MyArchitec (`import_kafka_crosscheck`) avec sa fiche de revue humaine.
   - CI : job `topology-crosscheck`, de bout en bout sur une vraie pile (`src/test/e2e/topology-crosscheck`).
   - Évaluation par un vrai modèle du choix de l'outil : suite `topology` de `scripts/evals-run.sh` (`docs/AGENT-EVALUATIONS.md`).
@@ -25,6 +26,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 - **Lot 6 : impact métier.** Par processus, `kex.agent.supervision.processes[].business` déclare une criticité (`CRITICAL` → `LOW`), une échéance du jour (`deadline`, `zone`) et un impact en une phrase. Les alertes, les symptômes d'un incident et la carte d'approbation l'affichent comme déclaré (« il reste 42 min », « passée depuis 1 h 15 », « Impact déclaré : … ») ; à gravité égale, le processus le plus critique passe devant, côté serveur pour les alertes comme côté console pour les incidents. Le modèle ne le reçoit pas. Servi dans `business` de la vue d'ensemble.
 
 ### Modifié
+- **La documentation situe Argos Supervisor dans la suite Argos** : section dédiée dans les README, rappel en tête des guides, de la page Docker Hub et du site, avec les liens vers les trois autres applications.
 - **Kex s'appelle désormais Argos Supervisor**, dans la console, l'espace utilisateur, les notifications et la documentation. Explorer et MyArchitec deviennent Argos Explorer et Argos Architect. Le dépôt, les images, les artefacts Maven, les clés `kex.*` / `KEX_*`, les outils `kex_*`, le nom annoncé par le serveur MCP et l'objet des commandes par e-mail (« to Kex from … ») ne changent pas. Le nom par défaut de la carte A2A devient « Argos Supervisor ».
 - **Console : chronologie en tête d'un incident, onglets dans Flux & intégrations.**
   - *Incidents* : la chronologie (symptômes, cycle, décisions, déploiements, changements Kafka) ouvre la fiche, avant l'action recommandée.

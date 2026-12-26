@@ -1,5 +1,7 @@
 # Évolution de l'architecture IA d'Argos Supervisor et Argos Explorer — RFC v2
 
+> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+
 ## Roadmap d'évaluation de LoopedQwen et durcissement du Model Router multi-modèles
 
 - **Statut :** RFC v2 — révisée après audit d'architecture sur le dépôt Argos Supervisor

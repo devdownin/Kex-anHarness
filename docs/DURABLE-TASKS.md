@@ -1,5 +1,7 @@
 # Plans explicites et tâches durables
 
+> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+
 La vue **Pilotage → Tâches** prépare un plan à partir d'un objectif, affiche ses paramètres,
 préconditions, dépendances et critères, puis sépare son approbation de son lancement.
 Le plan peut aussi être fourni directement en JSON. La conversation existante reste disponible

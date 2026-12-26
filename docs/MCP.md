@@ -1,5 +1,7 @@
 # MCP, de zéro
 
+> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+
 Pour déclarer des anomalies de gare à partir des preuves d'audit et des événements récupérés,
 voir [l'intégration mcpautoroute](AUTOROUTES.md) : connexion optionnelle, rapprochement avec la gare,
 préservation de la source, garde de version et vérification de propagation.

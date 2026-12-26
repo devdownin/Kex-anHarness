@@ -1,5 +1,7 @@
 # Évolution 3 — Cadrage architectural, Feuille de route AIOps/SRE & Benchmark `BENCH-SCN-001`
 
+> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+
 **Statut :** Cadrage acté — Phases 0 à 5 planifiées (opt-in derrière propriétés `enabled: false`)  
 **Référence de départ :** branche `main` (`f347fa6`, post-PR #300) — révisé après audit (cohérence du scénario, grille, correspondance avec les outils réels d'Argos Explorer)  
 **Écosystème cible :** Argos Supervisor (orchestrateur central), Argos Explorer (télémétrie & topologie streaming), `SpectraLLM` (connaissance documentaire privée : runbooks, post-mortems, documentation d'architecture)

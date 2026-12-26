@@ -1,5 +1,7 @@
 # Guide pédagogique
 
+> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+
 [`Kex-Agent-Guide-pedagogique.docx`](Kex-Agent-Guide-pedagogique.docx) explique le fonctionnement
 de l'agent à un lecteur sans connaissance préalable de l'IA : ses quatre rôles, le trajet d'une
 question (avec routage multi-modèle par tâche, Canary et Shadow Mode A), le cycle de supervision

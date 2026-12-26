@@ -372,9 +372,15 @@ body {
   display: block;
   width: 32px; height: 32px;
   border-radius: 10px;
-  object-fit: cover;
-  box-shadow: 0 0 0 1px var(--hairline), 0 6px 16px rgb(13 148 136 / 22%);
+  background: url("brand/supervisor.svg") center / contain no-repeat;
+  box-shadow: 0 0 0 1px var(--hairline);
 }
+
+/* La tuile suit le thème, avec la même garde que la palette. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .brand-mark { background-image: url("brand/supervisor-dark.svg"); }
+}
+:root[data-theme="dark"] .brand-mark { background-image: url("brand/supervisor-dark.svg"); }
 
 .brand-text { display: flex; flex-direction: column; line-height: 1.2; }
 .brand-text small { color: var(--rail-muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }

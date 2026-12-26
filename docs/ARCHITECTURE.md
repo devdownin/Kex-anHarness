@@ -1,5 +1,7 @@
 # Architecture
 
+> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+
 Ce document explique **comment l'agent est construit et pourquoi**. Les décisions y sont données
 avec la raison qui les a produites — souvent un comportement observé, pas une préférence.
 
@@ -1491,13 +1493,14 @@ au tout premier rendu. Un sondage de fond sur un bloc déjà rendu laisse l'anci
 jusqu'à ce que le nouveau soit prêt, puis les échange en un seul geste — sans état intermédiaire à
 montrer.
 
-### Le logo est un portrait recadré, pas l'illustration entière
+### L'icône vient de la suite Argos
 
-L'image fournie compose un robot, un pictogramme de graphe et une bulle « AI » dans un seul carré —
-lisible en illustration, plus du tout à 32 px : à cette taille, une icône ne porte qu'un seul sujet.
-`assets/logo.png` est un recadrage serré sur le visage du robot, seul élément qui reste
-reconnaissable une fois réduit, exporté une fois pour toutes en 128 px — aucun outillage d'image
-n'entre dans la chaîne de build, la même contrainte que pour le reste de la console.
+Argos Supervisor porte l'icône que la suite lui donne : un radar et sa coche de validation humaine. Les
+fichiers de `assets/brand/` sont copiés du socle commun
+([`ui/dist/brand`](https://github.com/devdownin/Argos/tree/main/ui/dist/brand) du dépôt Argos), en deux
+tuiles, claire et sombre, que `.brand-mark` choisit selon le thème. Des SVG sans texte ni police : nets à
+toute taille, sans outillage d'image dans la chaîne de build. Un changement d'icône se fait dans le socle,
+jamais ici.
 
 ### L'historique des conversations est une commodité du navigateur, pas une fonctionnalité du serveur
 
