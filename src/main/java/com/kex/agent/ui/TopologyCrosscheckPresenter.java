@@ -57,7 +57,7 @@ public class TopologyCrosscheckPresenter implements SurfacePresenter {
         String commit = source.path("commit").asText("");
         model.put("source", "Dépôt " + source.path("location").asText("non précisé")
                 + (commit.isEmpty() ? ", commit non rendu" : ", commit " + abbreviated(commit))
-                + " — lu par MyArchitec ; cluster lu par Kafka SQL Explorer.");
+                + " — lu par Argos Architect ; cluster lu par Argos Explorer.");
         model.put("partial", partial(result, cluster, clusterRead, unresolved));
         model.put("declaredCount", Map.of("measured", true, "value", result.get("declared").size()));
         model.put("unresolvedCount", Map.of("measured", true, "value", unresolved));
@@ -188,7 +188,7 @@ public class TopologyCrosscheckPresenter implements SurfacePresenter {
         if (!clusterRead) reasons.add("le cluster n'a pas été lu (" + cluster.path("unavailable").asText("") + ")");
         else if (!cluster.path("complete").asBoolean(false)) reasons.add("la liste des topics du cluster est partielle");
         if (unresolved > 0) reasons.add(unresolved + " référence(s) du code n'ont pas de nom de topic lisible");
-        if (result.path("codeTruncated").asBoolean(false)) reasons.add("MyArchitec a plafonné le relevé du code");
+        if (result.path("codeTruncated").asBoolean(false)) reasons.add("Argos Architect a plafonné le relevé du code");
         String rule = "Un relevé partiel ne prouve pas une absence.";
         return reasons.isEmpty() ? rule + " Ici, les deux relevés sont complets."
                 : rule + " Ici : " + String.join(" ; ", reasons) + ".";

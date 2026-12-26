@@ -1,5 +1,5 @@
 server:
-  # 8080 est pris par Kafka SQL Explorer sur un poste de dev.
+  # 8080 est pris par Argos Explorer sur un poste de dev.
   port: ${KEX_AGENT_PORT:8081}
   compression:
     # La console pèse ~760 Ko non compressés ; JS, CSS et JSON se compressent d'environ 75 %.
@@ -133,7 +133,7 @@ spring:
         # Serveurs MCP distants (HTTP streamable)
         streamable-http:
           connections:
-            # Kafka SQL Explorer (devdownin/Kafkaexplorer) : serveur MCP in-process du JAR,
+            # Argos Explorer (devdownin/Kafkaexplorer) : serveur MCP in-process du JAR,
             # à démarrer avec EXPLORER_MCP_ENABLED=true et EXPLORER_MCP_AUTH_TOKEN.
             kafka-explorer:
               url: ${KAFKA_EXPLORER_URL:http://localhost:8080}
@@ -142,7 +142,7 @@ spring:
               # session, que l'Explorer sert à partir de sa version qui porte les deux protocoles.
               # LEGACY par défaut : un Explorer plus ancien ne répondrait pas à un client MODERN.
               protocol: ${KEX_MCP_KAFKA_EXPLORER_PROTOCOL:LEGACY}
-            # MyArchitec (devdownin/myarchitect) : serveur MCP d'audit d'architecture, AST,
+            # Argos Architect (devdownin/myarchitect) : serveur MCP d'audit d'architecture, AST,
             # découverte de spécifications et catalogue Agent Skills (kex://skills).
             # Initialisation paresseuse : inerte tant que le serveur n'est pas démarré.
             myarchitec:
@@ -169,7 +169,7 @@ kex:
     bearer-tokens:
       - url-prefix: ${KAFKA_EXPLORER_URL:http://localhost:8080}
         token: ${EXPLORER_MCP_AUTH_TOKEN:}
-      # MyArchitec MCP : jeton Bearer optionnel, limité au préfixe MYARCHITEC_MCP_URL.
+      # Argos Architect MCP : jeton Bearer optionnel, limité au préfixe MYARCHITEC_MCP_URL.
       - url-prefix: ${MYARCHITEC_MCP_URL:http://localhost:8090}
         token: ${MYARCHITEC_MCP_AUTH_TOKEN:}
       # SpectraLLM (devdownin/SpectraLLM, 0.10.0+) : serveur MCP en lecture seule, qui lit sa clé
@@ -224,12 +224,12 @@ kex:
       max-tables: 5
       # Durée de vie des boutons d'une vue (rafraîchir, poursuivre une trace), gardés en mémoire.
       action-ttl: 30m
-      # Livrables d'un audit MyArchitec : l'adresse de sa route /reports/ (--serve-reports) telle que le
+      # Livrables d'un audit Argos Architect : l'adresse de sa route /reports/ (--serve-reports) telle que le
       # navigateur la joint, et le dossier qu'elle publie. Vide : fichiers nommés sans lien.
       audit-reports:
         base-url: ${KEX_UI_A2UI_AUDIT_REPORTS_BASE_URL:}
         output-root: ${KEX_UI_A2UI_AUDIT_REPORTS_OUTPUT_ROOT:/audit-output}
-        # Relais : Kex lit /reports/ avec le jeton de MyArchitec ; l'emporte sur base-url
+        # Relais : Argos Supervisor lit /reports/ avec le jeton d'Argos Architect ; l'emporte sur base-url
         upstream-url: ${KEX_UI_A2UI_AUDIT_REPORTS_UPSTREAM_URL:}
         upstream-token: ${MYARCHITEC_MCP_AUTH_TOKEN:}
         link-ttl: ${KEX_UI_A2UI_AUDIT_REPORTS_LINK_TTL:1h}
@@ -256,20 +256,20 @@ kex:
           denied: ${KEX_SPECTRA_ASK_DENIED:true}
         spectra_status:
           denied: ${KEX_SPECTRA_STATUS_DENIED:true}
-        # Kafka SQL Explorer : kex_dlq_replay republie une DLQ sur son topic source — le premier outil
+        # Argos Explorer : kex_dlq_replay republie une DLQ sur son topic source — le premier outil
         # d'écriture de l'Explorer, servi seulement quand il tourne hors lecture seule. Retiré au
         # modèle, il reste à la capacité REPLAY_MESSAGES une fois liée, simulée et approuvée (voir
         # supervision.actions). Inerte tant que l'Explorer ne le sert pas.
         kex_dlq_replay:
           governed-only: true
-        # MyArchitec MCP : exécution isolée d'outils externes et revue humaine soumises à approbation.
+        # Argos Architect MCP : exécution isolée d'outils externes et revue humaine soumises à approbation.
         run_static_analysis:
           governed-only: ${KEX_GOVERN_MYARCHITEC_EXEC:true}
         run_architecture_rules:
           governed-only: ${KEX_GOVERN_MYARCHITEC_EXEC:true}
         apply_human_review:
           governed-only: ${KEX_GOVERN_MYARCHITEC_REVIEW:true}
-        # Les autres décisions humaines de MyArchitec : statuer sur un constat ou une exigence (une dérogation
+        # Les autres décisions humaines d'Argos Architect : statuer sur un constat ou une exigence (une dérogation
         # lève le plafond critique), valider une ADR ou une divergence, valider un mapping de déploiement.
         # Laissées au modèle, il validerait lui-même ce qu'il vient d'écrire.
         set_human_review:
@@ -341,7 +341,7 @@ kex:
       default-role: ${KEX_AGENT_OIDC_DEFAULT_ROLE:CHAT}
 
     kafka:
-      # Vue technique du cluster, adossée aux outils de Kafka SQL Explorer. Les noms d'outils sont
+      # Vue technique du cluster, adossée aux outils d'Argos Explorer. Les noms d'outils sont
       # configurables et non codés en dur : l'agent peut être branché sur un autre serveur MCP, et
       # une vue qui échoue en nommant l'outil attendu se règle, là où une vue qui échoue en silence
       # se contourne. Connexion vide : la vue se déclare non configurée plutôt que d'afficher un
@@ -359,8 +359,8 @@ kex:
       changes-tool: kex_recent_changes
       deployments-tool: kex_deployment_events
       max-topics: 200
-      # Topics nommés dans le code d'un dépôt (lus par MyArchitec) contre topics du cluster :
-      # l'outil kafka_topology_crosscheck. Éteint sans serveur MyArchitec, où il ne ferait qu'échouer.
+      # Topics nommés dans le code d'un dépôt (lus par Argos Architect) contre topics du cluster :
+      # l'outil kafka_topology_crosscheck. Éteint sans serveur Argos Architect, où il ne ferait qu'échouer.
       topology-crosscheck:
         enabled: ${KEX_AGENT_KAFKA_TOPOLOGY_CROSSCHECK_ENABLED:false}
         connection: myarchitec
@@ -436,7 +436,7 @@ kex:
           # team-orders: [alice, bob]
         store-path: ${user.home}/.kex-agent-ai/argos-proposals
       sync:
-        # Réconciliation des propositions approuvées vers Kafka SQL Explorer (A2.6) : APPLYING →
+        # Réconciliation des propositions approuvées vers Argos Explorer (A2.6) : APPLYING →
         # APPLIED → VERIFIED, reprise après panne sous le même identifiant de commande, dérive.
         # Éteinte par défaut (elle écrit dans Explorer) ; demande aussi manifests.enabled.
         enabled: ${KEX_ARGOS_SYNC_ENABLED:false}
@@ -487,7 +487,7 @@ kex:
         #   name: Order Integration
         #   description: Commandes reçues du site vers l'ERP
         #   # Le hint donne les arguments structurés attendus par les outils opérationnels
-        #   # KafkaExplorer ; l'agent ne déduit pas des topics depuis le seul nom du processus.
+        #   # Argos Explorer ; l'agent ne déduit pas des topics depuis le seul nom du processus.
         #   hint: topics [integration.received, integration.validated], consumer group integration-consumer
         #   # Clé métier pour kex_pending_business_keys (« 312 commandes » plutôt que « 18 400 messages ») ;
         #   # sans elle, l'outil compte les clés Kafka, et l'agent ne devine pas un champ.
@@ -527,7 +527,7 @@ kex:
       confidence-thresholds: {}
         # RESTART_CONSUMER: 0.95
       # Sans outil lié, une capacité reste recommandable mais inexécutable — et le dit.
-      # Kafka SQL Explorer n'offre qu'une action, kex_dlq_replay (hors lecture seule) ; relancer un
+      # Argos Explorer n'offre qu'une action, kex_dlq_replay (hors lecture seule) ; relancer un
       # consommateur suppose un autre serveur MCP (ordonnanceur, runbook, ITSM), que l'Explorer sait
       # en revanche vérifier. Voir docs/ACTION-VERIFICATION.md.
       actions: {}

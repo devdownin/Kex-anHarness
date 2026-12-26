@@ -47,7 +47,7 @@ function enhanceEntryPoint() {
 
   const outbound = document.createElement('article');
   outbound.className = 'mcp-home-card';
-  outbound.innerHTML = '<span class="panel-kicker">Kex utilise des services</span><h2>Connecter Kex à des services</h2><p>Ajouter et superviser les serveurs MCP externes dont Kex utilise les outils.</p>';
+  outbound.innerHTML = '<span class="panel-kicker">Argos Supervisor utilise des services</span><h2>Connecter Argos Supervisor à des services</h2><p>Ajouter et superviser les serveurs MCP externes dont Argos Supervisor utilise les outils.</p>';
   const outboundMeta = document.createElement('div');
   outboundMeta.className = 'mcp-home-meta';
   outboundMeta.append(chip('Connexions externes'), chip('Outils'), chip('Diagnostics'));
@@ -57,11 +57,11 @@ function enhanceEntryPoint() {
 
   const inbound = document.createElement('article');
   inbound.className = 'mcp-home-card';
-  inbound.innerHTML = '<span class="panel-kicker">Kex expose ses capacités</span><h2>Connecter des clients à Kex</h2><p>Configurer le serveur MCP Kex, vérifier son état et tester les outils qu’il expose.</p>';
+  inbound.innerHTML = '<span class="panel-kicker">Argos Supervisor expose ses capacités</span><h2>Connecter des clients à Argos Supervisor</h2><p>Configurer le serveur MCP Argos Supervisor, vérifier son état et tester les outils qu’il expose.</p>';
   const inboundMeta = document.createElement('div');
   inboundMeta.className = 'mcp-home-meta';
-  inboundMeta.append(chip('Serveur Kex'), chip('Catalogue'), chip('Sessions clientes'));
-  const inboundAction = button('Configurer le serveur Kex', 'primary');
+  inboundMeta.append(chip('Serveur Argos Supervisor'), chip('Catalogue'), chip('Sessions clientes'));
+  const inboundAction = button('Configurer le serveur Argos Supervisor', 'primary');
   inboundAction.addEventListener('click', () => {
     location.hash = '#/settings';
     setTimeout(() => document.querySelector('#settings-mcp-server')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120);
@@ -85,7 +85,7 @@ function ensureLocationStep() {
   legend.textContent = '1 · Où se trouve le serveur ?';
   const intro = document.createElement('p');
   intro.className = 'hint';
-  intro.textContent = 'Choisissez le contexte ; Kex présélectionne le transport et masque les détails techniques courants.';
+  intro.textContent = 'Choisissez le contexte ; Argos Supervisor présélectionne le transport et masque les détails techniques courants.';
   const choices = document.createElement('div');
   choices.className = 'mcp-location-choices';
   [
@@ -135,7 +135,7 @@ function ensureLocationStep() {
     transport.dispatchEvent(new Event('change', { bubbles: true }));
     const noteNode = document.querySelector('#mcp-security-guidance');
     if (noteNode) noteNode.textContent = mode === 'internet'
-      ? 'Internet : utilisez une URL HTTPS et un jeton d’accès. Kex testera la connexion avant l’enregistrement.'
+      ? 'Internet : utilisez une URL HTTPS et un jeton d’accès. Argos Supervisor testera la connexion avant l’enregistrement.'
       : mode === 'private'
         ? 'Réseau privé : préférez HTTPS ou un réseau de confiance ; l’authentification reste recommandée.'
         : 'Local : aucun service réseau n’est nécessaire avec stdio.';

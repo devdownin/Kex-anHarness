@@ -135,7 +135,7 @@ class RequestTest(unittest.TestCase):
                 self.wfile.write(b'[{"id": "forecast-demo-lag"}]')
 
             def do_POST(self):
-                # Comme `POST /api/metrics` de KafkaExplorer : 200, sans corps.
+                # Comme `POST /api/metrics` d'Argos Explorer : 200, sans corps.
                 self.rfile.read(int(self.headers['Content-Length']))
                 self.send_response(200)
                 self.send_header('Content-Length', '0')

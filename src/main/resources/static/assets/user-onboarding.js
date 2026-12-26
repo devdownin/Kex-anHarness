@@ -12,7 +12,7 @@ export function userOnboarding({ prepare }) {
     $('#onboarding-note').textContent = identity ? 'Chargement des exemples disponibles…' : 'Connectez-vous pour découvrir des exemples adaptés à votre équipe.';
     $('#onboarding-approval').textContent = roles.some(r => ['OPERATOR', 'ADMIN'].includes(r))
       ? 'Si vous préparez un plan, examinez ses étapes, ses cibles et ses paramètres. Approuver autorise ce plan ; le lancer reste une décision séparée.'
-      : 'Si une action nécessite un plan à approuver, une personne autorisée doit examiner ses étapes et ses paramètres. Une réponse de Kex ne vaut pas approbation.';
+      : 'Si une action nécessite un plan à approuver, une personne autorisée doit examiner ses étapes et ses paramètres. Une réponse d’Argos Supervisor ne vaut pas approbation.';
     let completed = false;
     if (identity) { try { completed = localStorage.getItem(key()) === 'done'; } catch { /* Le guide reste accessible sans stockage. */ } }
     $('#onboarding').hidden = completed;

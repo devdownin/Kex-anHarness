@@ -65,7 +65,7 @@
       "review" : "à trancher"
     } ],
     "itemsNote" : "6 élément(s) affiché(s) sur 40.",
-    "how" : "Pour trancher : le Studio de MyArchitec, ou la fiche de revue (export_review_sheet) puis son application (apply_human_review), qu'un humain approuve."
+    "how" : "Pour trancher : le Studio d'Argos Architect, ou la fiche de revue (export_review_sheet) puis son application (apply_human_review), qu'un humain approuve."
   },
   "components" : [ {
     "id" : "root",

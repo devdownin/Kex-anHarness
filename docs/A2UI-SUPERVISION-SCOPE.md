@@ -21,7 +21,7 @@ choisie.**
     `ADMIN` ;
   - la messagerie : `InboundApprovalController` (signature HMAC, fenêtre d'horodatage, expéditeur associé
     à un acteur nommé, éteint par défaut) ;
-  - côté MCP, Kex expose `harness_pending_decisions` en lecture seule : « Cannot approve them ».
+  - côté MCP, Argos Supervisor expose `harness_pending_decisions` en lecture seule : « Cannot approve them ».
 - **Lire une décision est réservé à `OPERATOR` et `ADMIN`** (règle par défaut de `/api/agent/**`). Un
   utilisateur `CHAT` ne voit pas les décisions.
 

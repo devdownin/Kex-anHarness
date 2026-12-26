@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Kex Agent AI Contributors
 
 // Rattrapage d'un groupe sur un topic : la question « billing aura-t-il rattrapé avant 18 h ? »
-// dessinée. Deux outils de Kafka SQL Explorer, relayés sans recalcul : `kex_consumer_lag_trend`
+// dessinée. Deux outils d’Argos Explorer, relayés sans recalcul : `kex_consumer_lag_trend`
 // (le retard courant et le relevé complet précédent — deux points, pas une série) et
 // `kex_catch_up_estimate` (l'instant projeté aux débits mesurés, ou pourquoi il n'y en a pas).
 // Observé en trait plein, projection en pointillé ; une échéance saisie se lit contre la projection.

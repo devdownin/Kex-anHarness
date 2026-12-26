@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🧭 Kex-anHarness
+# 🧭 Argos Supervisor
 
 ### Stop asking AI to guess. Give it real tools.
 
@@ -17,27 +17,28 @@
 [![Docker Hub](https://img.shields.io/docker/v/compagnonsdudev/kex-agent-ai?logo=docker&logoColor=white&label=Docker%20Hub&sort=semver)](https://hub.docker.com/r/compagnonsdudev/kex-agent-ai)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 
-[Website](https://devdownin.github.io/Kex-anHarness/) · [Why Kex-anHarness](#-why-kex-anharness) · [Highlights](#-highlights) · [Quick start](#-quick-start) · [What you can ask it](#-what-you-can-ask-it) · [The Control Center](#-the-control-center) · [Docs](#-documentation) · [Ecosystem](#-ecosystem) · [🇫🇷 Français](README.fr.md)
+[Website](https://devdownin.github.io/Kex-anHarness/) · [Why Argos Supervisor](#-why-argos-supervisor) · [Highlights](#-highlights) · [Quick start](#-quick-start) · [What you can ask it](#-what-you-can-ask-it) · [The Control Center](#-the-control-center) · [Docs](#-documentation) · [Ecosystem](#-ecosystem) · [🇫🇷 Français](README.fr.md)
 
 </div>
 
 ---
 
-> **Project name:** Kex-anHarness (formerly Kex Agent AI). The GitHub repository is now
-> [devdownin/Kex-anHarness](https://github.com/devdownin/Kex-anHarness). Published image names, Maven artifacts and configuration keys
-> retain their existing identifiers.
+> **Argos Supervisor is the new name of Kex.** It is one of the four [ARGOS](https://github.com/devdownin/Argos)
+> applications (code `AS-SUP`). Only the displayed name changes: the
+> [devdownin/Kex-anHarness](https://github.com/devdownin/Kex-anHarness) repository, the `kex-agent-ai` images, the Maven artifacts and
+> the `kex.*` / `KEX_*` configuration keys keep their identifiers.
 
 ## A governed general-purpose agent
 
-Kex uses Kafka as a strong reference integration, but the agent is general-purpose: MCP can connect files, GitHub, SQL and business systems. Its differentiator is governance—capability autonomy, confidence thresholds, human approvals and an audit trail. Long-term summaries, reviewed reusable skills (scoped, indexed, with a contrastive replay before review), Slack/Teams/e-mail notifications, scheduled read-only tasks, local Ollama/vLLM routing, a Kex MCP server, curated MCP installation and optional per-task stdio container isolation are documented in [Governed general-purpose agent](docs/GOVERNED-GENERAL-AGENT.md).
+Argos Supervisor uses Kafka as a strong reference integration, but the agent is general-purpose: MCP can connect files, GitHub, SQL and business systems. Its differentiator is governance—capability autonomy, confidence thresholds, human approvals and an audit trail. Long-term summaries, reviewed reusable skills (scoped, indexed, with a contrastive replay before review), Slack/Teams/e-mail notifications, scheduled read-only tasks, local Ollama/vLLM routing, an Argos Supervisor MCP server, curated MCP installation and optional per-task stdio container isolation are documented in [Governed general-purpose agent](docs/GOVERNED-GENERAL-AGENT.md).
 
-## ✨ Why Kex-anHarness?
+## ✨ Why Argos Supervisor?
 
 Most AI agent demos generate plausible answers from model memory.
 
-**Kex-anHarness goes and checks.**
+**Argos Supervisor goes and checks.**
 
-Kex-anHarness connects language models to real systems through the
+Argos Supervisor connects language models to real systems through the
 [Model Context Protocol (MCP)](https://modelcontextprotocol.io). It discovers tools at runtime,
 invokes them securely, explains its decisions, and keeps humans in control through a complete
 operations console.
@@ -49,7 +50,7 @@ controlled, and every result can be traced.
 ## 🚀 Highlights
 
 - **Runtime MCP management** — add and test HTTP, SSE or stdio servers directly from the UI.
-- **MCP 2025-11-25 and 2026-07-28** — per-connection protocol (`protocol: MODERN` for the stateless 2026-07-28), and the same two protocols on Kex's own MCP server; tools keep their names across both ([docs/MCP.md](docs/MCP.md#connexions-mcp-2026-07-28)).
+- **MCP 2025-11-25 and 2026-07-28** — per-connection protocol (`protocol: MODERN` for the stateless 2026-07-28), and the same two protocols on Argos Supervisor's own MCP server; tools keep their names across both ([docs/MCP.md](docs/MCP.md#connexions-mcp-2026-07-28)).
 - **A2A v1.0.1 multi-agent protocol** — governed Agent Registry, SSRF & anti-loop guards, read-only A2A Server (`/.well-known/agent-card.json`, JSON-RPC + SSE), durable delegations and sequential/parallel MCP + A2A mission orchestration.
 - **MCP sessions & Playground** — inspect session activity and lifecycle, browse resources and resource templates, and exercise MCP capabilities from the console.
 - **Secure by default** — bearer authentication, encrypted MCP configuration and explicit stdio
@@ -70,7 +71,7 @@ The optional [Autoroutes MCP integration](docs/AUTOROUTES.md) lets the agent tur
 and event evidence into toll-station anomaly reports, preserving its existing source state and
 verifying propagation. It requires an explicit station mapping and authorized write tools.
 
-It ships wired to [Kafka SQL Explorer](https://github.com/devdownin/Kafkaexplorer), whose MCP server
+It ships wired to [Argos Explorer](https://github.com/devdownin/Kafkaexplorer), whose MCP server
 exposes some forty-five tools over Kafka: topic listing, Flink SQL, schema inference, cross-topic key
 tracing, cluster audits, process health, topic activity, consumer diagnosis, flow health,
 before/after verification, incident evidence, catch-up estimates, pending business keys, consumer
@@ -110,7 +111,7 @@ docker run --rm -p 8081:8081 \
   compagnonsdudev/kex-agent-ai:latest
 ```
 
-Three containers: a Kafka 4.3 broker (KRaft), Kafka SQL Explorer with its MCP server switched on,
+Three containers: a Kafka 4.3 broker (KRaft), Argos Explorer with its MCP server switched on,
 and this agent wired to it. Explorer lands on **http://localhost:8080**, the agent on
 **http://localhost:8081**.
 
@@ -145,7 +146,7 @@ chat reachable but never the home screen. In navigation order:
 | **Flux & intégrations** (Flows & integrations) | Three tabs: Kafka flows, MCP connections and A2A agents. Kafka cluster first: a topic opens as the chain producers → topic → consumer groups → downstream services, a dead-letter topic is diagnosed against a source you pick; then MCP connections (add, test, restrict per tool, diagnose, import/export, invoke), governed A2A v1.0.1 peer agents, the recommended catalogue and governed Flink SQL Assistant |
 | **Incidents & anomalies** | Two tabs. *Incidents*: symptoms, evidence, decisions and timeline on one screen; processes hit in the same cycle appear as a *correlated grouping* (*Regroupement corrélé*), never as an established incident. *Alertes*: grouped, deduplicated, each tied to a process, a recommendation and its grouping. Each shows the process's declared business context — criticality, today's deadline with the time left, impact — and, at equal severity, the most critical comes first |
 | **Investigations** | Hypotheses with the harness-computed score against the confidence threshold, what keeps each one below it, every cited piece of evidence counted or set aside with the reason, the tool calls and the closed incidents they resemble — opt-in |
-| **Prévisions** (Forecasts) | TimesFM forecasts read from Kafka SQL Explorer, with their measured quality and the model's error against simple methods |
+| **Prévisions** (Forecasts) | TimesFM forecasts read from Argos Explorer, with their measured quality and the model's error against simple methods |
 | **Agent & MCP** | Mode, per-capability autonomy and floors with each capability's declared N0–N3 risk level and the autonomy it actually leaves, performance, notifications, governance, automations |
 | **Décisions & approbations** | Every decision, its observations, its confidence, its N0–N3 risk level, and what it actually did; where you approve, the exact parameters sent and what approving triggers, in plain words |
 | **Tâches** (Tasks) | Durable plans: proposal, approval, execution, measured success — opt-in |
@@ -154,7 +155,7 @@ chat reachable but never the home screen. In navigation order:
 | **Connaissance** (Knowledge) | Long-term memory, durable summaries, knowledge base |
 | **Système** (System) | Instance health, tokens consumed, HTTP requests, JVM memory |
 | **Audit** | Actor, action, reason, policy version, result, correlation id |
-| **Paramètres** (Settings) | Console preferences, resolved model, multi-model routes (Canary & Shadow Mode A), detection thresholds, monitoring, Kex MCP server |
+| **Paramètres** (Settings) | Console preferences, resolved model, multi-model routes (Canary & Shadow Mode A), detection thresholds, monitoring, Argos Supervisor MCP server |
 
 The former **À traiter** queue is still served at `#/attention`, as the triage queue of the
 Operations center. The period (`15m` to `7d`) and process filters travel in the address
@@ -196,7 +197,7 @@ A few things it deliberately does:
   recommendations a human ruled on — an autonomous run never confirms itself — and stays absent
   until someone has ruled, where a `0` would read as "always wrong".
 - **Colour never carries a state by itself.** Every state ships a glyph and a label too.
-- **A switched-off feature is not an outage.** Tasks, the knowledge base or the Kex MCP server,
+- **A switched-off feature is not an outage.** Tasks, the knowledge base or the Argos Supervisor MCP server,
   when disabled, say which variable turns them on — not "unknown resource" under a *Retry* button.
 - **An empty page says why it is empty** — nothing analysed yet, a filter that excludes everything
   (named, and removable in one click), or genuinely nothing.
@@ -205,7 +206,7 @@ A few things it deliberately does:
 
 ## 💬 What you can ask it
 
-With Kafka SQL Explorer connected, the model has real verbs instead of vague recall:
+With Argos Explorer connected, the model has real verbs instead of vague recall:
 
 | You ask | The agent calls | You get |
 |---|---|---|
@@ -236,11 +237,11 @@ Three open-source projects, published under the same Docker Hub namespace, each 
 
 | Project | What it does | Image | License |
 |---|---|---|---|
-| [Kafka SQL Explorer](https://github.com/devdownin/Kafkaexplorer) | Explore Kafka, query it in Flink SQL, audit it with AI — and serve it to agents as a read-only MCP server | [`compagnonsdudev/kafkaexplorer`](https://hub.docker.com/r/compagnonsdudev/kafkaexplorer) | AGPL-3.0-or-later |
+| [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) | Explore Kafka, query it in Flink SQL, audit it with AI — and serve it to agents as a read-only MCP server | [`compagnonsdudev/kafkaexplorer`](https://hub.docker.com/r/compagnonsdudev/kafkaexplorer) | AGPL-3.0-or-later |
 | [SpectraLLM](https://github.com/devdownin/SpectraLLM) | Turn your documents into a private, fine-tuned AI — local RAG, fine-tuning, and an MCP server over the corpus | [`compagnonsdudev/spectrallm`](https://hub.docker.com/r/compagnonsdudev/spectrallm) | AGPL-3.0-or-later |
-| **Kex-anHarness** *(this project)* | A governed AI agent that works through MCP tools — supervision, human approvals, audit trail | [`compagnonsdudev/kex-agent-ai`](https://hub.docker.com/r/compagnonsdudev/kex-agent-ai) | GPL-3.0-or-later |
+| **Argos Supervisor** *(this project)* | A governed AI agent that works through MCP tools — supervision, human approvals, audit trail | [`compagnonsdudev/kex-agent-ai`](https://hub.docker.com/r/compagnonsdudev/kex-agent-ai) | GPL-3.0-or-later |
 
-How they fit: Kex-anHarness reads Kafka through Kafka SQL Explorer's MCP server and searches documents through SpectraLLM's; Kafka SQL Explorer can use SpectraLLM as its private LLM provider.
+How they fit: Argos Supervisor reads Kafka through Argos Explorer's MCP server and searches documents through SpectraLLM's; Argos Explorer can use SpectraLLM as its private LLM provider.
 
 **All three together**, from published images — nothing is built:
 
@@ -250,7 +251,7 @@ docker compose -f compose/spectra-hub.yml -f compose/spectra-hub.mcp.yml \
   -f compose/ecosystem.yml up -d
 ```
 
-Ports, one plan for the three: **8080** Kafka SQL Explorer · **8081** Kex-anHarness · **8088** / **8089** SpectraLLM UI / API · **9092** Kafka. SpectraLLM's own stack keeps 80 / 8080 when it runs alone; `SPECTRA_UI_PORT=8088 SPECTRA_API_PORT=8089` puts it beside the other two.
+Ports, one plan for the three: **8080** Argos Explorer · **8081** Argos Supervisor · **8088** / **8089** SpectraLLM UI / API · **9092** Kafka. SpectraLLM's own stack keeps 80 / 8080 when it runs alone; `SPECTRA_UI_PORT=8088 SPECTRA_API_PORT=8089` puts it beside the other two.
 <!-- ecosystem:end -->
 
 ## 🔌 Plug in your own MCP server
@@ -296,7 +297,7 @@ executables with `KEX_MCP_STDIO_ALLOWED_COMMANDS=npx,uvx`.
 ### Worked example: a second server, SpectraLLM
 
 [SpectraLLM](https://github.com/devdownin/SpectraLLM) (0.10.0+) serves a read-only MCP server over
-its indexed document corpus. Pointing the agent at it as well as at Kafka SQL Explorer lets one
+its indexed document corpus. Pointing the agent at it as well as at Argos Explorer lets one
 question cross both: trace a record through the cluster with `kex_*`, then look up the runbook that
 explains it with `spectra_search`.
 
@@ -318,9 +319,9 @@ and a connection is added by the overlay rather than by default, because a decla
 not running would make the agent report it as down. Details in
 [`docs/MCP.md`](docs/MCP.md#spectrallm).
 
-### Built-in companion server: MyArchitec (`kex://skills` + MCP)
+### Built-in companion server: Argos Architect (`kex://skills` + MCP)
 
-[MyArchitec](https://github.com/devdownin/myarchitect) is declared by default under the `myarchitec`
+[Argos Architect](https://github.com/devdownin/myarchitect) is declared by default under the `myarchitec`
 MCP connection (`MYARCHITEC_MCP_URL`, defaulting to `http://localhost:8090/mcp`, and bundled in
 [`docker-compose.yml`](docker-compose.yml) as `myarchitec-mcp` on port **8090**). It adds software
 architecture auditing, `tree-sitter` AST analysis, dependency/debt detection and functional/technical
@@ -328,13 +329,13 @@ specification discovery, and exposes 14 governed Agent Skills via `kex://skills`
 `skill://{name}/SKILL.md` for one-click import into human review. External analysis tools
 (`run_static_analysis`, `run_architecture_rules`) and human decisions (`set_human_review`,
 `apply_human_review`, `apply_batch_review`, `review_dat_decision`, `manage_dat_mapping`) stay
-`governed-only: true` by default. Details in [`docs/MCP.md`](docs/MCP.md#myarchitec).
+`governed-only: true` by default. Details in [`docs/MCP.md`](docs/MCP.md#argos-architect).
 
 **Code × cluster cross-check** (opt-in, `kex.agent.kafka.topology-crosscheck.enabled`): the local
-tool `kafka_topology_crosscheck` reads the Kafka topics and groups a repository declares (MyArchitec)
+tool `kafka_topology_crosscheck` reads the Kafka topics and groups a repository declares (Argos Architect)
 and the ones the cluster holds (Explorer), then sorts them per service: declared and present,
 declared but not found, present but not found in the code read. Dead-letter queues and a partial
-read never pass for an absence. With `audit_output_dir`, the result is filed into MyArchitec's audit
+read never pass for an absence. With `audit_output_dir`, the result is filed into Argos Architect's audit
 as candidates awaiting human review, with their review sheet. A repository subfolder is read alone.
 Details in [`docs/A2UI-ROADMAP.md`](docs/A2UI-ROADMAP.md#topologie-déclarée-et-topologie-observée).
 
@@ -497,10 +498,10 @@ GPL-3.0-or-later — see [LICENSE](LICENSE).
 
 ## TimesFM forecasts
 
-**Control Center → Forecasts** reads Kafka SQL Explorer’s persisted forecasts through five read-only MCP tools.
+**Control Center → Forecasts** reads Argos Explorer’s persisted forecasts through five read-only MCP tools.
 Choose an environment and an approved metric, inspect history, Q10/Q50/Q90, realised quality,
 baseline scores and predicted threshold breaches, then prepare an agent conversation.
-SHADOW, expired forecasts and fallback strategies remain explicit; no inference or activation runs in Kex.
+SHADOW, expired forecasts and fallback strategies remain explicit; no inference or activation runs in Argos Supervisor.
 See the [integration and operator guide](docs/TIMESFM.md) for setup and scope limits.
 
 The dashboard highlights upcoming risks. In-view help explains modes and quality scores,
@@ -552,7 +553,7 @@ Guided missions (`/api/agent/workspace/missions`) also guide operators through p
 
 ## Complete TimesFM stack
 
-Start Kafka, Kafka SQL Explorer, PostgreSQL, TimesFM and Kex-anHarness together:
+Start Kafka, Argos Explorer, PostgreSQL, TimesFM and Argos Supervisor together:
 
 ```sh
 bin/forecast-stack.sh
@@ -566,10 +567,10 @@ Optional paginated tool results, conversation compaction, read-only diagnostic s
 
 ## A2A v1.0.1 multi-agent orchestration
 
-Kex-anHarness implements the **Agent2Agent (A2A) v1.0.1** protocol (JSON-RPC 2.0 over HTTP + SSE) alongside MCP without relaxing any governance invariant:
+Argos Supervisor implements the **Agent2Agent (A2A) v1.0.1** protocol (JSON-RPC 2.0 over HTTP + SSE) alongside MCP without relaxing any governance invariant:
 
 - **Client & governed Agent Registry** (`/api/agent/a2a/agents`) — encrypted file store or PostgreSQL (`shared-memory`), explicit `ADMIN` approval bound to the destination (a card that moves its JSON-RPC URL goes back to pending), governed discovery (`/discover`, always `UNTRUSTED` until approved), SSRF protection (`Redirect.NEVER`, cloud metadata always blocked), bounded reads, dedicated circuit breaker (`a2a-agent-<id>`) and anti-loop headers.
-- **Read-only A2A v1.0 Server** (`kex.a2a.server.enabled=false` by default) — publishes a public `GET /.well-known/agent-card.json` and one JSON-RPC endpoint, `POST /api/agent/a2a/v1` (`SendMessage`, `SendStreamingMessage` over SSE on the same URL, `GetTask`, `CancelTask`, `SubscribeToTask`). The pre-1.0 names and `POST /api/agent/a2a/v1/stream` stay served for Kex ≤ 0.43 peers.
+- **Read-only A2A v1.0 Server** (`kex.a2a.server.enabled=false` by default) — publishes a public `GET /.well-known/agent-card.json` and one JSON-RPC endpoint, `POST /api/agent/a2a/v1` (`SendMessage`, `SendStreamingMessage` over SSE on the same URL, `GetTask`, `CancelTask`, `SubscribeToTask`). The pre-1.0 names and `POST /api/agent/a2a/v1/stream` stay served for Argos Supervisor ≤ 0.43 peers.
 - **Durable delegations & multi-agent missions** (`/api/agent/a2a/delegations`, `/api/agent/a2a/missions`, `/api/agent/a2a/missions/stream`) — tenant-isolated tracking with SHA-256 evidence hashes, `UntrustedText` wrapping, sequential/parallel orchestration and Micrometer metrics (`/api/agent/a2a/metrics`).
 - **Control Center integration** — **Agents A2A** in *Intégrations* and **Délégations A2A** in *Tâches*.
 

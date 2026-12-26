@@ -14,7 +14,7 @@ produce_lines() {
   "$KAFKA_BIN/kafka-console-producer.sh" --bootstrap-server "$BOOTSTRAP" --topic "$topic" >/dev/null
 }
 
-echo "Preparing Kex demo scenarios on $BOOTSTRAP"
+echo "Preparing Argos Supervisor demo scenarios on $BOOTSTRAP"
 
 for topic in demo.nominal demo.empty demo.stalled demo.lag demo.dlq; do
   create_topic "$topic"
@@ -38,7 +38,7 @@ done | produce_lines demo.dlq
 # The console consumer commits the first three records and exits; the remaining records stay pending.
 "$KAFKA_BIN/kafka-console-consumer.sh"   --bootstrap-server "$BOOTSTRAP"   --topic demo.lag   --group demo-slow-consumer   --from-beginning   --max-messages 3   --timeout-ms 10000 >/dev/null 2>&1 || true
 
-echo "Kex demo data ready:"
+echo "Argos Supervisor demo data ready:"
 echo "  demo.nominal : 12 processed events"
 echo "  demo.empty   : intentionally empty"
 echo "  demo.stalled : one last-known event, then no producer"

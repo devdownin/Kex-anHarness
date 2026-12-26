@@ -28,7 +28,7 @@ expect(result.get("declaredNotFound") == [],
        "une DLQ déclarée et présente n'est pas dite absente (Explorer écarte les DLQ par défaut)")
 
 flows = result.get("flows", {})
-expect(flows.get("read") is True, "MyArchitec rend les flux par service (kafka_flow_graph)")
+expect(flows.get("read") is True, "Argos Architect rend les flux par service (kafka_flow_graph)")
 rows = {(r["service"], r["role"], r["topic"]): r["verdict"] for r in flows.get("rows", [])}
 expected = {
     ("billing", "consomme", "orders.created"): "GROUP_ACTIVE",

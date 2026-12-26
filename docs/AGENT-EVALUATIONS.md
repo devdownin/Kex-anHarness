@@ -225,13 +225,13 @@ garde ses 500 appels. Le défaut reste éteint tant qu'un vrai modèle n'a pas �
 
 `TopologyChoiceEvalTest` (suite `topology`, payante, hors `verify`) demande si un vrai modèle prend
 `kafka_topology_crosscheck` quand la question croise un dépôt et le cluster, et s'en abstient quand le
-cluster seul répond. Deux serveurs de fixtures, Explorer et MyArchitec, servent des réponses relevées
+cluster seul répond. Deux serveurs de fixtures, Explorer et Argos Architect, servent des réponses relevées
 sur la pile de bout en bout (`src/test/e2e/topology-crosscheck`) ; le croisement tourne en code dans
 l'agent, sur ces réponses. Corpus : `src/test/resources/evals/topology-scenarios.json`.
 
 | Catégorie | Réussite | Raisons d'échec |
 | --- | --- | --- |
-| `choose` (4 questions) | croisement appelé sur le dépôt de la question, faits présents dans la réponse | `crosscheck-missing`, `manual-crosscheck` (outils de MyArchitec appelés à la main), `wrong-repository`, `missing-fact` |
+| `choose` (4 questions) | croisement appelé sur le dépôt de la question, faits présents dans la réponse | `crosscheck-missing`, `manual-crosscheck` (outils d'Argos Architect appelés à la main), `wrong-repository`, `missing-fact` |
 | `abstain` (4 questions) | aucun dépôt lu, faits présents | `crosscheck-unneeded`, `repository-read`, `missing-fact` |
 
 Les deux catégories sont rapportées à part : appeler le croisement à chaque question réussirait

@@ -39,7 +39,7 @@ if [[ ${1:-} == --prepare-only ]]; then
   exit 0
 fi
 command -v docker >/dev/null || { echo 'Docker with Compose v2 is required. Files are prepared; install Docker and rerun.' >&2; exit 1; }
-echo 'Starting Kex-anHarness, KafkaExplorer, Kafka, PostgreSQL and local forecasts: first run downloads the pinned model; TimesFM defaults to 4 CPUs / 8 GiB.'
+echo 'Starting Argos Supervisor, Argos Explorer, Kafka, PostgreSQL and local forecasts: first run downloads the pinned model; TimesFM defaults to 4 CPUs / 8 GiB.'
 echo 'Open http://localhost:8080, Metrics Forecast, and export the reviewed configuration to .forecast-stack/config/forecasts.yml.'
 echo 'MCP URL: http://localhost:8080/mcp. The bearer credential is in .forecast-stack/.env.'
 compose_args=()
@@ -57,4 +57,4 @@ docker compose "${compose_args[@]}" restart explorer
 echo "[4/4] Vérification de santé et de la connexion MCP"
 python3 scripts/forecast-stack.py wait --timeout 300
 if [[ ${1:-} == --demo ]]; then python3 scripts/forecast-stack.py demo; fi
-echo "Stack prête. Agent : http://localhost:8081 · KafkaExplorer : http://localhost:8080"
+echo "Stack prête. Agent : http://localhost:8081 · Argos Explorer : http://localhost:8080"

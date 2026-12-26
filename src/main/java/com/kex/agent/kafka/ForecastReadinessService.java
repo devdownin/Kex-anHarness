@@ -45,7 +45,7 @@ class ForecastReadinessService {
         for (String tool : TOOLS) {
             if (!available.contains(tool)) {
                 allowed = false;
-                checks.add(new Check(tool, "MISSING", "Outil non annoncé par KafkaExplorer", "Activer le pilote de prévisions et mettre à jour KafkaExplorer."));
+                checks.add(new Check(tool, "MISSING", "Outil non annoncé par Argos Explorer", "Activer le pilote de prévisions et mettre à jour Argos Explorer."));
             } else if (!catalog.isToolAllowed(properties.connection(), tool)) {
                 allowed = false;
                 checks.add(new Check(tool, "BLOCKED", "Outil interdit par la politique de l’agent", "Autoriser cet outil dans la connexion MCP et la politique globale de l’agent."));
@@ -58,7 +58,7 @@ class ForecastReadinessService {
         boolean ready = complete && count > 0;
         checks.add(new Check("visible-series", ready ? "READY" : "BLOCKED",
                 read.unavailable() != null ? read.unavailable() : !complete ? "Catalogue incomplet" : count == 0 ? "Aucune série autorisée visible" : count + " série(s) autorisée(s) visible(s)",
-                ready ? "Les droits du serveur sur chaque source restent évalués lors de sa lecture." : "Vérifier les séries approuvées, les environnements, topics et groupes autorisés dans KafkaExplorer, puis relancer le diagnostic."));
+                ready ? "Les droits du serveur sur chaque source restent évalués lors de sa lecture." : "Vérifier les séries approuvées, les environnements, topics et groupes autorisés dans Argos Explorer, puis relancer le diagnostic."));
         return result(true, missing, complete, count, ready, read.unavailable(), checks);
     }
 

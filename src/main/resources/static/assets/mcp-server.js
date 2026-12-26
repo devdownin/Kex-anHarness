@@ -298,7 +298,7 @@ export async function view() {
     $('#mcp-templates-count').textContent = catalog.templates.length;
     $('#mcp-prompts-count').textContent = catalog.prompts.length;
     $('#mcp-server-protocol').textContent = init.protocolVersion || PROTOCOL;
-    $('#mcp-server-version').textContent = `Kex MCP ${init.serverInfo?.version || '—'}`;
+    $('#mcp-server-version').textContent = `Argos Supervisor MCP ${init.serverInfo?.version || '—'}`;
     try {
       const headers = { 'X-Kex-Mcp-View': 'summary' };
       const token = credentials.get(); if (token) headers.Authorization = `Bearer ${token}`;
@@ -312,7 +312,7 @@ export async function view() {
         observedSessions = sessions;
         if (!sessions.length) {
           host.replaceChildren(empty('Aucun client MCP connecté.',
-            'Le serveur Kex est disponible mais aucune session cliente n’est actuellement observée.',
+            'Le serveur Argos Supervisor est disponible mais aucune session cliente n’est actuellement observée.',
             { label: 'Inspecter le catalogue', onClick: () => document.querySelector('[data-mcp-tab="catalog"]')?.click() }));
         } else {
           const table = el('table', 'mcp-session-table');

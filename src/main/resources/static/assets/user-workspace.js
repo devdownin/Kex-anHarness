@@ -252,7 +252,7 @@ function drawDetail() {
   $('#followup-send').disabled = !!active || current.status === 'RUNNING' || !!current.loadingDetail || !identity || !current.conversationId;
   $('#followup-form').hidden = !current.conversationId;
   $('#open-expert').disabled = !current.conversationId || !!active;
-  const steps = [current.conversationId ? 'Demande reçue par Kex' : 'Envoi de la demande'];
+  const steps = [current.conversationId ? 'Demande reçue par Argos Supervisor' : 'Envoi de la demande'];
   current.tools.slice(-8).forEach(t => steps.push(activity(t)));
   if (current.status === 'RUNNING' && current.runningTool) steps.push(`Consultation en cours : ${current.runningTool}`);
   if (current.status === 'RUNNING') steps.push(current.answerStarted ? 'Rédaction de la réponse en cours' : 'Traitement en cours, en attente des premiers résultats');
@@ -275,7 +275,7 @@ function drawDetail() {
   if (current.context) $('#saved-context-content').append(el('pre', null, contextText(current.context)));
   const turns = $('#turns'); turns.replaceChildren();
   current.turns.forEach(t => {
-    const article = el('article', 'turn'); article.append(el('h2', null, t.role === 'user' ? 'Votre demande' : 'Réponse de Kex'));
+    const article = el('article', 'turn'); article.append(el('h2', null, t.role === 'user' ? 'Votre demande' : 'Réponse d’Argos Supervisor'));
     const result = t.role === 'agent' ? presentedResponse(t) : null;
     if (t.role === 'agent' && t.completed) drawValidation(article, t);
     if (result?.kind === 'result') {
@@ -296,7 +296,7 @@ function drawDetail() {
       // reçu avant l'interruption ne pouvait être repris qu'en le sélectionnant à la main.
       const copy = button('Copier la réponse reçue', async () => { copy.textContent = await copyText(t.text) ? 'Copiée' : 'Copie impossible'; setTimeout(() => { copy.textContent = 'Copier la réponse reçue'; }, 1600); });
       copy.classList.add('partial-copy'); article.append(copy);
-    } else article.append(el('div', 'answer', t.role === 'agent' && current.status === 'RUNNING' && t === current.turns.at(-1) ? 'Kex prépare votre réponse…' : t.text || 'En attente de la réponse…'));
+    } else article.append(el('div', 'answer', t.role === 'agent' && current.status === 'RUNNING' && t === current.turns.at(-1) ? 'Argos Supervisor prépare votre réponse…' : t.text || 'En attente de la réponse…'));
     if (t.role === 'agent' && Array.isArray(t.surfaces) && t.surfaces.length) drawSurfaces(article, t);
     if (t.role === 'agent' && t.completed && result?.kind !== 'clarification') { const provenance = { sources: t.sources || [], tools: t.tools || [], presentation: t.presentation || null, receivedAt: t.receivedAt || null }; drawFindings(article, result?.findings, t.sources, t.tools); drawMetrics(article, Array.isArray(result?.metrics) ? result.metrics.map(m => ({ ...m, provenance })) : []); drawTables(article, result?.tables, provenance); drawJson(article, t.text, provenance); drawExports(article, t, provenance); }
     if (t.evidence?.message && (t.evidence.status === 'UNSUPPORTED' || t.evidence.status === 'UNVERIFIABLE')) {
@@ -354,7 +354,7 @@ function drawSurfaces(article, turn) {
   });
   if (box.childElementCount) article.append(box);
 }
-/** L'encart d'audit : seulement si MyArchitec a publié des compétences qu'un humain a approuvées. */
+/** L'encart d'audit : seulement si Argos Architect a publié des compétences qu'un humain a approuvées. */
 function drawAudit() {
   const starters = auditStarters(availableSkills);
   $('#audit-panel').hidden = !starters.length;
@@ -376,7 +376,7 @@ function card(action) {
 function openAction(action, draft = null) {
   selected = action;
   $('#action-title').textContent = action.title;
-  $('#action-description').textContent = action.description || 'Précisez votre contexte. Kex vérifiera les préconditions avant de poursuivre.';
+  $('#action-description').textContent = action.description || 'Précisez votre contexte. Argos Supervisor vérifiera les préconditions avant de poursuivre.';
   $('#action-subject').value = draft?.subject || ''; $('#action-period').value = draft?.period || ''; $('#action-error').textContent = '';
   // Un audit porte sur un dépôt, pas sur un processus : le champ le dit.
   $('#action-subject-label').textContent = action.subjectLabel || 'Processus ou élément concerné';
@@ -390,7 +390,7 @@ function openAction(action, draft = null) {
     const expected = verification?.checks?.filter(v => typeof v === 'string') || [];
     const preconditions = verification?.preconditions?.filter(v => typeof v === 'string') || [];
     meta.append(el('h3', null, 'Résultat attendu'), el('p', null, expected.join(' ; ') || 'Une réponse documentée selon la procédure. Les critères de réussite ne sont pas renseignés.'));
-    meta.append(el('h3', null, 'Conditions à vérifier'), el('p', null, preconditions.join(' ; ') || 'Aucune condition explicite fournie. Kex devra préciser les limites avant de poursuivre.'));
+    meta.append(el('h3', null, 'Conditions à vérifier'), el('p', null, preconditions.join(' ; ') || 'Aucune condition explicite fournie. Argos Supervisor devra préciser les limites avant de poursuivre.'));
     const descriptors = parameterFields(verification?.parameters);
     fields = descriptors.fields;
     fields.forEach((field, i) => {
@@ -409,7 +409,7 @@ function openAction(action, draft = null) {
       parameters.append(el('small', 'muted', `Exemple fourni : ${typeof field.value === 'boolean' ? (field.value ? 'Oui' : 'Non') : field.value}`));
       parameters.append(input);
     });
-    if (descriptors.omitted) parameters.append(el('p', 'muted', 'Certains paramètres complexes restent dans la procédure. Décrivez-les dans le contexte ; Kex devra les clarifier.'));
+    if (descriptors.omitted) parameters.append(el('p', 'muted', 'Certains paramètres complexes restent dans la procédure. Décrivez-les dans le contexte ; Argos Supervisor devra les clarifier.'));
   }
   fields.forEach((field, i) => { const value = draft?.parameters?.find(p => JSON.stringify(p.path) === JSON.stringify(field.path))?.value; if (typeof value === 'string') $('#skill-parameter-' + i).value = value; });
   if (draft) $('#action-error').textContent = 'Valeurs précédentes préremplies. Vérifiez la cible, la période et les paramètres avant de préparer la nouvelle demande.';

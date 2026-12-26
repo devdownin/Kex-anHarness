@@ -99,11 +99,11 @@ class A2aRemainingGapsTest {
     @Test
     void sans_outil_ouvert_la_carte_n_annonce_pas_de_diagnostic() {
         A2aServerService withoutTools = new A2aServerService(
-                new A2aServerProperties(true, "Kex", "", "https://kex.example.com", 65536, 10, Set.of()), PROPS,
+                new A2aServerProperties(true, "Argos Supervisor", "", "https://kex.example.com", 65536, 10, Set.of()), PROPS,
                 mock(AgentService.class), mock(SupervisionService.class), A2aServerTaskStore.inMemory(10),
                 Clock.fixed(NOW, ZoneOffset.UTC));
         A2aServerService withTools = new A2aServerService(
-                new A2aServerProperties(true, "Kex", "", "https://kex.example.com", 65536, 10, Set.of("kex_consumer_lag")),
+                new A2aServerProperties(true, "Argos Supervisor", "", "https://kex.example.com", 65536, 10, Set.of("kex_consumer_lag")),
                 PROPS, mock(AgentService.class), mock(SupervisionService.class), A2aServerTaskStore.inMemory(10),
                 Clock.fixed(NOW, ZoneOffset.UTC));
 

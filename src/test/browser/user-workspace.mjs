@@ -24,8 +24,8 @@ function dlqSurface(surfaceId, share) {
   const dataModel = { ...dlqView.dataModel, share };
   return { tool: 'kex_dlq_diagnosis', surfaceId, messages: [{ version: '1.0', createSurface: { surfaceId, catalogId: 'https://github.com/devdownin/Kex-anHarness/a2ui/catalogs/kex/v1/catalog.json', components, dataModel } }] };
 }
-// Les livrables d'un audit MyArchitec (gardés à jour par MyArchitecPresentersTest) et la compétence que
-// MyArchitec publie : leur présence ouvre l'encart d'audit.
+// Les livrables d'un audit Argos Architect (gardés à jour par MyArchitecPresentersTest) et la compétence 
+// qu’Argos Architect publie : leur présence ouvre l'encart d'audit.
 const reportView = JSON.parse(await readFile(resolve('src/test/resources/a2ui/myarchitec/generate_audit_report.view.json'), 'utf8'));
 const reportSurface = { tool: 'generate_audit_report', surfaceId: 'kex_report1', messages: [{ version: '1.0', createSurface: { surfaceId: 'kex_report1', catalogId: 'https://github.com/devdownin/Kex-anHarness/a2ui/catalogs/kex/v1/catalog.json', ...reportView } }] };
 const auditSkill = { id: 'skill-audit', title: 'software-architecture-audit — Audit d’architecture logicielle (MCP myarchitec)', markdown: '# Audit', verification: {} };
@@ -208,7 +208,7 @@ try {
     await page.locator('#account').click(); await page.locator('#access-key').fill('alpha'); await page.locator('#connect').click();
     await page.getByText('Connecté : alpha').waitFor();
     await page.locator('#skills .action-card').first().waitFor({ state: 'attached' });
-    // Sans compétence MyArchitec approuvée, pas d'encart : rien ne promet un audit que personne ne peut faire.
+    // Sans compétence Argos Architect approuvée, pas d'encart : rien ne promet un audit que personne ne peut faire.
     assert.equal(await page.locator('#audit-panel').isHidden(), true);
     withAudit = true;
     await page.reload(); await page.locator('#audit-panel').waitFor();
@@ -235,5 +235,5 @@ try {
     assert.deepEqual(errors, []);
     withAudit = false; await context.close();
   }
-  console.log('✓ user workspace: guided and approved actions, streaming, sources, XSS, history, handoff, failures and account isolation at 1440/768/390/320px, A2UI views and their refresh button, MyArchitec audit starters, progress and report links');
+  console.log('✓ user workspace: guided and approved actions, streaming, sources, XSS, history, handoff, failures and account isolation at 1440/768/390/320px, A2UI views and their refresh button, Argos Architect audit starters, progress and report links');
 } finally { await browser.close(); await new Promise(done => server.close(done)); }

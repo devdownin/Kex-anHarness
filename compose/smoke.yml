@@ -1,4 +1,4 @@
-# Stack de fumée : l'agent et un serveur MCP factice, sans Kafka ni Kafka SQL Explorer.
+# Stack de fumée : l'agent et un serveur MCP factice, sans Kafka ni Argos Explorer.
 #
 #   docker compose -f compose/smoke.yml up -d --wait
 #

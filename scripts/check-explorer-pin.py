@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""L'image de Kafka SQL Explorer que la stack tire : épinglée, la même partout, et à jour.
+"""L'image d'Argos Explorer que la stack tire : épinglée, la même partout, et à jour.
 
 L'épinglage par défaut d'EXPLORER_IMAGE_TAG est écrit à la main dans trois fichiers
 (docker-compose.yml, .env.example, docs/CONFIGURATION.md) et aucune publication de l'Explorer ne
@@ -104,7 +104,7 @@ def main(argv: list[str]) -> int:
         print(f"  ✗ {problem}")
     if problems:
         return 1
-    print(f"Kafka SQL Explorer épinglé sur {pinned}, identique dans {len(pins)} fichiers.")
+    print(f"Argos Explorer épinglé sur {pinned}, identique dans {len(pins)} fichiers.")
     return 0
 
 

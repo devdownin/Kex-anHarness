@@ -34,7 +34,7 @@ export function exampleArguments(schema = {}, depth = 0) {
 export function toolEffects(tool) {
   const hints = tool.annotations || {};
   const effects = [];
-  if (tool.readOnlyByPolicy) effects.push('Lecture seule selon la politique Kex');
+  if (tool.readOnlyByPolicy) effects.push('Lecture seule selon la politique Argos Supervisor');
   if (hints.readOnlyHint === true) effects.push('Lecture seule déclarée par le serveur');
   if (hints.readOnlyHint === false) effects.push('Écriture possible déclarée par le serveur');
   if (hints.destructiveHint === true) effects.push('Effets destructifs possibles déclarés (modification ou suppression)');
@@ -64,7 +64,7 @@ export function servicePrompt(server, tool) {
     `Objectif déclaré : ${tool.description || 'À préciser avec moi.'}`,
     'Mon besoin : [à compléter].',
     `Paramètres proposés, à adapter avant envoi :\n${JSON.stringify(exampleArguments(tool.inputSchema), null, 2)}`,
-    'Demande-moi les précisions nécessaires. Respecte les permissions et les validations Kex avant toute action.',
+    'Demande-moi les précisions nécessaires. Respecte les permissions et les validations Argos Supervisor avant toute action.',
   ].join('\n\n');
 }
 
@@ -82,7 +82,7 @@ export function expectedResult(tool) {
     : { declared: false, description: 'Résultat attendu non décrit par le serveur. Aucun exemple de réponse ne peut être garanti.', fields: [] };
 }
 export function discoveryFailure(status) {
-  if ([401, 403].includes(status)) return { title: 'Accès refusé', detail: 'Vérifiez vos droits Kex. Le détail des services n’est pas accessible avec cet accès.', retry: false };
+  if ([401, 403].includes(status)) return { title: 'Accès refusé', detail: 'Vérifiez vos droits Argos Supervisor. Le détail des services n’est pas accessible avec cet accès.', retry: false };
   if (status === 404) return { title: 'Connexion introuvable ou inaccessible', detail: 'Actualisez la liste des connexions et vérifiez vos droits.', retry: true };
   return { title: 'Impossible de récupérer les services du serveur.', detail: 'Vérifiez l’adresse, les identifiants et la disponibilité du serveur. Une erreur de récupération ne signifie pas que le catalogue est vide.', retry: true };
 }

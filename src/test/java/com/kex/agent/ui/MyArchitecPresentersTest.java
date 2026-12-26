@@ -226,7 +226,7 @@ class MyArchitecPresentersTest {
                 "jeton", java.time.Duration.ofMinutes(30), "cle", null, null);
         JsonNode model = model(new ReviewSheetPresenter(new AuditReportLinks(relay)), fixture("export_review_sheet"));
 
-        assertThat(model.get("access").asText()).contains("passent par Kex").contains("30 min");
+        assertThat(model.get("access").asText()).contains("passent par Argos Supervisor").contains("30 min");
         assertThat(model.get("files").get(0).get("href").asText()).startsWith(AuditReportLinks.RELAY_PATH);
     }
 

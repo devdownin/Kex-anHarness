@@ -103,7 +103,7 @@ class MyArchitecMcpConnectionTest {
         String auditMd = """
                 ---
                 name: software-architecture-audit
-                description: Orchestre un audit d'architecture Java/.NET reproductible via MyArchitec MCP.
+                description: Orchestre un audit d'architecture Java/.NET reproductible via Argos Architect MCP.
                 ---
 
                 # Audit d'architecture logicielle

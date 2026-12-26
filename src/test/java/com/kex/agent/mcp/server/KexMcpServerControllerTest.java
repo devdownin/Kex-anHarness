@@ -238,7 +238,7 @@ class KexMcpServerControllerTest {
         mvc.perform(rpc(call("harness_pending_decisions", "{}")))
                 .andExpect(jsonPath("$.result.isError").value(true))
                 .andExpect(jsonPath("$.result.content[0].text")
-                        .value("Kex could not complete the operation. Inspect the operator console."));
+                        .value("Argos Supervisor could not complete the operation. Inspect the operator console."));
     }
 
     @Test

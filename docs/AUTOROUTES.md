@@ -2,12 +2,12 @@
 
 L'agent peut exploiter les preuves d'audit et les événements récupérés, puis déclarer les incidents
 établis via le [MCP autoroutes](https://github.com/SteelDevAndroid/autoroutes/blob/main/docs/mcp-anomalies.md).
-Kafka SQL Explorer reste la source des audits ; cette intégration ne repointe pas son cluster Kafka.
+Argos Explorer reste la source des audits ; cette intégration ne repointe pas son cluster Kafka.
 
 ## Connexion optionnelle Docker
 
 Depuis le dépôt autoroutes, démarrer le backend et le MCP. Déplacer les ports qui entrent en conflit
-avec Explorer et Kex :
+avec Explorer et Argos Supervisor :
 
 ```powershell
 $env:FRONTEND_PORT = '18080'
@@ -15,7 +15,7 @@ $env:BACKEND_PORT = '18081'
 docker compose -f compose.hub.yaml --profile full --profile mcp up -d --wait
 ```
 
-Depuis Kex-anHarness, avec ses clés habituelles de modèle et ses bearers Kex/Explorer configurés :
+Depuis Argos Supervisor, avec ses clés habituelles de modèle et ses bearers Kex/Explorer configurés :
 
 ```powershell
 docker compose -f docker-compose.yml -f compose/autoroutes.yml up -d --build agent
@@ -33,7 +33,7 @@ connexion autoroutes n'est ajoutée.
 | `AUTOROUTES_MCP_TOKEN` | Jeton OIDC courant si le MCP exige une authentification |
 
 En mode OIDC, fournir un jeton du royaume `supervision` portant `ANOMALY_REPORTER`, par exemple celui
-du client `agent-anomalies` décrit par le serveur MCP. Les bearers Kex et Explorer ne conviennent pas.
+du client `agent-anomalies` décrit par le serveur MCP. Les bearers Argos Supervisor et Explorer ne conviennent pas.
 Le jeton est limité à l'URL autoroutes et n'entre pas dans le prompt. Son renouvellement n'est pas
 automatique : actualiser le secret de connexion ou recréer l'agent avec la variable mise à jour.
 Un compte par agent fournit une source indépendante.
@@ -62,7 +62,7 @@ Définir aussi `AUTOROUTES_MCP_URL` lorsqu'un bearer est nécessaire : l'injecti
 
 ## D'un audit à un signalement
 
-Lorsque les outils autoroutes sont autorisés pour une conversation, Kex fournit une procédure métier
+Lorsque les outils autoroutes sont autorisés pour une conversation, Argos Supervisor fournit une procédure métier
 au modèle, y compris aux tours suivants après la récupération d'un audit :
 
 1. Citer la preuve : outil, événement/identifiant, horodatage et période de l'audit.
@@ -102,6 +102,6 @@ depuis le scheduler ni liaison globale `CREATE_INCIDENT` : un cycle en lecture s
 
 ## Vérifier
 
-`GET /api/agent/mcp/servers` avec le bearer Kex doit montrer `mcpautoroute` initialisé et ses quatre outils.
+`GET /api/agent/mcp/servers` avec le bearer Argos Supervisor doit montrer `mcpautoroute` initialisé et ses quatre outils.
 Tester d'abord recherche et consultation. Une déclaration de test publie un vrai rapport sur `toll-events` :
 choisir explicitement une gare et un compte de test. Le rapport ne compte aucun passage de véhicule.

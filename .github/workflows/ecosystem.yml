@@ -2,7 +2,7 @@ name: Ecosystem
 
 # Ce qui dérive en silence entre les trois projets, demandé sur une minuterie plutôt que par la
 # prochaine pull request venue :
-#   - l'image de Kafka SQL Explorer que la stack tire, face à ce que Docker Hub sert ;
+#   - l'image d'Argos Explorer que la stack tire, face à ce que Docker Hub sert ;
 #   - scripts/check-ecosystem.py, le même fichier dans les trois dépôts, face à ses deux copies.
 # Ni l'un ni l'autre ne tourne sur une pull request : une publication de l'Explorer ne doit pas
 # faire échouer une PR qui n'y touche pas, et un changement du script partagé arrive en trois PR,
@@ -34,7 +34,7 @@ jobs:
       - name: Is the shared ecosystem script identical across the three repositories?
         run: python3 scripts/check-ecosystem.py --siblings
 
-  # Quand Docker Hub sert une version de Kafka SQL Explorer plus récente que l'épinglage, ouvre la
+  # Quand Docker Hub sert une version d'Argos Explorer plus récente que l'épinglage, ouvre la
   # PR qui le monte, au lieu de seulement passer au rouge ci-dessus. Le job explorer-contract de
   # cette PR rejoue alors le contrat réel contre la nouvelle image avant tout merge — ce qui a
   # attrapé le défaut de schéma de la 2.3.0. Une PR ouverte avec GITHUB_TOKEN ne lance pas la CI
@@ -71,14 +71,14 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git commit -am "Kafka SQL Explorer épinglé en ${version}"
+          git commit -am "Argos Explorer épinglé en ${version}"
           git push -u origin "$branch"
           if [ "$HAS_PR_TOKEN" = true ]; then
             note="La CI part d'elle-même : PR ouverte avec AUTOMATION_PR_TOKEN."
           else
             note="Ouverte par GITHUB_TOKEN, la CI ne part pas d'elle-même : fermer et rouvrir la PR la lance."
           fi
-          if ! gh pr create --base "$DEFAULT_BRANCH" --title "Kafka SQL Explorer épinglé en ${version}" \
+          if ! gh pr create --base "$DEFAULT_BRANCH" --title "Argos Explorer épinglé en ${version}" \
             --body "$(printf '%s\n' \
               "Docker Hub sert \`kafkaexplorer:${version}\`. \`scripts/check-explorer-pin.py --bump\` a monté l'épinglage dans les trois fichiers qui le portent :" \
               "" "\`\`\`" "$(cat bump.txt)" "\`\`\`" "" \

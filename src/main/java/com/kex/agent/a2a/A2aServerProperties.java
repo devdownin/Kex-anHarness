@@ -18,8 +18,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("kex.a2a.server")
 public record A2aServerProperties(
         @DefaultValue("false") boolean enabled,
-        @DefaultValue("Kex-anHarness") String agentName,
-        @DefaultValue("Agent de supervision et diagnostic Kafka gouverné par Kex-anHarness") String agentDescription,
+        @DefaultValue("Argos Supervisor") String agentName,
+        @DefaultValue("Agent de supervision et diagnostic Kafka gouverné par Argos Supervisor") String agentDescription,
         @DefaultValue("http://localhost:8081") String publicBaseUrl,
         @DefaultValue("65536") int maxRequestBytes,
         @DefaultValue("200") int maxTasksPerTenant,
@@ -28,7 +28,7 @@ public record A2aServerProperties(
 
     @ConstructorBinding
     public A2aServerProperties {
-        agentName = (agentName == null || agentName.isBlank()) ? "Kex-anHarness" : agentName.trim();
+        agentName = (agentName == null || agentName.isBlank()) ? "Argos Supervisor" : agentName.trim();
         agentDescription = agentDescription == null ? "" : agentDescription.trim();
         publicBaseUrl = (publicBaseUrl == null || publicBaseUrl.isBlank())
                 ? "http://localhost:8081" : publicBaseUrl.trim().replaceAll("/+$", "");
@@ -55,8 +55,8 @@ public record A2aServerProperties(
     }
 
     public static A2aServerProperties enabledAt(String publicBaseUrl) {
-        return new A2aServerProperties(true, "Kex-anHarness",
-                "Agent de supervision et diagnostic Kafka gouverné par Kex-anHarness",
+        return new A2aServerProperties(true, "Argos Supervisor",
+                "Agent de supervision et diagnostic Kafka gouverné par Argos Supervisor",
                 publicBaseUrl, 65_536, 200, Set.of());
     }
 }

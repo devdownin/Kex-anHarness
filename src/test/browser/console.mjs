@@ -218,7 +218,7 @@ await check('la palette de commandes regroupe navigation, actions et MCP, et gè
   await page.waitForSelector('#command-results .command-result');
   const text = await page.$eval('#command-results', (node) => node.innerText);
   assert.match(text, /Connexions MCP/);
-  assert.match(text, /Serveur MCP Kex/);
+  assert.match(text, /Serveur MCP Argos Supervisor/);
   const firstActive = await page.$eval('#command-query', (node) => node.getAttribute('aria-activedescendant'));
   assert.equal(firstActive, 'command-option-0');
   await page.keyboard.press('ArrowDown');
@@ -482,7 +482,7 @@ await check('le panneau Agents A2A rend les agents enregistrés dans Intégratio
     contentType: 'application/json',
     body: JSON.stringify([{
       id: 'kex-remote',
-      name: 'Kex Remote',
+      name: 'Argos Supervisor Remote',
       description: 'Diagnostic lecture seule',
       endpoint: 'https://kex-remote.example.com',
       origin: 'CONFIGURED',
@@ -497,9 +497,9 @@ await check('le panneau Agents A2A rend les agents enregistrés dans Intégratio
     }]),
   }));
   await reopen('integrations?onglet=a2a');
-  await page.waitForFunction(() => document.querySelector('#a2a-agents')?.innerText.includes('Kex Remote'));
+  await page.waitForFunction(() => document.querySelector('#a2a-agents')?.innerText.includes('Argos Supervisor Remote'));
   const text = await page.$eval('#a2a-agents', (node) => node.innerText);
-  assert.match(text, /Kex Remote/);
+  assert.match(text, /Argos Supervisor Remote/);
   assert.match(text, /A2A 1\.0\.1/);
   assert.match(text, /Approuvé/);
   await page.unroute('**/api/agent/a2a/agents');
@@ -2185,7 +2185,7 @@ await check('l’assistant Flink SQL pré-remplit les topics, affiche les verdic
         validationOutput: 'Syntaxe Flink SQL vérifiée.',
         attempts: 1,
         uncertainties: ['Vérifier le watermark réel sur event_time'],
-        nextAction: 'Relire puis exécuter manuellement dans Kafka SQL Explorer.',
+        nextAction: 'Relire puis exécuter manuellement dans Argos Explorer.',
         routing: { resolvedTask: 'SQL', endpoint: 'local-sql', provider: 'openai', model: 'gemma-4-e4b-it', fallbackUsed: false },
       },
       {

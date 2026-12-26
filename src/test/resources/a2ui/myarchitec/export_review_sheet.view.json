@@ -14,7 +14,7 @@
       "href" : "http://localhost:8090/reports/human-review.yml",
       "access" : "ouvrir"
     } ],
-    "access" : "Les liens ouvrent la route /reports/ du serveur MyArchitec, dans un nouvel onglet.",
+    "access" : "Les liens ouvrent la route /reports/ du serveur Argos Architect, dans un nouvel onglet.",
     "how" : "Chaque constat y passe de « pending » à « validated », « contested » ou « waived » (une dérogation exige sa raison). L'application de la fiche (apply_human_review) réécrit les résultats de l'audit : elle se demande comme une action, et un humain l'approuve."
   },
   "components" : [ {

@@ -29,8 +29,8 @@ ici existe dans le code ; un nom qui disparaît du code doit disparaître d'ici.
 
 ## 1. Contexte
 
-Kex Agent AI est un agent conversationnel et un superviseur d'exploitation. Il ne détient pas de
-données métier : il **interroge** des serveurs MCP (par défaut celui de Kafka SQL Explorer, en
+Argos Supervisor est un agent conversationnel et un superviseur d'exploitation. Il ne détient pas de
+données métier : il **interroge** des serveurs MCP (par défaut celui d'Argos Explorer, en
 lecture seule), **raisonne** avec un fournisseur de modèle, et **recommande ou exécute** des
 actions sous une politique d'autonomie gouvernée par des humains.
 
@@ -38,9 +38,9 @@ actions sous une politique d'autonomie gouvernée par des humains.
 flowchart LR
     op([Opérateur / Admin]) -->|navigateur| console[Control Center<br/>statique]
     client([Client API / CI]) -->|bearer · OIDC| agent
-    console -->|REST + SSE| agent[Kex Agent AI<br/>Spring Boot 4 · :8081]
+    console -->|REST + SSE| agent[Argos Supervisor<br/>Spring Boot 4 · :8081]
     agent -->|HTTPS| llm[(Fournisseur de modèle<br/>Anthropic · OpenAI · Ollama · vLLM)]
-    agent -->|MCP streamable-HTTP| explorer[Kafka SQL Explorer<br/>serveur MCP lecture seule]
+    agent -->|MCP streamable-HTTP| explorer[Argos Explorer<br/>serveur MCP lecture seule]
     agent -->|MCP HTTP ou stdio isolé| other[Autres serveurs MCP]
     agent -.->|profil shared-memory| pg[(PostgreSQL)]
     agent -->|webhook · Slack · Teams · SMTP| chan[Canaux de notification]
@@ -56,7 +56,7 @@ Trois rôles cohabitent dans le même processus :
 |---|---|---|
 | Agent conversationnel | `POST /api/agent/chat*` | `AgentService` |
 | Superviseur d'exploitation | cycle manuel ou planifié | `SupervisionService` |
-| Serveur MCP (Kex exposé à d'autres agents) | `POST /api/agent/mcp-server` | `KexMcpServerController` |
+| Serveur MCP (Argos Supervisor exposé à d'autres agents) | `POST /api/agent/mcp-server` | `KexMcpServerController` |
 
 ## 2. Vue d'ensemble des conteneurs
 
@@ -168,9 +168,9 @@ flowchart TB
 | Inventaire dynamique | `McpServerRegistration`, `EncryptedMcpServerStore` (fichier chiffré `mcp-servers.enc`), `McpSecretRotation`, `McpConfigurationBundle`, `McpRuntimeServerView`, `McpToolDiff` |
 | Santé | `McpHealthCheckScheduler`, `McpHealthSample`, `McpServerDiagnostics`, `McpConnectionTestResult` |
 | Catalogue d'installation | `McpCatalogController`, `McpRecommendedCatalog`, `McpCatalogDiscoveryService`, sources `OfficialMcpRegistrySource` et `DockerMcpCatalogSource`, `McpTrustScoreCalculator` (`McpTrustScore`, `McpTrustCriterion*`) |
-| Kex comme serveur MCP (`mcp/server`) | `KexMcpServerController` (JSON-RPC, MCP 2025 et 2026-07-28 : `initialize`, `server/discover`, `ping`, `tools/list`, `tools/call`, `resources/*`, `prompts/*`), `McpServerCatalog`, `McpClientSessionRegistry`, `McpServerRateLimiter`, `McpGovernedDecisionService` / `GovernedMutationRequest`, `McpServerAuditPublisher`, `KexMcpServerHealthIndicator` |
+| Argos Supervisor comme serveur MCP (`mcp/server`) | `KexMcpServerController` (JSON-RPC, MCP 2025 et 2026-07-28 : `initialize`, `server/discover`, `ping`, `tools/list`, `tools/call`, `resources/*`, `prompts/*`), `McpServerCatalog`, `McpClientSessionRegistry`, `McpServerRateLimiter`, `McpGovernedDecisionService` / `GovernedMutationRequest`, `McpServerAuditPublisher`, `KexMcpServerHealthIndicator` |
 
-Outils exposés par Kex : `kex_status`, `kex_overview`, `kex_alerts`, `kex_incidents`,
+Outils exposés par Argos Supervisor : `kex_status`, `kex_overview`, `kex_alerts`, `kex_incidents`,
 `kex_pending_decisions`, `kex_diagnose_process`, `kex_diagnose_topic`, `kex_supervision_triage`.
 Les mutations passent par une décision gouvernée, jamais par un appel direct.
 
@@ -270,7 +270,7 @@ assistant Flink SQL gouverné (`KafkaSqlAssistController`, `KafkaSqlAssistServic
 `ForecastViewService`, `ForecastResourceService`, `ForecastReadinessService`,
 `ForecastAssociationService` (`File…`/`Jdbc…` repository).
 `MetricReconciliationContract` fixe les champs de la réconciliation des métriques d'ARGOS
-(`POST /api/mcp/metrics/reconcile` d'Explorer) que Kex envoie et lit ; un contrat vivant des tests
+(`POST /api/mcp/metrics/reconcile` d'Explorer) qu'Argos Supervisor envoie et lit ; un contrat vivant des tests
 les rejoue contre l'Explorer du job `explorer-contract`
 et saute tant que l'image épinglée ne sert pas ce point d'entrée.
 
@@ -285,19 +285,19 @@ boutons d'une vue ne relancent qu'un outil en lecture seule, avec l'appel que le
 | Contrat (paquet `agent`) | `SurfaceComposer`, appelé par `ToolCallRecorder` juste après l'enregistrement d'un appel réussi ; l'événement `AgentEvent.Surface` part dans le flux SSE sous le nom `surface` |
 | Composition | `A2uiSurfaceComposer` (bean conditionnel, pied de vue : heure du relevé et boutons), `A2uiProperties`, `A2ui` (version, catalogues, forme des messages) ; `SurfaceComposer.ToolOutcome` porte outil, arguments, résultat et espace de l'appel |
 | Présentateurs | `SurfacePresenter`, `ToolResultFields` (enveloppe d'Explorer), `ConsumerLagPresenter` (`kex_consumer_lag`), `TracePresenter` (`kex_trace_key`, `kex_resume_trace`), `DeadLetterPresenter` (`kex_dlq_diagnosis`), `DecisionPresenter` (`pending_decisions`, outil interne `PendingDecisionsTool` offert aux seuls `OPERATOR` / `ADMIN` ; l'appel exact vient de `PlannedCall`), `TopologyCrosscheckPresenter` (`kafka_topology_crosscheck`, outil interne `TopologyCrosscheckTool` sur `TopologyCrosscheckService`, croisement par service et groupe dans `FlowClusterCrosscheck`, qui rapproche chaque service de son `component_id` déclaré dans `catalog-info.yaml`) |
-| MyArchitec | `AuditQualityPresenter` (`validate_audit_results`), `AuditComparisonPresenter` (`compare_audits`), `AuditReportPresenter` (`generate_audit_report`), `AuditBootstrapPresenter` (`bootstrap_audit`, `run_pre_audit`), `AuditSummaryPresenter` (`get_audit_summary`), `ReviewQueuePresenter` (`get_review_queue`), `DossierPresenter` (`generate_dex`, `generate_daa`, `generate_dat`, `build_project_dossier`), `LandscapePresenter` (`system_landscape`, `kafka_landscape`), `DossierConsistencyPresenter` (`validate_dossier_consistency`), `DependencyGraphPresenter` (`dependency_graph`), `DebtHotspotsPresenter` (`analyze_debt_hotspots`), `ArchitectureMapPresenter` (`architecture_map`), `KafkaFlowPresenter` (`kafka_flow_graph`, services → topics → services et accès base), `ReviewSheetPresenter` (`export_review_sheet`) ; `AuditFields` (sévérités, points chauds, colonnes communes), `AuditReportLinks` et `AuditReportProperties` (chemin de MyArchitec → lien relayé ou direct vers sa route `/reports/`), `AuditReportTickets` (ticket signé d'un lien relayé), `AuditReportRelay` et `AuditReportRelayController` (lecture chez MyArchitec avec son jeton) |
+| Argos Architect | `AuditQualityPresenter` (`validate_audit_results`), `AuditComparisonPresenter` (`compare_audits`), `AuditReportPresenter` (`generate_audit_report`), `AuditBootstrapPresenter` (`bootstrap_audit`, `run_pre_audit`), `AuditSummaryPresenter` (`get_audit_summary`), `ReviewQueuePresenter` (`get_review_queue`), `DossierPresenter` (`generate_dex`, `generate_daa`, `generate_dat`, `build_project_dossier`), `LandscapePresenter` (`system_landscape`, `kafka_landscape`), `DossierConsistencyPresenter` (`validate_dossier_consistency`), `DependencyGraphPresenter` (`dependency_graph`), `DebtHotspotsPresenter` (`analyze_debt_hotspots`), `ArchitectureMapPresenter` (`architecture_map`), `KafkaFlowPresenter` (`kafka_flow_graph`, services → topics → services et accès base), `ReviewSheetPresenter` (`export_review_sheet`) ; `AuditFields` (sévérités, points chauds, colonnes communes), `AuditReportLinks` et `AuditReportProperties` (chemin d'Argos Architect → lien relayé ou direct vers sa route `/reports/`), `AuditReportTickets` (ticket signé d'un lien relayé), `AuditReportRelay` et `AuditReportRelayController` (lecture chez Argos Architect avec son jeton) |
 | A2A | `A2uiNegotiation` (capacités annoncées par le message), `A2aServerService` (artefacts `application/a2ui+json`, extension dans la carte), `A2ui.withoutActions` (vues sans boutons pour un pair) |
 | Actions | `SurfaceAction` (liste blanche : `refresh`, `resume`), `A2uiActions` (registre en mémoire, borné, par espace ; lecture seule revérifiée au clic), `A2uiActionController` (`POST /api/agent/ui/actions`, message `action` A2UI 1.0, audité) |
 | Console | `a2ui-model.js` (messages, liaisons, mesures, adresses externes, sans DOM), `a2ui-renderer.js` (rendu), branchés dans `chat.js` et l'espace utilisateur ; `user-audit.js` (encart d'audit et étapes, sans DOM) |
 
-Le catalogue de Kex (composants Title, StatusBadge, MeasuredValue, CoverageBanner, DataTable,
+Le catalogue d'Argos Supervisor (composants Title, StatusBadge, MeasuredValue, CoverageBanner, DataTable,
 HopTimeline et Freshness) est
 défini dans `src/main/resources/a2ui/catalogs/kex/v1/catalog.json`.
 
 ### 4.18 `manifest` — manifestes de supervision ARGOS
 
 Domaine Manifest Management (action A2.1), éteint par défaut (`kex.agent.argos.manifests.enabled`).
-`ManifestService` reçoit un manifeste exporté par MyArchitect, en recalcule l'empreinte
+`ManifestService` reçoit un manifeste exporté par Argos Architect, en recalcule l'empreinte
 (`ManifestHash` : projection et JCS, RFC 8785, à l'octet près comme `manifest_hash.py`), refuse une
 version majeure inconnue ou une empreinte fausse (`ManifestRejectedException`) et un second contrat
 pour le même commit (`ManifestConflictException`). Un manifeste reçu (`ReceivedManifest`) est
@@ -342,7 +342,7 @@ d'A2.9 (fraîcheur, délais, réussite des réconciliations ; voir `docs/OBSERVA
 ### 4.21 `metricsync` — réconciliation ARGOS vers Explorer
 
 Action A2.6, sous `kex.agent.argos.manifests.enabled` **et** `kex.agent.argos.sync.enabled`
-(`MetricSyncProperties`), puisqu'elle écrit dans Kafka SQL Explorer. `MetricTranslation` traduit,
+(`MetricSyncProperties`), puisqu'elle écrit dans Argos Explorer. `MetricTranslation` traduit,
 pour l'environnement que cet Explorer observe, les ENF `data_source: kafka_explorer` du manifeste
 en commandes de `POST /api/mcp/metrics/reconcile` (`MetricReconciliationContract`), vers un modèle
 seulement : `consumer_time_lag` → `CONSUMER_TIME_LAG`, `latest_record_age` → `KAFKA_CLUSTER_COUNT`.
@@ -439,7 +439,7 @@ flowchart LR
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
 | `GET` console, `/actuator/health`, OpenAPI | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /channels/callback`, `/channels/slack/interactivity` (signature HMAC) | | | | | | ✓ |
-| `GET /ui/audit-reports/{ticket}/**` (relais des livrables MyArchitec, ticket HMAC à échéance) | | | | | | ✓ |
+| `GET /ui/audit-reports/{ticket}/**` (relais des livrables Argos Architect, ticket HMAC à échéance) | | | | | | ✓ |
 | `POST /chat*`, `POST /ui/actions` (boutons des vues A2UI), `DELETE /conversations/**`, `GET /whoami`, `/skills/available`, espace de travail (lecture, flux) | ✓ | ✓ | ✓ | | | |
 | `POST /investigations/alerts` (webhook Alertmanager, lot 3a) | | ✓ | ✓ | | ✓ | |
 | `POST /workspace/requests/*/plan`, `/tasks/**`, cycle, pause/reprise, maintenance, tout autre `/api/agent/**` | | ✓ | ✓ | | | |
@@ -693,7 +693,7 @@ et `FlywayAutoConfiguration` sont exclus. Les tests de dépôt JDBC rejouent la 
 | `kex.agent.gmail.enabled` | `false` | Commandes par e-mail |
 | `kex.agent.rate-limit.enabled` | `true` | Limite de débit |
 | `kex.agent.harness.compaction.enabled` | `false` | Compaction du contexte |
-| `kex.mcp.server.enabled` | `false` | Kex exposé comme serveur MCP |
+| `kex.mcp.server.enabled` | `false` | Argos Supervisor exposé comme serveur MCP |
 | `kex.mcp.health-check.enabled` | `true` | Sondes périodiques des serveurs MCP |
 | `kex.models.enabled` | `false` | Routage multi-modèle |
 | `kex.ui.a2ui.enabled` | `false` | Vues A2UI des résultats d'outils sous une réponse du chat |
@@ -719,7 +719,7 @@ build. Modules ES natifs :
 | `supervision.js`, `overview-summary.js`, `process-creation.js`, `process-forecasts.js` | Supervision, vue d'ensemble, processus |
 | `chat.js`, `user-stream.js` | Conversation ; découpeur SSE unique `events()` |
 | `markdown.js`, `markdown-table.js`, `markdown-view.js` | Le Markdown des réponses : l'arbre (sans DOM, testé sous Node), les tableaux, puis le rendu partagé par le chat et l'espace utilisateur |
-| `tools.js`, `mcp-services.js`, `mcp-ux.js`, `mcp-ux-guard.js`, `mcp-server.js` | Serveurs MCP, invocation, Kex serveur |
+| `tools.js`, `mcp-services.js`, `mcp-ux.js`, `mcp-ux-guard.js`, `mcp-server.js` | Serveurs MCP, invocation, Argos Supervisor serveur |
 | `skills.js`, `blind-review.js`, `memory.js`, `summaries.js`, `knowledge.js` | Gouvernance de l'apprentissage |
 | `tasks.js`, `automations.js`, `channels.js`, `kafka.js`, `kafka-sql-assist.js`, `kafka-sql-assist-view.js`, `forecasts.js`, `llm.js` | Fonctions dédiées |
 | `proposals.js`, `proposal-model.js` | Propositions ARGOS dans Décisions & approbations : trancher, appliquer à Explorer, plan, dérive (A2.8) ; panneau caché quand `whoami.features.proposals` vaut false, application et dérive absentes sans `metricSync` |

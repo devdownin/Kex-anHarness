@@ -83,7 +83,7 @@ public class ReviewQueuePresenter implements SurfacePresenter {
         long total = summary.path("queue_total").asLong(result.get("items").size());
         model.put("itemsNote", total == 0 ? "Rien n'attend de décision humaine."
                 : total > items.size() ? items.size() + " élément(s) affiché(s) sur " + total + "." : "");
-        model.put("how", "Pour trancher : le Studio de MyArchitec, ou la fiche de revue (export_review_sheet) puis son "
+        model.put("how", "Pour trancher : le Studio d'Argos Architect, ou la fiche de revue (export_review_sheet) puis son "
                 + "application (apply_human_review), qu'un humain approuve.");
 
         List<Map<String, Object>> components = new ArrayList<>();

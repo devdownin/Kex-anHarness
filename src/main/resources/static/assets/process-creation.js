@@ -88,7 +88,7 @@ async function loadForecasts(token) {
     } else {
       forecasts = read.data.filter((m) => typeof m?.seriesId === 'string' && m.seriesId.length > 0 && typeof m.environment === 'string' && m.environment.length > 0 && typeof m.metricId === 'string');
       forecastsNote = forecasts.length ? 'Choix facultatif et explicite. Le choix sera enregistré avec une association persistée après création du processus. Aucun calcul ni activation n’est lancé.'
-        : 'Aucune série autorisée. Enrôlez les séries dans KafkaExplorer et autorisez les cinq outils MCP, puis revenez ici.';
+        : 'Aucune série autorisée. Enrôlez les séries dans Argos Explorer et autorisez les cinq outils MCP, puis revenez ici.';
     }
   } catch {
     if (token !== generation) return;
@@ -201,7 +201,7 @@ function renderPreview() {
   const preview = el('pre', 'dump');
   const warnings = el('p', 'hint');
   const forecastNote = el('p', 'hint', chosenForecast()
-    ? 'TimesFM : le hint et l’association seront enregistrés après confirmation. Le YAML reste disponible pour exporter la configuration. La série reste administrée dans KafkaExplorer.'
+    ? 'TimesFM : le hint et l’association seront enregistrés après confirmation. Le YAML reste disponible pour exporter la configuration. La série reste administrée dans Argos Explorer.'
     : 'Aucune prévision associée. Vous pourrez ajouter une association par série et environnement ultérieurement.');
   const refresh = () => {
     draft.id = id.value.trim();

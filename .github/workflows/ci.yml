@@ -517,7 +517,7 @@ jobs:
             docker compose -f docker-compose.yml -f compose/spectrallm.yml config --quiet
 
       # Valider la syntaxe ne prouve pas que la stack se parle. Celle-ci est montée pour de vrai,
-      # avec un serveur MCP factice au lieu de Kafka SQL Explorer : ce qui est vérifié ici
+      # avec un serveur MCP factice au lieu d'Argos Explorer : ce qui est vérifié ici
       # appartient à ce dépôt (image, réseau, propagation du bearer, découverte MCP), et la CI ne
       # dépend pas d'un pull Docker Hub anonyme et de son quota par IP.
       - name: Bring the smoke stack up
@@ -551,7 +551,7 @@ jobs:
         if: always()
         run: docker compose -f compose/smoke.yml down -v || true
 
-  # Le contrat réel avec Kafka SQL Explorer, contre l'image que docker-compose.yml épingle.
+  # Le contrat réel avec Argos Explorer, contre l'image que docker-compose.yml épingle.
   # Il est resté opt-in tant que personne ne le lançait : c'est pourtant lui qui a trouvé que
   # la 2.3.0 refusait une étape sans groupe de consommateurs, ce qu'aucun serveur factice ne
   # pouvait dire. L'image vient de GHCR, miroir exact de Docker Hub, pour ne pas dépendre du
@@ -688,7 +688,7 @@ jobs:
         if: always()
         run: docker compose down -v || true
 
-  # Le croisement code × cluster de bout en bout : un vrai Kafka, l'Explorer épinglé, MyArchitec
+  # Le croisement code × cluster de bout en bout : un vrai Kafka, l'Explorer épinglé, Argos Architect
   # construit depuis main, l'agent, et un modèle simulé qui demande kafka_topology_crosscheck sur
   # src/test/e2e/topology-crosscheck/shop. Les tests unitaires lisent des fixtures : c'est cet essai qui
   # a trouvé qu'Explorer écarte les DLQ tout en se disant complet. check.py nomme la règle qui cède.
@@ -723,7 +723,7 @@ jobs:
       - name: Fetch Maven
         run: for attempt in 1 2 3 4; do ./mvnw -q -v > /dev/null && exit 0; sleep $((attempt * 15)); done; exit 1
 
-      - name: Bring Kafka, the pinned Explorer and MyArchitec up
+      - name: Bring Kafka, the pinned Explorer and Argos Architect up
         run: |
           set -euo pipefail
           mkdir -p "$MYARCHITEC_AUDIT_OUTPUT_DIR"

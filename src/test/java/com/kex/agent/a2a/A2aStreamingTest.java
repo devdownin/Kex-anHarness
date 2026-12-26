@@ -49,7 +49,7 @@ class A2aStreamingTest {
                                                            AgentService agentService, SupervisionService supervision,
                                                            A2aServerTaskStore store) {
         var serverProps = new A2aServerProperties(true, "Kex-Stream-B",
-                "Instance Kex SSE", baseUrl, 4096, 50, Set.of("kex_consumer_lag"));
+                "Instance Argos Supervisor SSE", baseUrl, 4096, 50, Set.of("kex_consumer_lag"));
         var clientProps = new A2aClientProperties(selfId, Duration.ofSeconds(10), 65536, maxDepth,
                 true, List.of(), ".kex/unused.enc", "");
         var service = new A2aServerService(serverProps, clientProps, agentService, supervision,

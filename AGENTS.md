@@ -1,7 +1,7 @@
-# Kex Agent AI — carte pour les agents de code
+# Argos Supervisor — carte pour les agents de code
 
 Agent IA Spring Boot 4 / Spring AI 2 sur Java 21, client de serveurs MCP, branché par défaut sur le
-serveur MCP de [Kafka SQL Explorer](https://github.com/devdownin/Kafkaexplorer). Il converse,
+serveur MCP d'[Argos Explorer](https://github.com/devdownin/Kafkaexplorer). Il converse,
 supervise des processus métier et agit sous une politique d'autonomie gouvernée par des humains.
 
 Ce fichier est une carte, pas un manuel : il dit où se trouve chaque chose. Le détail vit dans
@@ -38,7 +38,7 @@ JDK 21 au minimum (la CI et l'image tournent en 21).
 |---|---|
 | `web/` | Contrôleur REST, sécurité, filtre de débit |
 | `agent/` | Conversation : mémoire, appel bloquant, flux SSE, budget de jetons |
-| `mcp/` | Introspection et invocation des serveurs MCP, catalogue, Kex comme serveur MCP |
+| `mcp/` | Introspection et invocation des serveurs MCP, catalogue, Argos Supervisor comme serveur MCP |
 | `a2a/` | Protocole A2A v1.0.1 : client/serveur JSON-RPC & SSE, registre, délégations, orchestration, métriques |
 | `config/` | `ChatClient`, propriétés, bearer MCP, seau à jetons, routage des modèles |
 | `tools/` | Sélection et politique des outils |

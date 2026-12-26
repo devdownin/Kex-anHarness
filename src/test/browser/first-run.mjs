@@ -171,7 +171,7 @@ await check('Prévisions : le diagnostic s’ouvre seul, en clair, et la mise en
   await context.close();
 });
 
-await check('un serveur MCP Kex éteint se dit désactivé, sans toast d’erreur', async () => {
+await check('un serveur MCP Argos Supervisor éteint se dit désactivé, sans toast d’erreur', async () => {
   const { context, page } = await open(desktop, 'settings');
   await page.locator('#mcp-server-disabled:not([hidden])').waitFor();
   assert.equal(await page.textContent('#mcp-server-status-label'), 'Désactivé');
@@ -652,10 +652,10 @@ await check('le détail d’un processus mène aux applications déclarées avec
     const response = await route.fetch();
     const rows = await response.json();
     await route.fulfill({ response, json: rows.map((row) => row.id === 'order-integration'
-      ? { ...row, links: [{ label: 'Topic dans KafkaExplorer', url: 'http://localhost:8080/topic/orders' }] } : row) });
+      ? { ...row, links: [{ label: 'Topic dans Argos Explorer', url: 'http://localhost:8080/topic/orders' }] } : row) });
   });
   await page.goto(`${BASE}/#/processes?processus=order-integration`);
-  const link = page.locator('.process-links a', { hasText: 'Topic dans KafkaExplorer' });
+  const link = page.locator('.process-links a', { hasText: 'Topic dans Argos Explorer' });
   await link.waitFor();
   assert.equal(await link.getAttribute('href'), 'http://localhost:8080/topic/orders');
   assert.equal(await link.getAttribute('target'), '_blank');

@@ -22,10 +22,10 @@ code{font-family:"Consolas","DejaVu Sans Mono",monospace;font-size:13px;backgrou
  <div class="row">
   <div class="box grey" style="flex:1"><b>Opérateurs</b>Console web (navigateur)</div>
   <div class="box grey" style="flex:1"><b>Clients API, CI</b>Clé API ou jeton OIDC</div>
-  <div class="box grey" style="flex:1"><b>Autres agents, IDE</b>Kex vu comme serveur MCP</div>
+  <div class="box grey" style="flex:1"><b>Autres agents, IDE</b>Argos Supervisor vu comme serveur MCP</div>
  </div>
  <div class="arrow">↓ ↓ ↓</div>
- <div class="box center"><b>Kex Agent AI (Spring Boot, port 8081)</b>
+ <div class="box center"><b>Argos Supervisor (Spring Boot, port 8081)</b>
   <div class="row" style="margin-top:8px">
    <div class="box" style="flex:1"><b>Conversation</b>répondre aux questions</div>
    <div class="box" style="flex:1"><b>Supervision</b>cycles, décisions, audit</div>
@@ -35,7 +35,7 @@ code{font-family:"Consolas","DejaVu Sans Mono",monospace;font-size:13px;backgrou
  <div class="arrow">↓ ↓ ↓ ↓</div>
  <div class="row">
   <div class="box violet" style="flex:1"><b>Fournisseur de modèle</b>Anthropic, OpenAI, Ollama, vLLM</div>
-  <div class="box" style="flex:1"><b>Serveurs MCP</b>Kafka SQL Explorer (lecture seule), autres</div>
+  <div class="box" style="flex:1"><b>Serveurs MCP</b>Argos Explorer (lecture seule), autres</div>
   <div class="box grey" style="flex:1"><b>PostgreSQL</b>facultatif : profil shared-memory</div>
   <div class="box warn" style="flex:1"><b>Canaux</b>Slack, Teams, e-mail, webhook</div>
  </div>
@@ -93,7 +93,7 @@ code{font-family:"Consolas","DejaVu Sans Mono",monospace;font-size:13px;backgrou
 
 <div class="fig" id="f5">
  <div class="col">
-  <div class="box center"><b>Harnais gouverné Kex-anHarness — Les 4 familles d’outils à disposition</b>
+  <div class="box center"><b>Harnais gouverné Argos Supervisor — Les 4 familles d’outils à disposition</b>
    <div class="cap">Le modèle choisit un outil ; le harnais contrôle droits, disjoncteurs et restitution</div>
   </div>
   <div class="row">
@@ -104,14 +104,14 @@ code{font-family:"Consolas","DejaVu Sans Mono",monospace;font-size:13px;backgrou
    </div>
    <div class="box" style="flex:1">
     <b>2. MCP consommés (mcp-tool-&lt;connexion&gt;)</b>
-    Kafka SQL Explorer : topics, SQL, lag, DLQ, audits &amp; TimesFM (25 outils)<br/>
+    Argos Explorer : topics, SQL, lag, DLQ, audits &amp; TimesFM (25 outils)<br/>
     SpectraLLM : <code>spectra_search</code>… (<code>spectra_ask</code> refusé)<br/>
     Autoroutes : <code>consulter_anomalies</code> · <code>declarer_anomalies</code> (governed-only)
    </div>
   </div>
   <div class="row">
    <div class="box grey" style="flex:1">
-    <b>3. Kex comme serveur MCP (kex.mcp.server.enabled)</b>
+    <b>3. Argos Supervisor comme serveur MCP (kex.mcp.server.enabled)</b>
     7 outils lecture (<code>harness_status</code>, <code>harness_overview</code>, <code>harness_alerts</code>…)<br/>
     + <code>harness_approve_decision</code> / <code>harness_reject_decision</code> gouvernés
    </div>

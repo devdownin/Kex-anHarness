@@ -31,7 +31,7 @@ class ConsoleTest {
     void sert_la_console_sans_jeton() throws Exception {
         HttpResponse<String> response = get("/");
         assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(response.body()).contains("Kex Agent").contains("Control Center")
+        assertThat(response.body()).contains("Argos Supervisor").contains("Control Center")
                 .contains("assets/console.js");
     }
 

@@ -9,7 +9,7 @@ accents graves et le cherche là où il doit vivre :
 - un nom de type (`SupervisionService`) : une classe, un record, une interface ou une énumération
   déclarée sous src/main/java, ou un type d'une bibliothèque nommé dans EXTERNAL ;
 - une table (`kex_task`) : un CREATE TABLE d'une migration Flyway — ou, même préfixe, un outil
-  que Kex expose comme serveur MCP (`kex_status`), cité en chaîne dans le code ;
+  qu'Argos Supervisor expose comme serveur MCP (`kex_status`), cité en chaîne dans le code ;
 - une migration (`V4__durable_tasks`) : un fichier de db/migration ;
 - un module de la console (`core.js`) : un fichier de static/assets ;
 - une propriété (`kex.agent.tasks.enabled`) : un chemin d'application.yml, ou une chaîne citée

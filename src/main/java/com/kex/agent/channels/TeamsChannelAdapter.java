@@ -36,7 +36,7 @@ public final class TeamsChannelAdapter implements ChannelAdapter {
         card.put("version", "1.4");
         card.put("body", body);
         if (message.actionUrl() != null) {
-            card.put("actions", List.of(Map.of("type", "Action.OpenUrl", "title", "Examiner dans Kex",
+            card.put("actions", List.of(Map.of("type", "Action.OpenUrl", "title", "Examiner dans Argos Supervisor",
                     "url", message.actionUrl().toASCIIString())));
         }
         return Map.of("type", "message", "attachments", List.of(Map.of("contentType",

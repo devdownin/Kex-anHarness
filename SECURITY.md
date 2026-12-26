@@ -22,7 +22,7 @@ nommées, limitées au rôle utile.
 MCP accepte, cet endpoint le fera faire. L'autorisation est entièrement à la charge de l'appelant.
 
 **Les outils MCP s'exécutent avec les droits de leur serveur.** L'agent hérite des garde-fous du
-serveur (lecture seule, deny-list, limitation, audit chez Kafka SQL Explorer). Il y ajoute une politique
+serveur (lecture seule, deny-list, limitation, audit chez Argos Explorer). Il y ajoute une politique
 d'outils : un outil que son serveur déclare destructeur est retiré au modèle tant qu'aucune règle ne le
 classe ([docs/TOOL-CONTROLS.md](docs/TOOL-CONTROLS.md)). Mais il croit cette déclaration : un serveur qui
 n'annonce rien, ou qui ment, n'est pas filtré. N'en brancher que de confiance.

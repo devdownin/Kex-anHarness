@@ -79,10 +79,10 @@ const time = (value) => numeric(value) && value > 0 && value <= 8.64e15 ? stamp(
 const STATES = { READY: 'Disponible', WARMING_UP: 'Historique en cours', STALE: 'Expirée',
   INVALID_DATA: 'Données invalides', DEGRADED: 'Mode dégradé', UNAVAILABLE: 'Indisponible',
   INSUFFICIENT_HISTORY: 'Historique insuffisant', SCOPE_CHANGED: 'Sources modifiées' };
-const MODES = { SHADOW: 'Observation', VISIBLE: 'Consultation', ACTIVE: 'Activée dans KafkaExplorer' };
+const MODES = { SHADOW: 'Observation', VISIBLE: 'Consultation', ACTIVE: 'Activée dans Argos Explorer' };
 const STATE_HELP = {
   READY: 'Un résultat est disponible. Vérifiez son échéance et sa qualité avant de l’interpréter.',
-  WARMING_UP: 'KafkaExplorer collecte encore l’historique nécessaire au calcul.',
+  WARMING_UP: 'Argos Explorer collecte encore l’historique nécessaire au calcul.',
   INSUFFICIENT_HISTORY: 'Il manque des observations admissibles pour construire une prévision.',
   STALE: 'L’horizon est terminé : ce résultat ne décrit plus un risque futur.',
   INVALID_DATA: 'L’historique ne respecte pas les critères de préparation.',
@@ -124,7 +124,7 @@ export async function dashboard() {
     const problem = note(catalog) || note(breaches);
     if (problem) { host.replaceChildren(problem); return; }
     if (!Array.isArray(catalog.data) || !catalog.data.length) {
-      host.replaceChildren(empty('Aucune métrique autorisée.', 'Configurez les séries et les permissions dans KafkaExplorer.')); return;
+      host.replaceChildren(empty('Aucune métrique autorisée.', 'Configurez les séries et les permissions dans Argos Explorer.')); return;
     }
     const risks = futureRisks(breaches, catalog.data);
     const summary = el('p', 'hint', risks.length
@@ -307,7 +307,7 @@ function resourcePanel(resources, metric, record) {
     link.href = `#/processes?processus=${encodeURIComponent(process.id)}`; links.append(link);
   }
   panel.append(links);
-  if (!resources.processes?.length) panel.append(el('p', 'hint', 'Aucune association explicite à un processus Kex. Les noms et descriptions ne servent pas de correspondance.'));
+  if (!resources.processes?.length) panel.append(el('p', 'hint', 'Aucune association explicite à un processus Argos Supervisor. Les noms et descriptions ne servent pas de correspondance.'));
   return panel;
 }
 
@@ -363,7 +363,7 @@ function details(data, metric, breaches, resources) {
     }
     panel.append(chart(past, points, band, forecast?.outputUnit || metric.unit, thresholds));
     // La courbe d'abord : c'est elle que l'on vient lire, la fiche technique la qualifie.
-    panel.append(summary, el('p', 'hint', STATE_HELP[state] || 'État non reconnu : vérifiez les diagnostics KafkaExplorer.'), explain);
+    panel.append(summary, el('p', 'hint', STATE_HELP[state] || 'État non reconnu : vérifiez les diagnostics Argos Explorer.'), explain);
     for (const b of thresholds) panel.append(el('p', 'hint', `Seuil déclaré : ${number(b.threshold.threshold)} ${forecast?.outputUnit || metric.unit || ''} · ${b.threshold.direction === 'ABOVE' ? 'haut' : 'bas'} · fenêtre jusqu’au ${time(b.windowEndAt)}.`));
     const tableDetails = el('details'); tableDetails.append(el('summary', null, 'Voir les valeurs et les imputations'));
     const table = el('table', 'grid'); const head = el('tr');
@@ -399,7 +399,7 @@ function details(data, metric, breaches, resources) {
   }
   qualityPanel.append(help('Comprendre la qualité', [
     ['MAE — erreur moyenne', 'Écart absolu moyen entre prévision et observation, dans l’unité de la métrique. Plus faible signifie moins d’erreur sur la période évaluée.'],
-    ['MASE — erreur relative', 'Erreur rapportée à une référence naïve définie par KafkaExplorer. Une valeur absente reste non mesurée.'],
+    ['MASE — erreur relative', 'Erreur rapportée à une référence naïve définie par Argos Explorer. Une valeur absente reste non mesurée.'],
     ['Pinball loss', 'Erreur des quantiles : elle pénalise différemment les surestimations et sous-estimations.'],
     ['Couverture Q10–Q90', 'Part des observations réalisées dans l’intervalle nominal. Elle décrit le passé, pas la fiabilité garantie du prochain résultat.'],
     ['Baselines', 'Comparez TimesFM aux méthodes simples sur la même période. Aucun seuil de qualité universel n’est appliqué ici.'],
@@ -417,7 +417,7 @@ const CHECK_STATES = {
   READY: ['OK', 'Prêt'], BLOCKED: ['ERROR', 'Bloqué'], MISSING: ['ERROR', 'Absent'], NOT_CHECKED: ['UNKNOWN', 'Non vérifié'],
 };
 function checkName(id) {
-  if (id === 'connection') return 'Connexion à KafkaExplorer';
+  if (id === 'connection') return 'Connexion à Argos Explorer';
   if (id === 'visible-series') return 'Séries autorisées visibles';
   return `Outil ${id}`;
 }
@@ -481,7 +481,7 @@ export async function view() {
       return;
     }
     if (!Array.isArray(catalog.data) || !catalog.data.length) {
-      host.replaceChildren(empty('Aucune métrique autorisée.', 'Enrôlez les séries et leurs sources dans KafkaExplorer, puis autorisez les cinq outils sur la connexion MCP.')); return;
+      host.replaceChildren(empty('Aucune métrique autorisée.', 'Enrôlez les séries et leurs sources dans Argos Explorer, puis autorisez les cinq outils sur la connexion MCP.')); return;
     }
     const wrap = el('div'); const controls = el('div', 'forecast-controls');
     const environments = [...new Set(catalog.data.map((m) => m.environment))];

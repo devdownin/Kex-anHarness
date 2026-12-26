@@ -76,7 +76,7 @@ Unicode sont conservées. Une page peut être réduite pour respecter le plafond
 toujours suivre `nextOffset`. Une limite trop petite pour un caractère est refusée.
 
 Le résultat complet passe par les contrôles de contenu sensible **avant stockage**.
-À la relecture, Kex recoupe le locataire, le périmètre de conversation et de rôles,
+À la relecture, Argos Supervisor recoupe le locataire, le périmètre de conversation et de rôles,
 l'expiration, la présence actuelle de l'outil, l'allowlist, les règles d'arguments et
 les règles de sortie actuelles. Un UUID n'accorde pas un droit de lecture.
 Ces données restent balisées comme non fiables.
@@ -92,7 +92,7 @@ Sans `shared-memory`, un fichier JSON privé est remplacé atomiquement ; il ne 
 `/var/lib/kex/tool-results.json`, sur le volume existant.
 Avec `shared-memory`, la migration V10 fournit le stockage JDBC et les quotas sont
 sérialisés par locataire entre répliques. Elle élargit aussi l'identifiant de conversation
-Spring AI à 128 caractères, pour accepter les SHA-256 de Kex, en conservant l'historique
+Spring AI à 128 caractères, pour accepter les SHA-256 d'Argos Supervisor, en conservant l'historique
 existant. Les expirations sont filtrées et nettoyées
 lors des lectures et écritures ; aucune purge périodique n'est promise pendant l'inactivité.
 La suppression d'une conversation purge aussi ses résultats dans le périmètre courant.
@@ -102,7 +102,7 @@ Les sauvegardes du fichier ou de la base peuvent conserver des données après e
 
 Quand activée, la compaction remplace la fenêtre fixe de messages et la coupe par message.
 L'historique passe par le dépôt existant de conversation. À chaque tour fournisseur,
-Kex estime le coût textuel des messages, des contrats d'outils et du schéma de sortie,
+Argos Supervisor estime le coût textuel des messages, des contrats d'outils et du schéma de sortie,
 avec une réservation de sortie. L'estimation conservative utilise les octets UTF-8 ;
 ce n'est pas un tokenizer propre à chaque modèle ni une garantie pour le multimodal.
 
@@ -123,7 +123,7 @@ Les tours suivants de la même boucle réutilisent le résumé au lieu de le rec
 
 Un budget refusé reste un refus. Une fenêtre trop petite pour les instructions, la demande
 récente, les schémas ou les appels d'outils indivisibles produit une erreur explicite.
-Kex ne supprime pas la dernière demande pour faire passer l'appel. Le plafond
+Argos Supervisor ne supprime pas la dernière demande pour faire passer l'appel. Le plafond
 `max-history-characters` empêche une croissance illimitée si aucune compaction n'est possible.
 La fidélité du résumé reste dépendante du modèle : vérifier les contraintes critiques
 et mesurer les pertes d'information avant une activation large.
@@ -221,7 +221,7 @@ kex:
           kex_sql_query: 0s
 ```
 
-- **Seuls les outils nommés sont servis.** Kex ne sait pas qu'un outil MCP est sans effet ; le
+- **Seuls les outils nommés sont servis.** Argos Supervisor ne sait pas qu'un outil MCP est sans effet ; le
   servir depuis le cache sauterait l'effet. `0s` déclare une lecture qu'on ne garde pas. Un outil
   absent de la table vide, à chaque appel, ce que le cache tient de sa connexion : rien ne dit qu'il
   n'a rien écrit. Un outil que **son serveur déclare mutant** (`readOnlyHint: false`, ou

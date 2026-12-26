@@ -54,7 +54,7 @@ public class AuditReportLinks {
         row.put("label", label);
         row.put("file", relative == null ? path : relative);
         row.put("href", relative == null ? null : href(relative));
-        row.put("access", relative == null ? "hors du dossier publié par MyArchitec"
+        row.put("access", relative == null ? "hors du dossier publié par Argos Architect"
                 : configured() ? "ouvrir" : "lien non configuré (kex.ui.a2ui.audit-reports.upstream-url ou base-url)");
         return row;
     }
@@ -74,10 +74,10 @@ public class AuditReportLinks {
     /** Une phrase, une fois par vue, qui dit comment les liens s'ouvrent ou pourquoi il n'y en a pas. */
     public String access() {
         if (relay) {
-            return "Les liens passent par Kex, qui lit le fichier chez MyArchitec avec son jeton ; ils expirent au bout de "
+            return "Les liens passent par Argos Supervisor, qui lit le fichier chez Argos Architect avec son jeton ; ils expirent au bout de "
                     + properties.linkTtl().toMinutes() + " min.";
         }
-        return base != null ? "Les liens ouvrent la route /reports/ du serveur MyArchitec, dans un nouvel onglet."
+        return base != null ? "Les liens ouvrent la route /reports/ du serveur Argos Architect, dans un nouvel onglet."
                 : "Les fichiers sont nommés sans lien : ni kex.ui.a2ui.audit-reports.upstream-url ni base-url "
                         + "ne sont configurées.";
     }

@@ -1,7 +1,7 @@
 # Carte visuelle et pédagogique des outils de l'agent
 
 Ce document présente, de façon visuelle et sans prérequis technique avancé, l'ensemble des outils à
-disposition de **Kex-anHarness**, les garde-fous qui encadrent chaque appel et les correspondances
+disposition d'**Argos Supervisor**, les garde-fous qui encadrent chaque appel et les correspondances
 entre questions métier et outils réels.
 
 Pour la configuration détaillée des règles d'invocation (`denied`, `governed-only`, `read-only`), voir
@@ -17,7 +17,7 @@ séparées, avec chacune son disjoncteur et son niveau d'autorisation.
 
 ```mermaid
 flowchart TB
-    kex["Harnais gouverné Kex-anHarness<br/>(Sélection · Politique · Disjoncteurs · Audit)"]
+    kex["Harnais gouverné Argos Supervisor<br/>(Sélection · Politique · Disjoncteurs · Audit)"]
 
     subgraph F1["1. Outils locaux (interne · disjoncteur local-tool)"]
         mem["Mémoire : remember_fact · recall_facts"]
@@ -26,15 +26,15 @@ flowchart TB
     end
 
     subgraph F2["2. Serveurs MCP consommés (disjoncteur mcp-tool-<connexion>)"]
-        kaf["Kafka SQL Explorer — Exploration, SQL & Audits<br/>kex_list_topics · kex_preview_messages · kex_infer_schema<br/>kex_topic_configuration · kex_trace_key · kex_sql_query · kex_run_audit · kex_get_audit"]
-        ops["Kafka SQL Explorer — Lag, DLQ & Supervision<br/>kex_consumer_lag · kex_consumer_lag_trend · kex_diagnose_consumer<br/>kex_dlq_diagnosis · kex_dlq_review · kex_topic_policy_review<br/>kex_topic_activity · kex_process_health · kex_flow_health<br/>kex_compare_windows · kex_compare_process_state · kex_incident_evidence"]
+        kaf["Argos Explorer — Exploration, SQL & Audits<br/>kex_list_topics · kex_preview_messages · kex_infer_schema<br/>kex_topic_configuration · kex_trace_key · kex_sql_query · kex_run_audit · kex_get_audit"]
+        ops["Argos Explorer — Lag, DLQ & Supervision<br/>kex_consumer_lag · kex_consumer_lag_trend · kex_diagnose_consumer<br/>kex_dlq_diagnosis · kex_dlq_review · kex_topic_policy_review<br/>kex_topic_activity · kex_process_health · kex_flow_health<br/>kex_compare_windows · kex_compare_process_state · kex_incident_evidence"]
         tfm["Prévisions TimesFM (lecture seule)<br/>kex_list_forecastable_metrics · kex_metric_history · kex_forecast_metric<br/>kex_get_forecast_quality · kex_list_predicted_threshold_breaches"]
         spc["SpectraLLM (optionnel)<br/>Autorisés : spectra_search · spectra_list_documents · spectra_preview_document<br/>Refusés par défaut : spectra_ask · spectra_status"]
         aut["Autoroutes (optionnel)<br/>Lecture : consulter_anomalies<br/>Écriture governed-only : declarer_anomalies"]
         dyn["Serveurs dynamiques (HTTP · SSE · stdio isolé)"]
     end
 
-    subgraph F3["3. Kex comme serveur MCP (kex.mcp.server.enabled=true)"]
+    subgraph F3["3. Argos Supervisor comme serveur MCP (kex.mcp.server.enabled=true)"]
         srv["Lecture & diagnostic : harness_status · harness_overview · harness_alerts<br/>harness_incidents · harness_pending_decisions · harness_diagnose_topic · harness_diagnose_process"]
         srvg["Mutations gouvernées : harness_approve_decision · harness_reject_decision"]
     end
@@ -73,7 +73,7 @@ flowchart LR
 | **Interne / Harnais** | Modèle dans les limites du locataire et du budget | `remember_fact`, `recall_facts`, `read_tool_result` | Borné au propriétaire et au budget partagé |
 | **`governed-only`** | **Uniquement** `McpToolCatalog.callGoverned` après validation humaine | `declarer_anomalies`, actions approuvées | Invisible au modèle et bloqué sur l'endpoint direct |
 | **`denied`** | Personne (bloqué avant exposition et avant exécution) | `spectra_ask`, `spectra_status` (par défaut) | Évite les doubles coûts LLM et garde la maîtrise des sources |
-| **A2A gouverné** | Missions & délégations vers pairs approuvés `ADMIN` | Pairs Kex / A2A v1.0.1 | `UNTRUSTED` à la découverte, anti-SSRF, anti-boucles, verdict `PARTIAL` honnête |
+| **A2A gouverné** | Missions & délégations vers pairs approuvés `ADMIN` | Pairs Argos Supervisor / A2A v1.0.1 | `UNTRUSTED` à la découverte, anti-SSRF, anti-boucles, verdict `PARTIAL` honnête |
 
 ---
 

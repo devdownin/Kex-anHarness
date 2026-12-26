@@ -40,7 +40,7 @@ function syncWizardContext() {
   const note = document.querySelector('#mcp-security-guidance');
   if (!note) return;
   note.textContent = mode === 'internet'
-    ? 'Internet : utilisez une URL HTTPS et un jeton d’accès. Kex testera la connexion avant l’enregistrement.'
+    ? 'Internet : utilisez une URL HTTPS et un jeton d’accès. Argos Supervisor testera la connexion avant l’enregistrement.'
     : mode === 'private'
       ? 'Réseau privé : préférez HTTPS ou un réseau de confiance ; l’authentification reste recommandée.'
       : 'Local : aucun service réseau n’est nécessaire avec stdio.';

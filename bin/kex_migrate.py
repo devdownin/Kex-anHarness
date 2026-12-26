@@ -143,7 +143,7 @@ def import_pending_skills(bundle, api_url):
         raise ValueError("Set KEX_API_TOKEN for authenticated pending-skill import")
     if any(len(skill["procedure"]) > 12000 for skill in bundle["skills"]):
         raise ValueError("A skill exceeds the API limit of 12000 characters; review and split the bundle first")
-    # Reject redirects so credentials cannot leave the selected Kex endpoint.
+    # Reject redirects so credentials cannot leave the selected Argos Supervisor endpoint.
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, headers, newurl):
             return None
@@ -160,7 +160,7 @@ def import_pending_skills(bundle, api_url):
             with opener.open(request, timeout=30) as response:
                 result = json.loads(response.read(1024 * 1024))
             if result.get("status") != "PENDING":
-                raise ValueError("Kex returned a skill outside the mandatory PENDING state")
+                raise ValueError("Argos Supervisor returned a skill outside the mandatory PENDING state")
             ids.append(result.get("id"))
         except (urllib.error.URLError, ValueError):
             raise ValueError("Pending import stopped after " + str(len(ids))
@@ -175,7 +175,7 @@ def main(argv=None):
     parser.add_argument("--output", type=Path)
     parser.add_argument("--apply", action="store_true", help="Write a new pending-review bundle; never enables skills")
     parser.add_argument("--dry-run", action="store_true", help="Plan only (default)")
-    parser.add_argument("--api-url", help="Also submit pending skills to this Kex base URL; token via KEX_API_TOKEN")
+    parser.add_argument("--api-url", help="Also submit pending skills to this Argos Supervisor base URL; token via KEX_API_TOKEN")
     args = parser.parse_args(argv)
     if args.apply and args.dry_run:
         parser.error("--apply and --dry-run are mutually exclusive")

@@ -1,5 +1,5 @@
 {
- "description": "Choix de kafka_topology_crosscheck par un vrai modèle. Fixtures relevées sur la pile de bout en bout (src/test/e2e/topology-crosscheck) : Explorer réel sur Kafka 4.4, MyArchitec sur le dépôt shop.",
+ "description": "Choix de kafka_topology_crosscheck par un vrai modèle. Fixtures relevées sur la pile de bout en bout (src/test/e2e/topology-crosscheck) : Explorer réel sur Kafka 4.4, Argos Architect sur le dépôt shop.",
  "explorer": {
   "tools": [
    {

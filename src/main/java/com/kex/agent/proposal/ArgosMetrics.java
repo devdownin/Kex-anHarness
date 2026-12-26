@@ -61,7 +61,7 @@ public class ArgosMetrics {
         ReceivedManifest manifest = event.manifest();
         if (manifest.publishedAt() != null && manifest.receivedAt() != null
                 && !manifest.receivedAt().isBefore(manifest.publishedAt())) {
-            timer("kex.argos.manifest.delivery.delay", "De la publication d'un manifeste à sa réception par Kex")
+            timer("kex.argos.manifest.delivery.delay", "De la publication d'un manifeste à sa réception par Argos Supervisor")
                     .record(Duration.between(manifest.publishedAt(), manifest.receivedAt()));
         }
     }

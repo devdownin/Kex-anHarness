@@ -2,7 +2,7 @@
 
 [A2UI](https://a2ui.org/specification/v1.0-a2ui/) 1.0 est le format déclaratif de Google pour qu'un agent
 décrive une interface que le client dessine avec ses propres composants : pas de code exécuté, un
-catalogue de composants connu des deux côtés. Kex s'en sert pour restituer un résultat d'outil sous la
+catalogue de composants connu des deux côtés. Argos Supervisor s'en sert pour restituer un résultat d'outil sous la
 réponse texte, là où le markdown peine : un tableau de retard par partition, une couverture partielle,
 une mesure absente.
 
@@ -24,13 +24,13 @@ Conséquences :
 
 | Phase | Contenu | État |
 |---|---|---|
-| 1 | Présentateur `kex_consumer_lag`, événement SSE `surface`, catalogue Kex, rendu dans la console, `kex.ui.a2ui.enabled` | **Livrée** |
+| 1 | Présentateur `kex_consumer_lag`, événement SSE `surface`, catalogue Argos Supervisor, rendu dans la console, `kex.ui.a2ui.enabled` | **Livrée** |
 | 2 | Actions en lecture seule (liste blanche : rafraîchir, poursuivre une trace), `kex_trace_key` et `kex_resume_trace` en chronologie, heure du relevé | **Livrée** |
 | 3 | `DataPart` `application/a2ui+json` sur le serveur A2A, déclarée dans l'AgentCard, texte seul pour un client qui ne l'annonce pas ; vues aussi sur le chemin bloquant | **Livrée** |
 | — | Vues de supervision : `pending_decisions` et sa carte, lien vers la Control Center (option A, S1–S2) ; trancher depuis la vue (S3) reste à décider — [`A2UI-SUPERVISION-SCOPE.md`](A2UI-SUPERVISION-SCOPE.md) | **Livrée** (S1–S2) |
-| — | Vues des outils MyArchitec (synthèse, comparaison, livrables, pré-audit, dépendances, dette, cartographie, fiche et file de revue, dossiers, paysages, cohérence), colonne `link` vers sa route `/reports/`, encart « Audit d'architecture » et suivi des étapes dans l'espace utilisateur | **Livrée** |
-| — | Gouvernance : l'appel exact d'une décision (outil, arguments et leur origine, cible et commit d'un outil MyArchitec) sur la carte d'approbation | **Livrée** |
-| — | Topologie déclarée (code, via MyArchitec) contre observée (cluster, via Explorer) : `kafka_topology_crosscheck` | **Livrée** (opt-in) |
+| — | Vues des outils Argos Architect (synthèse, comparaison, livrables, pré-audit, dépendances, dette, cartographie, fiche et file de revue, dossiers, paysages, cohérence), colonne `link` vers sa route `/reports/`, encart « Audit d'architecture » et suivi des étapes dans l'espace utilisateur | **Livrée** |
+| — | Gouvernance : l'appel exact d'une décision (outil, arguments et leur origine, cible et commit d'un outil Argos Architect) sur la carte d'approbation | **Livrée** |
+| — | Topologie déclarée (code, via Argos Architect) contre observée (cluster, via Explorer) : `kafka_topology_crosscheck` | **Livrée** (opt-in) |
 | 4 | Explorer produit lui-même les vues (extension MCP d'A2UI) — seulement si un second client en a besoin | Option |
 
 ## Phase 1, telle que livrée
@@ -56,7 +56,7 @@ sequenceDiagram
   statut, couverture normalisée — complète seulement sur `EXHAUSTED`, comme Explorer la définit),
   `A2ui` tient la version et la forme des messages. Un seul message `createSurface` porte composants et
   modèle de données.
-- **Catalogues** — le catalogue de base pour `Text`, `Row`, `Column`, `Card` ; le catalogue Kex
+- **Catalogues** — le catalogue de base pour `Text`, `Row`, `Column`, `Card` ; le catalogue Argos Supervisor
   (`src/main/resources/a2ui/catalogs/kex/v1/catalog.json`) pour `Title`, `StatusBadge`,
   `MeasuredValue`, `CoverageBanner`, `DataTable`.
 - **Console** — `a2ui-model.js` (messages, pointeurs JSON, mesures ; testé sous Node) et
@@ -108,7 +108,7 @@ sequenceDiagram
 Le serveur A2A suit l'[extension A2A d'A2UI 1.0](https://a2ui.org/a2a-extension/a2ui/v1.0) :
 
 - **Déclarée, jamais imposée** — la carte d'agent porte l'extension dans `capabilities.extensions`
-  (`required: false`, `supportedCatalogIds` : le catalogue de base et celui de Kex,
+  (`required: false`, `supportedCatalogIds` : le catalogue de base et celui d'Argos Supervisor,
   `acceptsInlineCatalogs: false`) quand `kex.ui.a2ui.enabled` est vrai.
 - **Négociée tour par tour** (`A2uiNegotiation`) — une vue ne part que si le message reçu annonce, dans
   `metadata.a2uiRendererCapabilities["1.0"].supportedCatalogIds` (ou dans les métadonnées d'une partie),
@@ -126,7 +126,7 @@ Le serveur A2A suit l'[extension A2A d'A2UI 1.0](https://a2ui.org/a2a-extension/
 ## Après la phase 3 : la file de rejets, l'assistant contextuel et l'espace utilisateur
 
 - **`kex_dlq_diagnosis`** — `DeadLetterPresenter` montre les arrivées dans la fenêtre, la part du trafic
-  source, la dernière arrivée (format `timestamp`, ajouté au catalogue Kex pour `MeasuredValue` et
+  source, la dernière arrivée (format `timestamp`, ajouté au catalogue Argos Supervisor pour `MeasuredValue` et
   `DataTable`), les deux moitiés de la fenêtre et trois tableaux : signatures d'erreur, clés répétées,
   partitions. La vue s'interdit trois choses, chacune tenue par un test :
   - une part non mesurée (source non fournie, fenêtre partielle ou non alignée, source muette) reste
@@ -143,9 +143,9 @@ Le serveur A2A suit l'[extension A2A d'A2UI 1.0](https://a2ui.org/a2a-extension/
   celui de la console, avec des styles propres à l'espace et limités à `.turn-surfaces`. Un bouton
   remplace la vue dans la demande, et un refus s'affiche sous la vue.
 
-## MyArchitec : l'audit d'architecture
+## Argos Architect : l'audit d'architecture
 
-[MyArchitec](https://github.com/devdownin/myarchitect) se raccorde à Kex comme serveur MCP
+[Argos Architect](https://github.com/devdownin/myarchitect) se raccorde à Argos Supervisor comme serveur MCP
 (`docker-compose.kex-anharness.yml` de son dépôt). Ses outils rendent du JSON que des présentateurs
 mettent en forme, chacun reconnu au nom de l'outil :
 
@@ -167,16 +167,16 @@ mettent en forme, chacun reconnu au nom de l'outil :
 | `validate_dossier_consistency` | `DossierConsistencyPresenter` | Compter un contrôle non fait comme réussi |
 
 - **Livrables.** Les outils rendent des chemins de leur propre système de fichiers (`/audit-output/…`).
-  `AuditReportLinks` les traduit en liens vers la route `/reports/` que MyArchitec publie avec
+  `AuditReportLinks` les traduit en liens vers la route `/reports/` qu'Argos Architect publie avec
   `--serve-reports`, de deux manières :
   - **relais** (`kex.ui.a2ui.audit-reports.upstream-url`, l'emporte) — le lien mène à
-    `/api/agent/ui/audit-reports/{ticket}/…` sur Kex, qui lit le fichier chez MyArchitec en présentant
+    `/api/agent/ui/audit-reports/{ticket}/…` sur Argos Supervisor, qui lit le fichier chez Argos Architect en présentant
     `MYARCHITEC_MCP_AUTH_TOKEN`. Le ticket (`AuditReportTickets`) signe le dossier du fichier et une
     échéance (`link-ttl`, 1 h) : les graphiques que le portail ouvre en relatif passent, rien d'autre.
     Le contenu est servi en bac à sable (`Content-Security-Policy: sandbox allow-scripts`), sans cookie
-    ni en-tête de MyArchitec autre que son type, sans suivre de redirection, sous `max-bytes`. Un
-    lien expiré répond 410 « rouvrez la vue », un jeton refusé par MyArchitec 502 ;
-  - **direct** (`base-url`) — le navigateur joint MyArchitec lui-même, ce qui ne marche que sans jeton.
+    ni en-tête d'Argos Architect autre que son type, sans suivre de redirection, sous `max-bytes`. Un
+    lien expiré répond 410 « rouvrez la vue », un jeton refusé par Argos Architect 502 ;
+  - **direct** (`base-url`) — le navigateur joint Argos Architect lui-même, ce qui ne marche que sans jeton.
 
   Sans l'une ni l'autre, ou pour un chemin hors du dossier publié ou qui remonte, le fichier est nommé
   sans lien et la vue dit pourquoi. La cellule `link` n'ouvre qu'une adresse http ou https, ou le
@@ -185,10 +185,10 @@ mettent en forme, chacun reconnu au nom de l'outil :
   `kafka_flow_graph` proposent `refresh`, filtré comme les autres par l'annotation en lecture seule que déclare le serveur.
   Les outils qui écrivent (`validate_audit_results` avec `rewrite_summary`, `generate_audit_report`,
   `bootstrap_audit`) n'en proposent aucun.
-- **Espace utilisateur.** Quand une compétence MyArchitec approuvée est disponible
+- **Espace utilisateur.** Quand une compétence Argos Architect approuvée est disponible
   (`software-architecture-audit`, `software-specification-discovery`, importées depuis `kex://skills`),
-  l'encart « Audit d'architecture » propose des demandes guidées qui reprennent les prompts MCP de
-  MyArchitec. Toutes restent en lecture seule et nomment les deux outils qui exécutent du code pour les
+  l'encart « Audit d'architecture » propose des demandes guidées qui reprennent les prompts MCP
+  d'Argos Architect. Toutes restent en lecture seule et nomment les deux outils qui exécutent du code pour les
   exclure. Le champ du formulaire demande un dépôt, pas un processus. Dans le détail d'une demande, les
   étapes de l'audit (collecte, analyse, contrôle qualité, livrables) se cochent aux appels reçus ; une
   étape sautée n'est pas cochée (`user-audit.js`). Trois demandes couvrent plusieurs dépôts, les
@@ -205,11 +205,11 @@ pour l'affichage :
 - `GET /api/agent/supervision/decisions/{decision}/call` (204 sans outil lié) nourrit la carte
   d'approbation et le tiroir de la Control Center ; `pending_decisions` le porte aussi, et la vue A2UI
   l'affiche. Chaque argument dit son origine (modèle, liaison, simulation, décision).
-- Pour les outils MyArchitec qui exécutent du code (`run_static_analysis`, `run_architecture_rules`) et
+- Pour les outils Argos Architect qui exécutent du code (`run_static_analysis`, `run_architecture_rules`) et
   pour `apply_human_review`, la carte dit en clair le dépôt, le **commit** (« non figé » quand `ref`
   manque : l'analyse portera sur l'état du dépôt à l'exécution), le dossier de sortie, les analyseurs, et
   si le build du dépôt s'exécute. L'espace de travail isolé est dit « selon la description de l'outil » :
-  Kex ne le vérifie pas.
+  Argos Supervisor ne le vérifie pas.
 - La revue des constats ne se tranche pas dans une vue. `export_review_sheet` a la sienne
   (`ReviewSheetPresenter`) : les comptes et le lien vers `human-review.yml`, aucun bouton. Appliquer la
   fiche (`apply_human_review`) réécrit les résultats : c'est une décision, approuvée par un humain.
@@ -217,37 +217,37 @@ pour l'affichage :
 ### Topologie déclarée et topologie observée
 
 `kafka_topology_crosscheck` (outil interne, `kex.agent.kafka.topology-crosscheck.enabled`) appelle
-`extract_spec_surfaces` de MyArchitec sur un dépôt et `kex_list_topics` d'Explorer, et croise en code
+`extract_spec_surfaces` d'Argos Architect sur un dépôt et `kex_list_topics` d'Explorer, et croise en code
 (`TopologyCrosscheckService`). La vue (`TopologyCrosscheckPresenter`) a trois colonnes : déclarés et
 présents ; déclarés, non retrouvés dans le cluster ; présents, non retrouvés dans le code lu. Elle porte
 toujours « un relevé partiel ne prouve pas une absence », puis ce qui rend ce relevé-ci partiel, et liste
 chaque référence non résolue.
 
 **Versé à l'audit, sans fichier.** Avec `audit_output_dir` (le dossier d'un audit amorcé par
-`bootstrap_audit`), l'outil passe son propre résultat à `import_kafka_crosscheck` de MyArchitec, qui en
+`bootstrap_audit`), l'outil passe son propre résultat à `import_kafka_crosscheck` d'Argos Architect, qui en
 fait des constats candidats (`human_review: pending`) et exporte la fiche `human-review.yml` ; la réponse
 porte `audit` (constats, fiche, ou la raison d'un échec, qui ne retire pas le croisement). Le modèle ne
 fournit que le dossier : recopier le croisement d'un outil à l'autre l'aurait laissé en retrancher ou en
 inventer. L'appel passe par `McpToolCatalog.call`, donc une règle `denied` ou `governed-only` posée sur
 `import_kafka_crosscheck` l'arrête aussi par ce chemin.
 
-**Ce que MyArchitec relève.** Quatre sources de noms, chacune lue en clair : `@KafkaListener(topics =
+**Ce qu'Argos Architect relève.** Quatre sources de noms, chacune lue en clair : `@KafkaListener(topics =
 "…")` (`kafka_listener`), les envois (`kafka_producer` : `KafkaTemplate.send`, `ProducerRecord`,
 `@SendTo`, `setDefaultTopic`, `KStream.to`), les lectures (`kafka_consumer` : `subscribe`, `assign`
 remonté jusqu'à `partitionsFor`, sources Kafka Streams) et la configuration (`kafka_topic_config` :
 `application*.yml|properties`, défauts d'une classe `@ConfigurationProperties`). Un appel par variable ou
-accesseur n'a de nom que si MyArchitec l'a relié à **une seule** valeur de configuration du même service
+accesseur n'a de nom que si Argos Architect l'a relié à **une seule** valeur de configuration du même service
 (`resolved_via`) ; sinon il reste non résolu, candidats cités. Le croisement ignore le défaut d'une classe
 qu'un fichier redéfinit, signale un `${VAR:défaut}` (l'environnement peut remplacer le nom) et ne compte
 plus à part un client dont les appels du fichier sont relevés. Chaque site dit son rôle (écouteur,
-producteur, consommateur, configuration). Sur Kafka SQL Explorer, quatre topics internes sont nommés
+producteur, consommateur, configuration). Sur Argos Explorer, quatre topics internes sont nommés
 (`internal.audit.history`, `.field.mappings`, `.metrics.config`, `.mcp.audit`), en écriture comme en
 lecture ; restent quatorze références — douze lectures et un envoi vers un topic choisi par
 l'utilisateur, et le pool de consommateurs : la colonne « non retrouvés dans le code » reste non
 conclusive, à juste titre pour un explorateur générique.
 
 **Par service, avec les groupes de consommateurs.** Le groupe est le seul lien entre une classe et ce que
-le cluster montre. Le croisement appelle aussi `kafka_flow_graph` de MyArchitec
+le cluster montre. Le croisement appelle aussi `kafka_flow_graph` d'Argos Architect
 (`kex.agent.kafka.topology-crosscheck.flow-tool`) — qui lit les `groupId` des écouteurs, les `group.id`
 posés dans le code et `spring.kafka.consumer.group-id` — puis, pour au plus `max-lag-topics` topics du
 code, les groupes qu'Explorer voit dessus (`kex_consumer_lag`). `FlowClusterCrosscheck` en tire, par arête
@@ -257,7 +257,7 @@ le code (comparaison impossible, pas négative) ; pour un envoi, topic vide sur 
 **mesuré** seulement. Les groupes vus qu'aucun service ne déclare sont listés à part, titrés « relevé du
 code partiel » tant qu'un identifiant de groupe du code reste illisible. Un échec de `kafka_flow_graph` est
 dit sous les tableaux par topic, qu'il ne retire pas. Sur Explorer, les deux groupes sont calculés
-(préfixe + usage) : MyArchitec ne les devine pas, et chaque lecture y est « groupe non lu ».
+(préfixe + usage) : Argos Architect ne les devine pas, et chaque lecture y est « groupe non lu ».
 
 ## Limites connues
 
@@ -265,7 +265,7 @@ dit sous les tableaux par topic, qu'il ne retire pas. Sur Explorer, les deux gro
   autre instance derrière le même répartiteur ne le reconnaît pas. Plusieurs instances déclarent la clé.
 - Le ticket est dans l'URL : qui détient le lien lit le dossier jusqu'à l'échéance, comme un lien de
   partage. `Referrer-Policy: no-referrer` l'empêche de fuir par les pages ouvertes depuis le portail.
-- Aucun outil de MyArchitec ne rend la liste complète des constats d'un audit : elle vit dans
+- Aucun outil d'Argos Architect ne rend la liste complète des constats d'un audit : elle vit dans
   `audit-results.json`. La vue ne montre les constats un par un que dans une comparaison.
 
 
@@ -278,7 +278,7 @@ dit sous les tableaux par topic, qu'il ne retire pas. Sur Explorer, les deux gro
 - Un pair A2A reçoit les vues sans boutons : les actions A2UI entrantes (`action` en `DataPart`) ne sont
   pas traitées.
 - Un résultat que le harnais a stocké parce qu'il était trop long n'est plus du JSON : il n'a pas de vue.
-- Le catalogue Kex n'est pas publié à son identifiant (la spécification ne l'exige pas) : un client A2A
+- Le catalogue Argos Supervisor n'est pas publié à son identifiant (la spécification ne l'exige pas) : un client A2A
   tiers doit l'embarquer pour l'annoncer, sinon il reçoit le texte seul.
 
 ## Tests
@@ -291,7 +291,7 @@ dit sous les tableaux par topic, qu'il ne retire pas. Sur Explorer, les deux gro
 | L'appel montré est celui qui part ; origine de chaque argument ; commit non figé, build, revue | `PlannedCallTest`, `SupervisionServiceTest`, `SupervisionControllerTest`, `DecisionPresenterTest`, carte et tiroir dans `lecture-metier.mjs` |
 | Fiche de revue : lien, aucun bouton | `MyArchitecPresentersTest`, `a2ui.mjs` |
 | Topologie : trois colonnes, relevé partiel, références non résolues, cluster illisible non compté zéro, versement à l'audit tel que calculé | `TopologyCrosscheckServiceTest`, `TopologyCrosscheckPresenterTest`, `TopologyCrosscheckToolTest`, `AgentServiceTest`, `a2ui.mjs` |
-| Topologie de bout en bout : vrai Kafka, Explorer épinglé, MyArchitec, agent, modèle simulé ; verdicts par service, DLQ trouvée, groupe inconnu du code | job `topology-crosscheck` de `ci.yml`, `src/test/e2e/topology-crosscheck/` |
+| Topologie de bout en bout : vrai Kafka, Explorer épinglé, Argos Architect, agent, modèle simulé ; verdicts par service, DLQ trouvée, groupe inconnu du code | job `topology-crosscheck` de `ci.yml`, `src/test/e2e/topology-crosscheck/` |
 | File de rejets : part jamais 0 %, tableaux de l'échantillon, tendance de l'outil, plafonds | `DeadLetterPresenterTest` |
 | Trace : latence jamais zéro, trace vide sur relevé partiel, plafond d'occurrences, actions offertes | `TracePresenterTest` |
 | Enveloppe A2UI, pied de vue, boutons admis seulement, bean éteint par défaut | `A2uiSurfaceComposerTest` |
@@ -301,8 +301,8 @@ dit sous les tableaux par topic, qu'il ne retire pas. Sur Explorer, les deux gro
 | A2A : carte, négociation, `DataPart` sans boutons, `GetTask`, flux, texte seul sinon | `A2aViewsTest`, `A2uiTest` |
 | Événement SSE `surface` | `AgentControllerTest` |
 | Messages, pointeurs, prototype protégé, mesures, liste blanche d'actions, adresses externes, remplacement dans la transcription | `src/test/frontend/a2ui-model.mjs` |
-| Rendu réel, tri, rejeu, hors catalogue, chronologie, cycle d'un bouton, vue expirée, chemin bloquant, file de rejets, décisions et leur lien, vues MyArchitec et liens externes, assistant contextuel, téléphone | `src/test/browser/a2ui.mjs` |
-| MyArchitec : non vérifiable à part, score indicatif, compte absent jamais zéro, audits non comparables, liens des livrables, couverture non mesurée, erreur de l'outil sans vue | `MyArchitecPresentersTest` (sur de vrais résultats de ses outils), `AuditReportLinksTest` |
+| Rendu réel, tri, rejeu, hors catalogue, chronologie, cycle d'un bouton, vue expirée, chemin bloquant, file de rejets, décisions et leur lien, vues Argos Architect et liens externes, assistant contextuel, téléphone | `src/test/browser/a2ui.mjs` |
+| Argos Architect : non vérifiable à part, score indicatif, compte absent jamais zéro, audits non comparables, liens des livrables, couverture non mesurée, erreur de l'outil sans vue | `MyArchitecPresentersTest` (sur de vrais résultats de ses outils), `AuditReportLinksTest` |
 | Encart d'audit selon les compétences approuvées, demandes en lecture seule, étapes cochées aux seuls appels reçus | `src/test/frontend/user-audit.mjs` |
 | Espace utilisateur : vue sous la réponse, bouton, rejeu, 390 px sans débordement, encart d'audit, étapes et liens des livrables | `src/test/browser/user-workspace.mjs` |
 

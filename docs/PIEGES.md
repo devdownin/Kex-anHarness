@@ -50,7 +50,7 @@ Ce qui empêche le contexte Spring de démarrer, ou le fait démarrer en silence
 - **Un champ de configuration manquant n'est pas toujours une erreur — parfois c'est le défaut.**
   Un premier réflexe avertissait sur toute entrée `kex.mcp.bearer-tokens[]` incomplète, `url-prefix`
   ou `token` manquant confondus. Ça aurait fait crier au démarrage sur l'installation par défaut
-  elle-même : `application.yml` déclare un `url-prefix` pour Kafka Explorer avec un `token` vide,
+  elle-même : `application.yml` déclare un `url-prefix` pour Argos Explorer avec un `token` vide,
   exactement la forme d'un serveur qui ne demande aucune authentification. Seul un jeton *sans*
   préfixe est une erreur sans lecture alternative — il ne s'appliquera jamais à aucune requête —
   et c'est le seul cas que `McpBearerTokenCustomizer` signale désormais.
@@ -85,12 +85,12 @@ Authentification, routes publiques, spécification OpenAPI, rappels Slack et Tea
   au vocabulaire de la documentation, pas à une variable interne — le test de la spécification a
   attrapé un `{server}` là où tout le reste disait `{connection}`.
 
-- **Le relais des livrables MyArchitec décide sans bearer, sur un ticket signé.** Un onglet ouvert
+- **Le relais des livrables Argos Architect décide sans bearer, sur un ticket signé.** Un onglet ouvert
   d'un lien n'emporte aucun en-tête : avec `MYARCHITEC_MCP_AUTH_TOKEN`, un lien direct vers
   `/reports/` répondait 401. `GET /api/agent/ui/audit-reports/{ticket}/…` est donc en `permitAll`,
   au préfixe exact et en `GET` seul, et c'est le ticket qui autorise : HMAC-SHA256 sur une échéance et
   un *dossier* (le portail ouvre ses graphiques en relatif), comparé par `MessageDigest.isEqual` avant
-  l'échéance. Le jeton de MyArchitec reste chez Kex, aucune redirection n'est suivie (elle
+  l'échéance. Le jeton d'Argos Architect reste chez Argos Supervisor, aucune redirection n'est suivie (elle
   l'emporterait ailleurs), et le contenu, du HTML d'un autre logiciel, est servi sous
   `Content-Security-Policy: sandbox allow-scripts` sans `allow-same-origin` : ses scripts tournent dans
   une origine opaque, loin du stockage de la console. `externalHref` n'admet en relatif que ce préfixe.
@@ -244,7 +244,7 @@ Appel du fournisseur, flux SSE, mémoire de conversation, cache, métriques de j
   Sur CPU local, le budget de réflexion illimité par défaut (`2147483647` jetons à ~5 jet/s) bloque
   rapidement le slot unique et allonge les tours au-delà de plusieurs minutes. Passer seulement
   `--reasoning-budget 0` coupe bien la réflexion mais laisse une phrase de raisonnement interne dans
-  le champ `content` retourné à Kex. Pour désactiver proprement la réflexion dans le gabarit de chat
+  le champ `content` retourné à Argos Supervisor. Pour désactiver proprement la réflexion dans le gabarit de chat
   Gemma 4 tout en gardant un texte final propre, passer
   `--chat-template-kwargs {"enable_thinking":false}` (sans guillemets internes ni espace dans le JSON
   lorsque l'entrypoint découpe `LLAMA_CPP_EXTRA_ARGS`), et activer
@@ -339,7 +339,7 @@ Appel du fournisseur, flux SSE, mémoire de conversation, cache, métriques de j
 
 ## Serveurs MCP
 
-Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
+Connexions, initialisation, outils, disjoncteurs, contrat d'Argos Explorer.
 
 - **Ne pas remettre `spring.ai.mcp.client.initialized` à `true`.** En initialisation hâtive, un
   serveur MCP injoignable fait échouer le démarrage de l'application entière.
@@ -347,7 +347,7 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
 - **Les serveurs MCP s'adressent par clé de connexion**, jamais par le nom qu'ils annoncent :
   celui-ci est inconnu avant le handshake.
 
-- **Le serveur MCP de Kafka SQL Explorer est en lecture seule.** Aucun de ses outils exposés n'est mutant :
+- **Le serveur MCP d'Argos Explorer est en lecture seule.** Aucun de ses outils exposés n'est mutant :
   devant lui l'agent observe et recommande, il n'agit pas.
 
 - **« Le SDK n'expose pas la connexion » n'est pas « rien ne peut la lire ».** `SyncMcpToolCallback`
@@ -368,7 +368,7 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   `scripts/forecast-stack.py` envoyait `tools/list` d'emblée et déclarait `BLOQUÉ` une pile
   saine. Son serveur factice de test refuse désormais une requête hors session, comme le vrai.
 
-- **L'enveloppe `coverage` de Kafka SQL Explorer n'a pas de champ `complete`.** C'est une
+- **L'enveloppe `coverage` d'Argos Explorer n'a pas de champ `complete`.** C'est une
   méthode de son record Java, pas un composant : Jackson ne la sérialise pas, seul `stopReason`
   part sur le fil. Exiger le booléen faisait refuser toute réponse réelle — prévisions, preuve
   d'action, postcondition de tâche — sans un test rouge, les fixtures portant le champ imaginaire.
@@ -406,7 +406,7 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   présent relit la source (`ToolReadCache.asksForFreshData`, élision « vient d'… » comprise : le test
   l'a attrapée) et rafraîchit l'entrée (`ToolReadCacheTest`, `AgentServiceTest`).
 
-- **Le serveur MCP de Kex ne parlait qu'une version vieille d'un an.** Il négociait `2025-06-18` au
+- **Le serveur MCP d'Argos Supervisor ne parlait qu'une version vieille d'un an.** Il négociait `2025-06-18` au
   plus et répondait « version inconnue » à un client 2025-11-25 comme à un client 2026-07-28, qui
   n'envoie même plus `initialize`. Il sert désormais les deux époques sur le même point d'accès
   (`KexMcpServerModernTest`), et le client moderne du SDK officiel est la preuve qu'il est compris
@@ -448,17 +448,17 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   rejeter toute la vue d'ensemble par le SDK MCP officiel. `KexMcpServerControllerTest` compare
   désormais le schéma aux composants du record.
 
-- **Un nouveau `kind` de MyArchitec n'est pas un client Kafka sans nom.** `TopologyCrosscheckService`
+- **Un nouveau `kind` d'Argos Architect n'est pas un client Kafka sans nom.** `TopologyCrosscheckService`
   rangeait tout `kafka_*` inconnu parmi les « clients sans nom de topic lisible » : les groupes de
   consommateurs (`kafka_consumer_group`, `kafka_group_config`), qui ne nomment aucun topic, auraient
   gonflé les références non résolues et rendu la colonne « non retrouvés dans le code » à jamais non
   conclusive. Ils sont ignorés là et servent au croisement par service. Test :
   `TopologyCrosscheckServiceTest` (fixture d'Explorer, qui en porte deux).
 
-- **Un nouvel outil de décision de MyArchitec n'est gouverné par personne tant qu'on ne le nomme pas.**
+- **Un nouvel outil de décision d'Argos Architect n'est gouverné par personne tant qu'on ne le nomme pas.**
   Les règles `governed-only` vont par nom : `set_human_review` et `apply_batch_review`, ajoutés après
   `apply_human_review`, restaient offerts au modèle, qui pouvait déroger seul à une exigence bloquante.
-  Relire la liste des outils qui écrivent une décision à chaque montée de version de MyArchitec
+  Relire la liste des outils qui écrivent une décision à chaque montée de version d'Argos Architect
   (`MyArchitecMcpConnectionTest`).
 
 - **`destructiveHint` ne retirait rien au modèle.** L'annonce ne coupait que le cache et les réessais : un
@@ -477,7 +477,7 @@ Connexions, initialisation, outils, disjoncteurs, contrat de Kafka SQL Explorer.
   le texte seul, et toutes les fixtures aussi. Dans une vraie conversation, aucune vue A2UI ne se composait,
   `ToolResultSignals` ne lisait ni `coverage` ni `measured`, et `ToolOutputScrubber` laissait passer
   `\"password\":\"…\"`. `McpResultText.unwrap` s'applique avant tout contrôle. Trouvé en branchant un vrai
-  MyArchitec ; une fixture d'outil MCP se copie d'un résultat lu à travers Spring AI
+  Argos Architect ; une fixture d'outil MCP se copie d'un résultat lu à travers Spring AI
   (`RecordingToolCallbackProviderTest`, `McpResultTextTest`).
 
 - **Un nom d'outil que la demande ne porte pas est une exception, pas une réponse.** Spring AI lève
@@ -588,7 +588,7 @@ Cycle d'analyse, états, preuves, autonomie, verrous, vérification après actio
   (`KafkaViewService.topics(true)`). Tests : `KafkaViewServiceTest`, `TopologyCrosscheckServiceTest`.
 
 - **`Double.toString` n'est pas la forme JCS d'un nombre.** L'empreinte d'un manifeste ARGOS doit
-  être celle de MyArchitect à l'octet près ; la tentation est de partir de `Double.toString`, qui
+  être celle d'Argos Architect à l'octet près ; la tentation est de partir de `Double.toString`, qui
   rend bien les chiffres les plus courts depuis le JDK 19 — sauf que sa spécification en garde au
   moins deux, et rend `4.9E-324` là où ECMAScript et Python écrivent `5e-324`. `ManifestHash`
   cherche la plus petite précision qui relit le même double. Les vecteurs de `ManifestHashTest`
@@ -1265,18 +1265,18 @@ Client, serveur, délégations durables et découverte gouvernée A2A v1.0.1.
   prendre l'identifiant d'un agent connu. L'identifiant porte l'empreinte de l'endpoint et un
   identifiant déjà pris répond `ALREADY_KNOWN`.
 
-- **« A2A v1.0 » se vérifie contre le `a2a.proto`, pas de mémoire.** Kex se disait v1.0.1 en parlant
+- **« A2A v1.0 » se vérifie contre le `a2a.proto`, pas de mémoire.** Argos Supervisor se disait v1.0.1 en parlant
   les noms de la 0.3 (`message/send`) et en servant le flux à une URL que la spécification ne connaît
-  pas : aucun client conforme ne l'atteignait, et deux Kex ne se parlaient que parce qu'ils partageaient
+  pas : aucun client conforme ne l'atteignait, et deux Argos Supervisor ne se parlaient que parce qu'ils partageaient
   la même erreur. Méthodes en PascalCase, flux sur le même point d'entrée, `StreamResponse`, codes du
-  §5.4, `A2A-Version` ; les anciens noms restent servis pour les Kex ≤ 0.43 (`A2aSpecV1Test`).
+  §5.4, `A2A-Version` ; les anciens noms restent servis pour les Argos Supervisor ≤ 0.43 (`A2aSpecV1Test`).
 
 - **Un code d'erreur de la plage A2A a déjà un sens.** La boucle de délégation répondait `-32002`,
   qui y veut dire « tâche non annulable » : un client conforme aurait compris autre chose. Les refus
-  propres à Kex prennent un code hors de `-32001..-32099` (`-31001`).
+  propres à Argos Supervisor prennent un code hors de `-32001..-32099` (`-31001`).
 
 - **La carte d'agent est publique, le JSON-RPC non.** Elle exigeait le rôle CHAT, si bien qu'un pair ne
-  pouvait pas lire comment s'authentifier — et que la découverte d'un Kex par un autre, qui ne présente
+  pouvait pas lire comment s'authentifier — et que la découverte d'un Argos Supervisor par un autre, qui ne présente
   pas de jeton, échouait toujours. `GET` sur ce chemin exact, rien d'autre (`A2aServerSecurityTest`).
 
 - **Une politique que personne n'appelle n'est pas une garantie.** `A2aCapabilityPolicy` était créée

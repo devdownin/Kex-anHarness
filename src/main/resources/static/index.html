@@ -5,8 +5,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Kex-anHarness — Control Center</title>
-  <meta name="description" content="Control Center de l'agent Kex : état des processus surveillés, décisions, autonomie, validations et audit.">
+  <title>Argos Supervisor — Control Center</title>
+  <meta name="description" content="Control Center de l'agent Argos Supervisor : état des processus surveillés, décisions, autonomie, validations et audit.">
   <link rel="icon" href="assets/logo.png" type="image/png">
   <!-- Un second export, pas le même redimensionné à la volée par le système : sur iOS, une icône
        d'écran d'accueil en 128 px remontée à 180 sort floue à côté des autres. -->
@@ -21,7 +21,7 @@
     <div class="brand">
       <img class="brand-mark" src="assets/logo.png" alt="" width="32" height="32">
       <span class="brand-text">
-        <strong>Kex-anHarness</strong>
+        <strong>Argos Supervisor</strong>
         <small>Control Center</small>
       </span>
     </div>
@@ -198,7 +198,7 @@
     <!-- ══ Prévisions ══ -->
     <section class="view" id="view-forecasts" hidden>
       <header class="workspace-heading">
-        <div><h1>Prévisions</h1><p>Anticiper les dépassements à partir des prévisions calculées par Kafka SQL Explorer, avec leur qualité mesurée.</p></div>
+        <div><h1>Prévisions</h1><p>Anticiper les dépassements à partir des prévisions calculées par Argos Explorer, avec leur qualité mesurée.</p></div>
         <div class="panel-actions">
           <button type="button" class="ghost" id="check-forecast-readiness">Vérifier la préparation MCP</button>
           <button type="button" class="ghost" id="refresh-forecasts">Actualiser les résultats</button>
@@ -210,7 +210,7 @@
         <summary>Créer ma première prévision</summary>
         <ol>
           <li><strong>Préparer les services.</strong> Lancez la stack et utilisez « Vérifier la préparation MCP ». Un catalogue vide signifie que les séries restent à configurer.</li>
-          <li><strong>Choisir une métrique.</strong> Dans KafkaExplorer, ouvrez Metrics Forecast puis Configure a forecast. Le mode démo fournit la métrique forecast-demo-lag.</li>
+          <li><strong>Choisir une métrique.</strong> Dans Argos Explorer, ouvrez Metrics Forecast puis Configure a forecast. Le mode démo fournit la métrique forecast-demo-lag.</li>
           <li><strong>Valider les sources.</strong> Déclarez topics, groupes, environnement et identités du collecteur. Exportez le YAML après validation.</li>
           <li><strong>Démarrer la collecte.</strong> Enregistrez le YAML dans .forecast-stack/config/forecasts.yml et relancez la stack. Le panneau Metrics Forecast indique les points admissibles collectés sur 512 ; à une minute, le contexte couvre 512 minutes. Les trous peuvent prolonger cette attente.</li>
           <li><strong>Lire le premier résultat.</strong> Actualisez cette page, sélectionnez la métrique et examinez la stratégie, les sources et la qualité. Les premiers résultats restent en observation (SHADOW). Utilisez « Analyser avec l’agent » pour une synthèse.</li>
@@ -221,7 +221,7 @@
       <div id="forecast-content" aria-live="polite"></div>
       <!-- Une mise en garde sur les quantiles n'a de sens qu'à côté d'un résultat : en bandeau orange
            au-dessus d'une page vide, elle criait plus fort que le seul problème réel, l'indisponibilité. -->
-      <p class="hint forecast-caveat">Une prévision est une estimation, pas un incident constaté. Les quantiles ne garantissent pas une probabilité de dépassement. L’activation se gère dans KafkaExplorer.</p>
+      <p class="hint forecast-caveat">Une prévision est une estimation, pas un incident constaté. Les quantiles ne garantissent pas une probabilité de dépassement. L’activation se gère dans Argos Explorer.</p>
     </section>
     <section class="view" id="view-overview" hidden>
       <div class="overview-customizer">
@@ -604,7 +604,7 @@
         <button type="button" data-settings-target="settings-model">Modèle</button>
         <button type="button" data-settings-target="settings-detection">Détection</button>
         <button type="button" data-settings-target="settings-monitoring-panel">Surveillance</button>
-        <button type="button" data-settings-target="settings-mcp-server">Serveur MCP Kex</button>
+        <button type="button" data-settings-target="settings-mcp-server">Serveur MCP Argos Supervisor</button>
       </nav>
       <section class="panel" id="settings-preferences">
         <div class="panel-head">
@@ -689,21 +689,21 @@
           </details>
         </section>
       </div>
-      <!-- Dans l'ordre des onglets : la section du serveur MCP Kex, désactivé par défaut, ouvrait la
+      <!-- Dans l'ordre des onglets : la section du serveur MCP Argos Supervisor, désactivé par défaut, ouvrait la
            page alors que son onglet est le dernier. -->
       <section class="panel mcp-server-panel" id="settings-mcp-server">
         <div class="panel-head">
-          <div><span class="panel-kicker">Exposition agentique</span><h2>Serveur MCP Kex</h2></div>
+          <div><span class="panel-kicker">Exposition agentique</span><h2>Serveur MCP Argos Supervisor</h2></div>
           <span class="status" id="mcp-server-status" data-state="unknown"><span class="status-mark" aria-hidden="true">●</span><span id="mcp-server-status-label">Vérification…</span></span>
         </div>
-        <p class="hint">Inspecter ce que Kex expose en tant que serveur aux clients MCP. Cet espace est distinct des connexions MCP externes utilisées par l’agent.</p>
+        <p class="hint">Inspecter ce qu’Argos Supervisor expose en tant que serveur aux clients MCP. Cet espace est distinct des connexions MCP externes utilisées par l’agent.</p>
         <div id="mcp-server-freshness" class="freshness-slot" aria-live="polite"></div>
         <!-- Éteint par défaut : ce n'est pas une panne. Une pastille « Indisponible », six compteurs
              vides et un toast « MCP HTTP 404 » faisaient chercher un incident là où il n'y a qu'une
              propriété à changer. -->
         <div class="state empty" id="mcp-server-disabled" data-empty-state="true" hidden>
-          <p>Le serveur MCP Kex est désactivé.</p>
-          <p class="hint">C’est le réglage par défaut : Kex n’expose rien aux clients MCP. Pour l’exposer,
+          <p>Le serveur MCP Argos Supervisor est désactivé.</p>
+          <p class="hint">C’est le réglage par défaut : Argos Supervisor n’expose rien aux clients MCP. Pour l’exposer,
             définir <code>KEX_MCP_SERVER_ENABLED=true</code> (propriété <code>kex.mcp.server.enabled</code>)
             puis redémarrer l’agent.</p>
         </div>
@@ -819,7 +819,7 @@
             <button type="button" class="primary" id="open-add-mcp">Ajouter un serveur</button>
           </div>
         </div>
-        <p class="hint">Serveurs MCP externes consommés par Kex. Le serveur MCP Kex exposé aux clients se configure séparément.</p>
+        <p class="hint">Serveurs MCP externes consommés par Argos Supervisor. Le serveur MCP Argos Supervisor exposé aux clients se configure séparément.</p>
         <div id="mcp-connection-cockpit" class="mcp-connection-cockpit"></div>
         <div class="mcp-storage-status" id="mcp-storage-status" aria-live="polite"></div>
         <input type="file" id="mcp-import-file" accept="application/json" aria-label="Importer une configuration MCP" hidden>
@@ -867,7 +867,7 @@
             <button type="button" class="primary" id="open-add-a2a">Enregistrer un agent A2A</button>
           </div>
         </div>
-        <p class="hint">Pairs A2A distants consommés par Kex. Chaque agent est enregistré désactivé,
+        <p class="hint">Pairs A2A distants consommés par Argos Supervisor. Chaque agent est enregistré désactivé,
           validé contre les accès réseau non autorisés et approuvé explicitement avant toute délégation.</p>
         <div class="servers" id="a2a-agents"></div>
       </section>
@@ -1126,7 +1126,7 @@
 
 <dialog id="command-palette" class="command-palette" aria-label="Recherche globale et commandes">
   <div class="command-search">
-    <label class="sr-only" for="command-query">Rechercher dans Kex-anHarness</label>
+    <label class="sr-only" for="command-query">Rechercher dans Argos Supervisor</label>
     <input type="search" id="command-query" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="command-results" placeholder="Processus, alerte, décision ou action…" autocomplete="off">
     <kbd>Esc</kbd>
   </div>
@@ -1267,7 +1267,7 @@
     <label for="a2a-agent-id">Identifiant de l’agent</label>
     <input id="a2a-agent-id" required maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{0,63}" placeholder="kex-analytics">
     <label for="a2a-agent-name">Nom affiché (facultatif)</label>
-    <input id="a2a-agent-name" maxlength="120" placeholder="Kex Analytics">
+    <input id="a2a-agent-name" maxlength="120" placeholder="Argos Supervisor Analytics">
     <label for="a2a-agent-endpoint">URL de base de l’agent</label>
     <input id="a2a-agent-endpoint" type="url" required maxlength="2048" placeholder="https://agent.example.com">
     <label for="a2a-agent-description">Description (facultatif)</label>

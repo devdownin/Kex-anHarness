@@ -61,7 +61,7 @@ class A2aSpecV1Test {
     @BeforeEach
     void setUp() {
         store = A2aServerTaskStore.inMemory(20);
-        var serverProps = new A2aServerProperties(true, "Kex", "Diagnostic Kafka", "https://kex.example.com", 65536, 50,
+        var serverProps = new A2aServerProperties(true, "Argos Supervisor", "Diagnostic Kafka", "https://kex.example.com", 65536, 50,
                 Set.of());
         var clientProps = new A2aClientProperties("kex-b", Duration.ofSeconds(10), 65536, 2, true, List.of(),
                 ".kex/unused.enc", "");

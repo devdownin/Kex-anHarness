@@ -1,17 +1,17 @@
-# UI/UX MCP dans Kex-anHarness
+# UI/UX MCP dans Argos Supervisor
 
-Ce document décrit les parcours utilisateur associés à MCP dans le Control Center de Kex-anHarness. Il complète [MCP.md](MCP.md), qui détaille le protocole, les transports et la configuration technique.
+Ce document décrit les parcours utilisateur associés à MCP dans le Control Center d'Argos Supervisor. Il complète [MCP.md](MCP.md), qui détaille le protocole, les transports et la configuration technique.
 
 ## Objectif
 
 L’interface doit permettre de comprendre MCP sans exiger de connaître immédiatement les transports, les propriétés Spring ou JSON-RPC. Deux usages doivent être distingués dès le premier écran :
 
-1. **Connecter Kex à des services MCP** : Kex agit comme client MCP et consomme les outils, ressources ou prompts exposés par des serveurs externes.
-2. **Connecter des clients à Kex** : Kex expose son propre serveur MCP à des applications clientes.
+1. **Connecter Argos Supervisor à des services MCP** : Argos Supervisor agit comme client MCP et consomme les outils, ressources ou prompts exposés par des serveurs externes.
+2. **Connecter des clients à Argos Supervisor** : Argos Supervisor expose son propre serveur MCP à des applications clientes.
 
 Le Control Center présente ces deux directions dans la vue **Flux & intégrations**, onglet **Connexions MCP** (`#/integrations?onglet=mcp`), puis dirige l’utilisateur vers le parcours approprié.
 
-## Connecter Kex à des services MCP
+## Connecter Argos Supervisor à des services MCP
 
 L’espace des connexions externes affiche d’abord l’état opérationnel : nombre de connexions, connexions prêtes, connexions à vérifier, fraîcheur du dernier relevé et activité récente.
 
@@ -23,7 +23,7 @@ L’assistant demande d’abord **où se trouve le serveur** plutôt que d’exp
 
 | Contexte | Usage | Configuration proposée |
 |---|---|---|
-| **Sur ce PC** | Serveur local lancé par Kex | `stdio` |
+| **Sur ce PC** | Serveur local lancé par Argos Supervisor | `stdio` |
 | **Réseau privé** | Service sur LAN, VPN ou réseau Docker | Streamable HTTP |
 | **Internet** | Service distant | Streamable HTTP, HTTPS et authentification recommandés |
 
@@ -31,9 +31,9 @@ Le transport exact, l’endpoint, les en-têtes HTTP, l’environnement, les com
 
 Une connexion est testée avant son enregistrement. Le résultat du test doit présenter en priorité : serveur joint ou non, protocole négocié, latence et outils exposés.
 
-## Connecter des clients à Kex
+## Connecter des clients à Argos Supervisor
 
-La configuration du serveur MCP exposé par Kex reste disponible dans **Configuration → Serveur MCP Kex**, mais l’espace MCP unifié fournit un accès direct à cette section.
+La configuration du serveur MCP exposé par Argos Supervisor reste disponible dans **Configuration → Serveur MCP Argos Supervisor**, mais l’espace MCP unifié fournit un accès direct à cette section.
 
 L’utilisateur doit pouvoir vérifier rapidement :
 
@@ -66,7 +66,7 @@ Non déclaré, il se dit « Niveau non déclaré » ; illisible, « Niveau non l
 
 La classification utilise d’abord les annotations MCP du serveur (`readOnlyHint`, `destructiveHint`, `idempotentHint`, etc.). Lorsque ces annotations sont absentes, l’interface utilise des indices prudents fondés sur le nom et la description, sans présenter cette estimation comme une garantie.
 
-Les permissions Kex restent l’autorité réelle : une annotation MCP ne contourne ni les règles d’autonomie, ni les permissions, ni les validations humaines.
+Les permissions Argos Supervisor restent l’autorité réelle : une annotation MCP ne contourne ni les règles d’autonomie, ni les permissions, ni les validations humaines.
 
 ## Confirmation des mutations
 
@@ -81,7 +81,7 @@ La confirmation indique au minimum :
 
 Une opération classée N3 doit être présentée comme potentiellement destructive lorsqu’elle peut supprimer ou altérer durablement des données.
 
-Le chemin conversationnel reste soumis aux garde-fous ordinaires de Kex : autonomie, capacités, permissions et approbations.
+Le chemin conversationnel reste soumis aux garde-fous ordinaires d'Argos Supervisor : autonomie, capacités, permissions et approbations.
 
 ## Fraîcheur et cache
 
@@ -128,8 +128,8 @@ Dans le playground :
 
 La terminologie suivante doit rester stable :
 
-- **Connexion MCP** : configuration permettant à Kex de joindre un serveur externe ;
-- **Serveur MCP Kex** : serveur exposé par Kex à des clients externes ;
+- **Connexion MCP** : configuration permettant à Argos Supervisor de joindre un serveur externe ;
+- **Serveur MCP Argos Supervisor** : serveur exposé par Argos Supervisor à des clients externes ;
 - **Outil** : action MCP ;
 - **Ressource** : donnée adressable par URI ;
 - **Prompt** : gabarit MCP fourni par un serveur ;
@@ -215,7 +215,7 @@ La console s'adresse d'abord à qui surveille les processus, pas à qui configur
 
 Une évolution MCP UI/UX est considérée acceptable si :
 
-1. la différence entre **Kex consomme MCP** et **Kex expose MCP** est compréhensible sans lire de documentation technique ;
+1. la différence entre **Argos Supervisor consomme MCP** et **Argos Supervisor expose MCP** est compréhensible sans lire de documentation technique ;
 2. une configuration locale peut être créée sans connaître les noms des transports MCP ;
 3. chaque erreur importante propose une action ;
 4. l’âge d’un catalogue conservé est visible ;

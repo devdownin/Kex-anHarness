@@ -443,7 +443,7 @@ async function renderOnboarding(data) {
     { done: Boolean(data.agent?.lastCycleAt), label: 'Exécuter le premier cycle', action: runCycle,
       blocked: cycleBlocker },
     { done: capabilities.kafka.ready, label: 'Connecter Kafka',
-      detail: 'Topics et lag se lisent par le serveur MCP de Kafka SQL Explorer.', href: '#/integrations?onglet=mcp' },
+      detail: 'Topics et lag se lisent par le serveur MCP d’Argos Explorer.', href: '#/integrations?onglet=mcp' },
     ...(capabilities.automations.supported
       ? [{ done: capabilities.automations.ready, label: 'Créer une première automatisation',
         detail: 'Une règle qui agit d’elle-même sur un signal récurrent.', href: '#/agent' }]
@@ -1027,7 +1027,7 @@ function commandItems() {
     { label: 'Connexions MCP', group: 'MCP', kind: 'Intégrations', href: '#/integrations?onglet=mcp', keywords: 'serveur outils externe intégrations' },
     { label: 'Flux & intégrations', group: 'Navigation', kind: 'Navigation', href: '#/integrations', keywords: 'kafka topics lag cluster carte flink sql' },
     { label: 'Agents A2A', group: 'Navigation', kind: 'Intégrations', href: '#/integrations?onglet=a2a', keywords: 'agent pair délégation intégrations' },
-    { label: 'Serveur MCP Kex', group: 'MCP', kind: 'Configuration', href: '#/settings', keywords: 'sessions catalogue playground' },
+    { label: 'Serveur MCP Argos Supervisor', group: 'MCP', kind: 'Configuration', href: '#/settings', keywords: 'sessions catalogue playground' },
     { label: 'Exécuter une analyse maintenant', group: 'Actions', kind: 'Action', action: runCycle, keywords: 'cycle lancer run' },
     { label: 'Nouvelle automatisation', group: 'Actions', kind: 'Action', href: '#/agent', keywords: 'planifier schedule cron' },
     { label: 'Afficher les alertes critiques', group: 'Actions', kind: 'Filtre', href: '#/alerts', keywords: 'erreur critique error' },
@@ -1386,7 +1386,7 @@ async function route() {
     $('#crumb').textContent = VIEWS[view].title;
     // Le titre suit la vue : un onglet parmi dix ne se retrouve pas, et un signet pris sur un
     // écran précis reviendrait avec le nom de l'application pour seul repère.
-    document.title = `${VIEWS[view].title} — Kex-anHarness Control Center`;
+    document.title = `${VIEWS[view].title} — Argos Supervisor Control Center`;
     $('#announcer').textContent = VIEWS[view].title;
     // `main` garde son défilement d'un écran à l'autre — ce n'est qu'un attribut `hidden` qui
     // change, pas un nouveau document. Sans ça, quitter un long tableau de processus scrollé

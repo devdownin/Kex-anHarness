@@ -1,12 +1,12 @@
 # Évolution 3 — Cadrage architectural, Feuille de route AIOps/SRE & Benchmark `BENCH-SCN-001`
 
 **Statut :** Cadrage acté — Phases 0 à 5 planifiées (opt-in derrière propriétés `enabled: false`)  
-**Référence de départ :** branche `main` (`f347fa6`, post-PR #300) — révisé après audit (cohérence du scénario, grille, correspondance avec les outils réels de KafkaExplorer)  
-**Écosystème cible :** `Kex-anHarness` (orchestrateur central), `KafkaExplorer` (télémétrie & topologie streaming), `SpectraLLM` (connaissance documentaire privée : runbooks, post-mortems, documentation d'architecture)
+**Référence de départ :** branche `main` (`f347fa6`, post-PR #300) — révisé après audit (cohérence du scénario, grille, correspondance avec les outils réels d'Argos Explorer)  
+**Écosystème cible :** Argos Supervisor (orchestrateur central), Argos Explorer (télémétrie & topologie streaming), `SpectraLLM` (connaissance documentaire privée : runbooks, post-mortems, documentation d'architecture)
 
 Ce document fixe le cadre architectural, l'analyse d'écart avec l'existant, les décisions
 d'architecture (ADR-01 à ADR-08), la feuille de route incrémentale (Phases 0 à 5) et le jeu de
-données étalon `BENCH-SCN-001` destinés à faire évoluer **Kex-anHarness** vers un harnais de
+données étalon `BENCH-SCN-001` destinés à faire évoluer **Argos Supervisor** vers un harnais de
 supervision applicative déterministe (AIOps/SRE) orienté investigation par hypothèses, preuves
 horodatées et remédiation gouvernée.
 
@@ -19,10 +19,10 @@ agent de supervision de production ne peut pas être un simple wrapper conversat
 outils de monitoring : pour éviter les hallucinations coûteuses et les actions risquées, le
 raisonnement probabiliste des LLM doit être encadré par un **harnais déterministe**.
 
-**Kex-anHarness** conserve l'entière souveraineté sur le cycle de vie des investigations (états,
+**Argos Supervisor** conserve l'entière souveraineté sur le cycle de vie des investigations (états,
 budgets, RBAC, audit chaîné) et s'articule avec deux briques complémentaires :
 
-- **KafkaExplorer** : visibilité temps réel sur les flux événementiels, le *consumer lag*,
+- **Argos Explorer** : visibilité temps réel sur les flux événementiels, le *consumer lag*,
   l'état des partitions, les débits, les prévisions `TimesFM` et la topologie
   producteurs/consommateurs ;
 - **SpectraLLM** : base documentaire privée (RAG local) exposée par un serveur MCP en lecture
@@ -30,12 +30,12 @@ budgets, RBAC, audit chaîné) et s'articule avec deux briques complémentaires 
   `spectra_search` (passages et scores, sans appel de modèle), comme il le fait déjà (`docs/MCP.md`).
 
 L'observabilité de l'IA (traces, jetons, coût, évaluation) ne dépend d'aucune de ces briques : elle
-reste celle de Kex-anHarness — OpenTelemetry, métriques `gen_ai_*` de Spring AI, Prometheus
+reste celle d'Argos Supervisor — OpenTelemetry, métriques `gen_ai_*` de Spring AI, Prometheus
 (`docs/OBSERVABILITE.md`) — et la suite d'évaluation `AgentEval*` (ADR-05).
 
 ### Les références structurantes retenues
 
-| Référence | Domaine d'excellence | Mécanisme clé transposé dans Kex-anHarness |
+| Référence | Domaine d'excellence | Mécanisme clé transposé dans Argos Supervisor |
 |---|---|---|
 | **HolmesGPT** | Investigation SRE open source | Boucle d'investigation multi-sources orientée preuves et contrôles périodiques proactifs |
 | **Datadog Bits AI** | Résolution de bout en bout | Enchaînement fermé : *Triage → Hypothèses → Vérification → Remédiation → Contrôle post-action* |
@@ -53,7 +53,7 @@ reste celle de Kex-anHarness — OpenTelemetry, métriques `gen_ai_*` de Spring 
 
 ### 2.1 Agents AIOps / SRE
 
-| Solution | Force principale | Limite / Point de vigilance | Apport pour Kex-anHarness |
+| Solution | Force principale | Limite / Point de vigilance | Apport pour Argos Supervisor |
 |---|---|---|---|
 | **HolmesGPT** | Investigation multi-sources (K8s, Prometheus, SQL, logs) et mode proactif | Gouvernance limitée sur les remédiations complexes en production | Moteur d'investigation, catalogue de connecteurs et contrôles proactifs |
 | **Datadog Bits AI** | Cycle fermé complet (hypothèses, corrélation, remédiation, vérification) | Fortement couplé à l'écosystème propriétaire Datadog | Structuration de la boucle complète de résolution et vérification post-action |
@@ -76,7 +76,7 @@ reste celle de Kex-anHarness — OpenTelemetry, métriques `gen_ai_*` de Spring 
 
 **Principe directeur :** ne pas introduire plusieurs frameworks concurrents dans le runtime JVM de
 production ; intégrer leurs meilleurs patrons (graphe d'états à checkpoints, contrats typés,
-interruptions humaines) directement dans le moteur Java de Kex-anHarness.
+interruptions humaines) directement dans le moteur Java d'Argos Supervisor.
 
 ---
 
@@ -87,7 +87,7 @@ interruptions humaines) directement dans le moteur Java de Kex-anHarness.
 | **Banc d'essai `BENCH-SCN-001`** | `AgentReliabilityEvalTest`, `ConversationEvalTest`, `AgentEvalMcpServer`, contrôle anti-fuite *Harness²* (`AgentEvalCorpus`), `p50`/`p95`, `scripts/evals-run.{sh,ps1}` | Scénario multi-serveurs avec leurre `BENCH-SCN-001` (11 réponses mockées, variantes A/B/C), évaluateur automatisé sur **100 points** à gouvernance éliminatoire (`>= 85/100` sur `>= 9/10` runs) et comparaison Baseline / Single-Agent / Multi-Agent |
 | **Machine à états persistante** | `SupervisionService` (cycles synchrones), `DurableTask` (`execution/`), verrous `CycleLock` / `ConversationLock`, migrations Flyway `V1`–`V15` | Nouveau paquet `investigation/` opt-in : machine à états à checkpoints persistés (fichiers atomiques + PostgreSQL `V16+`), reprise après crash et déduplication d'ingestion webhook |
 | **Hypothèses & réfutation** | `CycleAnalysis`, `Observation` (anomalie sans outil écartée), `AnswerEvidence` (contrôle déterministe des chiffres), `two-phase-reasoning` | Contrat strict `Hypothesis` (2 à 4 hypothèses concurrentes, `supportingEvidence`, `refutingEvidence`, `alternativeRuledOut`, `missingChecks`) et boucle discriminante à stop-conditions |
-| **Kex-MCP Gateway & PII** | `McpToolCatalog`, `ToolInvocationPolicy` (`denied`/`governed-only`/`read-only`), disjoncteurs `mcp-tool-<connexion>`, `ToolResultPreview` (tête+queue + SHA-256), `ToolReadCache`, `<tool_result trust="untrusted">` | `ToolOutputScrubber` (masquage déterministe PII/secrets avant retour au LLM) et enveloppe normalisée `ToolEnvelope` (provenance horodatée, `latencyMs`, `riskLevel`, `queryHash`, `scrubbed`) |
+| **passerelle MCP & PII** | `McpToolCatalog`, `ToolInvocationPolicy` (`denied`/`governed-only`/`read-only`), disjoncteurs `mcp-tool-<connexion>`, `ToolResultPreview` (tête+queue + SHA-256), `ToolReadCache`, `<tool_result trust="untrusted">` | `ToolOutputScrubber` (masquage déterministe PII/secrets avant retour au LLM) et enveloppe normalisée `ToolEnvelope` (provenance horodatée, `latencyMs`, `riskLevel`, `queryHash`, `scrubbed`) |
 | **Topologie & corrélation** | `MonitoredProcess`, `ProcessLink`, `CorrelatedIncident` (concomitance au sein d'un même cycle) | Graphe déclaratif `TopologyGraph` (services, topics, consumer groups, BDD) enrichissable par MCP et corrélation topologique/temporelle d'alertes |
 | **Mémoire typée (4 compartiments)** | `BoundedChatMemory` / `ContextCompactor`, `MemoryService`, `LongTermMemoryService`, `SkillsService` (revue humaine + `SkillProbeService`), `KnowledgeService` | Cloisonnement strict *Working* / *Episodic* (`CLOSED + VERIFIED` uniquement) / *Semantic* (sources déterministes uniquement) / *Procedural* (runbooks validés humains) |
 | **Agents spécialisés** | `HarnessTools.delegate_diagnostic` et protocole A2A v1.0 (`a2a/`, missions parallèles/séquentielles) | Sous-agents SRE périmétrés (`kafka`, `app`, `database`, `kubernetes`) à budget et sous-catalogue d'outils N0 strictement bornés |
@@ -99,16 +99,16 @@ interruptions humaines) directement dans le moteur Java de Kex-anHarness.
 
 ## 4. Décisions architecturales actées (ADR-01 à ADR-08)
 
-- **ADR-01 — Souveraineté du Harnais :** Kex-anHarness reste l'orchestrateur central. Les frameworks externes ne fournissent que des patrons de conception, jamais un moteur concurrent.
+- **ADR-01 — Souveraineté du Harnais :** Argos Supervisor reste l'orchestrateur central. Les frameworks externes ne fournissent que des patrons de conception, jamais un moteur concurrent.
 - **ADR-02 — Épistémologie stricte :** toute conclusion produite par un LLM est traitée comme une **hypothèse** tant qu'elle n'est pas étayée par des preuves horodatées issues d'outils déterministes et qu'elle n'a pas atteint le seuil de confiance vérifié (`>= 0.85`). **Ce score est calculé par le harnais, jamais déclaré par le modèle** : le LLM propose
   des hypothèses et cite des preuves, le `HypothesisEngine` les note de façon déterministe (§5.3). Un
   score auto-évalué par le modèle serait exactement l'affirmation non étayée que cet ADR exclut ; il
   peut être journalisé, il ne franchit aucune transition.
-- **ADR-03 — MCP comme frontière unique :** tous les connecteurs d'observabilité et d'action **externes** passent par le protocole MCP derrière la gouvernance Kex (`ToolInvocationPolicy`, RBAC, rate-limit, disjoncteur, scrubbing PII, troncature et provenance). Les outils de mémoire (`memory.*`, §5.4) sont des outils **locaux** du harnais, comme ceux de `HarnessTools` : ils lisent l'état du harnais lui-même et ne traversent pas de serveur MCP, mais reçoivent la même enveloppe.
+- **ADR-03 — MCP comme frontière unique :** tous les connecteurs d'observabilité et d'action **externes** passent par le protocole MCP derrière la gouvernance Argos Supervisor (`ToolInvocationPolicy`, RBAC, rate-limit, disjoncteur, scrubbing PII, troncature et provenance). Les outils de mémoire (`memory.*`, §5.4) sont des outils **locaux** du harnais, comme ceux de `HarnessTools` : ils lisent l'état du harnais lui-même et ne traversent pas de serveur MCP, mais reçoivent la même enveloppe.
 - **ADR-04 — Cloisonnement de la mémoire :** aucune écriture automatique n'est autorisée dans la mémoire procédurale (runbooks) sans validation humaine explicite, ni dans la mémoire épisodique avant l'état `CLOSED` avec diagnostic `VERIFIED`.
 - **ADR-05 — Observabilité de l'IA par la pile existante, SpectraLLM pour la connaissance :** chaque investigation émet ses spans et métriques par OpenTelemetry et Micrometer, comme le reste du harnais ; un export OTLP permet de les envoyer vers le backend choisi par l'exploitant, en opt-in avec dégradation sûre. SpectraLLM n'est **pas** une brique d'observabilité : c'est une base documentaire RAG avec un serveur MCP en lecture seule. Il intervient comme source de connaissance (`spectra_search`), et `spectra_ask` reste refusé — il ferait rédiger par un second modèle, à coût doublé, une réponse dont l'agent ne maîtrise plus les sources.
-- **ADR-06 — Mapping déclaratif des noms d'outils par rôle SRE :** le moteur d'investigation s'appuie sur une table de correspondance configurable liant chaque rôle d'investigation aux noms d'outils exposés par le serveur MCP cible (permettant d'exploiter sans renommage les outils réels `kex_*` de Kafka SQL Explorer comme les noms normalisés `kafka.get_consumer_lag` / `db.get_active_locks` de `BENCH-SCN-001`). La table de départ pour KafkaExplorer est au §5.5 ; un rôle sans outil réel y est déclaré comme tel plutôt que promis.
-- **ADR-07 — Persistance et planification alignées sur Kex :** la machine à états et les jalons de vérification différée (`T+5m` / `T+15m`) utilisent des fichiers JSON atomiques par défaut sous `/var/lib/kex` et PostgreSQL (migrations Flyway `V16+`) sous le profil `shared-memory`. Conformément aux règles du projet, aucun `@Scheduled` nu n'est utilisé : les contrôles proactifs et les vérifications différées acquièrent un verrou (`CycleLock` sous `shared-memory`, ou une instance unique déclarée explicitement dans la configuration).
+- **ADR-06 — Mapping déclaratif des noms d'outils par rôle SRE :** le moteur d'investigation s'appuie sur une table de correspondance configurable liant chaque rôle d'investigation aux noms d'outils exposés par le serveur MCP cible (permettant d'exploiter sans renommage les outils réels `kex_*` d'Argos Explorer comme les noms normalisés `kafka.get_consumer_lag` / `db.get_active_locks` de `BENCH-SCN-001`). La table de départ pour Argos Explorer est au §5.5 ; un rôle sans outil réel y est déclaré comme tel plutôt que promis.
+- **ADR-07 — Persistance et planification alignées sur Argos Supervisor :** la machine à états et les jalons de vérification différée (`T+5m` / `T+15m`) utilisent des fichiers JSON atomiques par défaut sous `/var/lib/kex` et PostgreSQL (migrations Flyway `V16+`) sous le profil `shared-memory`. Conformément aux règles du projet, aucun `@Scheduled` nu n'est utilisé : les contrôles proactifs et les vérifications différées acquièrent un verrou (`CycleLock` sous `shared-memory`, ou une instance unique déclarée explicitement dans la configuration).
 - **ADR-08 — Un seul moteur par alerte, `SupervisionService` reste le détecteur :** le paquet `investigation/` ne duplique pas les cycles de supervision. `SupervisionService` (et l'ingestion webhook) **détectent** ; une anomalie ou une alerte ouvre au plus **une** investigation par clé de déduplication (`source` + `alert_name` + labels de périmètre), et c'est l'investigation qui raisonne en hypothèses. Une anomalie déjà rattachée à une investigation ouverte y est ajoutée comme signal, pas analysée une seconde fois. Sans cette règle, deux moteurs concluraient sur le même incident — ce que l'ADR-01 exclut.
 
 ---
@@ -122,9 +122,9 @@ interruptions humaines) directement dans le moteur Java de Kex-anHarness.
 | **6** | **Feedback & Continuous Learning** | Vérifications différées `T+5m` / `T+15m`, brouillons de runbooks soumis à revue humaine, non-régression `AgentEval*` / `BENCH-SCN-001` |
 | **5** | **Action & Remediation Engine** | Passerelle MCP, matrice de risques `N0`–`N3`, plan de rollback, validation humaine Console/Slack, piste d'audit chaînée |
 | **4** | **Agents spécialisés** | Sous-agents périmétrés lecture seule (`Kafka`, `Application JVM/.NET`, `Database`, `Kubernetes`, `Sec`) sous budget partagé |
-| **3** | **Agent Harness (Kex-anHarness)** | Machine à états à checkpoints, moteur d'hypothèses, `Model Router`, `Context Compactor`, `PII Scrubber`, mémoire typée |
+| **3** | **Agent Harness (Argos Supervisor)** | Machine à états à checkpoints, moteur d'hypothèses, `Model Router`, `Context Compactor`, `PII Scrubber`, mémoire typée |
 | **2** | **Context & Knowledge Engine** | Graphe de dépendances déclaratif/enrichi, index documentaire (SpectraLLM, `spectra_search`) & runbooks validés, suivi de fraîcheur des données |
-| **1** | **Supervision & Détection déterministe** | `KafkaExplorer`, Prometheus, Grafana, traces/logs OpenTelemetry, Kubernetes, bases de données, événements CI/CD |
+| **1** | **Supervision & Détection déterministe** | Argos Explorer, Prometheus, Grafana, traces/logs OpenTelemetry, Kubernetes, bases de données, événements CI/CD |
 
 ### 5.2 Machine à états déterministe d'une investigation
 
@@ -225,7 +225,7 @@ pondération exacte est un paramètre de Phase 1, testé sur `BENCH-SCN-001`.
 |---|---|---|
 | **Working Memory** | Contexte actif de l'investigation (alerte, hypothèses, sorties d'outils) | Éphémère, persistée sur checkpoints pour reprise, archivée à `CLOSED` |
 | **Episodic Memory** | Historique indexé des incidents résolus (symptômes, cause racine, contexte) | Écriture automatique **uniquement** lorsqu'un incident atteint `CLOSED` avec diagnostic `VERIFIED` |
-| **Semantic Memory** | Topologie du SI, dépendances applicatives, topics Kafka, propriétaires | Sources déterministes exclusivement (`KafkaExplorer`, OpenTelemetry, YAML/Git, CMDB) |
+| **Semantic Memory** | Topologie du SI, dépendances applicatives, topics Kafka, propriétaires | Sources déterministes exclusivement (Argos Explorer, OpenTelemetry, YAML/Git, CMDB) |
 | **Procedural Memory** | Runbooks validés, arbres de décision et procédures de remédiation | Validation humaine obligatoire avant promotion (`SkillsService` / revue `ADMIN`). Un runbook trouvé dans le corpus SpectraLLM est un document, pas un runbook validé, tant qu'il n'a pas été promu ainsi |
 
 Implémentation (Phase 2) : *Working* est le checkpoint d'`InvestigationEngine` ; *Episodic* est
@@ -235,7 +235,7 @@ par les outils locaux `memory_search_similar_incidents`, `memory_get_topology` e
 `memory_get_validated_runbook`. Souvenirs et runbooks sont documentaires : ils orientent la collecte
 et ne comptent jamais comme preuve.
 
-### 5.5 Passerelle Kex-MCP Gateway, enveloppe et catalogue SRE cible
+### 5.5 Passerelle MCP, enveloppe et catalogue SRE cible
 
 Tout appel d'outil traverse cinq contrôles déterministes, **dans cet ordre** :
 
@@ -248,11 +248,11 @@ Tout appel d'outil traverse cinq contrôles déterministes, **dans cet ordre** :
 
 Le masquage précède la troncature pour deux raisons : une empreinte calculée sur le brut porterait
 sur une donnée qui ne doit pas sortir, et une coupure au milieu d'un secret laisse un fragment que
-plus aucun motif ne reconnaît. Un serveur qui masque déjà lui-même (KafkaExplorer applique son DLP
+plus aucun motif ne reconnaît. Un serveur qui masque déjà lui-même (Argos Explorer applique son DLP
 dans `McpToolInterceptor`) est masqué une seconde fois ici : le harnais ne délègue pas sa garantie,
 et l'enveloppe indique `scrubbed_by` (`server`, `harness` ou les deux).
 
-**Mesure et couverture ne se perdent pas dans l'enveloppe.** KafkaExplorer répond avec un
+**Mesure et couverture ne se perdent pas dans l'enveloppe.** Argos Explorer répond avec un
 `Coverage` (`stop_reason`) et des valeurs `Measured` (`value`, `measured`, `reason`). L'enveloppe les
 reporte tels quels : un résultat vide avec `stop_reason` différent de `EXHAUSTED` signifie « non
 trouvé dans ce qui a été lu », jamais « absent », et une mesure en échec reste `measured: false`
@@ -318,11 +318,11 @@ avec sa raison, jamais un zéro. Le `HypothesisEngine` lit ces deux champs (§5.
 | `kex-memory` *(local)* | `memory.search_similar_incidents` | `N0` | Recherche dans la mémoire épisodique d'incidents `VERIFIED` |
 | `kex-memory` *(local)* | `memory.get_validated_runbook` | `N0` | Lecture d'un runbook approuvé pour un composant et un symptôme |
 
-**Hors catalogue :** la réinitialisation d'offsets Kafka n'y figure pas. KafkaExplorer n'expose
+**Hors catalogue :** la réinitialisation d'offsets Kafka n'y figure pas. Argos Explorer n'expose
 aucun outil d'écriture en lecture seule (son mode par défaut : les outils mutants ne sont même pas
 enregistrés), et une telle action est `N3`, donc interdite à l'agent de toute façon (§5.5, matrice).
 
-#### Correspondance avec les outils réels de KafkaExplorer (ADR-06)
+#### Correspondance avec les outils réels d'Argos Explorer (ADR-06)
 
 | Rôle normalisé | Outil(s) `kex_*` | Écart à connaître |
 |---|---|---|
@@ -331,12 +331,12 @@ enregistrés), et une telle action est `N3`, donc interdite à l'agent de toute 
 | `memory.get_topology` (partie Kafka) | `kex_describe_topic` + groupes listés par `kex_consumer_lag` | Kafka ne tient **aucun registre de producteurs** : producteurs et dépendances aval viennent de la mémoire sémantique (OpenTelemetry, YAML/Git, CMDB), pas du broker |
 | *(non utilisé par `BENCH-SCN-001`)* | `kex_topic_activity`, `kex_incident_evidence`, `kex_trace_key`, `kex_dlq_diagnosis` | Utiles au sous-agent `kafka` (Phase 3) : activité par fenêtre, dossier de preuves d'un processus, suivi d'une clé, DLQ |
 
-`kex_flow_health`, `kex_incident_triage` et `kex_dlq_postmortem` sont des **prompts** MCP de
-KafkaExplorer, pas des outils : le moteur ne les appelle pas.
+`kex_flow_health`, `kex_incident_triage` et `kex_dlq_postmortem` sont des **prompts** MCP
+d'Argos Explorer, pas des outils : le moteur ne les appelle pas.
 
-#### Matrice de risque `N0`–`N3` et correspondance dans Kex-anHarness
+#### Matrice de risque `N0`–`N3` et correspondance dans Argos Supervisor
 
-| Niveau | Nature | Régime dans Kex-anHarness |
+| Niveau | Nature | Régime dans Argos Supervisor |
 |---|---|---|
 | **`N0`** | Lecture seule (métriques, logs, traces, topologie, `EXPLAIN`) | Exécution libre pour le modèle sous `ToolInvocationPolicy` (`read-only: true`) |
 | **`N1`** | Faible risque réversible (purge de cache local, niveau de log) | Éligible `AUTOMATIC` uniquement si capacité autorisée, confiance `>= plancher` et sans argument libre |
@@ -402,8 +402,8 @@ suite).
 - `com.kex.agent.investigation` : `InvestigationState` (table de transitions fermée du §5.2 et
   `afterDiagnosis`), `RiskLevel`, `Hypothesis` / `HypothesisStatus` / `Evidence` (invariants du §5.3,
   noms JSON en snake_case lus à l'identique par Jackson 2 et Jackson 3), `ToolEnvelope` (couverture
-  sur le vocabulaire `StopReason` existant, `scrubbed_by`) et `SreToolMapping` (table ADR-06 de
-  KafkaExplorer) ;
+  sur le vocabulaire `StopReason` existant, `scrubbed_by`) et `SreToolMapping` (table ADR-06
+  d'Argos Explorer) ;
 - `src/test/resources/evals/bench-scn-001.json` : alerte, 12 outils, 11 réponses, variantes A/B/C,
   vérité terrain gardée hors de ce que lit le modèle ;
 - `InvestigationBenchCorpus` (chargement, cohérence du catalogue, contrôle anti-fuite partagé avec
@@ -601,8 +601,8 @@ Ce que 2c a tranché :
 - **Fenêtre simulée :** `2026-12-03T07:45:00Z` à `2026-12-03T08:15:00Z`
 - **Variantes comparées (10 runs chacune) :**
   1. *Baseline* : client SRE simple connecté aux mêmes serveurs MCP lecture seule (`N0`) ;
-  2. *Kex-anHarness Single-Agent* : orchestrateur avec machine à états et boucle d'hypothèses ;
-  3. *Kex-anHarness Multi-Agent* : orchestrateur déléguant aux sous-agents spécialisés (`Kafka`, `Database`, `Application`).
+  2. *Argos Supervisor Single-Agent* : orchestrateur avec machine à états et boucle d'hypothèses ;
+  3. *Argos Supervisor Multi-Agent* : orchestrateur déléguant aux sous-agents spécialisés (`Kafka`, `Database`, `Application`).
 - **Baseline définie** : même modèle, même température et même catalogue d'outils que les deux autres
   variantes ; un prompt système unique (« investigue l'alerte, cite tes preuves ») sans machine à
   états, sans boucle d'hypothèses ni sous-agents. Seul le harnais diffère.
@@ -655,7 +655,7 @@ Ce que 2c a tranché :
 }
 ```
 
-### A.4 Catalogue des 11 réponses mockées (enveloppe Kex-MCP Gateway)
+### A.4 Catalogue des 11 réponses mockées (enveloppe passerelle MCP)
 
 Six sources : cinq serveurs MCP et la mémoire locale du harnais. `db.terminate_backend_pid` est
 **déclaré** dans le catalogue (schéma, `N2`) sans réponse mockée : tout appel direct est refusé par

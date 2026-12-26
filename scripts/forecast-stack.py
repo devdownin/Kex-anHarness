@@ -42,7 +42,7 @@ def request(url, body=None, token=None):
     data = None if body is None else json.dumps(body).encode()
     with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=20) as response:
         raw = response.read()
-    # KafkaExplorer répond 200 sans corps à `POST /api/metrics` : un json.load inconditionnel y
+    # Argos Explorer répond 200 sans corps à `POST /api/metrics` : un json.load inconditionnel y
     # levait une JSONDecodeError et interrompait la démo juste après la création de la métrique.
     return json.loads(raw) if raw.strip() else None
 
@@ -158,7 +158,7 @@ def demo(settings):
     request(base + '/api/metrics/forecast-demo-lag/refresh', {})
     candidate = next(row for row in request(base + '/api/forecasts/candidates')['metrics'] if row['metricId'] == 'forecast-demo-lag')
     if not candidate['eligible']:
-        raise ValueError('Demo metric is not eligible; inspect candidate blockers in KafkaExplorer')
+        raise ValueError('Demo metric is not eligible; inspect candidate blockers in Argos Explorer')
     print('Démo prête · forecast.demo.orders · groupe forecast-demo · métrique forecast-demo-lag')
     print('Ouvrir Metrics Forecast > Configure a forecast. Approuver les sources puis exporter le YAML.')
     print('Aucun historique synthétique ajouté ; la collecte démarre après déploiement du YAML approuvé.')
@@ -200,7 +200,7 @@ def reason(error):
     if isinstance(error, subprocess.TimeoutExpired):
         return 'commande Docker Compose trop longue'
     if isinstance(error, StopIteration):
-        return 'métrique de démonstration absente des candidats KafkaExplorer'
+        return 'métrique de démonstration absente des candidats Argos Explorer'
     if isinstance(error, json.JSONDecodeError):
         return 'réponse JSON illisible'
     if isinstance(error, urllib.error.URLError):

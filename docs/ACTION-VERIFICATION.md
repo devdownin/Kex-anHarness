@@ -15,7 +15,7 @@ Les états de vérification sont terminaux. Une approbation répétée ne rejoue
 
 ## Configuration
 
-L'exemple ci-dessous définit un contrat illustratif pour les outils `restart` et `health` d'un serveur `ops`. Adapter les noms, arguments et pointeurs au schéma réel du serveur utilisé : ces outils ne sont pas fournis par Kex.
+L'exemple ci-dessous définit un contrat illustratif pour les outils `restart` et `health` d'un serveur `ops`. Adapter les noms, arguments et pointeurs au schéma réel du serveur utilisé : ces outils ne sont pas fournis par Argos Supervisor.
 
 ```yaml
 kex:
@@ -59,8 +59,8 @@ Le vérificateur doit retourner un objet `structuredContent`, par exemple :
 }
 ```
 
-C'est la forme que Kafka SQL Explorer envoie réellement : son enveloppe ne porte **pas** de champ
-`complete` (voir [Lire l'enveloppe `coverage`](MCP.md#lire-lenveloppe-coverage-de-kafka-sql-explorer)).
+C'est la forme qu'Argos Explorer envoie réellement : son enveloppe ne porte **pas** de champ
+`complete` (voir [Lire l'enveloppe `coverage`](MCP.md#lire-lenveloppe-coverage-dargos-explorer)).
 
 `observedAt` doit dater la mesure effective après l'acceptation de l'action, ne pas être dans le futur et respecter `max-age` (5 minutes par défaut). Synchroniser les horloges de l'agent et du serveur de mesure. Un cache ancien ne constitue pas une preuve après action.
 
@@ -71,7 +71,7 @@ C'est la forme que Kafka SQL Explorer envoie réellement : son enveloppe ne port
 | Champ | Exigence | Pourquoi |
 |---|---|---|
 | `stopReason` | `EXHAUSTED` | C'est le seul motif d'arrêt qui dise « rien n'a été laissé de côté » |
-| `complete` | absent, ou le booléen `true` | Kafka SQL Explorer ne l'émet pas ; un autre serveur qui l'émet à `false` (ou en chaîne `"true"`) retire la preuve |
+| `complete` | absent, ou le booléen `true` | Argos Explorer ne l'émet pas ; un autre serveur qui l'émet à `false` (ou en chaîne `"true"`) retire la preuve |
 | `topicsNotReached`, `notReached` | absents, ou listes vides | Un topic non atteint est peut-être celui où la panne persiste |
 
 Une enveloppe qui échoue à l'une de ces règles rend la décision `VERIFICATION_UNKNOWN`, jamais `VERIFIED` ni `FAILED` : on ne sait pas, et on le dit. Une réponse textuelle affirmant que l'action a réussi ne remplace jamais les données structurées.
@@ -92,7 +92,7 @@ Les tests de supervision couvrent : confirmation après appel, postcondition fau
 ./mvnw -Dtest=SupervisionServiceTest,SupervisionCycleIntegrationTest,ActionBindingTest test
 ```
 
-## Kafka SQL Explorer : progression d'un groupe et rejeu de DLQ
+## Argos Explorer : progression d'un groupe et rejeu de DLQ
 
 `kex_consumer_progress` est le vérificateur naturel de `RESTART_CONSUMER` : les offsets commités
 ont-ils avancé depuis l'action ? Kafka ne garde pas l'historique des commits, l'Explorer compare donc

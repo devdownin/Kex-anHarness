@@ -62,7 +62,7 @@ public class AuditReportRelay {
             case AuditReportTickets.Expired expired -> throw new ResponseStatusException(HttpStatus.GONE,
                     "Lien expiré : rouvrez la vue de l'audit pour en obtenir un neuf.");
             case AuditReportTickets.Invalid invalid -> throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Lien invalide ou signé par une autre instance de Kex.");
+                    "Lien invalide ou signé par une autre instance d'Argos Supervisor.");
         };
         String relative = inScope(path, scope).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
                 "Ce lien ne donne accès qu'au dossier « " + (scope.isEmpty() ? "/" : scope) + " »."));
@@ -76,10 +76,10 @@ public class AuditReportRelay {
             response = client.send(request.build(), HttpResponse.BodyHandlers.ofInputStream());
         }
         catch (HttpTimeoutException ex) {
-            throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, "MyArchitec n'a pas répondu à temps.");
+            throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, "Argos Architect n'a pas répondu à temps.");
         }
         catch (IOException ex) {
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "MyArchitec injoignable : " + ex.getMessage());
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Argos Architect injoignable : " + ex.getMessage());
         }
         catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
@@ -90,11 +90,11 @@ public class AuditReportRelay {
             close(response.body());
             throw switch (status) {
                 case 404 -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "MyArchitec ne publie pas ce fichier : « " + relative + " ».");
+                        "Argos Architect ne publie pas ce fichier : « " + relative + " ».");
                 case 401, 403 -> new ResponseStatusException(HttpStatus.BAD_GATEWAY,
-                        "MyArchitec a refusé le jeton de Kex (kex.ui.a2ui.audit-reports.upstream-token).");
+                        "Argos Architect a refusé le jeton d'Argos Supervisor (kex.ui.a2ui.audit-reports.upstream-token).");
                 default -> new ResponseStatusException(HttpStatus.BAD_GATEWAY,
-                        "MyArchitec a répondu " + status + " pour « " + relative + " ».");
+                        "Argos Architect a répondu " + status + " pour « " + relative + " ».");
             };
         }
         OptionalLong length = response.headers().firstValueAsLong("Content-Length");

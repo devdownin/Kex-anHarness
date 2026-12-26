@@ -35,7 +35,7 @@ class KafkaSqlAssistControllerTest {
                 .willReturn(new KafkaSqlAssistResponse(
                         "c-1", "FLINK_SQL", "SELECT * FROM orders", "Lit orders",
                         true, "VALID", "Plan valide", 1, List.of(),
-                        "Relire la requête validée puis l'exécuter manuellement dans Kafka SQL Explorer.",
+                        "Relire la requête validée puis l'exécuter manuellement dans Argos Explorer.",
                         routing));
 
         var response = mvc.post().uri("/api/agent/kafka/sql/assist")

@@ -11,7 +11,7 @@ hors Docker.
 |---|---|
 | `ANTHROPIC_API_KEY` *ou* `OPENROUTER_API_KEY` | Clé du fournisseur retenu — voir [Choisir le fournisseur de modèle](#choisir-le-fournisseur-de-modele) |
 | `KEX_AGENT_API_KEY` | Bearer exigé sur `/api/**`. Vide, l'API répond `503` |
-| `EXPLORER_MCP_AUTH_TOKEN` | Bearer du serveur MCP de Kafka SQL Explorer, **identique des deux côtés** |
+| `EXPLORER_MCP_AUTH_TOKEN` | Bearer du serveur MCP d'Argos Explorer, **identique des deux côtés** |
 
 `docker compose` refuse de démarrer si l'un des deux bearers manque, plutôt que de laisser un
 conteneur boucler. La clé du modèle, elle, n'est pas exigée par compose : il ne sait pas dire
@@ -101,14 +101,14 @@ Moteur d'investigation à checkpoints ([feuille de route](EVOLUTION-3-AIOPS-ROAD
 | `budget.max-duration` | `10m` | Durée depuis le triage. Épuisé, l'évaluation suivante escalade |
 | `tenants.<locataire>.*` | *(vide)* | Mêmes trois plafonds pour un locataire ; un champ absent reprend `budget.*` |
 | `documentary-tools` | `memory.search_similar_incidents`, `memory.get_validated_runbook`, `spectra_search`, `spectra_list_documents`, `spectra_preview_document` | Outils dont la sortie oriente sans prouver : elle ne compte pas dans un score |
-| `tool-mapping.<rôle>` | *(table KafkaExplorer)* | Rôle SRE → outils réels (ADR-06). Vide, la table du §5.5 |
+| `tool-mapping.<rôle>` | *(table Argos Explorer)* | Rôle SRE → outils réels (ADR-06). Vide, la table du §5.5 |
 | `read-only-tools` | *(vide)* | Noms **exposés** des outils N0 que la boucle (`POST /api/agent/investigations/{id}/run`) peut appeler, comparés tels quels par la politique de tâche. Vide, aucune collecte : la boucle escalade faute de preuve |
 | `action-risks.<outil>` | *(vide)* | Niveau N0–N3 d'un outil d'action qu'une proposition peut nommer. Le niveau écrit par le modèle n'est pas lu ; un outil absent d'ici et de `read-only-tools` est traité comme N3 |
 | `max-rounds` | `3` | Tours collecte-évaluation avant escalade. Au moins `1` |
 | `memory.store-path` | `.kex/incidents` | Mémoire épisodique : un fichier par incident clos, sur une instance unique. Sous `shared-memory`, en base (migration `V17`) |
 | `memory.retention` | `365d` | Au-delà, un incident n'est plus rendu, puis il est purgé à l'écriture suivante |
 | `topology.services.<service>.*` | *(vide)* | Mémoire sémantique déclarée : `owner`, `produces`, `consumes`, `consumer-groups`, `depends-on`. Kafka ne tient aucun registre de producteurs ni de dépendances aval : ils ne viennent que d'ici |
-| `topology.connection` | `kafka-explorer` | Connexion MCP de Kafka SQL Explorer, lue par `memory_get_topology` (`kex_describe_topic`, `kex_consumer_lag`), seulement si la politique les déclare en lecture seule |
+| `topology.connection` | `kafka-explorer` | Connexion MCP d'Argos Explorer, lue par `memory_get_topology` (`kex_describe_topic`, `kex_consumer_lag`), seulement si la politique les déclare en lecture seule |
 | `topology.observe` | `true` | `false` : topologie déclarée seule, sans appel au broker |
 | `topology.correlation` | `true` | Une alerte voisine d'une investigation ouverte devient un signal de celle-ci (ADR-08) |
 | `topology.correlation-window` | `15m` | Fenêtre de ce rattachement, depuis l'ouverture de l'investigation |
@@ -189,7 +189,7 @@ qu'un cycle puisse partir sans qu'un humain clique :
 
 ### `kex.agent.argos.manifests.*` — manifestes de supervision ARGOS
 
-Réception des manifestes exportés par MyArchitect (`myarchitec supervision-manifest`, publiés par
+Réception des manifestes exportés par Argos Architect (`myarchitec supervision-manifest`, publiés par
 `publish-manifests`). Éteinte par défaut. Un manifeste reçu reste `PENDING` : il n'est ni appliqué
 ni validé, et le plus récemment publié de son composant remplace les autres (`SUPERSEDED`).
 L'empreinte `content_hash` est recalculée et doit être celle du document ; la signature Sigstore
@@ -204,7 +204,7 @@ et écarts entre déclarations, dont un topic consommé qu'aucun composant décl
 | `enabled` (`KEX_ARGOS_MANIFESTS_ENABLED`) | `false` | `POST /api/agent/supervision/manifests` (rôle `OPERATOR` ou `ADMIN`), lecture et rattrapage |
 | `repository-url` (`KEX_ARGOS_MANIFESTS_REPOSITORY_URL`) | *(vide)* | Dépôt des manifestes (`http://manifests:8080` dans la pile Argos). Vide : seul le `POST` reçoit |
 | `repository-timeout` | `10s` | Connexion et lecture d'un appel au dépôt |
-| `catch-up-on-startup` | `true` | Relit le dépôt au démarrage, hors du fil de démarrage : un merge publié pendant un arrêt de Kex est rattrapé. Aussi à la demande : `POST /api/agent/supervision/manifests/catch-up` |
+| `catch-up-on-startup` | `true` | Relit le dépôt au démarrage, hors du fil de démarrage : un merge publié pendant un arrêt d'Argos Supervisor est rattrapé. Aussi à la demande : `POST /api/agent/supervision/manifests/catch-up` |
 | `lock-at-most-for` | `10m` | Plafond du verrou du rattrapage (`kex_supervision_lock`, ligne `argos-manifest-catch-up` sous `shared-memory`) |
 | `events.enabled` (`KEX_ARGOS_MANIFESTS_EVENTS_ENABLED`) | `false` | Consommateur du topic ; exige `repository-url` et `events.bootstrap-servers`, sinon le démarrage échoue en le disant |
 | `events.bootstrap-servers` (`KEX_ARGOS_KAFKA_BOOTSTRAP`) | *(vide)* | Cluster qui porte le topic |
@@ -222,12 +222,12 @@ propriétaire du composant ; celui qui approuve ne peut pas exécuter (passage �
 
 | Propriété | Défaut | Rôle |
 |---|---|---|
-| `owners` | *(vide)* | Pour chaque `spec.owner` des catalog-info (`team-orders`), les principaux Kex qui le représentent (`[alice, bob]`). Sans entrée, seul un ADMIN tranche. Le principal doit aussi avoir le rôle OPERATOR pour atteindre l'API |
+| `owners` | *(vide)* | Pour chaque `spec.owner` des catalog-info (`team-orders`), les principaux Argos Supervisor qui le représentent (`[alice, bob]`). Sans entrée, seul un ADMIN tranche. Le principal doit aussi avoir le rôle OPERATOR pour atteindre l'API |
 | `store-path` | `${user.home}/.kex-agent-ai/argos-proposals` | Dossier des propositions hors `shared-memory` ; sous ce profil, table `kex_argos_proposal` |
 
 ### `kex.agent.argos.sync.*` — réconciliation des propositions vers Explorer
 
-Une proposition approuvée est appliquée à Kafka SQL Explorer (`POST /api/mcp/metrics/reconcile`,
+Une proposition approuvée est appliquée à Argos Explorer (`POST /api/mcp/metrics/reconcile`,
 qui doit être allumé là-bas par `explorer.mcp.metric-reconciliation`), puis vérifiée par relecture
 de `GET /api/metrics`. Le cycle reprend ce qu'une panne a interrompu, sous le même identifiant de
 commande, et compare ensuite Explorer à la dernière proposition vérifiée (`GET
@@ -249,7 +249,7 @@ commande, et compare ensuite Explorer à la dernière proposition vérifiée (`G
 
 ### `kex.agent.argos.prometheus.*` — exigences mesurées dans Prometheus
 
-Kex confronte à Prometheus les ENF `data_source: prometheus` du dernier contrat approuvé de chaque
+Argos Supervisor confronte à Prometheus les ENF `data_source: prometheus` du dernier contrat approuvé de chaque
 composant (`GET /api/agent/supervision/requirements`, et la console sous *Décisions & approbations*).
 Il ne fait que lire. Demande aussi `kex.agent.argos.manifests.enabled`, mais pas la réconciliation
 vers Explorer.
@@ -322,13 +322,13 @@ sensible pour l'un, trop laxiste pour l'autre.
 
 ### `kex.agent.supervision.processes[].links`
 
-Où regarder un processus de près, dans les autres applications : un topic dans Kafka SQL Explorer,
+Où regarder un processus de près, dans les autres applications : un topic dans Argos Explorer,
 une carte, un tableau de bord. Le détail du processus dans la console les affiche sous « Voir
 aussi », ouverts dans un nouvel onglet. L'agent ne devine aucune route : seuls les liens déclarés
 apparaissent, et le modèle ne les reçoit jamais.
 
 ```yaml
-kex.agent.supervision.processes[0].links[0].label: Topic dans KafkaExplorer
+kex.agent.supervision.processes[0].links[0].label: Topic dans Argos Explorer
 kex.agent.supervision.processes[0].links[0].url: http://localhost:8080/topic/toll-events
 ```
 
@@ -390,7 +390,7 @@ interprétée. La file de rejets et le composant ne sont jamais tirés d'un `hin
 ### Créer un processus depuis la conversation
 
 Dans **Conversation → Créer avec l’assistant guidé**, renseigner le nom, l’objectif et au moins le
-topic source. Les topics connus et les groupes liés au topic source sont suggérés si Kafka SQL Explorer
+topic source. Les topics connus et les groupes liés au topic source sont suggérés si Argos Explorer
 est disponible ; une liste incomplète ou indisponible n’empêche pas la saisie manuelle. Avant
 enregistrement, vérifier l’identifiant et le `hint` proposés. Seul un principal **ADMIN** peut
 confirmer **Créer ce processus**. Le processus apparaît immédiatement avec l’état `UNKNOWN`, puis
@@ -710,7 +710,7 @@ qui tâtonne ; le détail reste dans les journaux.
 
 Sans elle, `SlackChannelAdapter` n'envoie qu'un lien vers la console, comme avant que cette
 propriété existe. Avec elle, une approbation gagne deux boutons — Approuver, Refuser — qui postent
-directement à Kex depuis Slack :
+directement à Argos Supervisor depuis Slack :
 
 ```yaml
 kex.agent.channels:
@@ -780,7 +780,7 @@ kex.mcp.bearer-tokens[0]:
 ```
 
 Le filtrage par préfixe évite qu'un jeton parte vers un serveur MCP autre que le sien. Un préfixe
-sans jeton est ignoré en silence — mais Kafka SQL Explorer, lui, en exige un dès que son serveur MCP est
+sans jeton est ignoré en silence — mais Argos Explorer, lui, en exige un dès que son serveur MCP est
 actif (503 sans jeton configuré chez lui, 401 sans jeton reçu). Un jeton déclaré sans préfixe, en revanche, ne s'appliquera jamais à aucune requête et est
 ignoré avec un avertissement au démarrage (`WARN McpBearerTokenCustomizer`) — sans lui, cette
 entrée-là se découvrait par le 401 du serveur distant, sans qu'aucun journal ne rapproche l'un de
@@ -802,17 +802,17 @@ n'est pas une action partagée qui partirait en double.
 
 | Propriété | Défaut | Rôle |
 |---|---|---|
-| `enabled` | `false` (`KEX_UI_A2UI_ENABLED`) | Le chat en flux reçoit un événement `surface` après chaque outil qu'un présentateur connaît (aujourd'hui `kex_consumer_lag`, `kex_trace_key`, `kex_resume_trace`, `kex_dlq_diagnosis`, l'outil interne `pending_decisions` des opérateurs, et 19 outils de MyArchitec, listés dans [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md#myarchitec--laudit-darchitecture)). La console, son assistant contextuel et l'espace utilisateur le dessinent sous la réponse. `false` : aucun événement, la réponse reste du texte seul |
+| `enabled` | `false` (`KEX_UI_A2UI_ENABLED`) | Le chat en flux reçoit un événement `surface` après chaque outil qu'un présentateur connaît (aujourd'hui `kex_consumer_lag`, `kex_trace_key`, `kex_resume_trace`, `kex_dlq_diagnosis`, l'outil interne `pending_decisions` des opérateurs, et 19 outils d'Argos Architect, listés dans [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md#argos-architect--laudit-darchitecture)). La console, son assistant contextuel et l'espace utilisateur le dessinent sous la réponse. `false` : aucun événement, la réponse reste du texte seul |
 | `max-rows` | `50` | Lignes au plus par tableau ou sauts au plus par trace (1 à 1000) ; la vue dit combien sont masqués |
 | `max-tables` | `5` | Tableaux de détail au plus par vue, un par groupe (0 à 50) |
 | `action-ttl` | `30m` | Durée pendant laquelle les boutons d'une vue (rafraîchir, poursuivre une trace) restent utilisables. Gardés en mémoire : après un redémarrage, ou sur une autre instance, la vue répond « expirée » |
-| `audit-reports.base-url` | *(vide)* (`KEX_UI_A2UI_AUDIT_REPORTS_BASE_URL`) | L'adresse de la route `/reports/` de MyArchitec telle que le navigateur la joint (par exemple `http://localhost:8090/reports/`). Les livrables d'un audit s'ouvrent alors d'un clic, dans un nouvel onglet — à condition que `/reports/` ne demande pas de jeton ; sinon, `upstream-url`. Vide (et sans relais) : les fichiers sont nommés sans lien. Seuls http et https sont acceptés |
-| `audit-reports.upstream-url` | *(vide)* (`KEX_UI_A2UI_AUDIT_REPORTS_UPSTREAM_URL`) | L'adresse de `/reports/` telle que **Kex** la joint (par exemple `http://myarchitec-mcp:8090/reports/`). Renseignée, elle l'emporte sur `base-url` : les liens passent par le relais `/api/agent/ui/audit-reports/…`, seule manière d'ouvrir les livrables quand MyArchitec exige son jeton. http ou https seulement |
-| `audit-reports.upstream-token` | *(vide)* (`MYARCHITEC_MCP_AUTH_TOKEN`) | Le jeton que Kex présente à MyArchitec (`Authorization: Bearer`). Jamais transmis au navigateur |
+| `audit-reports.base-url` | *(vide)* (`KEX_UI_A2UI_AUDIT_REPORTS_BASE_URL`) | L'adresse de la route `/reports/` d'Argos Architect telle que le navigateur la joint (par exemple `http://localhost:8090/reports/`). Les livrables d'un audit s'ouvrent alors d'un clic, dans un nouvel onglet — à condition que `/reports/` ne demande pas de jeton ; sinon, `upstream-url`. Vide (et sans relais) : les fichiers sont nommés sans lien. Seuls http et https sont acceptés |
+| `audit-reports.upstream-url` | *(vide)* (`KEX_UI_A2UI_AUDIT_REPORTS_UPSTREAM_URL`) | L'adresse de `/reports/` telle qu'**Argos Supervisor** la joint (par exemple `http://myarchitec-mcp:8090/reports/`). Renseignée, elle l'emporte sur `base-url` : les liens passent par le relais `/api/agent/ui/audit-reports/…`, seule manière d'ouvrir les livrables quand Argos Architect exige son jeton. http ou https seulement |
+| `audit-reports.upstream-token` | *(vide)* (`MYARCHITEC_MCP_AUTH_TOKEN`) | Le jeton qu'Argos Supervisor présente à Argos Architect (`Authorization: Bearer`). Jamais transmis au navigateur |
 | `audit-reports.link-ttl` | `1h` (`KEX_UI_A2UI_AUDIT_REPORTS_LINK_TTL`) | Durée de validité d'un lien relayé. Au-delà : 410, rouvrir la vue |
 | `audit-reports.signing-key` | *(vide)* (`KEX_UI_A2UI_AUDIT_REPORTS_SIGNING_KEY`) | Clé HMAC des tickets. Vide : une clé aléatoire par processus, donc des liens qui meurent au redémarrage et qu'une autre instance refuse. À déclarer avec plusieurs instances |
-| `audit-reports.max-bytes` | `50MB` (`KEX_UI_A2UI_AUDIT_REPORTS_MAX_BYTES`) | Taille au-delà de laquelle un fichier n'est pas relayé (502), ou est coupé quand MyArchitec n'annonce pas sa taille |
-| `audit-reports.timeout` | `30s` (`KEX_UI_A2UI_AUDIT_REPORTS_TIMEOUT`) | Délai de connexion et de lecture chez MyArchitec ; au-delà, 504 |
+| `audit-reports.max-bytes` | `50MB` (`KEX_UI_A2UI_AUDIT_REPORTS_MAX_BYTES`) | Taille au-delà de laquelle un fichier n'est pas relayé (502), ou est coupé quand Argos Architect n'annonce pas sa taille |
+| `audit-reports.timeout` | `30s` (`KEX_UI_A2UI_AUDIT_REPORTS_TIMEOUT`) | Délai de connexion et de lecture chez Argos Architect ; au-delà, 504 |
 | `audit-reports.output-root` | `/audit-output` (`KEX_UI_A2UI_AUDIT_REPORTS_OUTPUT_ROOT`) | Le dossier que `--serve-reports` publie. Un chemin hors de lui, ou qui remonte (`..`), n'a pas de lien |
 
 La vue est construite par du code à partir du résultat de l'outil ; le modèle n'en écrit aucune valeur,
@@ -820,7 +820,7 @@ et le texte de la réponse reste entier à côté. Un bouton ne relance qu'un ou
 revérifié au clic — avec les arguments que le serveur a retenus, jamais ceux que la page enverrait ; chaque
 clic est audité. Le chemin bloquant (`POST /api/agent/chat`) en porte aussi ; le serveur A2A
 (`kex.a2a.server.enabled`) déclare l'extension A2UI dans sa carte et joint les vues, sans boutons, à
-un pair qui annonce les catalogues de Kex — voir [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md).
+un pair qui annonce les catalogues d'Argos Supervisor — voir [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md).
 
 ### Spring AI
 
@@ -973,7 +973,7 @@ clé sous `spring.ai.openai.chat.options.*` est lue sans erreur et ignorée.
 Sur un modèle local sur CPU (ex. `gemma-4-e4b-it` derrière `llama-server`), deux réglages réduisent
 fortement la latence :
 
-- côté Kex : activer `KEX_AGENT_TOOLS_SELECTION_ENABLED=true` (ex. `KEX_AGENT_TOOLS_MAX_SELECTED_TOOLS=8`)
+- côté Argos Supervisor : activer `KEX_AGENT_TOOLS_SELECTION_ENABLED=true` (ex. `KEX_AGENT_TOOLS_MAX_SELECTED_TOOLS=8`)
   pour éviter de pré-remplir les 21 schémas MCP (~8 000 jetons) à chaque appel (~2 800 jetons avec sélection) ;
 - côté `llama-server` : passer `--chat-template-kwargs {"enable_thinking":false}` plutôt que
   `--reasoning-budget 0` seul, afin de désactiver la réflexion sans laisser fuiter de texte de
@@ -985,7 +985,7 @@ fortement la latence :
 s'écartent le plus. Tous ceux-ci sont sous licence Apache 2.0.
 
 **Par défaut, sur CPU** (16 Go de RAM, sans GPU) : `Qwen3.5-4B` en Q4_K_M (~3 Go), le même
-modèle par défaut que Kafka SQL Explorer : un seul serveur peut répondre aux deux. Avec un GPU de 8 Go,
+modèle par défaut qu'Argos Explorer : un seul serveur peut répondre aux deux. Avec un GPU de 8 Go,
 `Qwen3.5-9B` est une option, décrite plus bas. Le profil `ollama` prend `qwen3.5:4b` par défaut
 (`OLLAMA_MODEL` pour un autre). Le profil `vllm`, pensé pour un GPU, garde `Qwen/Qwen3-8B`.
 
@@ -1087,10 +1087,10 @@ anomalie coûte plus cher que les jetons économisés.
 | `kex.agent.kafka.sql-validate-tool` | *(vide)* | Outil MCP en lecture seule utilisé par `POST /api/agent/kafka/sql/assist` (profil `SQL`, au plus deux corrections). Vide, la validation répond `UNAVAILABLE` sans jamais se déclarer valide |
 | `kex.agent.kafka.activity-tool` | `kex_topic_activity` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/activity` (tiroir d'un topic), sans verdict ajouté |
 | `kex.agent.kafka.dlq-tool` | `kex_dlq_diagnosis` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/dlq?source=` ; sans source, la lecture se déclare indisponible au lieu de deviner |
-| `kex.agent.kafka.topology-crosscheck.enabled` | `false` (`KEX_AGENT_KAFKA_TOPOLOGY_CROSSCHECK_ENABLED`) | Offre l'outil interne `kafka_topology_crosscheck` : topics nommés dans le code d'un dépôt (lus par MyArchitec) contre topics du cluster. Éteint sans serveur MyArchitec |
-| `kex.agent.kafka.topology-crosscheck.connection` | `myarchitec` | Connexion MCP de MyArchitec |
-| `kex.agent.kafka.topology-crosscheck.tool` | `extract_spec_surfaces` | Outil de MyArchitec qui relève les surfaces du code |
-| `kex.agent.kafka.topology-crosscheck.flow-tool` | `kafka_flow_graph` | Outil de MyArchitec qui rend les flux par service et leurs groupes de consommateurs ; vide, le croisement par service est omis |
+| `kex.agent.kafka.topology-crosscheck.enabled` | `false` (`KEX_AGENT_KAFKA_TOPOLOGY_CROSSCHECK_ENABLED`) | Offre l'outil interne `kafka_topology_crosscheck` : topics nommés dans le code d'un dépôt (lus par Argos Architect) contre topics du cluster. Éteint sans serveur Argos Architect |
+| `kex.agent.kafka.topology-crosscheck.connection` | `myarchitec` | Connexion MCP d'Argos Architect |
+| `kex.agent.kafka.topology-crosscheck.tool` | `extract_spec_surfaces` | Outil d'Argos Architect qui relève les surfaces du code |
+| `kex.agent.kafka.topology-crosscheck.flow-tool` | `kafka_flow_graph` | Outil d'Argos Architect qui rend les flux par service et leurs groupes de consommateurs ; vide, le croisement par service est omis |
 | `kex.agent.kafka.topology-crosscheck.max-lag-topics` | `20` | Topics dont les groupes sont relevés dans le cluster (un appel `kex_consumer_lag` chacun) ; au-delà, « groupes non relevés » |
 | `kex.agent.kafka.cluster-health-tool` | `kex_cluster_health` | Outil relayé par `GET /api/agent/kafka/cluster` (bandeau santé du cluster du Centre d'opérations) |
 | `kex.agent.kafka.catch-up-tool` | `kex_catch_up_estimate` | Outil relayé par `GET /api/agent/kafka/topics/{topic}/groups/{group}/catch-up` (courbe de rattrapage d'un groupe) ; « pas d'estimation » s'affiche avec sa raison |
@@ -1136,7 +1136,7 @@ export KEX_AGENT_API_KEY="$(openssl rand -hex 32)"
 # Sans serveur MCP : l'agent démarre, le catalogue est simplement vide
 ./mvnw spring-boot:run
 
-# Avec Kafka SQL Explorer déjà lancé ailleurs
+# Avec Argos Explorer déjà lancé ailleurs
 export EXPLORER_MCP_AUTH_TOKEN=…
 export KAFKA_EXPLORER_URL=http://localhost:8080
 ./mvnw spring-boot:run
@@ -1327,7 +1327,7 @@ L'exécution se fait sous l'UID `10001`, pas root.
 - `kex.a2a.client.allow-private-network` (`false` par défaut) et `kex.a2a.client.allowed-private-hosts` (vide par défaut) : garde-fou SSRF — toute adresse loopback/privée/link-local est bloquée par défaut. `allow-private-network=true` ouvre le réseau privé mais pas le lien local ni les métadonnées du nuage (`169.254.0.0/16`, `fe80::/10`, `fd00:ec2::254`) ; seul un hôte nommé dans `allowed-private-hosts` y accède.
 - `kex.a2a.client.storage-path` (`.kex/a2a-agents.enc`) et `kex.a2a.client.storage-key` : stockage fichier chiffré du registre d'agents A2A hors profil `shared-memory` (sous `shared-memory`, PostgreSQL via `V12__a2a_agents.sql` et `V13__a2a_delegations.sql`). L'image Docker le place sous `/var/lib/kex` (`KEX_A2A_CLIENT_STORAGE_PATH`).
 - `kex.a2a.client.delegations-path` (`.kex/a2a-delegations.json` ; `/var/lib/kex/a2a-delegations.json` dans l'image) : délégations A2A hors `shared-memory`, en JSON non chiffré (messages et réponses distantes compris). Vide : en mémoire, perdues au redémarrage.
-- `kex.a2a.server.enabled` (`false` par défaut) : active l'exposition A2A v1.0 (`GET /.well-known/agent-card.json`, public ; `POST /api/agent/a2a/v1`, JSON ou `text/event-stream` selon la méthode ; `POST /api/agent/a2a/v1/stream`, ancien flux des clients Kex ≤ 0.43), strictement en lecture seule.
+- `kex.a2a.server.enabled` (`false` par défaut) : active l'exposition A2A v1.0 (`GET /.well-known/agent-card.json`, public ; `POST /api/agent/a2a/v1`, JSON ou `text/event-stream` selon la méthode ; `POST /api/agent/a2a/v1/stream`, ancien flux des clients Argos Supervisor ≤ 0.43), strictement en lecture seule.
 - `kex.a2a.server.public-base-url` (`http://localhost:8081` par défaut) : URL explicite publiée dans l'Agent Card (jamais dérivée de l'en-tête `Host`).
 - `kex.a2a.server.max-request-bytes` (`65536`), `kex.a2a.server.max-tasks-per-tenant` (`200` ; les tâches terminées les plus anciennes sont oubliées d'abord, une tâche active jamais : au plafond, une nouvelle requête est refusée), `kex.a2a.server.read-only-tools` (liste blanche d'outils autorisés pour les requêtes A2A entrantes ; vide par défaut, c'est-à-dire aucun outil).
 - `kex.a2a.server.task-timeout` (`15m` par défaut) : au-delà, une tâche encore active est déclarée interrompue (`TASK_STATE_FAILED`) à sa lecture. Les tâches vivent en mémoire hors profil `shared-memory`, en base (`V15__a2a_server_tasks.sql`) sous ce profil.

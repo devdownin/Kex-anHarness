@@ -1249,7 +1249,7 @@ function coverageReason(coverage) {
 }
 
 /**
- * Les liens déclarés avec le processus (topic dans KafkaExplorer, carte…), lus une fois : ils
+ * Les liens déclarés avec le processus (topic dans Argos Explorer, carte…), lus une fois : ils
  * viennent de la configuration et ne changent pas d'un sondage à l'autre. Une lecture en échec ne
  * cache rien d'autre du panneau, elle n'affiche simplement pas de lien.
  */

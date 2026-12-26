@@ -4,7 +4,7 @@
 de l'agent à un lecteur sans connaissance préalable de l'IA : ses quatre rôles, le trajet d'une
 question (avec routage multi-modèle par tâche, Canary et Shadow Mode A), le cycle de supervision
 (en 1 ou 2 temps), les décisions sous autonomie gouvernée, l'assistant Flink SQL gouverné, les tâches durables,
-la mémoire, les compétences (dont celles que publie Kafka SQL Explorer et leur provenance SIM) et les missions guidées de l'espace `/app`,
+la mémoire, les compétences (dont celles que publie Argos Explorer et leur provenance SIM) et les missions guidées de l'espace `/app`,
 ainsi que l'orchestration multi-agents A2A v1.0.1. Il détaille aussi vingt-deux algorithmes, chacun avec son objectif,
 son principe et, le plus souvent, un exemple chiffré, puis les gains et les contraintes (y compris
 l'exploitation sur LLM local CPU).
