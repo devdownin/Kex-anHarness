@@ -15,7 +15,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record HarnessProperties(@DefaultValue Results results, @DefaultValue Compaction compaction,
                                 @DefaultValue Delegation delegation, @DefaultValue Discovery discovery,
                                 @DefaultValue CompletionGateConfig completionGate,
-                                @DefaultValue BudgetReminderConfig budgetReminder) {
+                                @DefaultValue BudgetReminderConfig budgetReminder,
+                                @DefaultValue Delta delta) {
 
     @org.springframework.boot.context.properties.bind.ConstructorBinding
     public HarnessProperties {
@@ -23,7 +24,23 @@ public record HarnessProperties(@DefaultValue Results results, @DefaultValue Com
 
     public HarnessProperties(Results results, Compaction compaction, Delegation delegation, Discovery discovery) {
         this(results, compaction, delegation, discovery,
-                new CompletionGateConfig(false, 1), new BudgetReminderConfig(false, 0.8));
+                new CompletionGateConfig(false, 1), new BudgetReminderConfig(false, 0.8),
+                new Delta(false, 512));
+    }
+
+    public HarnessProperties(Results results, Compaction compaction, Delegation delegation, Discovery discovery,
+                             CompletionGateConfig completionGate, BudgetReminderConfig budgetReminder) {
+        this(results, compaction, delegation, discovery, completionGate, budgetReminder, new Delta(false, 512));
+    }
+
+    /** Déduplication de session (--delta) du contexte durable et documentaire entre tours. */
+    public record Delta(@DefaultValue("false") boolean enabled,
+                        @DefaultValue("512") int maxSessions) {
+        public Delta {
+            if (maxSessions < 1 || maxSessions > 10_000) {
+                throw new IllegalArgumentException("maxSessions doit être compris entre 1 et 10000");
+            }
+        }
     }
 
     public record CompletionGateConfig(@DefaultValue("false") boolean enabled,

@@ -115,6 +115,15 @@ public class AgentService {
     void knowledge(org.springframework.beans.factory.ObjectProvider<com.kex.agent.knowledge.KnowledgeService> provider) {
         knowledge = provider.getIfAvailable();
     }
+    private com.kex.agent.harness.SessionDeltaTracker deltaTracker;
+    /** Déduplication de session (--delta) du contexte durable et documentaire (opt-in). */
+    @Autowired(required = false)
+    void deltaTracker(org.springframework.beans.factory.ObjectProvider<com.kex.agent.harness.SessionDeltaTracker> provider) {
+        deltaTracker = provider.getIfAvailable();
+    }
+    void deltaTracker(com.kex.agent.harness.SessionDeltaTracker tracker) {
+        deltaTracker = tracker;
+    }
 
     @Autowired
     AgentService(ChatClient chatClient, ChatMemory chatMemory, AgentProperties properties,
@@ -419,6 +428,7 @@ public class AgentService {
         String scope = knowledgeMemoryId(id, access);
         chatMemory.clear(scope);
         if (storedResults != null) storedResults.clear(owner, resultScope(id, access));
+        if (deltaTracker != null) deltaTracker.clear(scope);
     }
 
     private ChatClient.ChatClientRequestSpec request(Conversation conversation, String message,
@@ -447,8 +457,22 @@ public class AgentService {
         ChatClient.ChatClientRequestSpec request = chatClient.prompt().user(message);
         // Une allowlist vide interdit tout appel : un index à lire par outil y serait une procédure perdue.
         boolean readable = conversation.allowedTools() == null || !conversation.allowedTools().isEmpty();
+        boolean useDelta = deltaTracker != null && deltaTracker.enabled() && conversation.remembered() && readable;
+        com.kex.agent.harness.SessionDeltaTracker.Turn deltaTurn = useDelta ? deltaTracker.beginTurn(scope) : null;
+        Map<String, String> omittedContext = new java.util.LinkedHashMap<>();
+        java.util.function.BiFunction<String, String, java.util.OptionalInt> deltaLookup = deltaTurn == null ? null
+                : (key, body) -> deltaTurn.checkOrRecord(key, body, omittedContext);
+
         DurableContext durable = longTermMemory == null ? DurableContext.EMPTY
-                : longTermMemory.durable(conversation.owner(), message, conversation.candidates(), readable);
+                : deltaLookup == null
+                        ? longTermMemory.durable(conversation.owner(), message, conversation.candidates(), readable)
+                        : longTermMemory.durable(conversation.owner(), message, conversation.candidates(), readable, deltaLookup);
+        java.util.List<com.kex.agent.knowledge.KnowledgeMatch> matches = knowledge == null ? java.util.List.of()
+                : knowledge.search(message, null, conversation.knowledgeAccess());
+        conversation.evidence().set(matches.stream().map(com.kex.agent.knowledge.KnowledgeSource::from).toList());
+        String references = knowledge == null ? ""
+                : deltaLookup == null ? knowledge.contextFrom(matches) : knowledge.contextFrom(matches, deltaLookup);
+
         java.util.List<org.springframework.ai.tool.ToolCallback> tools = new java.util.ArrayList<>();
         if (toolSelection != null) {
             // Les suivis courts bénéficient des deux derniers échanges, sans donner de droits à l'historique.
@@ -466,6 +490,9 @@ public class AgentService {
         if (!durable.skills().isEmpty()) {
             tools.add(new SkillReaderTool(durable.skills(), id -> read(conversation, id)));
         }
+        if (!omittedContext.isEmpty()) {
+            tools.add(new ContextDeltaReaderTool(omittedContext));
+        }
         com.kex.agent.supervision.PendingDecisionsTool decisions = decisionsTool(conversation);
         if (decisions != null && readable) {
             tools.add(decisions);
@@ -482,10 +509,6 @@ public class AgentService {
         String kafkaProcedure = readable ? KafkaOperationalPlaybooks.forRequest(message) : "";
         String autoroutesProcedure = AutoroutesOperationalPlaybook.forTools(tools.stream()
                 .map(tool -> tool.getToolDefinition().name()).toList());
-        java.util.List<com.kex.agent.knowledge.KnowledgeMatch> matches = knowledge == null ? java.util.List.of()
-                : knowledge.search(message, null, conversation.knowledgeAccess());
-        conversation.evidence().set(matches.stream().map(com.kex.agent.knowledge.KnowledgeSource::from).toList());
-        String references = knowledge == null ? "" : knowledge.contextFrom(matches);
         // Deux blocs système : ce qui ne dépend que de l'installation, puis ce qui dépend de la
         // demande. Le point de cache se pose sur le premier (multi-block-system-caching) : en un
         // seul bloc, un playbook ou une compétence déclenchés par le message changeaient le prompt
@@ -567,8 +590,10 @@ public class AgentService {
     }
 
     private void forget(Conversation conversation) {
-        chatMemory.clear(knowledgeMemoryId(conversation.memoryId(), conversation.knowledgeAccess()));
+        String scope = knowledgeMemoryId(conversation.memoryId(), conversation.knowledgeAccess());
+        chatMemory.clear(scope);
         if (storedResults != null) storedResults.clear(conversation.owner(), resultScope(conversation.memoryId(), conversation.knowledgeAccess()));
+        if (deltaTracker != null) deltaTracker.clear(scope);
     }
 
     /**

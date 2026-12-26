@@ -145,6 +145,16 @@ public final class LongTermMemoryService {
      *                  outil n'est permis — un index sans moyen de lire serait une procédure perdue
      */
     public DurableContext durable(String owner, String request, List<LearningEntry> candidates, boolean indexed) {
+        return durable(owner, request, candidates, indexed, null);
+    }
+
+    /**
+     * Variante avec suivi de session ({@code deltaLookup}) : un élément déjà injecté avec la même
+     * empreinte lors d'un tour antérieur est remplacé par une référence compacte relisible via
+     * {@code read_delivered_context}.
+     */
+    public DurableContext durable(String owner, String request, List<LearningEntry> candidates, boolean indexed,
+                                  java.util.function.BiFunction<String, String, java.util.OptionalInt> deltaLookup) {
         MemoryIdentity.require(owner);
         StringBuilder result = new StringBuilder();
         // En tête du bloc : la charte dit sous quelles consignes l'exploitant veut que l'agent
@@ -152,19 +162,54 @@ public final class LongTermMemoryService {
         // sous le même avertissement qu'eux — de la donnée de référence, jamais de la gouvernance.
         Charter charter = this.charter.current(owner);
         if (charter.present()) {
-            result.append("\nCharte d'exploitation :\n").append(bounded(charter.markdown(), 8000)).append('\n');
+            String charterBody = "Charte d'exploitation :\n" + bounded(charter.markdown(), 8000);
+            java.util.OptionalInt seenTurn = deltaLookup == null ? java.util.OptionalInt.empty()
+                    : deltaLookup.apply("charter", charterBody);
+            if (seenTurn.isPresent()) {
+                result.append("\n[charter] Charte d'exploitation déjà fournie au tour ").append(seenTurn.getAsInt())
+                        .append(" — inchangée (read_delivered_context(\"charter\") si besoin).\n");
+            }
+            else {
+                result.append('\n').append(charterBody).append('\n');
+            }
         }
         summaries(owner).stream().filter(e -> e.verification() != null && e.verification().usable(clock.instant()))
-                .limit(5).forEach(entry -> result.append("\nRésumé antérieur :\n")
-                .append(entry.markdown()).append('\n'));
+                .limit(5).forEach(entry -> {
+                    String summaryKey = "summary:" + entry.id();
+                    String summaryBody = "Résumé antérieur :\n" + entry.markdown();
+                    java.util.OptionalInt seenTurn = deltaLookup == null ? java.util.OptionalInt.empty()
+                            : deltaLookup.apply(summaryKey, summaryBody);
+                    if (seenTurn.isPresent()) {
+                        result.append("\n[").append(summaryKey).append("] Résumé « ").append(entry.title())
+                                .append(" » déjà fourni au tour ").append(seenTurn.getAsInt())
+                                .append(" — inchangé (read_delivered_context(\"").append(summaryKey).append("\") si besoin).\n");
+                    }
+                    else {
+                        result.append('\n').append(summaryBody).append('\n');
+                    }
+                });
         // La troncature porte sur un ordre explicite, par portée, au lieu de l'ordre de stockage du
         // dépôt. Ce qui tombe au-delà d'un plafond est visible dans le rapport de curation.
         List<LearningEntry> selected = skills.injectable(owner, request, candidates, properties.skills());
         Map<String, String> index = new LinkedHashMap<>();
         // Une invariante vaut pour tout échange : la faire lire d'abord, c'est risquer qu'elle ne
-        // le soit jamais. Elle reste injectée en entier ; seules les procédures de domaine s'indexent.
+        // le soit jamais. Elle reste injectée en entier au tour initial ; les tours suivants d'une
+        // même session peuvent la référencer en delta si elle est inchangée.
         selected.stream().filter(entry -> !indexed || entry.effectiveScope() == SkillScope.INVARIANT)
-                .forEach(entry -> result.append('\n').append(body(entry)).append('\n'));
+                .forEach(entry -> {
+                    String full = body(entry);
+                    String skillKey = "skill:" + entry.id();
+                    java.util.OptionalInt seenTurn = deltaLookup == null ? java.util.OptionalInt.empty()
+                            : deltaLookup.apply(skillKey, full);
+                    if (seenTurn.isPresent()) {
+                        result.append("\n[").append(skillKey).append("] Compétence « ").append(entry.title())
+                                .append(" » déjà fournie au tour ").append(seenTurn.getAsInt())
+                                .append(" — inchangée (read_delivered_context(\"").append(skillKey).append("\") si besoin).\n");
+                    }
+                    else {
+                        result.append('\n').append(full).append('\n');
+                    }
+                });
         List<LearningEntry> domain = selected.stream()
                 .filter(entry -> indexed && entry.effectiveScope() == SkillScope.DOMAIN).toList();
         if (!domain.isEmpty()) {

@@ -24,9 +24,23 @@ import org.springframework.stereotype.Component;
 public final class ContextCompactor {
     private final HarnessProperties.Compaction properties;
     private final ObjectProvider<ChatMemory> memory;
+    private final SessionDeltaTracker deltaTracker;
 
     public ContextCompactor(HarnessProperties properties, ObjectProvider<ChatMemory> memory) {
-        this.properties = properties.compaction(); this.memory = memory;
+        this(properties, memory, (SessionDeltaTracker) null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public ContextCompactor(HarnessProperties properties, ObjectProvider<ChatMemory> memory,
+                            ObjectProvider<SessionDeltaTracker> deltaTracker) {
+        this(properties, memory, deltaTracker == null ? null : deltaTracker.getIfAvailable());
+    }
+
+    public ContextCompactor(HarnessProperties properties, ObjectProvider<ChatMemory> memory,
+                            SessionDeltaTracker deltaTracker) {
+        this.properties = properties.compaction();
+        this.memory = memory;
+        this.deltaTracker = deltaTracker;
     }
     public Prompt prepare(Prompt prompt, ChatModel budgetedModel) {
         if (!properties.enabled()) return prompt;
@@ -77,7 +91,11 @@ public final class ContextCompactor {
                                     + "\n</conversation_summary>");
                             messages = ContextSession.replace(messages, prefix, summary);
                             session.remember(prefix, summary);
-                            history.replacePrefix(id, prefix, summary);
+                            if (history.replacePrefix(id, prefix, summary) && deltaTracker != null) {
+                                // Après compaction, les tours initiaux sont résumés : le tour suivant
+                                // doit pouvoir réinjecter le contexte durable et documentaire en clair.
+                                deltaTracker.clear(id);
+                            }
                         }
                     }
                 }
