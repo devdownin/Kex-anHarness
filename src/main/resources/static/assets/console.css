@@ -3461,7 +3461,8 @@ body { background: var(--bg); }
 .consolidation-row { flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .consolidation-compare { flex: 1 1 100%; font-size: var(--text-caption); }
 .consolidation-compare > summary { cursor: pointer; color: var(--ink-2); }
-.rrf-reasons { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.rrf-reasons { line-height: 1.9; }
+.rrf-chip { display: inline; margin-inline-end: 4px; vertical-align: baseline; white-space: nowrap; }
 .rrf-chip.rrf-vector { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent); }
 .rrf-chip.rrf-topology { border-color: color-mix(in srgb, var(--pending) 45%, var(--line)); color: var(--pending); }
 .rrf-chip.rrf-guardrail { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); color: var(--ok); }
