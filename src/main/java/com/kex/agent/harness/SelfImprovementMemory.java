@@ -152,6 +152,18 @@ public record SelfImprovementMemory(
         return Set.copyOf(allPredicted);
     }
 
+    /** Évalue une évolution candidate via la porte anti-régression à 5 invariants. */
+    public static PromotionGate.Decision evaluatePromotion(PromotionGate.Candidate candidate,
+                                                           PromotionGate.Config config) {
+        return PromotionGate.evaluate(candidate, config);
+    }
+
+    /** Classe une cause d'échec pour séparer défauts du harnais et plafond du modèle ({@code POLICY_CEILING}). */
+    public static PromotionGate.FailureClass classifyFailure(String rootCause, boolean recalledHit,
+                                                             int contextItemCount, boolean hasStaleConflict) {
+        return PromotionGate.classifyFailure(rootCause, recalledHit, contextItemCount, hasStaleConflict);
+    }
+
     private static String normalize(String text) {
         return text.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
     }
