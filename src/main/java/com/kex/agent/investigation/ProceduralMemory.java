@@ -38,22 +38,80 @@ public final class ProceduralMemory {
         this.approved = approved;
     }
 
+    /** Un runbook retrouvé par recherche hybride, avec son score et ses raisons. */
+    public record RunbookMatch(Runbook runbook, double score, List<String> reasons) {}
+
     /** Le runbook désigné, sinon celui dont le titre et le texte partagent le plus de mots avec {@code query}. */
     public Optional<Runbook> find(String tenant, String runbookId, String query) {
-        List<Runbook> runbooks = approved.apply(tenant).stream().filter(entry -> "APPROVED".equals(entry.status()))
-                .map(ProceduralMemory::runbook).toList();
+        return search(tenant, runbookId, query, 1).stream().map(RunbookMatch::runbook).findFirst();
+    }
+
+    /**
+     * Classe jusqu'à {@code limit} runbooks approuvés en combinant identifiant exact, déclencheurs
+     * déclarés ({@link LearningEntry#triggers()}) et recouvrement lexical (titre + corps) via
+     * {@link HybridRecallFusion}.
+     */
+    public List<RunbookMatch> search(String tenant, String runbookId, String query, int limit) {
+        List<LearningEntry> entries = approved.apply(tenant).stream()
+                .filter(entry -> "APPROVED".equals(entry.status()))
+                .toList();
+        if (entries.isEmpty()) return List.of();
         if (runbookId != null && !runbookId.isBlank()) {
             String wanted = runbookId.strip();
-            return runbooks.stream().filter(r -> r.runbookId().equalsIgnoreCase(wanted) || r.skillId().equals(wanted))
-                    .findFirst();
+            return entries.stream()
+                    .map(ProceduralMemory::runbook)
+                    .filter(r -> r.runbookId().equalsIgnoreCase(wanted) || r.skillId().equals(wanted))
+                    .findFirst()
+                    .map(r -> List.of(new RunbookMatch(r, 1.0, List.of("identifiant exact"))))
+                    .orElse(List.of());
         }
         Set<String> words = EpisodicMemory.words(query);
-        if (words.isEmpty()) return Optional.empty();
-        return runbooks.stream().map(r -> new Object() {
-            final Runbook runbook = r;
-            final long common = words.stream().filter(EpisodicMemory.words(r.title() + " " + r.markdown())::contains).count();
-        }).filter(candidate -> candidate.common > 0).max(Comparator.comparingLong(candidate -> candidate.common))
-                .map(candidate -> candidate.runbook);
+        String lowerQuery = query == null ? "" : query.toLowerCase(Locale.ROOT);
+        if (words.isEmpty() && lowerQuery.isBlank()) return List.of();
+
+        java.util.Map<String, Runbook> byId = new java.util.LinkedHashMap<>();
+        List<HybridRecallFusion.Candidate> lexicalHits = new java.util.ArrayList<>();
+        List<HybridRecallFusion.Candidate> triggerHits = new java.util.ArrayList<>();
+
+        for (LearningEntry entry : entries) {
+            Runbook rb = runbook(entry);
+            byId.put(rb.skillId(), rb);
+
+            long titleMatches = words.stream().filter(EpisodicMemory.words(rb.title())::contains).count();
+            long bodyMatches = words.stream().filter(EpisodicMemory.words(rb.markdown())::contains).count();
+            double lexScore = titleMatches * 2.0 + bodyMatches;
+            if (lexScore > 0.0) {
+                lexicalHits.add(new HybridRecallFusion.Candidate(rb.skillId(), lexScore,
+                        (titleMatches + bodyMatches) + " mot(s) en commun"));
+            }
+
+            long matchedTriggers = entry.triggers().stream()
+                    .filter(t -> t != null && !t.isBlank() && lowerQuery.contains(t.toLowerCase(Locale.ROOT)))
+                    .count();
+            if (matchedTriggers > 0) {
+                triggerHits.add(new HybridRecallFusion.Candidate(rb.skillId(), matchedTriggers,
+                        matchedTriggers + " déclencheur(s) apparié(s)"));
+            }
+        }
+
+        lexicalHits.sort(Comparator.comparingDouble(HybridRecallFusion.Candidate::rawScore).reversed());
+        triggerHits.sort(Comparator.comparingDouble(HybridRecallFusion.Candidate::rawScore).reversed());
+
+        java.util.Map<QueryIntentRouter.Channel, List<HybridRecallFusion.Candidate>> channels =
+                new java.util.EnumMap<>(QueryIntentRouter.Channel.class);
+        channels.put(QueryIntentRouter.Channel.LEXICAL, lexicalHits);
+        channels.put(QueryIntentRouter.Channel.PROCEDURAL, triggerHits);
+
+        List<HybridRecallFusion.FusedItem> fused = HybridRecallFusion.fuse(channels,
+                QueryIntentRouter.route(query), List.of());
+        if (fused.isEmpty()) return List.of();
+        double max = fused.getFirst().score();
+        return fused.stream()
+                .limit(Math.max(1, Math.min(limit, 10)))
+                .map(item -> new RunbookMatch(byId.get(item.id()),
+                        max <= 0.0 ? 0.0 : Math.round((item.score() / max) * 100.0) / 100.0,
+                        item.reasons()))
+                .toList();
     }
 
     static Runbook runbook(LearningEntry entry) {

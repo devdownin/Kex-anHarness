@@ -131,6 +131,124 @@ public final class EpisodicMemory {
                 .limit(Math.max(1, Math.min(limit, 20))).toList();
     }
 
+    /**
+     * Recherche hybride multi-canaux (lexical + topologie 1–2 sauts via {@link TopologyGraph} +
+     * fraîcheur temporelle + runbook validé) fusionnée par RRF pondéré ({@link HybridRecallFusion})
+     * et pondérée par {@link QueryIntentRouter}. Fait remonter un incident résolu sur un service
+     * voisin amont/aval même si le nom du topic diffère.
+     */
+    public List<Match> searchHybrid(String tenant, String alertName, Map<String, String> scope,
+                                    String query, TopologyGraph topology, int limit) {
+        Instant now = clock.instant();
+        Instant cutoff = now.minus(retention);
+        List<IncidentRecord> pool = store.list(tenant).stream()
+                .filter(incident -> !incident.closedAt().isBefore(cutoff))
+                .toList();
+        if (pool.isEmpty()) return List.of();
+
+        Map<String, IncidentRecord> byId = new LinkedHashMap<>();
+        pool.forEach(inc -> byId.put(inc.incidentId(), inc));
+
+        String combinedQuery = ((alertName == null ? "" : alertName) + " " + (query == null ? "" : query)).strip();
+        QueryIntentRouter.RoutingPlan plan = QueryIntentRouter.route(combinedQuery);
+        Set<String> queryWords = words(query);
+        Map<String, String> wanted = scope == null ? Map.of() : scope;
+        Map<String, Integer> topoNeighbours = topology == null || topology.isEmpty() || wanted.isEmpty()
+                ? Map.of()
+                : topology.neighbourhood(wanted.values(), 2);
+
+        List<HybridRecallFusion.Candidate> lexicalHits = new java.util.ArrayList<>();
+        List<HybridRecallFusion.Candidate> topoHits = new java.util.ArrayList<>();
+        List<HybridRecallFusion.Candidate> temporalHits = new java.util.ArrayList<>();
+        List<HybridRecallFusion.Candidate> guardrailHits = new java.util.ArrayList<>();
+
+        for (IncidentRecord inc : pool) {
+            // Canal lexical : même alerte + mots communs sur symptômes, cause et résolution.
+            double lex = 0.0;
+            List<String> lexReasons = new java.util.ArrayList<>();
+            if (alertName != null && !alertName.isBlank() && alertName.equalsIgnoreCase(inc.alertName())) {
+                lex += 0.6;
+                lexReasons.add("même alerte");
+            }
+            if (!queryWords.isEmpty()) {
+                Set<String> known = words(inc.symptoms() + " " + inc.rootCause() + " "
+                        + (inc.resolution() == null ? "" : inc.resolution()));
+                long common = queryWords.stream().filter(known::contains).count();
+                if (common > 0) {
+                    lex += 0.4 * common / queryWords.size();
+                    lexReasons.add(common + " mot(s) en commun");
+                }
+            }
+            if (lex > 0.0) {
+                lexicalHits.add(new HybridRecallFusion.Candidate(inc.incidentId(), lex, String.join(", ", lexReasons)));
+            }
+
+            // Canal topologique : périmètre direct + voisinage 1–2 sauts dans TopologyGraph.
+            double topo = 0.0;
+            String topoReason = null;
+            long shared = wanted.entrySet().stream()
+                    .filter(entry -> Objects.equals(entry.getValue(), inc.scope().get(entry.getKey()))).count();
+            if (shared > 0) {
+                topo = Math.min(1.0, 0.5 + 0.2 * shared);
+                topoReason = shared + " label(s) de périmètre en commun";
+            }
+            else if (!topoNeighbours.isEmpty()) {
+                int bestHop = Integer.MAX_VALUE;
+                String matchedNode = null;
+                for (String value : inc.scope().values()) {
+                    Integer hop = topoNeighbours.get(value);
+                    if (hop != null && hop < bestHop) {
+                        bestHop = hop;
+                        matchedNode = value;
+                    }
+                }
+                if (matchedNode != null) {
+                    topo = Math.pow(0.65, bestHop);
+                    topoReason = "voisin topologique (" + bestHop + " saut(s)) : " + matchedNode;
+                }
+            }
+            if (topo > 0.0) {
+                topoHits.add(new HybridRecallFusion.Candidate(inc.incidentId(), topo, topoReason));
+            }
+
+            // Canal temporel + garde-fou runbook (uniquement si un signal lexical ou topologique existe).
+            if (lex > 0.0 || topo > 0.0) {
+                double ageDays = Math.max(0.0, Duration.between(inc.closedAt(), now).toSeconds() / 86_400.0);
+                double recency = Math.exp(-ageDays / 30.0);
+                temporalHits.add(new HybridRecallFusion.Candidate(inc.incidentId(), recency, null));
+                if (inc.runbookId() != null && !inc.runbookId().isBlank()) {
+                    guardrailHits.add(new HybridRecallFusion.Candidate(inc.incidentId(), 1.0,
+                            "runbook validé : " + inc.runbookId()));
+                }
+            }
+        }
+
+        lexicalHits.sort(Comparator.comparingDouble(HybridRecallFusion.Candidate::rawScore).reversed());
+        topoHits.sort(Comparator.comparingDouble(HybridRecallFusion.Candidate::rawScore).reversed());
+        temporalHits.sort(Comparator.comparingDouble(HybridRecallFusion.Candidate::rawScore).reversed());
+
+        Map<QueryIntentRouter.Channel, List<HybridRecallFusion.Candidate>> channels = new java.util.EnumMap<>(QueryIntentRouter.Channel.class);
+        channels.put(QueryIntentRouter.Channel.LEXICAL, lexicalHits);
+        channels.put(QueryIntentRouter.Channel.TOPOLOGY, topoHits);
+        channels.put(QueryIntentRouter.Channel.TEMPORAL, temporalHits);
+        channels.put(QueryIntentRouter.Channel.GUARDRAIL, guardrailHits);
+
+        List<HybridRecallFusion.FusedItem> fused = HybridRecallFusion.fuse(channels, plan, List.of());
+        if (fused.isEmpty()) return List.of();
+        double maxScore = fused.getFirst().score();
+        return fused.stream()
+                .limit(Math.max(1, Math.min(limit, 20)))
+                .map(item -> {
+                    double normalized = maxScore <= 0.0 ? 0.0 : Math.min(1.0, Math.round((item.score() / maxScore) * 100.0) / 100.0);
+                    List<String> reasons = new java.util.ArrayList<>(item.reasons());
+                    if (item.channels().size() >= 2) {
+                        reasons.add("convergence " + item.channels().size() + " canaux");
+                    }
+                    return new Match(byId.get(item.id()), normalized, List.copyOf(reasons));
+                })
+                .toList();
+    }
+
     /** Incidents du locataire encore dans la rétention, les plus récents d'abord. */
     public List<IncidentRecord> list(String tenant) {
         Instant cutoff = clock.instant().minus(retention);
