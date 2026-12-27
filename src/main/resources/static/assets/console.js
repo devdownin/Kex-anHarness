@@ -6,7 +6,7 @@
 // chaînes pour une poignée de fichiers statiques.
 
 import {
-  $, DEFAULT_PERIOD, ago, api, featureApi, confirmAction, credentials, drawerOpen, duration, el, onCredentialChange, onUnauthorized, operatorContext,
+  $, DEFAULT_PERIOD, abortViewRequests, ago, api, featureApi, featureEnabled, confirmAction, credentials, drawerOpen, duration, el, onCredentialChange, onUnauthorized, operatorContext,
   params, refreshFreshnessTag, report, restoreDrawerFromUrl, setCycleGate, setOperatorContext, setParams, stamp, toast,
   viewName,
 } from './core.js';
@@ -29,6 +29,15 @@ import * as topology from './topology.js';
 const BASE = '/api/agent/supervision';
 $('#refresh-forecasts').addEventListener('click', forecasts.view);
 
+// Chargement paresseux (dynamic import) : AMIS ne pèse aucun octet tant que la vue n'est pas ouverte.
+let amisModulePromise = null;
+const loadAmis = () => (amisModulePromise ??= import('./amis.js'));
+const loadAmisOverviewStrip = async () => {
+  if (!(await featureEnabled('amis'))) return;
+  const amis = await loadAmis();
+  await amis.overviewHealthStrip('#overview-amis-strip');
+};
+
 // `scoped` : la vue filtre ce qu'elle affiche sur le contexte opérateur (processus, période). Les
 // autres n'en lisent rien ; y afficher les deux listes laissait croire qu'elles filtraient, et
 // poussait le contenu vers le bas pour rien.
@@ -37,7 +46,8 @@ const VIEWS = {
   investigations: { title: 'Investigations', load: investigations.view },
   forecasts: { title: 'Prévisions', load: forecasts.view },
   overview: { title: 'Centre d’opérations', load: () => Promise.all([supervision.overview(), investigations.dashboard(),
-    kafka.flowMapView('#overview-flow-map', { compact: true }), kafka.clusterHealthBand('#overview-cluster')]),
+    kafka.flowMapView('#overview-flow-map', { compact: true }), kafka.clusterHealthBand('#overview-cluster'),
+    loadAmisOverviewStrip()]),
     scoped: true },
   // Devenue le bloc Triage du Centre d'opérations : la route reste servie pour les liens existants,
   // et la navigation désigne le Centre d'opérations comme entrée courante.
@@ -61,6 +71,7 @@ const VIEWS = {
   alerts: { title: 'Alertes', nav: 'incidents', load: supervision.alerts, scoped: true },
   audit: { title: 'Audit', load: supervision.audit, scoped: true },
   integrations: { title: 'Flux & intégrations', load: tools.integrationsView },
+  monitoring: { title: 'Supervision AMIS', load: () => loadAmis().then((m) => m.view()) },
   knowledge: { title: 'Connaissance', load: tools.knowledgeView },
   system: { title: 'Système', load: tools.systemView },
   chat: { title: 'Conversation', load: chat.prefill },
@@ -1026,6 +1037,10 @@ function commandItems() {
     { label: 'Audit', group: 'Navigation', kind: 'Navigation', href: '#/audit', keywords: 'journal historique traçabilité' },
     { label: 'Connexions MCP', group: 'MCP', kind: 'Intégrations', href: '#/integrations?onglet=mcp', keywords: 'serveur outils externe intégrations' },
     { label: 'Flux & intégrations', group: 'Navigation', kind: 'Navigation', href: '#/integrations', keywords: 'kafka topics lag cluster carte flink sql' },
+    { label: 'Supervision AMIS', group: 'Navigation', kind: 'Navigation', href: '#/monitoring', keywords: 'amis prometheus alertmanager sources webhooks promql' },
+    { label: 'Alertes & Réconciliation AMIS', group: 'Supervision AMIS', kind: 'AMIS', href: '#/monitoring?onglet=alerts', keywords: 'push pull mismatch silenced inhibited' },
+    { label: 'Quarantaine & Replay AMIS', group: 'Supervision AMIS', kind: 'AMIS', href: '#/monitoring?onglet=quarantine', keywords: 'quarantaine structure_hash replay dry_run apply' },
+    { label: 'Parseurs DSL & Shadow AMIS', group: 'Supervision AMIS', kind: 'AMIS', href: '#/monitoring?onglet=parsers', keywords: 'dsl re2j shadow quatre yeux parser' },
     { label: 'Agents A2A', group: 'Navigation', kind: 'Intégrations', href: '#/integrations?onglet=a2a', keywords: 'agent pair délégation intégrations' },
     { label: 'Serveur MCP Argos Supervisor', group: 'MCP', kind: 'Configuration', href: '#/settings', keywords: 'sessions catalogue playground' },
     { label: 'Exécuter une analyse maintenant', group: 'Actions', kind: 'Action', action: runCycle, keywords: 'cycle lancer run' },
@@ -1365,6 +1380,7 @@ async function route() {
   // Un changement de paramètre — filtre, panneau ouvert — n'est pas un changement de vue : le
   // recharger referait une requête et écraserait ce que l'utilisateur vient d'ouvrir.
   if (view !== rendered) {
+    abortViewRequests();
     rendered = view;
     const navKey = VIEWS[view].nav || view;
     for (const key of Object.keys(VIEWS)) {

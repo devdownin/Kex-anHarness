@@ -285,5 +285,13 @@ class AmisSecurityAndMvcTest {
                         .header("Authorization", "Bearer tok-viewer-a"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mode").value("DRY_RUN"));
+
+        // Banc de test parseur via HTTP (liaison Jackson 3 -> Jackson 2)
+        mvc.perform(post("/api/v1/monitoring/parsers/test")
+                        .header("Authorization", "Bearer tok-op-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"payload\":{\"alertCode\":\"DiskFull\"}}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.selectedParserId").value("mvc-custom"));
     }
 }

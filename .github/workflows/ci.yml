@@ -273,6 +273,7 @@ jobs:
           node src/test/frontend/incident-sources.mjs
           node src/test/frontend/risk-scale.mjs
           node src/test/frontend/proposal-model.mjs
+          node src/test/frontend/amis-model.mjs
           node src/test/frontend/business.mjs
           node src/test/frontend/blind-review.mjs
           node src/test/frontend/throttle.mjs

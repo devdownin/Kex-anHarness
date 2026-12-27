@@ -3470,3 +3470,229 @@ body { background: var(--bg); }
 .tier-chip.tier-small_local { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); color: var(--warn); }
 .tier-chip.tier-frontier { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); color: var(--ok); }
 
+/* ── Performance rendu : content-visibility sur lignes hors écran (sous la ligne de flottaison) ── */
+.deferred-list > *,
+.amis-table tbody tr {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 48px;
+}
+
+/* ── AMIS Supervision UI (§18) : onglets accessibles, tableaux conteneur, badges & stepper DSL ── */
+.amis-health-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-caption);
+}
+.amis-health-strip strong { font-size: var(--text-body); }
+.amis-health-metric { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.amis-health-metric b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.amis-tablist {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: var(--space-4);
+  scroll-snap-type: inline proximity;
+}
+.amis-tablist button[role="tab"] {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
+  color: var(--ink-2);
+  padding: 10px 14px;
+  min-height: 40px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.amis-tablist button[role="tab"]:hover { background: var(--control-bg); color: var(--ink); }
+.amis-tablist button[role="tab"][aria-selected="true"] {
+  color: var(--accent);
+}
+.amis-tablist button[role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid var(--accent);
+}
+.amis-panel-inner { display: grid; gap: var(--space-4); }
+
+.amis-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: var(--space-3);
+}
+.amis-source-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  padding: var(--space-4);
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+.amis-source-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.amis-source-title { margin: 0; font-size: var(--text-headline); }
+.amis-source-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: var(--text-caption); color: var(--ink-2); }
+.amis-source-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+
+.amis-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.amis-pill[data-tone="ok"] { color: var(--ok); background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.amis-pill[data-tone="warn"] { color: var(--warn); background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+.amis-pill[data-tone="danger"] { color: var(--danger); background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
+.amis-pill[data-tone="pending"] { color: var(--pending); background: var(--pending-soft); border-color: color-mix(in srgb, var(--pending) 35%, transparent); }
+.amis-pill[data-tone="accent"] { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+
+/* Tableau conteneur réactif (Modern Web Guidance responsive-table) */
+.amis-table-wrap {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(560px, 72vh);
+  container-type: inline-size;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.amis-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-body);
+}
+.amis-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--surface-2);
+}
+.amis-table th,
+.amis-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-soft);
+  vertical-align: top;
+}
+.amis-table tbody th { font-weight: 600; color: var(--ink); }
+
+@container (width < 640px) {
+  .amis-table, .amis-table thead, .amis-table tbody, .amis-table tr, .amis-table th, .amis-table td {
+    display: block;
+  }
+  .amis-table thead { display: none; }
+  .amis-table tbody tr {
+    margin: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    padding: 8px 10px;
+  }
+  .amis-table tbody td {
+    border-bottom: none;
+    padding: 4px 0;
+  }
+  .amis-table tbody td[data-label]::before {
+    content: attr(data-label) " : ";
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+}
+
+.amis-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.amis-filter-bar label { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-caption); color: var(--ink-2); }
+
+/* Console PromQL diagnostique (§5.3) */
+.amis-promql-box { display: grid; gap: 10px; }
+.amis-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.amis-code {
+  font-family: var(--mono);
+  font-size: 13px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+  background: var(--field-bg);
+  color: var(--ink);
+  width: 100%;
+  box-sizing: border-box;
+}
+.amis-result-pre {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  overflow: auto;
+  max-height: 280px;
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Stepper DSL 4 yeux & Replay 2 étapes */
+.amis-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-meta);
+}
+.amis-step {
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  color: var(--ink-3);
+}
+.amis-step[data-current="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+.amis-step[data-done="true"] {
+  border-color: color-mix(in srgb, var(--ok) 40%, var(--line));
+  color: var(--ok);
+}
+.amis-replay-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.amis-overview-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  font-size: var(--text-caption);
+}
