@@ -55,12 +55,23 @@ public final class ParserRegistry {
     }
 
     public Resolution resolve(JsonNode payload, MonitoringSource source) {
+        return resolve(payload, source, List.of());
+    }
+
+    public Resolution resolve(JsonNode payload, MonitoringSource source, List<AlertPayloadParser> extraActiveParsers) {
+        List<AlertPayloadParser> all = (extraActiveParsers == null || extraActiveParsers.isEmpty())
+                ? parsers
+                : java.util.stream.Stream.concat(parsers.stream(), extraActiveParsers.stream())
+                        .sorted(Comparator.comparingInt(AlertPayloadParser::priority)
+                                .thenComparing(AlertPayloadParser::parserId))
+                        .toList();
+
         String structureHash = StructureHash.compute(payload);
         List<String> attempted = new ArrayList<>();
 
         // 1. Parseur épinglé sur la source.
         if (source != null && source.pinnedParserId() != null && !source.pinnedParserId().isBlank()) {
-            Optional<AlertPayloadParser> pinned = parsers.stream()
+            Optional<AlertPayloadParser> pinned = all.stream()
                     .filter(p -> p.parserId().equals(source.pinnedParserId())
                             && (source.pinnedParserVersion() == null || source.pinnedParserVersion().isBlank()
                                     || p.parserVersion().equals(source.pinnedParserVersion())))
@@ -85,7 +96,7 @@ public final class ParserRegistry {
         List<AlertPayloadParser> winners = new ArrayList<>();
         ParserSupportResult winningSupport = null;
 
-        for (AlertPayloadParser p : parsers) {
+        for (AlertPayloadParser p : all) {
             if (bestPriority != null && p.priority() > bestPriority) {
                 break;
             }

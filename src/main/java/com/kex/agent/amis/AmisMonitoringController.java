@@ -99,7 +99,9 @@ public final class AmisMonitoringController {
             int totalSources,
             Map<HealthState, Long> sourcesByState,
             int openQuarantineCount,
-            int recentRejectionsCount) {}
+            int recentRejectionsCount,
+            long outboxPendingCount,
+            long outboxOldestAgeSeconds) {}
 
     public record PromqlQueryRequest(
             String promql,
@@ -111,32 +113,47 @@ public final class AmisMonitoringController {
 
     public record EvaluateRequirementsRequest(List<AmisRequirementFacade.EvaluationRequest> requests) {}
 
+    public record ParserTransitionRequest(
+            AmisModels.ParserLifecycleState targetState,
+            String reason,
+            List<Object> samples) {}
+
     private final SourceRegistryService sourceRegistry;
     private final WebhookIngestionService ingestion;
     private final AlertLifecycleService lifecycle;
     private final ParserRegistry parserRegistry;
+    private final DeclarativeParserService declarativeParsers;
+    private final AmisReplayService replayService;
+    private final AmisOutboxService outboxService;
     private final AmisAuditService audit;
     private final AmisStore store;
     private final PromqlGuard promqlGuard;
     private final AmisPrometheusClient prometheusClient;
     private final PushPullReconciler reconciler;
     private final AmisRequirementFacade requirementFacade;
+    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
 
     public AmisMonitoringController(SourceRegistryService sourceRegistry, WebhookIngestionService ingestion,
                                     AlertLifecycleService lifecycle, ParserRegistry parserRegistry,
-                                    AmisAuditService audit, AmisStore store,
+                                    DeclarativeParserService declarativeParsers, AmisReplayService replayService,
+                                    AmisOutboxService outboxService, AmisAuditService audit, AmisStore store,
                                     PromqlGuard promqlGuard, AmisPrometheusClient prometheusClient,
-                                    PushPullReconciler reconciler, AmisRequirementFacade requirementFacade) {
+                                    PushPullReconciler reconciler, AmisRequirementFacade requirementFacade,
+                                    com.fasterxml.jackson.databind.ObjectMapper objectMapper) {
         this.sourceRegistry = sourceRegistry;
         this.ingestion = ingestion;
         this.lifecycle = lifecycle;
         this.parserRegistry = parserRegistry;
+        this.declarativeParsers = declarativeParsers;
+        this.replayService = replayService;
+        this.outboxService = outboxService;
         this.audit = audit;
         this.store = store;
         this.promqlGuard = promqlGuard;
         this.prometheusClient = prometheusClient;
         this.reconciler = reconciler;
         this.requirementFacade = requirementFacade;
+        this.objectMapper = objectMapper;
     }
 
     // ── §14.1 Sources ──
@@ -299,11 +316,65 @@ public final class AmisMonitoringController {
         return store.listRejections(tenant(principal), bounded(limit));
     }
 
-    // ── §14.3 Parseurs, Formats inconnus & Quarantaine ──
+    // ── §14.3 Parseurs, Formats inconnus, Quarantaine & Replay ──
 
     @GetMapping("/api/v1/monitoring/parsers")
-    public List<ParserRegistry.ParserInfo> listParsers() {
-        return parserRegistry.listParsers();
+    public List<ParserRegistry.ParserInfo> listParsers(Principal principal) {
+        List<ParserRegistry.ParserInfo> out = new java.util.ArrayList<>(parserRegistry.listParsers());
+        for (AmisModels.DeclarativeParserDefinition d : declarativeParsers.listDefinitions(tenant(principal), null, null)) {
+            out.add(new ParserRegistry.ParserInfo(d.parserId(), d.parserVersion(), d.priority(),
+                    FormatType.CUSTOM_DECLARED_FORMAT));
+        }
+        return out;
+    }
+
+    @PostMapping("/api/v1/monitoring/parsers")
+    public ResponseEntity<AmisModels.DeclarativeParserDefinition> createDeclarativeParser(
+            Principal principal, @RequestBody DeclarativeParserService.CreateDeclarativeParserCommand cmd) {
+        AmisModels.DeclarativeParserDefinition created = declarativeParsers.createDraft(
+                tenant(principal), actor(principal), cmd);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @GetMapping("/api/v1/monitoring/parsers/{id}")
+    public ResponseEntity<?> getParser(Principal principal, @PathVariable String id) {
+        var decl = declarativeParsers.findById(tenant(principal), id);
+        if (decl.isPresent()) {
+            return ResponseEntity.ok(decl.get());
+        }
+        List<AmisModels.DeclarativeParserDefinition> versions = declarativeParsers.listDefinitions(
+                tenant(principal), id, null);
+        if (!versions.isEmpty()) {
+            return ResponseEntity.ok(versions);
+        }
+        AlertPayloadParser builtIn = parserRegistry.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Parseur introuvable : " + id));
+        return ResponseEntity.ok(new ParserRegistry.ParserInfo(
+                builtIn.parserId(), builtIn.parserVersion(), builtIn.priority(), builtIn.formatType()));
+    }
+
+    @GetMapping("/api/v1/monitoring/parsers/{id}/shadow-report")
+    public DeclarativeParserService.ShadowReport shadowReport(
+            Principal principal, @PathVariable String id,
+            @RequestParam(defaultValue = "50") int limit) {
+        String tenantId = tenant(principal);
+        String parserId = declarativeParsers.findById(tenantId, id)
+                .map(AmisModels.DeclarativeParserDefinition::parserId)
+                .orElse(id);
+        return declarativeParsers.shadowReport(tenantId, parserId, bounded(limit));
+    }
+
+    @PostMapping("/api/v1/monitoring/parsers/{id}/transition")
+    public AmisModels.DeclarativeParserDefinition transitionParser(
+            Principal principal, @PathVariable String id,
+            @RequestBody ParserTransitionRequest req) {
+        if (req == null) {
+            throw new IllegalArgumentException("Corps de transition obligatoire");
+        }
+        List<JsonNode> sampleNodes = req.samples() == null ? List.of()
+                : req.samples().stream().<JsonNode>map(objectMapper::valueToTree).toList();
+        return declarativeParsers.transition(tenant(principal), actor(principal), id,
+                req.targetState(), req.reason(), sampleNodes);
     }
 
     @PostMapping("/api/v1/monitoring/parsers/test")
@@ -311,13 +382,19 @@ public final class AmisMonitoringController {
         if (req == null || req.payload() == null) {
             throw new IllegalArgumentException("payload JSON obligatoire");
         }
+        String tenantId = tenant(principal);
         MonitoringSource source = (req.sourceId() == null || req.sourceId().isBlank()) ? null
-                : sourceRegistry.findById(tenant(principal), req.sourceId()).orElse(null);
-        ParserRegistry.Resolution resolution = parserRegistry.resolve(req.payload(), source);
-        AlertPayloadParser selected = (req.parserId() != null && !req.parserId().isBlank())
-                ? parserRegistry.findById(req.parserId())
-                        .orElseThrow(() -> new NoSuchElementException("Parseur introuvable : " + req.parserId()))
-                : resolution.parser().orElse(null);
+                : sourceRegistry.findById(tenantId, req.sourceId()).orElse(null);
+        List<AlertPayloadParser> activeDecl = declarativeParsers.activeParsersFor(tenantId);
+        ParserRegistry.Resolution resolution = parserRegistry.resolve(req.payload(), source, activeDecl);
+        AlertPayloadParser selected;
+        if (req.parserId() != null && !req.parserId().isBlank()) {
+            selected = declarativeParsers.findCompiledVersion(tenantId, req.parserId(), null)
+                    .or(() -> parserRegistry.findById(req.parserId()))
+                    .orElseThrow(() -> new NoSuchElementException("Parseur introuvable : " + req.parserId()));
+        } else {
+            selected = resolution.parser().orElse(null);
+        }
         ParseResult parsed = selected == null ? null
                 : selected.parse(req.payload(), new AlertPayloadParser.ParseContext(source,
                         source == null ? 500 : source.maxAlertsPerPayload()));
@@ -350,6 +427,24 @@ public final class AmisMonitoringController {
                                             @RequestBody(required = false) DismissRequest req) {
         return lifecycle.dismissQuarantine(tenant(principal), actor(principal), id,
                 req == null ? null : req.reason());
+    }
+
+    @PostMapping("/api/v1/monitoring/replay-jobs")
+    public ResponseEntity<AmisModels.ReplayJob> createReplayJob(
+            Principal principal, @RequestBody AmisReplayService.CreateReplayJobCommand cmd) {
+        AmisModels.ReplayJob job = replayService.createAndRun(tenant(principal), actor(principal), cmd);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(job);
+    }
+
+    @GetMapping("/api/v1/monitoring/replay-jobs/{jobId}")
+    public AmisModels.ReplayJob getReplayJob(Principal principal, @PathVariable String jobId) {
+        return replayService.findJob(tenant(principal), jobId)
+                .orElseThrow(() -> new NoSuchElementException("Job de replay introuvable : " + jobId));
+    }
+
+    @PostMapping("/api/v1/monitoring/replay-jobs/{jobId}/cancel")
+    public AmisModels.ReplayJob cancelReplayJob(Principal principal, @PathVariable String jobId) {
+        return replayService.cancel(tenant(principal), actor(principal), jobId);
     }
 
     // ── §14.4 Alertes, Événements, Santé & Audit ──
@@ -399,8 +494,10 @@ public final class AmisMonitoringController {
         }
         int openQ = store.listQuarantine(tenantId, QuarantineStatus.OPEN, null, 1000).size();
         int rej = store.listRejections(tenantId, 1000).size();
+        long outboxPending = outboxService.pendingCount(tenantId);
+        long outboxAgeSec = outboxService.oldestPendingAgeSeconds(tenantId);
         String overall = counts.get(HealthState.DOWN) > 0 ? "DEGRADED" : "UP";
-        return new AmisHealthSummary(overall, sources.size(), counts, openQ, rej);
+        return new AmisHealthSummary(overall, sources.size(), counts, openQ, rej, outboxPending, outboxAgeSec);
     }
 
     @GetMapping("/api/v1/monitoring/audit")

@@ -16,7 +16,11 @@ BEGIN
     'amis_alert_instance_history',
     'amis_alert_event',
     'amis_quarantine_item',
-    'amis_audit_entry'
+    'amis_audit_entry',
+    'amis_declarative_parser',
+    'amis_parser_shadow_result',
+    'amis_outbox_event',
+    'amis_replay_job'
   ]
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', tbl);

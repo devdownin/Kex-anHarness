@@ -18,14 +18,22 @@ import com.kex.agent.amis.AmisModels.AlertInstance;
 import com.kex.agent.amis.AmisModels.AlertStatus;
 import com.kex.agent.amis.AmisModels.AlertTransition;
 import com.kex.agent.amis.AmisModels.AuditEntry;
+import com.kex.agent.amis.AmisModels.DeclarativeParserDefinition;
 import com.kex.agent.amis.AmisModels.DetectionResult;
 import com.kex.agent.amis.AmisModels.FormatType;
 import com.kex.agent.amis.AmisModels.IngestionRejection;
 import com.kex.agent.amis.AmisModels.MonitoringSource;
+import com.kex.agent.amis.AmisModels.OutboxRecord;
+import com.kex.agent.amis.AmisModels.OutboxStatus;
+import com.kex.agent.amis.AmisModels.ParserLifecycleState;
+import com.kex.agent.amis.AmisModels.ParserShadowResult;
 import com.kex.agent.amis.AmisModels.QuarantineItem;
 import com.kex.agent.amis.AmisModels.QuarantineReason;
 import com.kex.agent.amis.AmisModels.QuarantineStatus;
 import com.kex.agent.amis.AmisModels.RawNotification;
+import com.kex.agent.amis.AmisModels.ReplayJob;
+import com.kex.agent.amis.AmisModels.ReplayJobStatus;
+import com.kex.agent.amis.AmisModels.ReplayMode;
 import com.kex.agent.amis.AmisModels.Severity;
 import com.kex.agent.amis.AmisModels.SourceHealth;
 import com.kex.agent.amis.AmisModels.UnknownFormatGroup;
@@ -48,6 +56,10 @@ public final class InMemoryAmisStore implements AmisStore {
     private final List<AlertEvent> events = new ArrayList<>();
     private final Map<String, QuarantineItem> quarantineById = new ConcurrentHashMap<>();
     private final Map<String, List<AuditEntry>> auditByTenant = new ConcurrentHashMap<>();
+    private final Map<String, DeclarativeParserDefinition> declarativeParsersById = new ConcurrentHashMap<>();
+    private final List<ParserShadowResult> shadowResults = new ArrayList<>();
+    private final Map<String, OutboxRecord> outboxById = new ConcurrentHashMap<>();
+    private final Map<String, ReplayJob> replayJobsById = new ConcurrentHashMap<>();
 
     @Override
     public synchronized MonitoringSource saveSource(MonitoringSource source) {
@@ -298,6 +310,168 @@ public final class InMemoryAmisStore implements AmisStore {
                 .sorted(Comparator.comparingLong(AuditEntry::seq).reversed())
                 .limit(Math.max(1, limit))
                 .toList();
+    }
+
+    // ── Lot 4 : Parseurs déclaratifs DSL & Shadow ──
+
+    @Override
+    public synchronized DeclarativeParserDefinition saveDeclarativeParser(DeclarativeParserDefinition def) {
+        for (DeclarativeParserDefinition existing : declarativeParsersById.values()) {
+            if (existing.id().equals(def.id())) continue;
+            if (existing.tenantId().equals(def.tenantId())
+                    && existing.parserId().equals(def.parserId())
+                    && existing.parserVersion().equals(def.parserVersion())) {
+                throw new IllegalArgumentException("Version de parseur déjà existante : "
+                        + def.parserId() + "@" + def.parserVersion());
+            }
+        }
+        declarativeParsersById.put(def.id(), def);
+        return def;
+    }
+
+    @Override
+    public Optional<DeclarativeParserDefinition> findDeclarativeParser(String tenantId, String id) {
+        DeclarativeParserDefinition def = declarativeParsersById.get(id);
+        return def != null && def.tenantId().equals(tenantId) ? Optional.of(def) : Optional.empty();
+    }
+
+    @Override
+    public List<DeclarativeParserDefinition> listDeclarativeParsers(String tenantId, String parserId,
+                                                                    ParserLifecycleState status) {
+        return declarativeParsersById.values().stream()
+                .filter(d -> d.tenantId().equals(tenantId))
+                .filter(d -> parserId == null || parserId.isBlank() || d.parserId().equals(parserId))
+                .filter(d -> status == null || d.status() == status)
+                .sorted(Comparator.comparingInt(DeclarativeParserDefinition::priority)
+                        .thenComparing(DeclarativeParserDefinition::parserId)
+                        .thenComparing(DeclarativeParserDefinition::createdAt).reversed())
+                .toList();
+    }
+
+    @Override
+    public synchronized ParserShadowResult saveShadowResult(ParserShadowResult result) {
+        shadowResults.add(result);
+        return result;
+    }
+
+    @Override
+    public synchronized List<ParserShadowResult> listShadowResults(String tenantId, String parserId, int limit) {
+        return shadowResults.stream()
+                .filter(r -> r.tenantId().equals(tenantId))
+                .filter(r -> parserId == null || parserId.isBlank() || r.parserId().equals(parserId))
+                .sorted(Comparator.comparing(ParserShadowResult::observedAt).reversed())
+                .limit(Math.max(1, limit))
+                .toList();
+    }
+
+    // ── Lot 4 : Outbox shardée à baux ──
+
+    @Override
+    public OutboxRecord saveOutbox(OutboxRecord record) {
+        outboxById.put(record.id(), record);
+        return record;
+    }
+
+    @Override
+    public synchronized List<OutboxRecord> leaseOutboxBatch(int shard, String workerId, Instant now,
+                                                            Instant leaseUntil, int limit) {
+        List<OutboxRecord> eligible = outboxById.values().stream()
+                .filter(r -> r.shard() == shard)
+                .filter(r -> (r.status() == OutboxStatus.PENDING && !r.nextAttemptAt().isAfter(now))
+                        || (r.status() == OutboxStatus.LEASED && r.leasedUntil() != null
+                                && r.leasedUntil().isBefore(now)))
+                .sorted(Comparator.comparing(OutboxRecord::createdAt))
+                .limit(Math.max(1, limit))
+                .toList();
+        List<OutboxRecord> leased = new ArrayList<>(eligible.size());
+        for (OutboxRecord r : eligible) {
+            OutboxRecord next = new OutboxRecord(
+                    r.id(), r.tenantId(), r.shard(), r.partitionKey(), r.topic(), r.eventId(),
+                    r.payloadJson(), OutboxStatus.LEASED, workerId, leaseUntil, r.attempts() + 1,
+                    r.nextAttemptAt(), r.lastError(), r.createdAt(), r.publishedAt());
+            outboxById.put(r.id(), next);
+            leased.add(next);
+        }
+        return leased;
+    }
+
+    @Override
+    public synchronized void markOutboxPublished(String id, Instant publishedAt) {
+        OutboxRecord r = outboxById.get(id);
+        if (r == null) return;
+        outboxById.put(id, new OutboxRecord(
+                r.id(), r.tenantId(), r.shard(), r.partitionKey(), r.topic(), r.eventId(),
+                r.payloadJson(), OutboxStatus.PUBLISHED, r.leasedBy(), null, r.attempts(),
+                r.nextAttemptAt(), null, r.createdAt(), publishedAt));
+    }
+
+    @Override
+    public synchronized void rescheduleOutbox(String id, OutboxStatus nextStatus, Instant nextAttemptAt,
+                                              String lastError) {
+        OutboxRecord r = outboxById.get(id);
+        if (r == null) return;
+        outboxById.put(id, new OutboxRecord(
+                r.id(), r.tenantId(), r.shard(), r.partitionKey(), r.topic(), r.eventId(),
+                r.payloadJson(), nextStatus, null, null, r.attempts(),
+                nextAttemptAt, lastError, r.createdAt(), r.publishedAt()));
+    }
+
+    @Override
+    public long countOutboxPending(String tenantId) {
+        return outboxById.values().stream()
+                .filter(r -> r.tenantId().equals(tenantId))
+                .filter(r -> r.status() == OutboxStatus.PENDING || r.status() == OutboxStatus.LEASED)
+                .count();
+    }
+
+    @Override
+    public Optional<Instant> oldestOutboxPendingCreatedAt(String tenantId) {
+        return outboxById.values().stream()
+                .filter(r -> r.tenantId().equals(tenantId))
+                .filter(r -> r.status() == OutboxStatus.PENDING || r.status() == OutboxStatus.LEASED)
+                .map(OutboxRecord::createdAt)
+                .min(Comparator.naturalOrder());
+    }
+
+    @Override
+    public List<OutboxRecord> listOutbox(String tenantId, OutboxStatus status, int limit) {
+        return outboxById.values().stream()
+                .filter(r -> r.tenantId().equals(tenantId))
+                .filter(r -> status == null || r.status() == status)
+                .sorted(Comparator.comparing(OutboxRecord::createdAt).reversed())
+                .limit(Math.max(1, limit))
+                .toList();
+    }
+
+    // ── Lot 4 : Jobs de replay bornés ──
+
+    @Override
+    public ReplayJob saveReplayJob(ReplayJob job) {
+        replayJobsById.put(job.id(), job);
+        return job;
+    }
+
+    @Override
+    public Optional<ReplayJob> findReplayJob(String tenantId, String jobId) {
+        ReplayJob job = replayJobsById.get(jobId);
+        return job != null && job.tenantId().equals(tenantId) ? Optional.of(job) : Optional.empty();
+    }
+
+    @Override
+    public List<ReplayJob> listReplayJobs(String tenantId, int limit) {
+        return replayJobsById.values().stream()
+                .filter(j -> j.tenantId().equals(tenantId))
+                .sorted(Comparator.comparing(ReplayJob::createdAt).reversed())
+                .limit(Math.max(1, limit))
+                .toList();
+    }
+
+    @Override
+    public boolean hasActiveApplyReplay(String tenantId) {
+        return replayJobsById.values().stream()
+                .anyMatch(j -> j.tenantId().equals(tenantId)
+                        && j.mode() == ReplayMode.APPLY
+                        && (j.status() == ReplayJobStatus.PENDING || j.status() == ReplayJobStatus.RUNNING));
     }
 
     static String computeAuditHash(long seq, String tenantId, String actor, String action, String targetType,

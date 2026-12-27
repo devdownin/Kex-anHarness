@@ -59,10 +59,19 @@ public final class AlertLifecycleService {
     private final AmisAuditService audit;
     private final AmisMetrics metrics;
     private final Clock clock;
+    private final DeclarativeParserService declarativeParsers;
+    private final AmisOutboxService outboxService;
 
     public AlertLifecycleService(AmisStore store, ParserRegistry parserRegistry,
                                  CanonicalNormalizer normalizer, SourceRegistryService sourceRegistry,
                                  AmisAuditService audit, AmisMetrics metrics, Clock clock) {
+        this(store, parserRegistry, normalizer, sourceRegistry, audit, metrics, clock, null, null);
+    }
+
+    public AlertLifecycleService(AmisStore store, ParserRegistry parserRegistry,
+                                 CanonicalNormalizer normalizer, SourceRegistryService sourceRegistry,
+                                 AmisAuditService audit, AmisMetrics metrics, Clock clock,
+                                 DeclarativeParserService declarativeParsers, AmisOutboxService outboxService) {
         this.store = store;
         this.parserRegistry = parserRegistry;
         this.normalizer = normalizer;
@@ -70,16 +79,23 @@ public final class AlertLifecycleService {
         this.audit = audit;
         this.metrics = metrics;
         this.clock = clock;
+        this.declarativeParsers = declarativeParsers;
+        this.outboxService = outboxService;
     }
 
     public ProcessingSummary processNotification(MonitoringSource source, RawNotification raw,
                                                  JsonNode parsedJson, EventOrigin origin) {
         Instant started = clock.instant();
-        ParserRegistry.Resolution resolution = parserRegistry.resolve(parsedJson, source);
+        List<AlertPayloadParser> activeDeclarative = declarativeParsers == null
+                ? List.of() : declarativeParsers.activeParsersFor(source.tenantId());
+        ParserRegistry.Resolution resolution = parserRegistry.resolve(parsedJson, source, activeDeclarative);
         store.saveDetection(source.tenantId(), raw.id(), resolution.detection());
 
         if (resolution.ambiguous()) {
-            QuarantineItem q = createQuarantine(source, raw, QuarantineReason.AMBIGUOUS_PARSER,
+            if (declarativeParsers != null) {
+                declarativeParsers.observeShadowParsers(source, raw.id(), parsedJson, List.of());
+            }
+            createQuarantine(source, raw, QuarantineReason.AMBIGUOUS_PARSER,
                     resolution.detection().structureHash(), resolution.attemptedParsers(),
                     "Ambiguïté entre parseurs de même priorité : " + resolution.detection().warnings());
             updateNotification(raw, NotificationStatus.QUARANTINED, resolution.detection().format(),
@@ -88,6 +104,9 @@ public final class AlertLifecycleService {
         }
 
         if (resolution.parser().isEmpty()) {
+            if (declarativeParsers != null) {
+                declarativeParsers.observeShadowParsers(source, raw.id(), parsedJson, List.of());
+            }
             createQuarantine(source, raw, QuarantineReason.UNKNOWN_FORMAT,
                     resolution.detection().structureHash(), resolution.attemptedParsers(),
                     "Format JSON non reconnu (structure_hash=" + resolution.detection().structureHash() + ")");
@@ -101,6 +120,10 @@ public final class AlertLifecycleService {
                 new AlertPayloadParser.ParseContext(source, source.maxAlertsPerPayload()));
         Duration elapsed = Duration.between(started, clock.instant());
         metrics.recordParserExecution(parser.parserId(), "active", result.status().name().toLowerCase(), elapsed);
+
+        if (declarativeParsers != null) {
+            declarativeParsers.observeShadowParsers(source, raw.id(), parsedJson, result.extracted());
+        }
 
         Map<String, String> linkedExternalLabels = resolveLinkedExternalLabels(source);
         List<AlertEvent> emitted = new ArrayList<>();
@@ -182,6 +205,9 @@ public final class AlertLifecycleService {
             store.saveTransition(new AlertTransition(UUID.randomUUID().toString(), instanceId, source.tenantId(),
                     seq, cycleId, null, status, event.eventId(), "initial:" + origin, now));
             store.saveEvent(event);
+            if (outboxService != null) {
+                outboxService.enqueueAlertEvent(event);
+            }
             return Optional.of(event);
         }
 
@@ -243,6 +269,9 @@ public final class AlertLifecycleService {
                 nextSeq, cycleId, cur.status(), incoming, event.eventId(),
                 newCycle ? "new_cycle" : "update:" + origin, now));
         store.saveEvent(event);
+        if (outboxService != null) {
+            outboxService.enqueueAlertEvent(event);
+        }
         return Optional.of(event);
     }
 

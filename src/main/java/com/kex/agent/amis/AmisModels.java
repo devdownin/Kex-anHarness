@@ -457,6 +457,138 @@ public final class AmisModels {
 
     public record AuditIntegrity(boolean valid, long checked, Long brokenAtSeq, String message) {}
 
+    // ── Lot 4 : DSL déclaratif, Shadow, Outbox shardée & Replay borné ──
+
+    public enum ParserLifecycleState { DRAFT, TESTED, SHADOW, ACTIVE, DEPRECATED, RETIRED }
+
+    public enum OutboxStatus { PENDING, LEASED, PUBLISHED, DEAD_LETTER }
+
+    public enum ReplayMode { DRY_RUN, APPLY }
+
+    public enum ReplayJobStatus { PENDING, RUNNING, COMPLETED, CANCELLED, FAILED }
+
+    public record DslTransformStep(
+            String op,
+            Map<String, String> lookup,
+            String defaultValue,
+            String regex,
+            Integer groupIndex,
+            List<String> fallbackPointers) {
+
+        public DslTransformStep {
+            lookup = lookup == null ? Map.of() : Map.copyOf(lookup);
+            fallbackPointers = fallbackPointers == null ? List.of() : List.copyOf(fallbackPointers);
+        }
+    }
+
+    public record FieldMapping(
+            String pointer,
+            List<DslTransformStep> transforms,
+            String literal) {
+
+        public FieldMapping {
+            transforms = transforms == null ? List.of() : List.copyOf(transforms);
+        }
+    }
+
+    public record DeclarativeParserDefinition(
+            String id,
+            String tenantId,
+            String parserId,
+            String parserVersion,
+            ParserLifecycleState status,
+            int priority,
+            String sourceIdFilter,
+            String structureHashFilter,
+            List<String> requiredPointers,
+            String itemsPointer,
+            FieldMapping nameMapping,
+            FieldMapping statusMapping,
+            FieldMapping severityMapping,
+            FieldMapping startsAtMapping,
+            FieldMapping endsAtMapping,
+            FieldMapping summaryMapping,
+            FieldMapping detailsMapping,
+            Map<String, String> labelPointers,
+            Map<String, String> annotationPointers,
+            String createdBy,
+            String promotedBy,
+            Instant createdAt,
+            Instant updatedAt) {
+
+        public DeclarativeParserDefinition {
+            id = requireNonBlank(id, "id");
+            tenantId = requireNonBlank(tenantId, "tenantId");
+            parserId = requireNonBlank(parserId, "parserId");
+            parserVersion = requireNonBlank(parserVersion, "parserVersion");
+            status = Objects.requireNonNull(status, "status");
+            requiredPointers = requiredPointers == null ? List.of() : List.copyOf(requiredPointers);
+            labelPointers = labelPointers == null ? Map.of() : Map.copyOf(labelPointers);
+            annotationPointers = annotationPointers == null ? Map.of() : Map.copyOf(annotationPointers);
+            createdBy = requireNonBlank(createdBy, "createdBy");
+            createdAt = Objects.requireNonNull(createdAt, "createdAt");
+            updatedAt = Objects.requireNonNull(updatedAt, "updatedAt");
+        }
+    }
+
+    public record ParserShadowResult(
+            String id,
+            String tenantId,
+            String parserId,
+            String parserVersion,
+            String rawNotificationId,
+            boolean matched,
+            int activeCount,
+            int shadowCount,
+            String divergenceSummary,
+            Instant observedAt) {}
+
+    public record OutboxRecord(
+            String id,
+            String tenantId,
+            int shard,
+            String partitionKey,
+            String topic,
+            String eventId,
+            String payloadJson,
+            OutboxStatus status,
+            String leasedBy,
+            Instant leasedUntil,
+            int attempts,
+            Instant nextAttemptAt,
+            String lastError,
+            Instant createdAt,
+            Instant publishedAt) {}
+
+    public record ReplayJob(
+            String id,
+            String tenantId,
+            ReplayJobStatus status,
+            ReplayMode mode,
+            String sourceId,
+            String structureHash,
+            List<String> quarantineIds,
+            Instant fromTime,
+            Instant toTime,
+            String parserId,
+            String parserVersion,
+            String reason,
+            int maxItems,
+            int processed,
+            int succeeded,
+            int failed,
+            int skipped,
+            String createdBy,
+            Instant createdAt,
+            Instant updatedAt,
+            Instant finishedAt,
+            String lastError) {
+
+        public ReplayJob {
+            quarantineIds = quarantineIds == null ? List.of() : List.copyOf(quarantineIds);
+        }
+    }
+
     private static String requireNonBlank(String value, String field) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(field + " ne peut pas être vide");
