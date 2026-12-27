@@ -201,8 +201,47 @@ public final class InvestigationRunner {
                 tu as observé, sans conclure.
 
                 Hypothèses :
-                %s
-                """.formatted(round, budget(investigation), hypothesesText(investigation));
+                %s%s
+                """.formatted(round, budget(investigation), hypothesesText(investigation), ragScopingHint(investigation));
+    }
+
+    String ragScopingHint(Investigation investigation) {
+        boolean hasSpectraSearch = allowedTools.stream()
+                .map(naming::canonical)
+                .anyMatch(t -> "spectra_search".equals(t) || t.endsWith("__spectra_search"));
+        if (!hasSpectraSearch) return "";
+        String component = alertComponent(investigation.alert());
+        if (component == null) return "";
+        return """
+
+
+                Documentation Argos RAG disponible : pour le composant « %s », cible d'abord `spectra_search`
+                avec `componentId="%s"` et `docType="DEX"` (puis `DAT`/`SPEC` ou sans filtre si aucun document
+                indexé ne répond), et appelle `spectra_read_document` pour relire la procédure citée.
+                """.formatted(component, component).stripTrailing();
+    }
+
+    static String alertComponent(Map<String, Object> alert) {
+        if (alert == null || alert.isEmpty()) return null;
+        for (String key : List.of("component_id", "componentId", "component", "service", "app")) {
+            String value = nonBlankString(alert.get(key));
+            if (value != null) return value;
+        }
+        for (String containerKey : List.of("scope", "labels")) {
+            Object nestedObj = alert.get(containerKey);
+            if (nestedObj instanceof Map<?, ?> nested) {
+                for (String key : List.of("component_id", "componentId", "component", "service", "app")) {
+                    String value = nonBlankString(nested.get(key));
+                    if (value != null) return value;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String nonBlankString(Object value) {
+        if (value instanceof String s && !s.isBlank()) return s.strip();
+        return null;
     }
 
     private String evaluationPrompt(Investigation investigation) {

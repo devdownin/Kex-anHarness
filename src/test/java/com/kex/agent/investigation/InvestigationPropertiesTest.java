@@ -42,7 +42,8 @@ class InvestigationPropertiesTest {
             assertThat(properties.enabled()).isFalse();
             assertThat(properties.budgetFor("x")).isEqualTo(InvestigationBudget.DEFAULT);
             assertThat(properties.mapping().toolsFor("kafka.get_consumer_lag")).contains("kex_consumer_lag");
-            assertThat(properties.documentaryTools()).contains("spectra_search", "memory.get_validated_runbook");
+            assertThat(properties.documentaryTools()).contains(
+                    "spectra_search", "spectra_read_document", "memory.get_validated_runbook");
         });
     }
 

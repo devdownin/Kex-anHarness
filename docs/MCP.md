@@ -161,26 +161,33 @@ Un serveur qui n'attend pas de porteur nomme son en-tête avec `header` ; le jet
         header: X-API-Key
 ```
 
-### SpectraLLM
+### Argos RAG (anciennement SpectraLLM)
 
-[SpectraLLM](https://github.com/devdownin/SpectraLLM) expose depuis la 0.10.0 un serveur MCP en
-lecture seule : `spectra_search` (passages et scores, sans appel au LLM), `spectra_ask` (réponse
-RAG avec ses sources), `spectra_list_documents`, `spectra_preview_document`, `spectra_status`.
+[Argos RAG](https://github.com/devdownin/SpectraLLM) expose un serveur MCP en lecture seule :
+`spectra_search` (passages et scores, sans appel au LLM), `spectra_read_document` (relecture de la
+révision exacte citée avec curseur), `spectra_ask` (réponse RAG avec ses sources),
+`spectra_list_documents`, `spectra_preview_document`, `spectra_status`.
 À côté des outils d'Argos Explorer, l'agent peut suivre un enregistrement dans le cluster et le
 retrouver dans la documentation indexée.
 
-**L'agent n'en garde que trois** : `spectra_search`, `spectra_list_documents` et
+**L'agent en garde quatre** : `spectra_search`, `spectra_read_document`, `spectra_list_documents` et
 `spectra_preview_document`. `spectra_ask` est refusé par défaut, parce qu'il fait rédiger la réponse
-par le LLM de SpectraLLM. On aurait alors deux modèles en série, un coût doublé, et des sources que
+par le LLM d'Argos RAG. On aurait alors deux modèles en série, un coût doublé, et des sources que
 l'agent ne fixe plus lui-même. `spectra_search` rend les mêmes passages sans appel de modèle.
 `spectra_status` est refusé aussi : il sert au diagnostic d'un opérateur (`spectra-mcp-probe`
 ci-dessous), pas à une réponse.
+
+Lorsque les dossiers d'Argos Architect sont exportés via `myarchitec rag-export` et synchronisés
+dans Argos RAG (voir [Argos `docs/rag-sync.md`](https://github.com/devdownin/Argos/blob/main/docs/rag-sync.md)),
+`spectra_search` accepte les filtres optionnels `componentId` et `docType` (`DEX`, `DAT`, `DAA`,
+`SPEC`, `ADR`…). Pendant une investigation AMIS ou d'alerte, `InvestigationRunner` oriente
+automatiquement l'agent sur le `component_id` / `service` de l'alerte et son `DEX` avant d'élargir.
 
 Le refus est une règle `kex.agent.tools.rules` (voir [TOOL-CONTROLS.md](TOOL-CONTROLS.md)). Il
 s'applique au modèle comme aux appels directs de la console. Pour le lever :
 `KEX_SPECTRA_ASK_DENIED=false` ou `KEX_SPECTRA_STATUS_DENIED=false`.
 
-Côté SpectraLLM : `SPECTRA_MCP_ENABLED=true` et une `SPECTRA_API_KEY` — sans clé, son `/mcp`
+Côté Argos RAG : `SPECTRA_MCP_ENABLED=true` et une `SPECTRA_API_KEY` — sans clé, son `/mcp`
 répond 503. Depuis le dépôt Argos Explorer, `compose/spectra-hub.yml` + `compose/spectra-hub.mcp.yml`
 en démarrent un.
 
