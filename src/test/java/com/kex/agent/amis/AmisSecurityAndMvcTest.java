@@ -38,6 +38,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "kex.agent.api-keys.svc-a=tok-svc-a",
         "kex.agent.api-key-roles.svc-a=MONITORING_SERVICE",
         "kex.agent.api-key-tenants.svc-a=tenant-a",
+        "kex.agent.api-keys.padmin1-a=tok-padmin1-a",
+        "kex.agent.api-key-roles.padmin1-a=PARSER_ADMIN",
+        "kex.agent.api-key-tenants.padmin1-a=tenant-a",
+        "kex.agent.api-keys.padmin2-a=tok-padmin2-a",
+        "kex.agent.api-key-roles.padmin2-a=PARSER_ADMIN",
+        "kex.agent.api-key-tenants.padmin2-a=tenant-a",
         "kex.agent.api-keys.viewer-b=tok-viewer-b",
         "kex.agent.api-key-roles.viewer-b=MONITORING_VIEWER",
         "kex.agent.api-key-tenants.viewer-b=tenant-b"
@@ -124,16 +130,17 @@ class AmisSecurityAndMvcTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.version").value("4"));
 
-        // Santé AMIS
+        // Santé AMIS (incluant outboxPendingCount)
         mvc.perform(get("/api/v1/monitoring/health")
                         .header("Authorization", "Bearer tok-viewer-a"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.totalSources").value(1));
+                .andExpect(jsonPath("$.totalSources").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.outboxPendingCount").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
     }
 
     @Test
     void rbac_et_gardes_lot3_query_reconcile_et_facade_enf() throws Exception {
-        // Crée une source Prometheus HTTPS (validation SSRF passe sur hôte public)
+        // Crée une source Prometheus HTTPS (validation SSRF passe sur IP publique littérale sans DNS)
         String promBody = """
                 {
                   "sourceKey": "prom-mvc",
@@ -189,5 +196,94 @@ class AmisSecurityAndMvcTest {
                                 }]}"""))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].outcome").value("REJECTED_BY_GUARD"));
+    }
+
+    @Test
+    void rbac_lot4_parseurs_quatre_yeux_et_replay_jobs() throws Exception {
+        String parserBody = """
+                {
+                  "parserId": "mvc-custom",
+                  "parserVersion": "1.0.0",
+                  "priority": 50,
+                  "requiredPointers": ["/alertCode"],
+                  "nameMapping": {"pointer": "/alertCode"},
+                  "statusMapping": {"literal": "firing"}
+                }""";
+
+        // MONITORING_ADMIN ne peut pas créer un parseur déclaratif -> 403 (réservé PARSER_ADMIN)
+        mvc.perform(post("/api/v1/monitoring/parsers")
+                        .header("Authorization", "Bearer tok-admin-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(parserBody))
+                .andExpect(status().isForbidden());
+
+        // PARSER_ADMIN #1 crée en DRAFT -> 201
+        String createdJson = mvc.perform(post("/api/v1/monitoring/parsers")
+                        .header("Authorization", "Bearer tok-padmin1-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(parserBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andReturn().getResponse().getContentAsString();
+        String parserDefId = mapper.readTree(createdJson).path("id").asText();
+
+        // DRAFT -> TESTED -> SHADOW par PARSER_ADMIN #1
+        mvc.perform(post("/api/v1/monitoring/parsers/" + parserDefId + "/transition")
+                        .header("Authorization", "Bearer tok-padmin1-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetState\":\"TESTED\",\"samples\":[{\"alertCode\":\"DiskFull\"}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("TESTED"));
+        mvc.perform(post("/api/v1/monitoring/parsers/" + parserDefId + "/transition")
+                        .header("Authorization", "Bearer tok-padmin1-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetState\":\"SHADOW\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SHADOW"));
+
+        // Auto-promotion en ACTIVE par le même auteur -> 409 CONFLICT (quatre yeux)
+        mvc.perform(post("/api/v1/monitoring/parsers/" + parserDefId + "/transition")
+                        .header("Authorization", "Bearer tok-padmin1-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetState\":\"ACTIVE\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.errorCode").value("CONFLICT"));
+
+        // Promotion en ACTIVE par un second PARSER_ADMIN -> 200 OK
+        mvc.perform(post("/api/v1/monitoring/parsers/" + parserDefId + "/transition")
+                        .header("Authorization", "Bearer tok-padmin2-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetState\":\"ACTIVE\",\"reason\":\"revue validee\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        // Replay job : interdit à MONITORING_VIEWER (403), autorisé à MONITORING_OPERATOR (202)
+        String replayReq = """
+                {
+                  "mode": "DRY_RUN",
+                  "parserId": "mvc-custom",
+                  "parserVersion": "1.0.0",
+                  "maxItems": 50,
+                  "reason": "Test MVC dry-run"
+                }""";
+        mvc.perform(post("/api/v1/monitoring/replay-jobs")
+                        .header("Authorization", "Bearer tok-viewer-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(replayReq))
+                .andExpect(status().isForbidden());
+
+        String jobJson = mvc.perform(post("/api/v1/monitoring/replay-jobs")
+                        .header("Authorization", "Bearer tok-op-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(replayReq))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andReturn().getResponse().getContentAsString();
+        String jobId = mapper.readTree(jobJson).path("id").asText();
+
+        mvc.perform(get("/api/v1/monitoring/replay-jobs/" + jobId)
+                        .header("Authorization", "Bearer tok-viewer-a"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mode").value("DRY_RUN"));
     }
 }

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Kex Agent AI Contributors
 package com.kex.agent.amis;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -10,13 +11,19 @@ import com.kex.agent.amis.AmisModels.AlertInstance;
 import com.kex.agent.amis.AmisModels.AlertStatus;
 import com.kex.agent.amis.AmisModels.AlertTransition;
 import com.kex.agent.amis.AmisModels.AuditEntry;
+import com.kex.agent.amis.AmisModels.DeclarativeParserDefinition;
 import com.kex.agent.amis.AmisModels.DetectionResult;
 import com.kex.agent.amis.AmisModels.IngestionRejection;
 import com.kex.agent.amis.AmisModels.MonitoringSource;
+import com.kex.agent.amis.AmisModels.OutboxRecord;
+import com.kex.agent.amis.AmisModels.OutboxStatus;
+import com.kex.agent.amis.AmisModels.ParserLifecycleState;
+import com.kex.agent.amis.AmisModels.ParserShadowResult;
 import com.kex.agent.amis.AmisModels.QuarantineItem;
 import com.kex.agent.amis.AmisModels.QuarantineReason;
 import com.kex.agent.amis.AmisModels.QuarantineStatus;
 import com.kex.agent.amis.AmisModels.RawNotification;
+import com.kex.agent.amis.AmisModels.ReplayJob;
 import com.kex.agent.amis.AmisModels.Severity;
 import com.kex.agent.amis.AmisModels.SourceHealth;
 import com.kex.agent.amis.AmisModels.UnknownFormatGroup;
@@ -90,7 +97,43 @@ public interface AmisStore {
 
     // ── Audit chaîné ──
     AuditEntry appendAudit(String tenantId, String actor, String action, String targetType, String targetId,
-                           String reason, String details, java.time.Instant occurredAt);
+                           String reason, String details, Instant occurredAt);
 
     List<AuditEntry> listAudit(String tenantId, int limit);
+
+    // ── Lot 4 : Parseurs déclaratifs DSL & Shadow ──
+    DeclarativeParserDefinition saveDeclarativeParser(DeclarativeParserDefinition definition);
+
+    Optional<DeclarativeParserDefinition> findDeclarativeParser(String tenantId, String id);
+
+    List<DeclarativeParserDefinition> listDeclarativeParsers(String tenantId, String parserId,
+                                                             ParserLifecycleState status);
+
+    ParserShadowResult saveShadowResult(ParserShadowResult result);
+
+    List<ParserShadowResult> listShadowResults(String tenantId, String parserId, int limit);
+
+    // ── Lot 4 : Outbox shardée à baux ──
+    OutboxRecord saveOutbox(OutboxRecord record);
+
+    List<OutboxRecord> leaseOutboxBatch(int shard, String workerId, Instant now, Instant leaseUntil, int limit);
+
+    void markOutboxPublished(String id, Instant publishedAt);
+
+    void rescheduleOutbox(String id, OutboxStatus nextStatus, Instant nextAttemptAt, String lastError);
+
+    long countOutboxPending(String tenantId);
+
+    Optional<Instant> oldestOutboxPendingCreatedAt(String tenantId);
+
+    List<OutboxRecord> listOutbox(String tenantId, OutboxStatus status, int limit);
+
+    // ── Lot 4 : Jobs de replay bornés ──
+    ReplayJob saveReplayJob(ReplayJob job);
+
+    Optional<ReplayJob> findReplayJob(String tenantId, String jobId);
+
+    List<ReplayJob> listReplayJobs(String tenantId, int limit);
+
+    boolean hasActiveApplyReplay(String tenantId);
 }

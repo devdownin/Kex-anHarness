@@ -77,13 +77,46 @@ public class AmisConfig {
     }
 
     @Bean
+    DeclarativeParserService declarativeParserService(AmisStore store, AmisAuditService audit,
+                                                      AmisMetrics metrics, ObjectProvider<Clock> clock) {
+        return new DeclarativeParserService(store, audit, metrics, clock.getIfAvailable(Clock::systemUTC));
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(AlertEventPublisher.class)
+    AlertEventPublisher defaultAlertEventPublisher() {
+        return record -> AlertEventPublisher.PublishResult.ok();
+    }
+
+    @Bean
+    AmisOutboxService amisOutboxService(AmisStore store, AlertEventPublisher publisher,
+                                        ObjectMapper objectMapper, AmisMetrics metrics,
+                                        ObjectProvider<Clock> clock) {
+        return new AmisOutboxService(store, publisher, objectMapper, metrics,
+                clock.getIfAvailable(Clock::systemUTC));
+    }
+
+    @Bean
     AlertLifecycleService alertLifecycleService(AmisStore store, ParserRegistry parserRegistry,
                                                 CanonicalNormalizer normalizer,
                                                 SourceRegistryService sourceRegistry,
                                                 AmisAuditService audit, AmisMetrics metrics,
+                                                DeclarativeParserService declarativeParsers,
+                                                AmisOutboxService outboxService,
                                                 ObjectProvider<Clock> clock) {
         return new AlertLifecycleService(store, parserRegistry, normalizer, sourceRegistry, audit, metrics,
-                clock.getIfAvailable(Clock::systemUTC));
+                clock.getIfAvailable(Clock::systemUTC), declarativeParsers, outboxService);
+    }
+
+    @Bean
+    AmisReplayService amisReplayService(AmisStore store, ParserRegistry parserRegistry,
+                                        DeclarativeParserService declarativeParsers,
+                                        CanonicalNormalizer normalizer, AlertLifecycleService lifecycle,
+                                        AmisSecretStore secretStore, AmisAuditService audit,
+                                        AmisMetrics metrics, ObjectMapper objectMapper,
+                                        ObjectProvider<Clock> clock) {
+        return new AmisReplayService(store, parserRegistry, declarativeParsers, normalizer, lifecycle,
+                secretStore, audit, metrics, objectMapper, clock.getIfAvailable(Clock::systemUTC));
     }
 
     @Bean
@@ -140,6 +173,18 @@ public class AmisConfig {
                                                 ObjectProvider<Clock> clock) {
         return new AmisRequirementFacade(store, promqlGuard, prometheusClient,
                 clock.getIfAvailable(Clock::systemUTC));
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnProperty(prefix = "kex.agent.amis.kafka", name = "enabled", havingValue = "true")
+    static class KafkaAmisConfig {
+
+        @Bean(destroyMethod = "close")
+        AlertEventPublisher kafkaAlertEventPublisher(
+                @org.springframework.beans.factory.annotation.Value("${kex.agent.amis.kafka.bootstrap-servers:localhost:9092}")
+                String bootstrapServers) {
+            return new KafkaAlertEventPublisher(bootstrapServers);
+        }
     }
 
     @Configuration(proxyBeanMethods = false)

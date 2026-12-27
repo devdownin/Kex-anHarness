@@ -19,25 +19,31 @@ import com.kex.agent.amis.AmisModels.AlertInstance;
 import com.kex.agent.amis.AmisModels.AlertStatus;
 import com.kex.agent.amis.AmisModels.AlertTransition;
 import com.kex.agent.amis.AmisModels.AuditEntry;
+import com.kex.agent.amis.AmisModels.DeclarativeParserDefinition;
 import com.kex.agent.amis.AmisModels.DetectionResult;
 import com.kex.agent.amis.AmisModels.FormatType;
 import com.kex.agent.amis.AmisModels.HealthState;
 import com.kex.agent.amis.AmisModels.IngestionRejection;
 import com.kex.agent.amis.AmisModels.MonitoringSource;
 import com.kex.agent.amis.AmisModels.NotificationStatus;
+import com.kex.agent.amis.AmisModels.OutboxRecord;
+import com.kex.agent.amis.AmisModels.OutboxStatus;
+import com.kex.agent.amis.AmisModels.ParserLifecycleState;
+import com.kex.agent.amis.AmisModels.ParserShadowResult;
 import com.kex.agent.amis.AmisModels.QuarantineItem;
 import com.kex.agent.amis.AmisModels.QuarantineReason;
 import com.kex.agent.amis.AmisModels.QuarantineStatus;
 import com.kex.agent.amis.AmisModels.RawNotification;
 import com.kex.agent.amis.AmisModels.RawStoragePolicy;
+import com.kex.agent.amis.AmisModels.ReplayJob;
 import com.kex.agent.amis.AmisModels.Severity;
 import com.kex.agent.amis.AmisModels.SourceHealth;
 import com.kex.agent.amis.AmisModels.UnknownFormatGroup;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Implémentation JDBC d'{@link AmisStore} adossée à la migration {@code V23__amis_core.sql}
- * (profil {@code shared-memory} PostgreSQL et H2 en tests).
+ * Implémentation JDBC d'{@link AmisStore} adossée aux migrations {@code V23__amis_core.sql} et
+ * {@code V24__amis_lot4_dsl_outbox_replay.sql} (profil {@code shared-memory} PostgreSQL et H2).
  */
 public final class JdbcAmisStore implements AmisStore {
 
@@ -478,6 +484,250 @@ public final class JdbcAmisStore implements AmisStore {
                         rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8),
                         inst(rs.getTimestamp(9)), rs.getString(10), rs.getString(11)),
                 tenantId, Math.max(1, limit));
+    }
+
+    // ── Lot 4 : Parseurs déclaratifs DSL & Shadow ──
+
+    @Override
+    public DeclarativeParserDefinition saveDeclarativeParser(DeclarativeParserDefinition d) {
+        String json = writeJson(d);
+        int updated = jdbc.update(
+                "UPDATE amis_declarative_parser SET status=?, priority=?, promoted_by=?, "
+                        + "definition_json=?, updated_at=? WHERE id=? AND tenant_id=?",
+                d.status().name(), d.priority(), d.promotedBy(), json, ts(d.updatedAt()),
+                d.id(), d.tenantId());
+        if (updated == 0) {
+            jdbc.update(
+                    "INSERT INTO amis_declarative_parser (id, tenant_id, parser_id, parser_version, status, "
+                            + "priority, created_by, promoted_by, definition_json, created_at, updated_at) "
+                            + "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    d.id(), d.tenantId(), d.parserId(), d.parserVersion(), d.status().name(),
+                    d.priority(), d.createdBy(), d.promotedBy(), json, ts(d.createdAt()), ts(d.updatedAt()));
+        }
+        return d;
+    }
+
+    @Override
+    public Optional<DeclarativeParserDefinition> findDeclarativeParser(String tenantId, String id) {
+        List<DeclarativeParserDefinition> rows = jdbc.query(
+                "SELECT definition_json FROM amis_declarative_parser WHERE tenant_id=? AND id=?",
+                (rs, rowNum) -> readJson(rs.getString(1), DeclarativeParserDefinition.class),
+                tenantId, id);
+        return rows.stream().findFirst();
+    }
+
+    @Override
+    public List<DeclarativeParserDefinition> listDeclarativeParsers(String tenantId, String parserId,
+                                                                    ParserLifecycleState status) {
+        StringBuilder sql = new StringBuilder(
+                "SELECT definition_json FROM amis_declarative_parser WHERE tenant_id=?");
+        List<Object> params = new ArrayList<>();
+        params.add(tenantId);
+        if (parserId != null && !parserId.isBlank()) {
+            sql.append(" AND parser_id=?");
+            params.add(parserId);
+        }
+        if (status != null) {
+            sql.append(" AND status=?");
+            params.add(status.name());
+        }
+        sql.append(" ORDER BY priority ASC, parser_id ASC, created_at DESC");
+        return jdbc.query(sql.toString(),
+                (rs, rowNum) -> readJson(rs.getString(1), DeclarativeParserDefinition.class),
+                params.toArray());
+    }
+
+    @Override
+    public ParserShadowResult saveShadowResult(ParserShadowResult r) {
+        jdbc.update(
+                "INSERT INTO amis_parser_shadow_result (id, tenant_id, parser_id, parser_version, "
+                        + "raw_notification_id, matched, active_count, shadow_count, divergence_summary, observed_at) "
+                        + "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                r.id(), r.tenantId(), r.parserId(), r.parserVersion(), r.rawNotificationId(),
+                r.matched(), r.activeCount(), r.shadowCount(), r.divergenceSummary(), ts(r.observedAt()));
+        return r;
+    }
+
+    @Override
+    public List<ParserShadowResult> listShadowResults(String tenantId, String parserId, int limit) {
+        if (parserId != null && !parserId.isBlank()) {
+            return jdbc.query(
+                    "SELECT id, tenant_id, parser_id, parser_version, raw_notification_id, matched, "
+                            + "active_count, shadow_count, divergence_summary, observed_at "
+                            + "FROM amis_parser_shadow_result WHERE tenant_id=? AND parser_id=? "
+                            + "ORDER BY observed_at DESC LIMIT ?",
+                    (rs, rowNum) -> new ParserShadowResult(
+                            rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                            rs.getString(5), rs.getBoolean(6), rs.getInt(7), rs.getInt(8),
+                            rs.getString(9), inst(rs.getTimestamp(10))),
+                    tenantId, parserId, Math.max(1, limit));
+        }
+        return jdbc.query(
+                "SELECT id, tenant_id, parser_id, parser_version, raw_notification_id, matched, "
+                        + "active_count, shadow_count, divergence_summary, observed_at "
+                        + "FROM amis_parser_shadow_result WHERE tenant_id=? ORDER BY observed_at DESC LIMIT ?",
+                (rs, rowNum) -> new ParserShadowResult(
+                        rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                        rs.getString(5), rs.getBoolean(6), rs.getInt(7), rs.getInt(8),
+                        rs.getString(9), inst(rs.getTimestamp(10))),
+                tenantId, Math.max(1, limit));
+    }
+
+    // ── Lot 4 : Outbox shardée à baux (portable H2 + PostgreSQL par CAS conditionnel) ──
+
+    @Override
+    public OutboxRecord saveOutbox(OutboxRecord r) {
+        jdbc.update(
+                "INSERT INTO amis_outbox_event (id, tenant_id, shard, partition_key, topic, event_id, "
+                        + "payload_json, status, leased_by, leased_until, attempts, next_attempt_at, "
+                        + "last_error, created_at, published_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                r.id(), r.tenantId(), r.shard(), r.partitionKey(), r.topic(), r.eventId(),
+                r.payloadJson(), r.status().name(), r.leasedBy(), ts(r.leasedUntil()), r.attempts(),
+                ts(r.nextAttemptAt()), r.lastError(), ts(r.createdAt()), ts(r.publishedAt()));
+        return r;
+    }
+
+    @Override
+    public List<OutboxRecord> leaseOutboxBatch(int shard, String workerId, Instant now,
+                                               Instant leaseUntil, int limit) {
+        Timestamp nowTs = ts(now);
+        Timestamp leaseTs = ts(leaseUntil);
+        List<OutboxRecord> candidates = jdbc.query(
+                "SELECT id, tenant_id, shard, partition_key, topic, event_id, payload_json, status, "
+                        + "leased_by, leased_until, attempts, next_attempt_at, last_error, created_at, published_at "
+                        + "FROM amis_outbox_event WHERE shard=? "
+                        + "AND ((status='PENDING' AND next_attempt_at <= ?) "
+                        + "  OR (status='LEASED' AND leased_until < ?)) "
+                        + "ORDER BY created_at ASC LIMIT ?",
+                (rs, rowNum) -> mapOutbox(rs),
+                shard, nowTs, nowTs, Math.max(1, limit));
+        List<OutboxRecord> leased = new ArrayList<>();
+        for (OutboxRecord c : candidates) {
+            int updated = jdbc.update(
+                    "UPDATE amis_outbox_event SET status='LEASED', leased_by=?, leased_until=?, "
+                            + "attempts=attempts+1 WHERE id=? "
+                            + "AND ((status='PENDING' AND next_attempt_at <= ?) "
+                            + "  OR (status='LEASED' AND leased_until < ?))",
+                    workerId, leaseTs, c.id(), nowTs, nowTs);
+            if (updated == 1) {
+                leased.add(new OutboxRecord(
+                        c.id(), c.tenantId(), c.shard(), c.partitionKey(), c.topic(), c.eventId(),
+                        c.payloadJson(), OutboxStatus.LEASED, workerId, leaseUntil, c.attempts() + 1,
+                        c.nextAttemptAt(), c.lastError(), c.createdAt(), c.publishedAt()));
+            }
+        }
+        return leased;
+    }
+
+    @Override
+    public void markOutboxPublished(String id, Instant publishedAt) {
+        jdbc.update(
+                "UPDATE amis_outbox_event SET status='PUBLISHED', leased_until=NULL, last_error=NULL, "
+                        + "published_at=? WHERE id=?",
+                ts(publishedAt), id);
+    }
+
+    @Override
+    public void rescheduleOutbox(String id, OutboxStatus nextStatus, Instant nextAttemptAt, String lastError) {
+        jdbc.update(
+                "UPDATE amis_outbox_event SET status=?, leased_by=NULL, leased_until=NULL, "
+                        + "next_attempt_at=?, last_error=? WHERE id=?",
+                nextStatus.name(), ts(nextAttemptAt), lastError, id);
+    }
+
+    @Override
+    public long countOutboxPending(String tenantId) {
+        Long count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM amis_outbox_event WHERE tenant_id=? AND status IN ('PENDING','LEASED')",
+                Long.class, tenantId);
+        return count == null ? 0L : count;
+    }
+
+    @Override
+    public Optional<Instant> oldestOutboxPendingCreatedAt(String tenantId) {
+        List<Timestamp> rows = jdbc.query(
+                "SELECT MIN(created_at) FROM amis_outbox_event WHERE tenant_id=? AND status IN ('PENDING','LEASED')",
+                (rs, rowNum) -> rs.getTimestamp(1),
+                tenantId);
+        if (rows.isEmpty() || rows.get(0) == null) return Optional.empty();
+        return Optional.of(rows.get(0).toInstant());
+    }
+
+    @Override
+    public List<OutboxRecord> listOutbox(String tenantId, OutboxStatus status, int limit) {
+        if (status != null) {
+            return jdbc.query(
+                    "SELECT id, tenant_id, shard, partition_key, topic, event_id, payload_json, status, "
+                            + "leased_by, leased_until, attempts, next_attempt_at, last_error, created_at, published_at "
+                            + "FROM amis_outbox_event WHERE tenant_id=? AND status=? ORDER BY created_at DESC LIMIT ?",
+                    (rs, rowNum) -> mapOutbox(rs),
+                    tenantId, status.name(), Math.max(1, limit));
+        }
+        return jdbc.query(
+                "SELECT id, tenant_id, shard, partition_key, topic, event_id, payload_json, status, "
+                        + "leased_by, leased_until, attempts, next_attempt_at, last_error, created_at, published_at "
+                        + "FROM amis_outbox_event WHERE tenant_id=? ORDER BY created_at DESC LIMIT ?",
+                (rs, rowNum) -> mapOutbox(rs),
+                tenantId, Math.max(1, limit));
+    }
+
+    // ── Lot 4 : Jobs de replay bornés ──
+
+    @Override
+    public ReplayJob saveReplayJob(ReplayJob j) {
+        String json = writeJson(j);
+        int updated = jdbc.update(
+                "UPDATE amis_replay_job SET status=?, processed=?, succeeded=?, failed=?, skipped=?, "
+                        + "updated_at=?, finished_at=?, job_json=? WHERE id=? AND tenant_id=?",
+                j.status().name(), j.processed(), j.succeeded(), j.failed(), j.skipped(),
+                ts(j.updatedAt()), ts(j.finishedAt()), json, j.id(), j.tenantId());
+        if (updated == 0) {
+            jdbc.update(
+                    "INSERT INTO amis_replay_job (id, tenant_id, status, mode, source_id, structure_hash, "
+                            + "parser_id, parser_version, reason, max_items, processed, succeeded, failed, "
+                            + "skipped, created_by, created_at, updated_at, finished_at, job_json) "
+                            + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    j.id(), j.tenantId(), j.status().name(), j.mode().name(), j.sourceId(),
+                    j.structureHash(), j.parserId(), j.parserVersion(), j.reason(), j.maxItems(),
+                    j.processed(), j.succeeded(), j.failed(), j.skipped(), j.createdBy(),
+                    ts(j.createdAt()), ts(j.updatedAt()), ts(j.finishedAt()), json);
+        }
+        return j;
+    }
+
+    @Override
+    public Optional<ReplayJob> findReplayJob(String tenantId, String jobId) {
+        List<ReplayJob> rows = jdbc.query(
+                "SELECT job_json FROM amis_replay_job WHERE tenant_id=? AND id=?",
+                (rs, rowNum) -> readJson(rs.getString(1), ReplayJob.class),
+                tenantId, jobId);
+        return rows.stream().findFirst();
+    }
+
+    @Override
+    public List<ReplayJob> listReplayJobs(String tenantId, int limit) {
+        return jdbc.query(
+                "SELECT job_json FROM amis_replay_job WHERE tenant_id=? ORDER BY created_at DESC LIMIT ?",
+                (rs, rowNum) -> readJson(rs.getString(1), ReplayJob.class),
+                tenantId, Math.max(1, limit));
+    }
+
+    @Override
+    public boolean hasActiveApplyReplay(String tenantId) {
+        Long count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM amis_replay_job WHERE tenant_id=? AND mode='APPLY' "
+                        + "AND status IN ('PENDING','RUNNING')",
+                Long.class, tenantId);
+        return count != null && count > 0;
+    }
+
+    private OutboxRecord mapOutbox(java.sql.ResultSet rs) throws java.sql.SQLException {
+        return new OutboxRecord(
+                rs.getString(1), rs.getString(2), rs.getInt(3), rs.getString(4), rs.getString(5),
+                rs.getString(6), rs.getString(7), OutboxStatus.valueOf(rs.getString(8)),
+                rs.getString(9), inst(rs.getTimestamp(10)), rs.getInt(11),
+                inst(rs.getTimestamp(12)), rs.getString(13), inst(rs.getTimestamp(14)),
+                inst(rs.getTimestamp(15)));
     }
 
     private RawNotification mapNotification(java.sql.ResultSet rs) throws java.sql.SQLException {

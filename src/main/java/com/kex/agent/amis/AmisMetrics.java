@@ -130,6 +130,26 @@ public final class AmisMetrics {
                 .increment();
     }
 
+    public void recordOutboxDelivery(String tenantId, String topic, String outcome) {
+        if (registry == null) return;
+        Counter.builder("argos.amis.outbox.deliveries")
+                .tag("tenant_id", boundedTenant(tenantId))
+                .tag("topic", safe(topic))
+                .tag("outcome", safe(outcome))
+                .register(registry)
+                .increment();
+    }
+
+    public void recordReplayJob(String tenantId, String mode, String outcome) {
+        if (registry == null) return;
+        Counter.builder("argos.amis.replay.jobs")
+                .tag("tenant_id", boundedTenant(tenantId))
+                .tag("mode", safe(mode))
+                .tag("outcome", safe(outcome))
+                .register(registry)
+                .increment();
+    }
+
     /** Jeu d'états {@code argos_amis_source_health{tenant_id,source_key,state}} (1 pour l'état actif, 0 sinon). */
     public void recordSourceHealth(String tenantId, String sourceKey, AmisModels.HealthState activeState) {
         if (registry == null || activeState == null) return;

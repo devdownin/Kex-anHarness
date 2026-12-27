@@ -82,6 +82,12 @@
       <artifactId>json-schema-validator</artifactId>
       <version>${json-schema-validator.version}</version>
     </dependency>
+    <!-- Moteur regex temps linéaire RE2/J pour le DSL déclaratif AMIS (§8.3, immunité ReDoS). -->
+    <dependency>
+      <groupId>com.google.re2j</groupId>
+      <artifactId>re2j</artifactId>
+      <version>1.8</version>
+    </dependency>
     <!-- Le contrat de l'API décrit depuis le code : une spécification écrite à la main diverge. -->
     <dependency>
       <groupId>org.springdoc</groupId>
