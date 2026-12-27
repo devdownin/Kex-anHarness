@@ -31,7 +31,8 @@ public record InvestigationProperties(@DefaultValue("false") boolean enabled,
                                       Budget budget,
                                       Map<String, Budget> tenants,
                                       @DefaultValue({"memory.search_similar_incidents", "memory.get_validated_runbook",
-                                              "spectra_search", "spectra_list_documents", "spectra_preview_document"})
+                                              "spectra_search", "spectra_read_document", "spectra_list_documents",
+                                              "spectra_preview_document"})
                                       List<String> documentaryTools,
                                       Map<String, List<String>> toolMapping,
                                       List<String> readOnlyTools,

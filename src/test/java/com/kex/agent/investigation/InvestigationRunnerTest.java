@@ -215,4 +215,25 @@ class InvestigationRunnerTest {
         assertThat(naming.family("inconnu")).isEqualTo(ToolNaming.UNCLASSIFIED);
         assertThat(naming.family(null)).isEqualTo(ToolNaming.UNCLASSIFIED);
     }
+
+    @Test
+    void la_collecte_oriente_spectra_search_sur_le_component_id_quand_disponible() {
+        String id = engine.ingest(TENANT, "alertmanager", "HighLag",
+                Map.of("service", "order-service"), Map.of("total_lag", 1200)).investigation().id();
+        Investigation inv = engine.resume(TENANT, id).orElseThrow();
+
+        InvestigationRunner withSpectra = new InvestigationRunner(engine, (o, c, p, t) -> new InvestigationRunner.Answer("", List.of(), 0),
+                new ToolNaming(List.of("kex_consumer_lag", "spectrallm__spectra_search"), SreToolMapping.KAFKA_EXPLORER),
+                Set.of("kex_consumer_lag", "spectrallm__spectra_search"), Map.of(), 1, clock);
+        assertThat(withSpectra.ragScopingHint(inv))
+                .contains("componentId=\"order-service\"")
+                .contains("docType=\"DEX\"")
+                .contains("spectra_read_document");
+
+        InvestigationRunner withoutSpectra = runner(1);
+        assertThat(withoutSpectra.ragScopingHint(inv)).isEmpty();
+        assertThat(InvestigationRunner.alertComponent(Map.of("component_id", "billing-api"))).isEqualTo("billing-api");
+        assertThat(InvestigationRunner.alertComponent(Map.of("labels", Map.of("service", "payments-api")))).isEqualTo("payments-api");
+        assertThat(InvestigationRunner.alertComponent(Map.of("alertname", "NoService"))).isNull();
+    }
 }
