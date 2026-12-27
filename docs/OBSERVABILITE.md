@@ -178,6 +178,32 @@ Sous `kex.agent.argos.manifests.enabled` ; les deux dernières lignes demandent 
 | `kex_memory_consolidation_proposals_total` (`kex.memory.consolidation.proposals`) | Signaux détectés par la consolidation gouvernée | `kind` (`quasi_duplicate`, `stale_anchor`, `incident_cluster`, `fact_conflict`) |
 | `kex_memory_consolidation_drafts_total` (`kex.memory.consolidation.drafts`) | Brouillons de runbooks `PENDING` créés depuis la consolidation | — |
 
+### Supervision applicative AMIS (`argos_amis_*`)
+
+Actif lorsque `kex.agent.amis.enabled=true` (`AmisMetrics`). Aucun `fingerprint`, `alertname`,
+identifiant de notification ni URL libre ne figure en étiquette ; le label `tenant_id` est borné à
+100 locataires distincts (bascule sur `_other` au-delà) pour protéger la cardinalité Prometheus.
+
+| Métrique | Couvre | Étiquettes |
+|---|---|---|
+| `argos_amis_webhook_requests_total` (`argos.amis.webhook.requests`) | Requêtes webhook reçues sur `/api/v1/ingestion/webhooks/{endpointId}` | `tenant_id`, `source_key`, `http_status` |
+| `argos_amis_webhook_rejected_total` (`argos.amis.webhook.rejected`) | Webhooks rejetés avant traitement (auth, HMAC, taille, JSON, débit) | `tenant_id`, `source_key`, `reason` |
+| `argos_amis_webhook_truncated_alerts_total` / `…_overflow_alerts_total` | Alertes tronquées côté émetteur (`truncatedAlerts`) ou dépassant `maxAlertsPerPayload` | `tenant_id`, `source_key` |
+| `argos_amis_payload_persist_duration_seconds` | Latence de persistance brute avant réponse `202 Accepted` | `source_key` |
+| `argos_amis_payloads_quarantined_total` | Payloads ou items isolés en quarantaine | `tenant_id`, `source_key`, `reason` |
+| `argos_amis_parser_executions_total` / `argos_amis_processing_duration_seconds` | Exécutions et latence des parseurs natifs, DSL `active` et `shadow` | `parser_id`, `mode`, `outcome` |
+| `argos_amis_prometheus_requests_total` / `…_request_duration_seconds` | Appels Pull vers chaque Prometheus (`query`, `query_range`, `alerts`, `rules`, `ready`) | `tenant_id`, `source_key`, `endpoint`, `outcome` |
+| `argos_amis_reconciliation_mismatches_total` | Écarts détectés entre Push Alertmanager et Pull Prometheus (`PushPullReconciler`) | `tenant_id`, `source_key`, `kind` |
+| `argos_amis_outbox_deliveries_total` | Livraisons de l'outbox shardée (`published`, `retry`, `dead_letter`) | `tenant_id`, `topic`, `outcome` |
+| `argos_amis_replay_jobs_total` | Jobs de replay `DRY_RUN` / `APPLY` terminés, annulés ou en échec | `tenant_id`, `mode`, `outcome` |
+| `argos_amis_source_health` | Jeu d'états exclusif par source (`1` pour l'état courant, `0` sinon) | `tenant_id`, `source_key`, `state` (`up`, `degraded`, `down`, `unknown`) |
+
+Chaque source Prometheus dispose en outre de son propre disjoncteur Resilience4j
+`amis-prom-<tenant>-<sourceKey>` (exposé dans `resilience4j_circuitbreaker_state`) et d'un
+bulkhead de 4 requêtes simultanées. Sans Prometheus, `GET /api/v1/monitoring/health` et
+`GET /api/v1/monitoring/audit/integrity` livrent instantanément la synthèse santé, la quarantaine,
+la profondeur/ancienneté d'outbox et l'intégrité SHA-256 du journal d'audit AMIS.
+
 Un disjoncteur ouvert (`resilience4j_circuitbreaker_state{state="open"} == 1`) dit qu'une
 intégration échoue déjà assez pour que l'agent ait cessé de la solliciter — plus précis et plus
 rapide que d'attendre la remontée des `503`/`502` HTTP.
@@ -200,7 +226,10 @@ Agent du Control Center l'affichent directement, une pastille par disjoncteur.
 | Échecs d'outils | `sum(rate(kex_mcp_tool_call_seconds_count{error!="none"}[5m]))` | Un serveur MCP dégradé rend des réponses fausses plutôt qu'une erreur visible |
 | Plafond atteint | `rate(http_server_requests_seconds_count{status="504"}[5m])` | Le plafond `kex.agent.request-timeout` se déclenche : échanges trop longs |
 | Serveur MCP muet | `kex_mcp_tool_call_seconds_count{error!="none"}` en hausse avec `503` côté HTTP | Initialisation impossible, l'agent tourne sans ses outils |
-| Disjoncteur ouvert | `resilience4j_circuitbreaker_state{state="open"} == 1` | Une intégration (serveur MCP ou fournisseur du modèle) échoue en série |
+| Disjoncteur ouvert | `resilience4j_circuitbreaker_state{state="open"} == 1` | Une intégration (serveur MCP, source Prometheus AMIS ou fournisseur du modèle) échoue en série |
+| Source AMIS indisponible | `argos_amis_source_health{state="down"} == 1` | Une source Prometheus/Alertmanager ne répond plus ; ses alertes basculeront en `UNKNOWN`, jamais en `RESOLVED` |
+| Quarantaine AMIS en hausse | `sum(rate(argos_amis_payloads_quarantined_total[15m])) by (reason) > 0` | Un format webhook inconnu, ambigu ou en overflow nécessite un parseur DSL ou un replay |
+| Dead-letter outbox AMIS | `increase(argos_amis_outbox_deliveries_total{outcome="dead_letter"}[15m]) > 0` | Des événements d'alerte normalisés n'ont pas pu atteindre `AlertIntake` / Kafka après tous les essais |
 
 ## Traçage
 

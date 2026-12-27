@@ -67,6 +67,7 @@ sensible est contrôlée, et chaque résultat se retrace.
 - **Configuration portable** — importer et exporter les connexions MCP sans exposer leurs secrets.
 - **Plusieurs fournisseurs de modèles et routage par tâche** — Anthropic, passerelles compatibles OpenAI (OpenRouter, Ollama, vLLM, llama-server) et routage multi-modèle (`kex.models.*`) sur 8 profils (`CHAT`, `TRIAGE`, `DIAGNOSTIC`, `REASONING`, `CODING`, `SQL`, `EXTRACTION`, `SUMMARIZATION`), avec filtrage par capacités, disjoncteurs par endpoint, Canary déterministe et Shadow Replay *Mode A* sous budget isolé.
 - **Assistant Flink SQL gouverné et supervision en 2 temps** — génération Flink SQL en lecture seule validée par boucle MCP bornée (`POST /api/agent/kafka/sql/assist`, sans exécution automatique) dans la console, et analyse de supervision séparable entre collecte MCP (`DIAGNOSTIC`) et synthèse JSON (`REASONING`).
+- **Supervision applicative AMIS v3.0 (opt-in)** — Pull multi-Prometheus (`PromqlGuard`, disjoncteurs par source et lots ENF sur Virtual Threads), Push Alertmanager/webhooks (endpoints opaques, rotation double-clé, HMAC-SHA256), réconciliation Push/Pull, DSL déclaratif RE2/J à quatre yeux et mode Shadow, outbox shardée, pont `AlertIntake` et proposition de mapping `DRAFT`.
 - **Prêt pour Kafka** — inspecter les topics, tracer des clés métier, diagnostiquer le lag et interroger les données en direct.
 - **Prêt pour Docker** — lancer l'agent seul ou démarrer la stack Kafka complète en une commande.
 
@@ -153,6 +154,7 @@ en page d'accueil. Dans l'ordre de la navigation :
 | **Centre d'opérations** | Synthèse, triage et anticipation : état global, investigations par état, ce qui demande mon attention, dépassements prédits, ce qui manque pour démarrer — replié sur une ligne tant qu'une anomalie ou une approbation attend ; modules désactivés réunis sur une ligne *Non activé ici* |
 | **Applications & services** | État, retard, couverture et tendance de chaque processus, avec des vues enregistrées ; services déclarés et leurs dépendances directes, chacun marqué déclaré ou observé |
 | **Flux & intégrations** | Trois onglets, Flux Kafka, Connexions MCP et Agents A2A. Cluster Kafka d'abord : un topic s'ouvre en chaîne producteurs → topic → groupes consommateurs → services aval, une file d'erreurs se diagnostique contre une source choisie ; puis connexions MCP (ajout, test, restriction par outil, diagnostic, import/export, invocation), agents pairs A2A v1.0.1, catalogue recommandé et assistant Flink SQL gouverné |
+| **Supervision AMIS** *(sur activation)* | Espace 5 onglets chargé à la demande pour AMIS v3.0 : sources multi-Prometheus/Alertmanager et rotation double-clé, alertes canoniques et réconciliation Push/Pull, quarantaine/formats inconnus avec Replay en 2 étapes (`DRY_RUN` → `APPLY`) et proposition de mapping `DRAFT`, atelier DSL RE2/J 4 yeux & Shadow, et console PromQL guidée (`PromqlGuard`) |
 | **Incidents & anomalies** | Deux onglets. *Incidents* : symptômes, preuves, décisions et chronologie sur un seul écran ; des processus touchés au même cycle forment un *Regroupement corrélé*, jamais un incident établi. *Alertes* : regroupées, dédupliquées, liées à un processus, à une recommandation et à leur regroupement. Chacune porte le contexte métier déclaré du processus — criticité, échéance du jour et temps restant, impact — et, à gravité égale, la plus critique passe devant |
 | **Investigations** | Hypothèses avec le score calculé par le harnais face au seuil de confiance, ce qui retient chacune sous ce seuil, chaque preuve citée comptée ou écartée avec son motif, les appels d'outils et les incidents clos qui ressemblent — sur activation |
 | **Prévisions** | Les prévisions TimesFM lues dans Argos Explorer, avec leur qualité mesurée et l'erreur du modèle face aux méthodes simples |
@@ -387,6 +389,8 @@ Le détail est dans [`docs/A2UI-ROADMAP.md`](docs/A2UI-ROADMAP.md#topologie-déc
 | `GET` | `/api/agent/supervision/alerts` | Dédupliquées, priorisées, portant chacune son action en attente |
 | `GET` | `/api/agent/supervision/performance` | Ce que vaut l'agent lui-même — pertinence, autonomie, délais |
 | `GET` | `/api/agent/supervision/audit` | Qui a fait quoi, pourquoi, sous quelle politique, avec quel résultat |
+| `POST` | `/api/v1/ingestion/webhooks/{endpointId}` | Ingestion webhook opaque AMIS (`202 Accepted`, Bearer/Basic ou HMAC-SHA256 anti-rejeu, opt-in) |
+| `GET` `POST` | `/api/v1/monitoring/sources` `…/alerts` `…/parsers` `…/replay-jobs` | Sources multi-Prometheus AMIS v3.0, PromQL gardé (`/query`), réconciliation Push/Pull, parseurs DSL RE2/J (4 yeux), proposition de mapping `DRAFT` (`/formats/unknown/{hash}/propose-mapping`) et façade ENF (`/requirements/evaluate`) |
 
 La description OpenAPI est servie sur `/v3/api-docs`, Swagger UI sur `/swagger-ui.html`, et la
 Control Center sur `/`. Les trois sont ouverts en `GET` : la *forme* de l'API est déjà publique dans
@@ -610,3 +614,14 @@ Optionnel (`kex.agent.investigation.enabled=false` par défaut), un moteur d'inv
 - **Corrélation d'alertes** — une seconde alerte sur le même nœud ou un voisin, dans la fenêtre, se rattache à l'investigation ouverte au lieu d'en ouvrir une autre.
 
 Voir [la feuille de route Évolution 3](docs/EVOLUTION-3-AIOPS-ROADMAP.md) et [la configuration](docs/CONFIGURATION.md#kexagentinvestigation-évolution-3-phase-1).
+
+## Supervision applicative (AMIS v3.0)
+
+Optionnel (`kex.agent.amis.enabled=false` par défaut), **AMIS** raccorde Argos Supervisor à des sources Prometheus, Alertmanager et webhooks hétérogènes multi-tenants sans céder aucun invariant d'isolement ni de sûreté :
+
+- **Push & Pull durcis** — endpoints webhook opaques 128 bits avec rotation double-clé et anti-rejeu HMAC-SHA256 (`202 Accepted`), protection SSRF et `Redirect.NEVER` en sortie, validation AST `PromqlGuard` injectant `enforced_label_matchers`, disjoncteurs Resilience4j (`amis-prom-*`) et bulkheads par source, et réconciliation Push/Pull derrière un verrou `CycleLock`.
+- **DSL déclaratif anti-ReDoS et gouvernance à quatre yeux** — JSON Pointer (RFC 6901) + transformations sur liste blanche exécutées sur **RE2/J** (temps linéaire), cycle de vie strict (`DRAFT → TESTED → SHADOW → ACTIVE → DEPRECATED → RETIRED`) empêchant l'auto-promotion, cache des parseurs compilés et proposition assistée en `DRAFT` (`POST /api/v1/monitoring/formats/unknown/{hash}/propose-mapping`) depuis un échantillon anonymisé `<tool_result trust="untrusted">`.
+- **Cycle de vie déterministe, Outbox shardée et pont Supervisor** — verrouillage à 256 bandes par `(tenantId, canonicalKey)` garantissant une séquence `instanceSeq` monotone et la garde anti-désordre, outbox 16 shards à baux avec relais Kafka optionnel, pont `AmisAlertIntakeBridge` transmettant `ALERT_FIRING` / `ALERT_RESOLVED` à `AlertIntake` tout en ignorant strictement `SILENCED`, `INHIBITED` et `REPLAY`, et adaptateur `AmisPrometheusClientAdapter` + évaluation ENF parallèle sur Virtual Threads (`NaN`/vide ne vaut jamais `0` ni `OK`).
+- **RBAC dédié et vue chargée à la demande** — six rôles cloisonnés (`MONITORING_VIEWER`, `MONITORING_OPERATOR`, `MONITORING_ADMIN`, `PARSER_ADMIN`, `RAW_PAYLOAD_READER`, `MONITORING_SERVICE`), migrations PostgreSQL `V23`–`V24` sous `shared-memory`, journal d'audit chaîné SHA-256, agrégats SQL sans requêtes N+1 et vue **Supervision AMIS** 5 onglets chargée paresseusement dans la Control Center.
+
+Voir [la spécification AMIS v3.0](docs/ARGOS-SUPERVISION-AMIS.md), [la configuration AMIS](docs/CONFIGURATION.md#supervision-applicative-amis-kexagentamis), [l'observabilité AMIS](docs/OBSERVABILITE.md#supervision-applicative-amis-argos_amis_) et [le guide complet](docs/GUIDE-COMPLET-AGENT.md#8-supervision-applicative-amis-v30-multi-prometheus-alertmanager-dsl-sûr-et-performances).

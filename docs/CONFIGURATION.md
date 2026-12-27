@@ -1234,7 +1234,7 @@ dire.
 
 Sur un tag, trois étapes de plus s'ajoutent après la publication : une **release GitHub** est créée
 (notes générées depuis les commits, marquée préversion pour un tag `-rc`/`-beta`/…), la **description
-du dépôt Docker Hub** est resynchronisée depuis `README.md`, et un **SBOM** est attesté sur l'image
+du dépôt Docker Hub** est resynchronisée depuis [`DOCKERHUB.md`](../DOCKERHUB.md), et un **SBOM** est attesté sur l'image
 elle-même — interrogeable après coup (`docker buildx imagetools inspect --format '{{ json .SBOM }}'
 compagnonsdudev/kex-agent-ai:0.2.0`), à la différence du SBOM que `ci.yml` dépose en artefact de
 build, qui ne voyage pas avec l'image publiée. Aucune des trois ne tourne sur `edge` : une
@@ -1295,8 +1295,8 @@ docker run --rm -p 8081:8081 \
   kex-agent-ai:dev
 ```
 
-Construction multi-étapes sur JDK 25, via le wrapper Maven, avec cache BuildKit du dépôt local.
-L'exécution se fait sous l'UID `10001`, pas root.
+Construction multi-étapes sur **JDK 21** (`eclipse-temurin:21-jdk` → `21-jre`), via le wrapper Maven,
+avec cache BuildKit du dépôt local. L'exécution se fait sous l'UID `10001`, pas root.
 
 ## Extensions governed by default
 
@@ -1333,3 +1333,39 @@ L'exécution se fait sous l'UID `10001`, pas root.
 - `kex.a2a.server.public-base-url` (`http://localhost:8081` par défaut) : URL explicite publiée dans l'Agent Card (jamais dérivée de l'en-tête `Host`).
 - `kex.a2a.server.max-request-bytes` (`65536`), `kex.a2a.server.max-tasks-per-tenant` (`200` ; les tâches terminées les plus anciennes sont oubliées d'abord, une tâche active jamais : au plafond, une nouvelle requête est refusée), `kex.a2a.server.read-only-tools` (liste blanche d'outils autorisés pour les requêtes A2A entrantes ; vide par défaut, c'est-à-dire aucun outil).
 - `kex.a2a.server.task-timeout` (`15m` par défaut) : au-delà, une tâche encore active est déclarée interrompue (`TASK_STATE_FAILED`) à sa lecture. Les tâches vivent en mémoire hors profil `shared-memory`, en base (`V15__a2a_server_tasks.sql`) sous ce profil.
+
+## Supervision applicative AMIS (`kex.agent.amis.*`)
+
+Module d'intégration multi-Prometheus et Alertmanager spécifié dans [`docs/ARGOS-SUPERVISION-AMIS.md`](ARGOS-SUPERVISION-AMIS.md) (v3.0). **Éteint par défaut** (`kex.agent.amis.enabled=false`) afin de n'exposer aucune route `/api/v1/monitoring/**` ni `/api/v1/ingestion/**` tant qu'il n'est pas activé explicitement.
+
+| Propriété | Variable d'env | Défaut | Pourquoi cette valeur |
+|---|---|---|---|
+| `kex.agent.amis.enabled` | `KEX_AGENT_AMIS_ENABLED` | `false` | Opt-in explicite ; sans elle les routes AMIS répondent `404` et l'entrée **Supervision AMIS** reste masquée (`whoami.features.amis=false`) |
+| `kex.agent.amis.max-payload-bytes` | `KEX_AGENT_AMIS_MAX_PAYLOAD_BYTES` | `1048576` (1 MiB) | Borne la mémoire sur les webhooks entrants ; tout corps au-delà est rejeté (`413`) sans parsing JSON |
+| `kex.agent.amis.max-alerts-per-payload` | `KEX_AGENT_AMIS_MAX_ALERTS_PER_PAYLOAD` | `500` | Protège le cycle de vie contre les tempêtes d'alertes ; l'excédent est compté (`overflowCount`) et mis en quarantaine, jamais perdu en silence |
+| `kex.agent.amis.max-json-depth` / `max-string-length` | `KEX_AGENT_AMIS_MAX_JSON_DEPTH` / `…_MAX_STRING_LENGTH` | `32` / `65536` | Prévient les dénis de service par imbrication profonde ou chaînes géantes dès la lecture Jackson |
+| `kex.agent.amis.rate-limit-per-minute` | `KEX_AGENT_AMIS_RATE_LIMIT_PER_MINUTE` | `600` | Plafond par endpoint webhook avant le contrôle de contenu |
+| `kex.agent.amis.hmac-replay-window` | `KEX_AGENT_AMIS_HMAC_REPLAY_WINDOW` | `5m` | Fenêtre d'horodatage et d'anti-rejeu exact pour les webhooks HMAC-SHA256 (`WEBHOOK_GENERIC`) |
+| `kex.agent.amis.secret-rotation-window` | `KEX_AGENT_AMIS_SECRET_ROTATION_WINDOW` | `7d` | Durée de grâce double-clé (`primary` + `secondary`) pour tourner un secret webhook sans coupure |
+| `kex.agent.amis.max-labels` / `max-label-length` | `KEX_AGENT_AMIS_MAX_LABELS` / `…_MAX_LABEL_LENGTH` | `64` / `256` | Borne la taille des événements normalisés et évite la dérive de stockage |
+| `kex.agent.amis.clock-skew-tolerance` | `KEX_AGENT_AMIS_CLOCK_SKEW_TOLERANCE` | `5m` | Tolérance de dérive d'horloge sur `startsAt` / `occurredAt` |
+| `kex.agent.amis.allow-private-network` | `KEX_AGENT_AMIS_ALLOW_PRIVATE_NETWORK` | `false` | Garde-fou SSRF sur les sources Prometheus/Alertmanager (`Redirect.NEVER`) ; même à `true`, les adresses link-local / métadonnées nuage (`169.254.0.0/16`) restent bloquées |
+| `kex.agent.amis.allowed-private-hosts` | `KEX_AGENT_AMIS_ALLOWED_PRIVATE_HOSTS` | `[]` | Liste blanche explicite d'hôtes privés (ex. `prometheus.internal`, `127.0.0.1`) |
+| `kex.agent.amis.encryption-key` | `KEX_AGENT_AMIS_ENCRYPTION_KEY` | `""` | Clé AES-256 (Base64 de 32 octets) requise uniquement si une source choisit `rawStoragePolicy: ENCRYPTED_RAW` |
+| `kex.agent.amis.intake.auto-run` | `KEX_AGENT_AMIS_INTAKE_AUTO_RUN` | `false` | Garde le lancement automatique des boucles LLM éteint par défaut lors du pont `AmisAlertIntakeBridge` → `AlertIntake` |
+| `kex.agent.amis.intake.open-on-replay` | `KEX_AGENT_AMIS_INTAKE_OPEN_ON_REPLAY` | `false` | Un événement issu d'un job de replay (`EventOrigin.REPLAY`) n'ouvre jamais d'investigation par défaut (§13.2) |
+| `kex.agent.amis.kafka.enabled` / `bootstrap-servers` | `KEX_AGENT_AMIS_KAFKA_ENABLED` / `…_BOOTSTRAP_SERVERS` | `false` / `localhost:9092` | Active le relais sortant de l'outbox shardée vers Kafka (`KafkaAlertEventPublisher`) en parallèle du pont `AlertIntake` |
+
+### Rôles RBAC dédiés AMIS (séparation des privilèges)
+
+Les six rôles AMIS se déclarent via `kex.agent.api-key-roles` ou le mappage OIDC ; aucun rôle générique `CHAT` ne peut lire ou administrer AMIS :
+
+- **`MONITORING_VIEWER`** : lecture seule (sources, alertes, événements, santé, audit, formats inconnus, quarantaine, parseurs).
+- **`MONITORING_OPERATOR`** : ajoute l'exécution de requêtes PromQL gardées (`/query`), la réconciliation Push/Pull (`/reconcile`), les tests de connectivité et de parseurs, la clôture de quarantaine et les jobs de replay (`DRY_RUN` / `APPLY`).
+- **`MONITORING_ADMIN`** : gestion complète des sources, rotation des secrets webhook et suppression (ne peut ni lire un payload brut ni promouvoir un parseur déclaratif).
+- **`PARSER_ADMIN`** : création de parseurs déclaratifs DSL, proposition de mapping en `DRAFT` (`/propose-mapping`) et transitions de cycle de vie (`DRAFT → TESTED → SHADOW → ACTIVE → DEPRECATED → RETIRED`), sous **principe des quatre yeux** (l'auteur ne peut jamais promouvoir lui-même en `ACTIVE`).
+- **`RAW_PAYLOAD_READER`** : seul rôle autorisé à appeler `GET /api/v1/ingestion/notifications/{id}/payload` (chaque lecture est inscrite dans le journal d'audit chaîné).
+- **`MONITORING_SERVICE`** : réservé aux appels service-à-service vers la façade ENF fermée (`POST /api/v1/monitoring/requirements/evaluate`).
+
+Sous le profil `shared-memory`, tout l'état AMIS (sources, santé, notifications, alertes, transitions, quarantaine, audit chaîné, parseurs DSL, shadow, outbox shardée à baux et jobs de replay) bascule automatiquement sur PostgreSQL via les migrations Flyway `V23__amis_core.sql` et `V24__amis_lot4_dsl_outbox_replay.sql`.
+

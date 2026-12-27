@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Argos Supervisor — Stop asking AI to guess. Give it real tools.</title>
-    <meta name="description" content="Argos Supervisor: governed AI agent with MCP tools, task-based multi-model routing, A2A v1.0.1 multi-agent orchestration, supervision and human approvals.">
+    <meta name="description" content="Argos Supervisor: governed AI agent with MCP tools, task-based multi-model routing, A2A v1.0.1 orchestration, AMIS v3.0 multi-Prometheus monitoring, bi-temporal memory and human approvals.">
     <link rel="icon" type="image/svg+xml" href="img/brand/supervisor.svg">
     <link rel="alternate icon" type="image/png" href="img/brand/supervisor-32.png">
     <link rel="apple-touch-icon" href="img/brand/supervisor-180.png">
@@ -59,6 +59,7 @@
             <div class="hidden md:flex items-center gap-8 text-sm font-medium">
                 <a href="#screens" class="hover:text-primary transition-colors">Screens</a>
                 <a href="#tools" class="hover:text-primary transition-colors">Tools</a>
+                <a href="#amis" class="hover:text-primary transition-colors">AMIS v3.0</a>
                 <a href="#governance" class="hover:text-primary transition-colors">Governance</a>
                 <a href="#ecosystem" class="hover:text-primary transition-colors">Ecosystem</a>
                 <a href="#quickstart" class="px-4 py-2 bg-primary text-surface font-bold rounded hover:bg-white transition-all">Get Started</a>
@@ -71,15 +72,15 @@
         <div class="absolute inset-0 hero-glow pointer-events-none"></div>
         <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-bold mb-6 tracking-wider uppercase">
-                Java 21 · Spring Boot 4.2 · Spring AI 2.1 · MCP · A2A v1.0.1
+                Java 21 · Spring Boot 4.2 · Spring AI 2.1 · MCP · A2A v1.0.1 · AMIS v3.0
             </div>
             <h1 class="text-4xl sm:text-5xl md:text-6xl font-extrabold text-white mb-6 tracking-tight">
                 Stop asking AI to guess.<br>
                 <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary to-secondary">Give it real tools.</span>
             </h1>
             <p class="text-lg sm:text-xl text-slate-400 max-w-3xl mx-auto mb-10 leading-relaxed">
-                A governed AI agent that works through MCP tools, task-based model routing and A2A v1.0.1 peer agents.
-                It discovers them at runtime, validates queries and diagnostics with verifiable evidence — and keeps humans in control of anything that acts.
+                A governed AI agent that works through MCP tools, multi-Prometheus &amp; Alertmanager monitoring (AMIS v3.0), task-based model routing and A2A v1.0.1 peer agents.
+                It validates diagnostics with verifiable evidence, cuts multi-turn token waste deterministically — and keeps humans in control of anything that acts.
             </p>
             <div class="flex flex-col sm:flex-row justify-center gap-4">
                 <a href="#quickstart" class="px-8 py-4 bg-primary text-surface font-bold rounded-lg text-lg hover:bg-white transition-all">Start in one command</a>
@@ -93,7 +94,7 @@
             <div class="text-center mb-12">
                 <h2 class="text-primary font-bold tracking-widest text-sm uppercase mb-4">Screens</h2>
                 <h3 class="text-3xl sm:text-4xl font-bold text-white">The Control Center the agent serves itself.</h3>
-                <p class="text-slate-400 max-w-2xl mx-auto mt-4">Fifteen Control Center screens, supervision first — observe, understand, decide, act and verify — plus the <span class="font-mono text-slate-300">/app</span> user workspace for guided missions and sourced evidence — served from port 8081. The console speaks French.</p>
+                <p class="text-slate-400 max-w-2xl mx-auto mt-4">Sixteen Control Center screens, supervision first — including the lazy-loaded <span class="font-mono text-slate-300">Supervision AMIS</span> workspace — plus the <span class="font-mono text-slate-300">/app</span> user workspace for guided missions and sourced evidence — served from port 8081. The console speaks French.</p>
             </div>
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <figure class="glass-effect rounded-2xl p-3">
@@ -312,7 +313,98 @@
         </div>
     </section>
 
-    <section id="governance" class="py-20">
+    <section id="amis" class="py-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+            <div class="text-center">
+                <h2 class="text-primary font-bold tracking-widest text-sm uppercase mb-4">AMIS v3.0 &amp; Performance</h2>
+                <h3 class="text-3xl sm:text-4xl font-bold text-white">Multi-Prometheus &amp; Alertmanager monitoring, hardened end-to-end</h3>
+                <p class="text-slate-400 max-w-3xl mx-auto mt-4">Opt-in (<span class="font-mono text-slate-300">KEX_AGENT_AMIS_ENABLED=true</span>), AMIS bridges heterogeneous alerts and multi-instance Prometheus metrics into Argos Supervisor with zero-ReDoS parsing, four-eyes promotion and lock-striped throughput.</p>
+            </div>
+
+            <div class="glass-effect rounded-2xl p-6 space-y-4">
+                <div>
+                    <h4 class="text-lg font-bold text-white">End-to-End Ingestion, Reconciliation &amp; Outbox Pipeline</h4>
+                    <p class="text-xs text-slate-400 mt-1">Push webhooks never miss real-time silences; Pull reconciliation catches dropped notifications; unknown formats are isolated and proposed strictly in <span class="font-mono text-amber-300">DRAFT</span>.</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <svg viewBox="0 0 1080 175" class="w-full min-w-[780px] h-auto" role="img" aria-label="AMIS v3.0 ingestion, DSL, lifecycle, sharded outbox and AlertIntake pipeline">
+                        <defs>
+                            <marker id="amis-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#6ee7c8" />
+                            </marker>
+                            <marker id="amis-arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+                            </marker>
+                        </defs>
+                        <g font-family="Inter, sans-serif">
+                            <rect x="6" y="14" width="184" height="104" rx="12" fill="#0f1716" stroke="#2a3a37" stroke-width="2" />
+                            <text x="98" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#6ee7c8">1. Push &amp; Pull</text>
+                            <text x="98" y="64" text-anchor="middle" font-size="11.5" fill="#cbd5e1">128-bit opaque webhooks</text>
+                            <text x="98" y="82" text-anchor="middle" font-size="11.5" fill="#94a3b8">HMAC / dual-key · Pull</text>
+                            <text x="98" y="100" text-anchor="middle" font-size="11" fill="#94a3b8">SSRF + Redirect.NEVER</text>
+
+                            <line x1="192" y1="66" x2="218" y2="66" stroke="#6ee7c8" stroke-width="2" marker-end="url(#amis-arrow)" />
+
+                            <rect x="222" y="14" width="194" height="104" rx="12" fill="#0f1716" stroke="#a78bfa" stroke-width="2" />
+                            <text x="319" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#c4b5fd">2. Guards &amp; DSL</text>
+                            <text x="319" y="64" text-anchor="middle" font-size="11.5" fill="#cbd5e1">PromqlGuard AST matchers</text>
+                            <text x="319" y="82" text-anchor="middle" font-size="11.5" fill="#94a3b8">RFC 6901 + RE2/J (cached)</text>
+                            <text x="319" y="100" text-anchor="middle" font-size="11" fill="#94a3b8">4-eyes + Shadow mode</text>
+
+                            <line x1="418" y1="66" x2="444" y2="66" stroke="#6ee7c8" stroke-width="2" marker-end="url(#amis-arrow)" />
+
+                            <rect x="448" y="14" width="194" height="104" rx="12" fill="#0f1716" stroke="#6ee7c8" stroke-width="2" />
+                            <text x="545" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#6ee7c8">3. Striped Lifecycle</text>
+                            <text x="545" y="64" text-anchor="middle" font-size="11.5" fill="#cbd5e1">256-stripe ReentrantLock</text>
+                            <text x="545" y="82" text-anchor="middle" font-size="11.5" fill="#94a3b8">Monotonic instanceSeq</text>
+                            <text x="545" y="100" text-anchor="middle" font-size="11" fill="#94a3b8">Out-of-order &amp; STALE guard</text>
+
+                            <line x1="644" y1="66" x2="670" y2="66" stroke="#6ee7c8" stroke-width="2" marker-end="url(#amis-arrow)" />
+
+                            <rect x="674" y="14" width="184" height="104" rx="12" fill="#0f1716" stroke="#2a3a37" stroke-width="2" />
+                            <text x="766" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#6ee7c8">4. Sharded Outbox</text>
+                            <text x="766" y="64" text-anchor="middle" font-size="11.5" fill="#cbd5e1">16 shards · lease recovery</text>
+                            <text x="766" y="82" text-anchor="middle" font-size="11.5" fill="#94a3b8">Optional Kafka relay</text>
+                            <text x="766" y="100" text-anchor="middle" font-size="11" fill="#94a3b8">ConsumerSequenceGuard</text>
+
+                            <line x1="860" y1="66" x2="886" y2="66" stroke="#6ee7c8" stroke-width="2" marker-end="url(#amis-arrow)" />
+
+                            <rect x="890" y="14" width="184" height="104" rx="12" fill="#0f1716" stroke="#6ee7c8" stroke-width="2" />
+                            <text x="982" y="42" text-anchor="middle" font-size="13" font-weight="700" fill="#6ee7c8">5. Supervisor Bridge</text>
+                            <text x="982" y="64" text-anchor="middle" font-size="11.5" fill="#cbd5e1">AlertIntake + ENF Adapter</text>
+                            <text x="982" y="82" text-anchor="middle" font-size="11.5" fill="#94a3b8">Skips SILENCED / REPLAY</text>
+                            <text x="982" y="100" text-anchor="middle" font-size="11" fill="#94a3b8">Virtual-Thread ENF batch</text>
+
+                            <path d="M 319 118 L 319 148 L 444 148" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#amis-arrow-amber)" />
+                            <rect x="448" y="130" width="410" height="36" rx="10" fill="#0f1716" stroke="#fbbf24" stroke-width="1.5" />
+                            <text x="653" y="153" text-anchor="middle" font-size="11.5" fill="#fcd34d">Unknown JSON → Quarantine + Scrubbed Sample → DRAFT Proposer &amp; Bounded Replay</text>
+                        </g>
+                    </svg>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="glass-effect p-6 rounded-2xl space-y-2">
+                    <h4 class="text-lg font-bold text-white">Multi-Prometheus Pull &amp; Push/Pull Reconciliation</h4>
+                    <p class="text-sm text-slate-400">Every outbound PromQL query passes through <span class="font-mono text-slate-300">PromqlGuard</span> (injecting tenant <span class="font-mono text-slate-300">enforced_label_matchers</span>), per-source Resilience4j circuit breakers (<span class="font-mono text-slate-300">amis-prom-*</span>) and <span class="font-mono text-slate-300">CycleLock</span> reconciliation. Missing series or <span class="font-mono text-slate-300">NaN</span> never turn into <span class="font-mono text-slate-300">0</span> or <span class="font-mono text-slate-300">OK</span>.</p>
+                </div>
+                <div class="glass-effect p-6 rounded-2xl space-y-2">
+                    <h4 class="text-lg font-bold text-white">ReDoS-Free DSL, Four-Eyes &amp; Assisted DRAFT Proposer</h4>
+                    <p class="text-sm text-slate-400">Custom webhooks use RFC 6901 JSON Pointers and linear-time <strong>RE2/J</strong> — zero scripting. Unknown formats grouped by <span class="font-mono text-slate-300">structure_hash</span> can be turned into scrubbed <span class="font-mono text-slate-300">&lt;tool_result trust=&quot;untrusted&quot;&gt;</span> samples and fail-closed <span class="font-mono text-slate-300">DRAFT</span> parsers awaiting a second administrator to promote.</p>
+                </div>
+                <div class="glass-effect p-6 rounded-2xl space-y-2">
+                    <h4 class="text-lg font-bold text-white">Backend &amp; Frontend Performance by Construction</h4>
+                    <p class="text-sm text-slate-400">Compiled DSL caching by <span class="font-mono text-slate-300">(id, updatedAt)</span>, aggregate SQL <span class="font-mono text-slate-300">COUNT</span>/<span class="font-mono text-slate-300">GROUP BY</span> &amp; batch detection reads (zero N+1), 256-stripe lifecycle locks + <span class="font-mono text-slate-300">ReadWriteLock</span> secret verification, Virtual-Thread ENF batching, and a lazy-loaded ES module console with <span class="font-mono text-slate-300">AbortController</span>.</p>
+                </div>
+                <div class="glass-effect p-6 rounded-2xl space-y-2">
+                    <h4 class="text-lg font-bold text-white">Bi-Temporal Memory, <span class="font-mono text-primary">--delta</span> &amp; 5-Channel RRF Recall</h4>
+                    <p class="text-sm text-slate-400">SHA-256 session deduplication cuts durable-context characters by &gt;60% across multi-turn dialogues; <span class="font-mono text-slate-300">asOf</span> history tracks superseded facts (<span class="font-mono text-slate-300">V22</span>); 5-channel weighted RRF (lexical, vector fallback, topology BFS, temporal, runbook) and 4-pass governed consolidation keep long-term memory sharp.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="governance" class="py-20 bg-surface-light/40">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center mb-12">
                 <h2 class="text-primary font-bold tracking-widest text-sm uppercase mb-4">Governance</h2>
@@ -333,7 +425,7 @@
                 </div>
                 <div class="glass-effect p-6 rounded-2xl">
                     <h4 class="text-lg font-bold text-white mb-2">Audit trail</h4>
-                    <p class="text-sm text-slate-400">What the agent saw, decided and did, with the tool calls behind it — a decision can be read back, not just believed.</p>
+                    <p class="text-sm text-slate-400">What the agent saw, decided and did, with the tool calls behind it — SHA-256 chained under PostgreSQL so tampering breaks verification immediately.</p>
                 </div>
                 <div class="glass-effect p-6 rounded-2xl">
                     <h4 class="text-lg font-bold text-white mb-2">One risk scale, N0–N3</h4>
@@ -357,11 +449,11 @@
                 </div>
                 <div class="glass-effect p-6 rounded-2xl">
                     <h4 class="text-lg font-bold text-white mb-2">Task-based Model Router</h4>
-                    <p class="text-sm text-slate-400">Routes 8 task profiles (<span class="font-mono text-slate-300">CHAT</span> to <span class="font-mono text-slate-300">REASONING</span> &amp; <span class="font-mono text-slate-300">SQL</span>) with capability filtering, per-endpoint circuit breakers, deterministic Canary and isolated Shadow Mode A.</p>
+                    <p class="text-sm text-slate-400">Routes 8 task profiles (<span class="font-mono text-slate-300">CHAT</span> to <span class="font-mono text-slate-300">REASONING</span> &amp; <span class="font-mono text-slate-300">SQL</span>) with capability filtering, <span class="font-mono text-slate-300">CapabilityTier</span> context shaping, per-endpoint circuit breakers, deterministic Canary and isolated Shadow Mode A.</p>
                 </div>
                 <div class="glass-effect p-6 rounded-2xl">
-                    <h4 class="text-lg font-bold text-white mb-2">Two-phase Supervision</h4>
-                    <p class="text-sm text-slate-400">Optional split between read-only MCP tool collection (<span class="font-mono text-slate-300">DIAGNOSTIC</span>) and structured JSON synthesis (<span class="font-mono text-slate-300">REASONING</span>), keeping every anomaly anchored to verified tool calls.</p>
+                    <h4 class="text-lg font-bold text-white mb-2">AMIS Six-Role RBAC &amp; Four-Eyes</h4>
+                    <p class="text-sm text-slate-400">Raw webhook payloads stay locked to <span class="font-mono text-slate-300">RAW_PAYLOAD_READER</span> (audited on every read), while <span class="font-mono text-slate-300">PARSER_ADMIN</span> enforces four-eyes promotion so no author or AI proposer activates a parser alone.</p>
                 </div>
                 <div class="glass-effect p-6 rounded-2xl">
                     <h4 class="text-lg font-bold text-white mb-2">Governed Flink SQL &amp; Workspace</h4>
@@ -371,7 +463,7 @@
         </div>
     </section>
 
-    <section id="ecosystem" class="py-20 bg-surface-light/40">
+    <section id="ecosystem" class="py-20">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div id="argos-suite" class="glass-effect p-6 rounded-2xl mb-12 text-center">
                 <h3 class="text-xl font-bold text-white mb-2">Part of the Argos suite</h3>
@@ -415,7 +507,7 @@ docker compose -f compose/spectra-hub.yml -f compose/spectra-hub.mcp.yml \
         </div>
     </section>
 
-    <section id="quickstart" class="py-20">
+    <section id="quickstart" class="py-20 bg-surface-light/40">
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center mb-10">
                 <h2 class="text-primary font-bold tracking-widest text-sm uppercase mb-4">Get started</h2>
@@ -425,10 +517,12 @@ docker compose -f compose/spectra-hub.yml -f compose/spectra-hub.mcp.yml \
   -e ANTHROPIC_API_KEY=sk-ant-... -e KEX_AGENT_API_KEY=secret \
   -e KAFKA_EXPLORER_URL=http://host.docker.internal:8080 \
   compagnonsdudev/kex-agent-ai:latest</code></pre>
-            <p class="text-slate-400 mt-6">Then open <span class="font-mono text-slate-200">http://localhost:8081</span> and paste the same bearer once. With no Explorer yet, the repository's <span class="font-mono text-slate-200">docker compose up</span> starts a broker, Argos Explorer and the agent together.</p>
+            <p class="text-slate-400 mt-6">Then open <span class="font-mono text-slate-200">http://localhost:8081</span> and paste the same bearer once. Add <span class="font-mono text-slate-200">-e KEX_AGENT_AMIS_ENABLED=true</span> to turn on multi-Prometheus &amp; Alertmanager monitoring. With no Explorer yet, the repository's <span class="font-mono text-slate-200">docker compose up</span> starts a broker, Argos Explorer and the agent together.</p>
             <div class="flex flex-wrap gap-4 mt-8">
                 <a href="https://github.com/devdownin/Kex-anHarness#readme" class="px-5 py-3 glass-effect rounded-lg text-white font-semibold hover:border-primary transition-all">README</a>
                 <a href="https://hub.docker.com/r/compagnonsdudev/kex-agent-ai" class="px-5 py-3 glass-effect rounded-lg text-white font-semibold hover:border-primary transition-all">Docker Hub</a>
+                <a href="https://github.com/devdownin/Kex-anHarness/blob/main/docs/GUIDE-COMPLET-AGENT.md" class="px-5 py-3 glass-effect rounded-lg text-white font-semibold hover:border-primary transition-all">Complete Guide (FR)</a>
+                <a href="https://github.com/devdownin/Kex-anHarness/blob/main/docs/ARGOS-SUPERVISION-AMIS.md" class="px-5 py-3 glass-effect rounded-lg text-white font-semibold hover:border-primary transition-all">AMIS v3.0 Spec (FR)</a>
                 <a href="https://github.com/devdownin/Kex-anHarness/blob/main/docs/MCP.md" class="px-5 py-3 glass-effect rounded-lg text-white font-semibold hover:border-primary transition-all">MCP guide (FR)</a>
                 <a href="https://github.com/devdownin/Kex-anHarness/blob/main/docs/A2A-ROADMAP.md" class="px-5 py-3 glass-effect rounded-lg text-white font-semibold hover:border-primary transition-all">A2A v1.0.1 (FR)</a>
                 <a href="https://github.com/devdownin/Kex-anHarness/blob/main/docs/MODEL-ROUTING-ROADMAP.md" class="px-5 py-3 glass-effect rounded-lg text-white font-semibold hover:border-primary transition-all">Model Routing (FR)</a>

@@ -121,6 +121,11 @@ flowchart TB
     ui --> agent
     mcp --> isolation
     channels --> supervision
+    amis --> investigation
+    amis --> requirement
+    amis --> tools
+    amis --> supervision
+    amis --> config
 ```
 
 ### 4.1 `agent` — conversation
@@ -395,9 +400,26 @@ déterministe réservée aux `ADMIN` (quasi-doublons entre faits actifs, ancres 
 grappes d'incidents récurrents sans runbook et conflits actifs), avec matérialisation explicite
 uniquement en brouillon `PENDING` soumis à validation humaine.
 
+### 4.24 `amis` — supervision applicative multi-Prometheus, Alertmanager & DSL sûr
+
+Spécifié dans [`ARGOS-SUPERVISION-AMIS.md`](ARGOS-SUPERVISION-AMIS.md) (v3.0), activé par
+`kex.agent.amis.enabled` (`AmisConfig`, `AmisProperties`, `AmisModels`). Zéro cycle de paquets :
+`amis` importe `investigation` (`AlertIntake`), `requirement` (`PrometheusClient`), `tools`
+(`ToolOutputScrubber`), `supervision` (`CycleLock`) et `config` (`ActorIdentity`) de façon
+unidirectionnelle.
+
+| Groupe | Classes |
+|---|---|
+| Registre, sécurité & audit | `SourceRegistryService`, `AmisEndpointValidator` (SSRF + `Redirect.NEVER`), `AmisSecretStore` (verrou lecture/écriture, double-clé, HMAC-SHA256 anti-rejeu, AES-256-GCM), `AmisAuditService` (chaîne SHA-256), `AmisMetrics` (cardinalité bornée) |
+| Ingestion Push & cycle de vie | `AmisWebhookController` (`202 Accepted`), `WebhookIngestionService`, `ParserRegistry`, `AlertPayloadParser`, `AlertmanagerV4Parser`, `GenericAlertParser`, `CanonicalNormalizer`, `AlertLifecycleService` (verrouillage à 256 bandes par `(tenantId, canonicalKey)`, anti-désordre, `Watchdog`, quarantaine) |
+| Connecteurs Pull, PromQL & ENF | `PromqlGuard` (AST + `enforced_label_matchers`), `AmisPrometheusClient` (disjoncteur `amis-prom-<tenant>-<sourceKey>` + bulkhead `4`), `AlertmanagerApiClient`, `PushPullReconciler` (derrière `CycleLock`), `AmisRequirementFacade` (vocabulaire fermé, Virtual Threads bornés par sémaphore `4`), `AmisPrometheusClientAdapter` (sous-classe de `PrometheusClient`) |
+| DSL sûr, Outbox & Replay | `DeclarativeParserDsl` (JSON Pointer RFC 6901, liste blanche, RE2/J linéaire), `DeclarativeParserService` (quatre yeux, `SHADOW`, cache compilé par `(id, updatedAt)`), `AmisOutboxService` (16 shards, baux, `ConsumerSequenceGuard`), `AlertEventPublisher`, `KafkaAlertEventPublisher`, `AmisReplayService` (`DRY_RUN` / `APPLY`, un seul `APPLY` actif par locataire) |
+| Intégration & découverte | `AmisAlertIntakeBridge` (pont vers `AlertIntake`, filtre `SILENCED`/`INHIBITED`/`REPLAY`), `AmisUnknownFormatProposer` (échantillon `<tool_result trust="untrusted">` anonymisé + création stricte `DRAFT`), `AmisMonitoringController` |
+| Stockage | `AmisStore`, `InMemoryAmisStore`, `JdbcAmisStore` (agrégats SQL `COUNT`/`GROUP BY`, lectures groupées `findDetections`, migrations `V23` et `V24`) |
+
 ## 5. Surface HTTP
 
-Surface exposée sous le préfixe commun `/api/agent` :
+Surface exposée sous le préfixe commun `/api/agent` (et `/api/v1/monitoring`, `/api/v1/ingestion` pour AMIS) :
 
 | Contrôleur | Base | Routes |
 |---|---|---|
@@ -408,6 +430,8 @@ Surface exposée sous le préfixe commun `/api/agent` :
 | `ProposalController` | `/supervision/proposals` | GET (`?state=`), `{id}`, `{id}/approve`, `{id}/reject` (motif obligatoire) : `403` hors ADMIN et représentants du propriétaire, `409` transition hors table — si `kex.agent.argos.manifests.enabled` |
 | `MetricSyncController` | `/supervision` | `proposals/{id}/plan` (commandes et ENF écartées, rien n'est envoyé), `POST proposals/{id}/apply` (`403` pour l'approbateur, `409` hors `APPROVED`/`FAILED`/`APPLYING`/`APPLIED`), `sync/drift` — si `kex.agent.argos.sync.enabled` |
 | `RequirementController` | `/supervision` | `requirements` : dernier verdict de chaque exigence mesurée dans Prometheus — si `kex.agent.argos.prometheus.enabled` |
+| `AmisWebhookController` | `/api/v1/ingestion` | `POST /webhooks/{endpointId}` (endpoint opaque 128 bits, Bearer/Basic ou HMAC-SHA256 anti-rejeu, `202 Accepted`) — si `kex.agent.amis.enabled` |
+| `AmisMonitoringController` | `/api/v1/monitoring` & `/api/v1/ingestion` | `sources` (CRUD, `rotate-secret`, `health`, `test`, `query`, `reconcile`), `requirements/evaluate`, `notifications` (+ `{id}/payload` réservé `RAW_PAYLOAD_READER`), `rejections`, `parsers` (CRUD, `test`, `transition`, `shadow-report`), `formats/unknown` (+ `{structureHash}/propose-mapping` réservé `PARSER_ADMIN`), `quarantine` (+ `dismiss`), `replay-jobs` (+ `cancel`), `alerts` (+ `history`), `events`, `health`, `audit` (+ `integrity`) — si `kex.agent.amis.enabled` |
 | `SkillsController` | `/skills` | GET, POST, `available`, `review-queue`, `curation`, `{id}/retire`, `{id}/probe-suggestion`, `{id}/precedents`, `{id}/promotion-check`, `{id}/probe`, `probe-together`, `{id}/approve`, `{id}/reject` |
 | `MemoryConsolidationController` | `/skills/consolidation` | `GET` (rapport déterministe de consolidation), `POST /draft-runbook` (brouillon `PENDING` audité) |
 | `McpSkillImportController` | `/skills/import` | `POST /{connection}` (`?name=` répétable) : importe les compétences publiées par un serveur MCP, en revue `PENDING` |
@@ -458,6 +482,7 @@ flowchart LR
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
 | `GET` console, `/actuator/health`, OpenAPI | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `POST /channels/callback`, `/channels/slack/interactivity` (signature HMAC) | | | | | | ✓ |
+| `POST /api/v1/ingestion/webhooks/{endpointId}` (endpoint opaque + Bearer/Basic ou HMAC-SHA256 vérifié par `WebhookIngestionService`) | | | | | | ✓ |
 | `GET /ui/audit-reports/{ticket}/**` (relais des livrables Argos Architect, ticket HMAC à échéance) | | | | | | ✓ |
 | `POST /chat*`, `POST /ui/actions` (boutons des vues A2UI), `DELETE /conversations/**`, `GET /whoami`, `/skills/available`, espace de travail (lecture, flux) | ✓ | ✓ | ✓ | | | |
 | `POST /investigations/alerts` (webhook Alertmanager, lot 3a) | | ✓ | ✓ | | ✓ | |
@@ -465,6 +490,8 @@ flowchart LR
 | Appel direct d'outil MCP, inscription/édition/suppression de serveur, politique, charte, associations de prévision, file de revue, retrait de compétence, import de compétences d'un serveur MCP, contradiction de résumé, suppression de mémoire | | | ✓ | | | |
 | `/actuator/prometheus` | | | ✓ | ✓ | | |
 | Autres endpoints actuator | | | ✓ | | | |
+
+Le module AMIS définit six rôles dédiés et cloisonnés (sans héritage implicite vers `RAW_PAYLOAD_READER` ni `PARSER_ADMIN`) : `MONITORING_VIEWER` (lecture seule), `MONITORING_OPERATOR` (`/query`, `/reconcile`, `/test`, quarantaine, `/replay-jobs`), `MONITORING_ADMIN` (CRUD sources et rotation de secrets), `PARSER_ADMIN` (parseurs déclaratifs, `/propose-mapping`, transitions 4 yeux), `RAW_PAYLOAD_READER` (seul habilité à lire `/notifications/{id}/payload`, audité) et `MONITORING_SERVICE` (`/requirements/evaluate`).
 
 L'ordre des `requestMatchers` est significatif : la règle générique `/api/agent/**` vient après
 toutes les exceptions.
@@ -654,6 +681,7 @@ outil est permis.
 | Manifestes ARGOS | `InMemoryManifestStore` (rempli par le rattrapage) | `JdbcManifestStore` (`kex_argos_manifest`) |
 | Instantanés d'architecture ARGOS | `InMemoryArchitectureSnapshotStore` (100 derniers) | `JdbcArchitectureSnapshotStore` (`kex_argos_architecture_snapshot`) |
 | Propositions ARGOS | `FileProposalRepository` | `JdbcProposalRepository` (`kex_argos_proposal`) |
+| Supervision applicative AMIS | `InMemoryAmisStore` | `JdbcAmisStore` (`amis_monitoring_source`, `amis_source_health`, `amis_raw_notification`, `amis_alert_instance`, `amis_quarantine_item`, `amis_audit_entry`, `amis_declarative_parser`, `amis_outbox_record`, `amis_replay_job`) |
 | Verrou de cycle | `LocalCycleLock` | `JdbcCycleLock` (`kex_supervision_lock`) |
 | Limite de débit | `InMemoryRateLimiter` | `JdbcRateLimiter` (`kex_rate_limit`) |
 | Budget de jetons | `FileBudgetRepository` | `JdbcBudgetRepository` (`kex_budget_counter`, `kex_budget_reservation`) |
@@ -684,6 +712,8 @@ outil est permis.
 | `V20__argos_architecture_snapshots` | Instantanés du graphe d'architecture attendu |
 | `V21__argos_proposals` | Propositions de configuration ARGOS et leur machine à états |
 | `V22__memory_bitemporal` | Horodatage `superseded_at` sur les faits mémoire pour les lectures historiques `asOf` |
+| `V23__amis_core` | Tables cœur AMIS : sources, santé, notifications, rejets, détections, alertes, transitions, événements, quarantaine et audit chaîné |
+| `V24__amis_lot4_dsl_outbox_replay` | Parseurs déclaratifs DSL, résultats `SHADOW`, outbox shardée à baux et jobs de replay bornés |
 
 Flyway n'est actif que sous `shared-memory` ; hors de ce profil, `DataSourceAutoConfiguration`
 et `FlywayAutoConfiguration` sont exclus. Les tests de dépôt JDBC rejouent la vraie migration
@@ -719,6 +749,7 @@ et `FlywayAutoConfiguration` sont exclus. Les tests de dépôt JDBC rejouent la 
 | `kex.models.enabled` | `false` | Routage multi-modèle |
 | `kex.ui.a2ui.enabled` | `false` | Vues A2UI des résultats d'outils sous une réponse du chat |
 | `kex.agent.argos.manifests.enabled` | `false` | Réception des manifestes ARGOS, rattrapage depuis le dépôt, instantanés d'architecture ; `.events.enabled` ajoute le consommateur Kafka |
+| `kex.agent.amis.enabled` | `false` | Supervision applicative AMIS v3.0 (`/api/v1/monitoring/**`, `/api/v1/ingestion/**`, console *Supervision AMIS*) ; `.kafka.enabled` active le relais Kafka de l'outbox ; `.intake.auto-run` autorise le lancement automatique des investigations |
 
 Contrôles de cohérence au démarrage (avertissements, pas échecs) : `LlmProviderCheck`,
 `SupervisionScheduleConsistencyCheck`, `AutomationTimeoutConsistencyCheck`,
@@ -738,6 +769,7 @@ build. Modules ES natifs :
 | `core.js` | Registre des panneaux (clé d'URL), routage par `hash`, `busy(...)`, `featureApi`, `confirmAction`, identifiants (`sessionStorage`) |
 | `console.js`, `console.css` | Coquille (`.shell` en `height: 100dvh`), navigation |
 | `supervision.js`, `overview-summary.js`, `process-creation.js`, `process-forecasts.js` | Supervision, vue d'ensemble, processus |
+| `amis.js`, `amis-model.js` | Vue *Supervision AMIS* chargée à la demande (`import('./amis.js')`, 5 onglets : Sources, Alertes & réconciliation, Quarantaine & replay + proposition `DRAFT`, Atelier parseurs DSL 4 yeux & Shadow, Console PromQL guidée) ; annulation des requêtes en vol au changement d'onglet et fonctions pures testées sous Node |
 | `chat.js`, `user-stream.js` | Conversation ; découpeur SSE unique `events()` |
 | `markdown.js`, `markdown-table.js`, `markdown-view.js` | Le Markdown des réponses : l'arbre (sans DOM, testé sous Node), les tableaux, puis le rendu partagé par le chat et l'espace utilisateur |
 | `tools.js`, `mcp-services.js`, `mcp-ux.js`, `mcp-ux-guard.js`, `mcp-server.js` | Serveurs MCP, invocation, Argos Supervisor serveur |
@@ -746,7 +778,7 @@ build. Modules ES natifs :
 | `proposals.js`, `proposal-model.js` | Propositions ARGOS dans Décisions & approbations : trancher, appliquer à Explorer, plan, dérive (A2.8) ; panneau caché quand `whoami.features.proposals` vaut false, application et dérive absentes sans `metricSync` |
 | `user-*.js`, `user-workspace.css` | Espace de travail utilisateur (`CHAT`) |
 
-`mcp-services.js` et les autres modules de fonctions pures n'importent aucun module d'interface :
+`mcp-services.js`, `amis-model.js` et les autres modules de fonctions pures n'importent aucun module d'interface :
 ils sont testés sous Node (`src/test/frontend`).
 
 Le rendu repose sur un système de surfaces défini par des jetons en tête de `console.css`. Il
@@ -787,10 +819,10 @@ première fois en local pour le scan Trivy, puis poussée depuis le même cache.
 
 | Signal | Source |
 |---|---|
-| Santé | `/actuator/health` (public), `KexMcpServerHealthIndicator` |
-| Métriques | `/actuator/prometheus` (`METRICS` ou `ADMIN`) ; `kex.mcp.tool.call`, `kex.mcp.server.request`, `kex.mcp.server.up` ; `gen_ai.client.token.usage` (filtrer `gen_ai.token.type`) ; disjoncteurs Resilience4j |
+| Santé | `/actuator/health` (public), `KexMcpServerHealthIndicator`, `/api/v1/monitoring/health` (AMIS) |
+| Métriques | `/actuator/prometheus` (`METRICS` ou `ADMIN`) ; `kex.mcp.tool.call`, `kex.mcp.server.request`, `kex.mcp.server.up`, `argos.amis.*` ; `gen_ai.client.token.usage` (filtrer `gen_ai.token.type`) ; disjoncteurs Resilience4j (`mcp-tool-*`, `agent-model-*`, `a2a-agent-*`, `amis-prom-*`) |
 | Traces | Micrometer Tracing → OpenTelemetry OTLP ; contexte propagé aux serveurs MCP (`McpTraceContextCustomizer`) |
-| Audit métier | `AuditRepository` (`/supervision/audit`), chaîné sous `shared-memory` : `AuditChain` (SHA-256 de l'entrée et de la précédente), vérifié par `/supervision/audit/integrity` ; `McpServerAuditPublisher`, `AutomationAudit` |
+| Audit métier | `AuditRepository` (`/supervision/audit`) et `AmisAuditService` (`/api/v1/monitoring/audit`), chaînés en SHA-256 sous `shared-memory` (`AuditChain`, vérifiés par `/audit/integrity`) ; `McpServerAuditPublisher`, `AutomationAudit` |
 | Journal des prompts | `kex.agent.log-interactions` (`SimpleLoggerAdvisor` en `DEBUG`) |
 
 Détail : [`OBSERVABILITE.md`](OBSERVABILITE.md).
@@ -799,8 +831,8 @@ Détail : [`OBSERVABILITE.md`](OBSERVABILITE.md).
 
 | Niveau | Contenu |
 |---|---|
-| Unitaires et intégration Java | 171 classes `*Test` (JUnit, Mockito, MockMvc, H2 + vraie migration Flyway, `reactor-test`) |
-| Fonctions pures de la console | `src/test/frontend/*.mjs` sous Node |
+| Unitaires et intégration Java | 317 classes `*Test` (JUnit, Mockito, MockMvc, H2 + vraie migration Flyway `V1`–`V24`, `reactor-test`, contrôle d'acyclicité des paquets) |
+| Fonctions pures de la console | `src/test/frontend/*.mjs` sous Node (dont `amis-model.mjs`, `markdown.mjs`, `contrast.mjs`) |
 | Navigateur | `src/test/browser/*.mjs` sous Playwright, contre un agent réel ; `KEX_CPU_THROTTLE` ralentit le processeur |
 | Surfaces | `src/test/frontend/contrast.mjs` (contraste AA des jetons, clair et sombre) ; `src/test/frontend/user-workspace-tokens.mjs` (les valeurs recopiées par l'espace utilisateur restent celles de la console, et ses textes passent AA) ; `src/test/browser/surfaces.mjs` (verre, opacité des menus, téléphone, mouvement réduit, contraste renforcé, grille), captures en artefact CI `console-surfaces` (Chromium) et `console-surfaces-webkit` (job `browser-webkit`) |
 | Documentation | `scripts/check-architecture-doc.py` (chaque nom cité ici existe dans le code) ; `scripts/check-guide-values.py` (les valeurs du guide pédagogique sont celles de `application.yml`) |
