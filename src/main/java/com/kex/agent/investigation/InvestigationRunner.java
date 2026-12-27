@@ -216,8 +216,9 @@ public final class InvestigationRunner {
 
 
                 Documentation Argos RAG disponible : pour le composant « %s », cible d'abord `spectra_search`
-                avec `componentId="%s"` et `docType="DEX"` (puis `DAT`/`SPEC` ou sans filtre si aucun document
-                indexé ne répond), et appelle `spectra_read_document` pour relire la procédure citée.
+                avec `componentId="%s"` et `docType="DEX"` ou `docType="POSTMORTEM"` (puis `RUNBOOK`/`DAT`/`SPEC`
+                ou sans filtre si aucun document indexé ne répond), et appelle `spectra_read_document` pour
+                relire la procédure citée.
                 """.formatted(component, component).stripTrailing();
     }
 

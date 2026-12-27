@@ -102,7 +102,7 @@ Moteur d'investigation à checkpoints ([feuille de route](EVOLUTION-3-AIOPS-ROAD
 | `budget.max-tokens` | `200000` | Jetons facturés par investigation, raisonnement compris |
 | `budget.max-duration` | `10m` | Durée depuis le triage. Épuisé, l'évaluation suivante escalade |
 | `tenants.<locataire>.*` | *(vide)* | Mêmes trois plafonds pour un locataire ; un champ absent reprend `budget.*` |
-| `documentary-tools` | `memory.search_similar_incidents`, `memory.get_validated_runbook`, `spectra_search`, `spectra_list_documents`, `spectra_preview_document` | Outils dont la sortie oriente sans prouver : elle ne compte pas dans un score |
+| `documentary-tools` | `memory.search_similar_incidents`, `memory.get_validated_runbook`, `spectra_search`, `spectra_read_document`, `spectra_list_documents`, `spectra_preview_document` | Outils dont la sortie oriente sans prouver : elle ne compte pas dans un score |
 | `tool-mapping.<rôle>` | *(table Argos Explorer)* | Rôle SRE → outils réels (ADR-06). Vide, la table du §5.5 |
 | `read-only-tools` | *(vide)* | Noms **exposés** des outils N0 que la boucle (`POST /api/agent/investigations/{id}/run`) peut appeler, comparés tels quels par la politique de tâche. Vide, aucune collecte : la boucle escalade faute de preuve |
 | `action-risks.<outil>` | *(vide)* | Niveau N0–N3 d'un outil d'action qu'une proposition peut nommer. Le niveau écrit par le modèle n'est pas lu ; un outil absent d'ici et de `read-only-tools` est traité comme N3 |
@@ -115,6 +115,18 @@ Moteur d'investigation à checkpoints ([feuille de route](EVOLUTION-3-AIOPS-ROAD
 | `topology.correlation` | `true` | Une alerte voisine d'une investigation ouverte devient un signal de celle-ci (ADR-08) |
 | `topology.correlation-window` | `15m` | Fenêtre de ce rattachement, depuis l'ouverture de l'investigation |
 | `topology.correlation-keys` | `consumer_group`, `database`, `deployment`, `service`, `topic` | Labels qui désignent un nœud. Un label d'environnement (`env=prod`) n'y est pas : il rattacherait toutes les alertes de production à la première ouverte |
+
+#### `kex.agent.rag-feedback.*`
+
+Export opt-in du retour d'expérience opérationnel vers Argos RAG au format Markdown `argos-rag-doc/v1` (masqué par `ToolOutputScrubber`, identité explicite uniquement) : incidents d'investigations `CLOSED` (`docType=POSTMORTEM`) et compétences `APPROVED` (`docType=RUNBOOK`, supprimées lors d'un retrait). Expose les routes `ADMIN` `GET /api/agent/rag-feedback/status` et `POST /api/agent/rag-feedback/export`.
+
+| Clé | Défaut | Rôle |
+|---|---|---|
+| `enabled` | `false` | Active l'export automatique (clôture / approbation / retrait) et les routes `ADMIN` de réconciliation |
+| `export-dir` | `.kex/rag-feedback` | Répertoire cible monté en lecture seule dans Argos RAG (`/rag-feedback` dans `compose.rag.yml`) |
+| `include-postmortems` | `true` | Exporte les incidents `CLOSED` sous `postmortems/<component_id\| _unscoped>/INC-*.md` |
+| `include-runbooks` | `true` | Exporte les compétences `APPROVED` sous `runbooks/<id>.md` |
+| `prune-stale` | `true` | Supprime les fichiers orphelins lors d'une réconciliation `POST /api/agent/rag-feedback/export` |
 
 #### `kex.agent.investigation.ingestion.*` (lot 3a)
 

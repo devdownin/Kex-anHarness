@@ -42,9 +42,30 @@ class LearningConfig {
         return new JdbcLearningRepository(jdbc, properties.capacity());
     }
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(LearningConfig.class);
+
     @Bean
-    SkillsService skillsService(LearningRepository repository, Clock clock) {
-        return new SkillsService(repository, clock);
+    SkillsService skillsService(LearningRepository repository, Clock clock,
+                                ObjectProvider<com.kex.agent.investigation.RagFeedbackExporter> ragFeedback) {
+        SkillsService service = new SkillsService(repository, clock);
+        com.kex.agent.investigation.RagFeedbackExporter exporter = ragFeedback == null ? null : ragFeedback.getIfAvailable();
+        if (exporter != null) {
+            service.onApproved(entry -> {
+                try {
+                    exporter.exportRunbook(entry);
+                } catch (RuntimeException ex) {
+                    log.warn("Export runbook Argos RAG ignoré pour {} : {}", entry.id(), ex.getMessage());
+                }
+            });
+            service.onRetired(id -> {
+                try {
+                    exporter.removeRunbook(id);
+                } catch (RuntimeException ex) {
+                    log.warn("Suppression runbook Argos RAG ignorée pour {} : {}", id, ex.getMessage());
+                }
+            });
+        }
+        return service;
     }
 
     @Bean
