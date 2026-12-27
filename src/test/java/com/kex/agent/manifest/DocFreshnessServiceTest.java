@@ -136,4 +136,17 @@ class DocFreshnessServiceTest {
         assertThat(acquired.get()).isEqualTo(2);
         assertThat(released.get()).isEqualTo(1);
     }
+
+    @Test
+    void le_controleur_expose_le_dernier_releve_et_force_un_controle() {
+        DocFreshnessService service = mock(DocFreshnessService.class);
+        DocFreshnessReading reading = new DocFreshnessReading("order-service", "aaa", "aaa",
+                List.of("DEX"), 1, DocFreshnessReading.Status.FRESH, NOW, null);
+        when(service.readings()).thenReturn(List.of(reading));
+        when(service.check()).thenReturn(List.of(reading));
+        DocFreshnessController controller = new DocFreshnessController(service);
+
+        assertThat(controller.readings()).containsExactly(reading);
+        assertThat(controller.check()).containsExactly(reading);
+    }
 }

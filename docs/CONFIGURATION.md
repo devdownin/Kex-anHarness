@@ -801,6 +801,30 @@ ignoré avec un avertissement au démarrage (`WARN McpBearerTokenCustomizer`) �
 entrée-là se découvrait par le 401 du serveur distant, sans qu'aucun journal ne rapproche l'un de
 l'autre.
 
+### `kex.mcp.tokens.<nom>.*`
+
+Même schéma que `kex.mcp.bearer-tokens[]` (`url-prefix`, `token`, `header`, `client-credentials.*`),
+indexé par un nom de connexion (`explorer`, `myarchitec`, `spectrallm`…). Contrairement à une liste
+positionnelle qu'une surcouche Docker Compose remplace intégralement, une carte nommée **fusionne**
+entre plusieurs surcouches (ex. `compose.identity.yml` + `compose.rag.yml`) et prend priorité sur
+`kex.mcp.bearer-tokens[]` à préfixe égal.
+
+### `kex.argos.doc-freshness.*`
+
+Contrôle en lecture seule de la fraîcheur documentaire dans Argos RAG (`GET /api/sources/argos-freshness`),
+exposant la jauge Prometheus `kex.argos.doc.freshness.components{status=FRESH|STALE|MISSING|UNKNOWN}`
+et les routes `GET /api/agent/supervision/sync/doc-freshness` / `POST .../check` (exige aussi les
+manifestes actifs).
+
+| Propriété | Variable d'environnement | Défaut | Rôle |
+|---|---|---|---|
+| `enabled` | `KEX_ARGOS_DOC_FRESHNESS_ENABLED` | `false` | Active la sonde et la jauge Prometheus |
+| `rag-url` | `KEX_ARGOS_DOC_FRESHNESS_RAG_URL` | `${SPECTRALLM_URL:}` | URL de base d'Argos RAG |
+| `api-key` | `KEX_ARGOS_DOC_FRESHNESS_API_KEY` | `${SPECTRA_API_KEY:}` | Clé transmise en en-tête `X-API-Key` |
+| `collection` | `KEX_ARGOS_DOC_FRESHNESS_COLLECTION` | `argos_architecture` | Collection interrogée dans Argos RAG |
+| `timeout` | `KEX_ARGOS_DOC_FRESHNESS_TIMEOUT` | `10s` | Délai maximal par requête HTTP |
+| `interval` | `KEX_ARGOS_DOC_FRESHNESS_INTERVAL` | `2m` | Période du contrôle planifié (sous `CycleLock`) |
+
 ### `kex.mcp.health-check`
 
 | Propriété | Défaut | Rôle |
