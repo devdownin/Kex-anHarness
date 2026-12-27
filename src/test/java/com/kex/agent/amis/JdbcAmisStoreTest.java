@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Kex Agent AI Contributors
+package com.kex.agent.amis;
+
+import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.kex.agent.amis.AmisModels.AlertStatus;
+import com.kex.agent.amis.AmisModels.QuarantineStatus;
+import com.kex.agent.amis.AmisModels.RawStoragePolicy;
+import com.kex.agent.amis.AmisModels.SourceType;
+import com.kex.agent.testsupport.FlywayTestSchema;
+import com.kex.agent.tools.ToolOutputScrubber;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
+import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
+import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Vérifie la migration réelle {@code V23__amis_core.sql} sur H2 (via {@link FlywayTestSchema})
+ * ainsi que {@link JdbcAmisStore} sur toutes les tables AMIS et l'isolation stricte inter-tenants.
+ */
+class JdbcAmisStoreTest {
+
+    @Test
+    void migration_v23_et_depot_jdbc_isolent_les_locataires_et_verifient_audit() throws Exception {
+        EmbeddedDatabase db = new EmbeddedDatabaseBuilder()
+                .setType(EmbeddedDatabaseType.H2)
+                .generateUniqueName(true)
+                .build();
+        try {
+            FlywayTestSchema.migrate(db);
+            JdbcTemplate jdbc = new JdbcTemplate(db);
+            ObjectMapper mapper = new ObjectMapper().registerModule(new JavaTimeModule());
+            Clock clock = Clock.fixed(Instant.parse("2026-12-27T06:00:00Z"), ZoneOffset.UTC);
+
+            AmisStore store = new JdbcAmisStore(jdbc, mapper);
+            AmisProperties props = AmisProperties.DEFAULTS;
+            AmisEndpointValidator validator = new AmisEndpointValidator(props,
+                    host -> new InetAddress[] { InetAddress.getByName("93.184.216.34") });
+            AmisSecretStore secrets = new AmisSecretStore(props, clock);
+            AmisAuditService audit = new AmisAuditService(store, clock);
+            AmisMetrics metrics = new AmisMetrics(new SimpleMeterRegistry());
+            SourceRegistryService registry = new SourceRegistryService(
+                    store, validator, secrets, audit, metrics, props, clock);
+            ParserRegistry parsers = new ParserRegistry(List.of(new AlertmanagerV4Parser(), new GenericAlertParser()));
+            CanonicalNormalizer normalizer = new CanonicalNormalizer(props, new ToolOutputScrubber());
+            AlertLifecycleService lifecycle = new AlertLifecycleService(
+                    store, parsers, normalizer, registry, audit, metrics, clock);
+            WebhookIngestionService ingestion = new WebhookIngestionService(
+                    store, secrets, registry, lifecycle, audit, metrics,
+                    new ToolOutputScrubber(), props, mapper, clock);
+
+            var srcA = registry.create("tenant-a", "alice", new SourceRegistryService.CreateSourceCommand(
+                    "am-a", "Alertmanager A", SourceType.ALERTMANAGER, null, null, "PRODUCTION", "PARIS",
+                    true, RawStoragePolicy.SCRUBBED_BEFORE_STORE, null, null, null, null,
+                    Map.of(), List.of(), Map.of(), null, null, null,
+                    Duration.ofHours(4), Duration.ofHours(12), null, null, null, null, null, null, List.of(), null));
+            var srcB = registry.create("tenant-b", "bob", new SourceRegistryService.CreateSourceCommand(
+                    "am-a", "Alertmanager B", SourceType.ALERTMANAGER, null, null, "PRODUCTION", "LYON",
+                    true, RawStoragePolicy.SCRUBBED_BEFORE_STORE, null, null, null, null,
+                    Map.of(), List.of(), Map.of(), null, null, null,
+                    Duration.ofHours(4), Duration.ofHours(12), null, null, null, null, null, null, List.of(), null));
+
+            // Même sourceKey autorisée dans deux locataires distincts
+            assertThat(store.listSources("tenant-a")).hasSize(1);
+            assertThat(store.listSources("tenant-b")).hasSize(1);
+            assertThat(store.findSourceById("tenant-b", srcA.source().id())).isEmpty();
+
+            // Ingestion valide sur tenant-a + payload inconnu sur tenant-a + rejet JSON invalide
+            String valid = """
+                    {"version":"4","status":"firing","receiver":"ops","alerts":[
+                      {"status":"firing","labels":{"alertname":"BrokerDown","severity":"critical"},
+                       "startsAt":"2026-12-27T06:00:00Z","endsAt":"0001-01-01T00:00:00Z"}]}""";
+            var ok = ingestion.ingest(new WebhookIngestionService.InboundRequest(
+                    srcA.source().webhookEndpointId(), "Bearer " + srcA.issuedWebhookSecret(),
+                    null, null, "application/json", null, "10.0.0.1", valid.getBytes(StandardCharsets.UTF_8)));
+            assertThat(ok.httpStatus()).isEqualTo(202);
+
+            var unk = ingestion.ingest(new WebhookIngestionService.InboundRequest(
+                    srcA.source().webhookEndpointId(), "Bearer " + srcA.issuedWebhookSecret(),
+                    null, null, "application/json", null, "10.0.0.1",
+                    "{\"hello\":\"world\"}".getBytes(StandardCharsets.UTF_8)));
+            assertThat(unk.httpStatus()).isEqualTo(202);
+
+            var bad = ingestion.ingest(new WebhookIngestionService.InboundRequest(
+                    srcA.source().webhookEndpointId(), "Bearer " + srcA.issuedWebhookSecret(),
+                    null, null, "application/json", null, "10.0.0.1",
+                    "{not-json".getBytes(StandardCharsets.UTF_8)));
+            assertThat(bad.httpStatus()).isEqualTo(400);
+
+            assertThat(store.listNotifications("tenant-a", null, 10)).hasSize(2);
+            assertThat(store.listRejections("tenant-a", 10)).hasSize(1);
+            assertThat(store.listAlertInstances("tenant-a", AlertStatus.FIRING, null, null, 10)).hasSize(1);
+            assertThat(store.listEvents("tenant-a", null, 10)).hasSize(1);
+            assertThat(store.listQuarantine("tenant-a", QuarantineStatus.OPEN, null, 10)).hasSize(1);
+            assertThat(store.listUnknownFormatGroups("tenant-a")).hasSize(1);
+
+            // Isolation stricte : tenant-b ne voit aucune donnée de tenant-a
+            assertThat(store.listNotifications("tenant-b", null, 10)).isEmpty();
+            assertThat(store.listAlertInstances("tenant-b", null, null, null, 10)).isEmpty();
+            assertThat(store.listQuarantine("tenant-b", null, null, 10)).isEmpty();
+            assertThat(store.listUnknownFormatGroups("tenant-b")).isEmpty();
+
+            // Intégrité de la chaîne d'audit JDBC
+            assertThat(audit.verifyIntegrity("tenant-a").valid()).isTrue();
+            jdbc.update("UPDATE amis_audit_entry SET reason = 'tampered' WHERE tenant_id = 'tenant-a' AND seq = 1");
+            assertThat(audit.verifyIntegrity("tenant-a").valid()).isFalse();
+            assertThat(srcB.source().tenantId()).isEqualTo("tenant-b");
+        } finally {
+            db.shutdown();
+        }
+    }
+}

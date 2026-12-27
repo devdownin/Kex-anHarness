@@ -18,5 +18,19 @@ public enum ApiRole {
      * Alertmanager n'a pas à lire les investigations ni à piloter la supervision, et la clé
      * {@code OPERATOR} qu'il aurait sinon gardée dans sa configuration lui en donnait le droit.
      */
-    ALERTS
+    ALERTS,
+    /** AMIS : consultation des sources, notifications (métadonnées), alertes et santé. */
+    MONITORING_VIEWER,
+    /** AMIS : tests de connexion, diagnostic PromQL, test de parseur, replay et quarantaine. */
+    MONITORING_OPERATOR,
+    /** AMIS : administration des sources, endpoints et rotation de secrets. */
+    MONITORING_ADMIN,
+    /** AMIS : création et promotion des parseurs / mappings déclaratifs (séparation des tâches). */
+    PARSER_ADMIN,
+    /** AMIS : lecture auditée des payloads bruts conservés. */
+    RAW_PAYLOAD_READER,
+    /** AMIS : lecture et vérification d'intégrité de la chaîne d'audit. */
+    AUDITOR,
+    /** AMIS : compte technique de Supervisor limité à la façade ENF et à la lecture des alertes. */
+    MONITORING_SERVICE
 }
