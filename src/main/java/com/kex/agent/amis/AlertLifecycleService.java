@@ -215,8 +215,17 @@ public final class AlertLifecycleService {
                 ? (norm.endsAt() != null ? norm.endsAt() : norm.occurredAt())
                 : (newCycle ? null : cur.lastEndsAt());
 
+        ReconciliationState nextReconciliation = reconciliation;
+        if (!newCycle && cur.status() == AlertStatus.FIRING && incoming == AlertStatus.FIRING) {
+            if ((cur.reconciliation() == ReconciliationState.PULL_ONLY && origin == EventOrigin.ALERTMANAGER_PUSH)
+                    || (cur.reconciliation() == ReconciliationState.PUSH_ONLY && origin == EventOrigin.PROMETHEUS_PULL)
+                    || cur.reconciliation() == ReconciliationState.CONFIRMED_PUSH_PULL) {
+                nextReconciliation = ReconciliationState.CONFIRMED_PUSH_PULL;
+            }
+        }
+
         AlertEvent event = normalizer.buildEvent(source, raw, norm, eventType, cycleId, nextSeq,
-                parserId, parserVersion, origin, reconciliation);
+                parserId, parserVersion, origin, nextReconciliation);
 
         AlertInstance updated = new AlertInstance(
                 cur.id(), cur.tenantId(), cur.canonicalKey(), cur.sourceId(), cur.sourceKey(),
@@ -225,7 +234,7 @@ public final class AlertLifecycleService {
                 fresher ? norm.severityRaw() : cur.severityRaw(),
                 newCycle ? norm.startsAt() : (cur.startsAt() != null ? cur.startsAt() : norm.startsAt()),
                 incoming == AlertStatus.RESOLVED ? lastEnds : (newCycle ? null : cur.endsAt()),
-                lastOccurred, now, lastEnds, reconciliation,
+                lastOccurred, now, lastEnds, nextReconciliation,
                 fresher ? norm.resource() : cur.resource(),
                 labels, annotations);
 

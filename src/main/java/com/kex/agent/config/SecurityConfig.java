@@ -188,11 +188,11 @@ class SecurityConfig {
                                 .hasAnyRole("MONITORING_ADMIN", "ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/monitoring/sources/*")
                                 .hasAnyRole("MONITORING_ADMIN", "ADMIN")
-                        // AMIS — opérations (test, query, quarantaine, replay).
+                        // AMIS — opérations (test, query, réconciliation, quarantaine, replay).
                         .requestMatchers(HttpMethod.POST, "/api/v1/monitoring/sources/*/test",
-                                "/api/v1/monitoring/sources/*/query", "/api/v1/monitoring/parsers/test",
-                                "/api/v1/monitoring/quarantine/*/dismiss", "/api/v1/monitoring/replay-jobs",
-                                "/api/v1/monitoring/replay-jobs/*/cancel")
+                                "/api/v1/monitoring/sources/*/query", "/api/v1/monitoring/sources/*/reconcile",
+                                "/api/v1/monitoring/parsers/test", "/api/v1/monitoring/quarantine/*/dismiss",
+                                "/api/v1/monitoring/replay-jobs", "/api/v1/monitoring/replay-jobs/*/cancel")
                                 .hasAnyRole("MONITORING_OPERATOR", "MONITORING_ADMIN", "ADMIN")
                         // AMIS — création et promotion de parseurs strictement réservées à PARSER_ADMIN.
                         .requestMatchers(HttpMethod.POST, "/api/v1/monitoring/parsers",

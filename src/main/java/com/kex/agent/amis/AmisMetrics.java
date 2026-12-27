@@ -101,6 +101,35 @@ public final class AmisMetrics {
         }
     }
 
+    public void recordPrometheusRequest(String tenantId, String sourceKey, String endpoint,
+                                        String outcome, Duration duration) {
+        if (registry == null) return;
+        Counter.builder("argos.amis.prometheus.requests")
+                .tag("tenant_id", boundedTenant(tenantId))
+                .tag("source_key", safe(sourceKey))
+                .tag("endpoint", safe(endpoint))
+                .tag("outcome", safe(outcome))
+                .register(registry)
+                .increment();
+        if (duration != null) {
+            Timer.builder("argos.amis.prometheus.request.duration")
+                    .tag("source_key", safe(sourceKey))
+                    .tag("endpoint", safe(endpoint))
+                    .register(registry)
+                    .record(duration);
+        }
+    }
+
+    public void recordReconciliationMismatch(String tenantId, String sourceKey, String kind) {
+        if (registry == null) return;
+        Counter.builder("argos.amis.reconciliation.mismatches")
+                .tag("tenant_id", boundedTenant(tenantId))
+                .tag("source_key", safe(sourceKey))
+                .tag("kind", safe(kind))
+                .register(registry)
+                .increment();
+    }
+
     /** Jeu d'états {@code argos_amis_source_health{tenant_id,source_key,state}} (1 pour l'état actif, 0 sinon). */
     public void recordSourceHealth(String tenantId, String sourceKey, AmisModels.HealthState activeState) {
         if (registry == null || activeState == null) return;

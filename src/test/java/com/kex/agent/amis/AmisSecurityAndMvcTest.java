@@ -32,6 +32,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "kex.agent.api-keys.raw-a=tok-raw-a",
         "kex.agent.api-key-roles.raw-a=RAW_PAYLOAD_READER",
         "kex.agent.api-key-tenants.raw-a=tenant-a",
+        "kex.agent.api-keys.op-a=tok-op-a",
+        "kex.agent.api-key-roles.op-a=MONITORING_OPERATOR",
+        "kex.agent.api-key-tenants.op-a=tenant-a",
+        "kex.agent.api-keys.svc-a=tok-svc-a",
+        "kex.agent.api-key-roles.svc-a=MONITORING_SERVICE",
+        "kex.agent.api-key-tenants.svc-a=tenant-a",
         "kex.agent.api-keys.viewer-b=tok-viewer-b",
         "kex.agent.api-key-roles.viewer-b=MONITORING_VIEWER",
         "kex.agent.api-key-tenants.viewer-b=tenant-b"
@@ -123,5 +129,65 @@ class AmisSecurityAndMvcTest {
                         .header("Authorization", "Bearer tok-viewer-a"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalSources").value(1));
+    }
+
+    @Test
+    void rbac_et_gardes_lot3_query_reconcile_et_facade_enf() throws Exception {
+        // Crée une source Prometheus HTTPS (validation SSRF passe sur hôte public)
+        String promBody = """
+                {
+                  "sourceKey": "prom-mvc",
+                  "name": "Prometheus MVC",
+                  "type": "PROMETHEUS",
+                  "baseUrl": "https://93.184.216.34",
+                  "environment": "PRODUCTION"
+                }""";
+        String promJson = mvc.perform(post("/api/v1/monitoring/sources")
+                        .header("Authorization", "Bearer tok-admin-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(promBody))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String promId = mapper.readTree(promJson).path("source").path("id").asText();
+
+        // MONITORING_VIEWER interdit sur /query et /reconcile et /requirements/evaluate -> 403
+        mvc.perform(post("/api/v1/monitoring/sources/" + promId + "/query")
+                        .header("Authorization", "Bearer tok-viewer-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"promql\":\"up{job=\\\"a\\\"}\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/monitoring/sources/" + promId + "/reconcile")
+                        .header("Authorization", "Bearer tok-viewer-a"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/monitoring/requirements/evaluate")
+                        .header("Authorization", "Bearer tok-viewer-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"requests\":[]}"))
+                .andExpect(status().isForbidden());
+
+        // MONITORING_OPERATOR bloqué par PromqlGuard sur {__name__=~".+"} -> 400 RFC 9457 PROMQL_REJECTED
+        mvc.perform(post("/api/v1/monitoring/sources/" + promId + "/query")
+                        .header("Authorization", "Bearer tok-op-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"promql\":\"{__name__=~\\\".+\\\"}\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value("PROMQL_REJECTED"));
+
+        // MONITORING_SERVICE autorisé sur /requirements/evaluate -> REJECTED_BY_GUARD sur métrique hors vocabulaire
+        mvc.perform(post("/api/v1/monitoring/requirements/evaluate")
+                        .header("Authorization", "Bearer tok-svc-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requests":[{
+                                  "requirementQueryId":"q-1",
+                                  "sourceKey":"prom-mvc",
+                                  "componentId":"orders",
+                                  "metric":"free_promql",
+                                  "unit":"%",
+                                  "aggregation":"avg",
+                                  "window":"5m"
+                                }]}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].outcome").value("REJECTED_BY_GUARD"));
     }
 }
