@@ -244,7 +244,7 @@ une compétence réutilisable, et les refus qui sont la vraie démonstration —
 
 ## 🧭 La suite Argos
 
-Argos Supervisor est l'une des quatre applications de la [suite Argos](https://devdownin.github.io/Argos/), dont le but est de vérifier que ce qui tourne en production est bien ce que l'architecture prévoyait. Chaque application fonctionne aussi seule. Voir [la présentation du projet](https://github.com/devdownin/Argos/blob/main/argos.md).
+Argos Supervisor est l'une des cinq applications de la [suite Argos](https://devdownin.github.io/Argos/), dont le but est de vérifier que ce qui tourne en production est bien ce que l'architecture prévoyait. Chaque application fonctionne aussi seule. Voir [la présentation du projet](https://github.com/devdownin/Argos/blob/main/argos.md).
 
 | Application | Code | Rôle dans la suite | Liens |
 |---|---|---|---|
@@ -252,6 +252,7 @@ Argos Supervisor est l'une des quatre applications de la [suite Argos](https://d
 | Argos Explorer | `AS-EXP` | **Observation.** Explore Kafka, mesure les flux et les sert aux agents, en lecture seule | [site](https://devdownin.github.io/Kafkaexplorer/) · [dépôt](https://github.com/devdownin/Kafkaexplorer) |
 | **Argos Supervisor** *(celle-ci)* | `AS-SUP` | **Supervision.** Traduit la conception en supervision à mettre en place, et agit sous validation humaine | [site](https://devdownin.github.io/Kex-anHarness/) · [dépôt](https://github.com/devdownin/Kex-anHarness) |
 | Argos Architect | `AS-ARC` | **Conception.** Documente et audite l'architecture à partir du code, et exporte le manifeste de supervision | [site](https://devdownin.github.io/myarchitect/) · [dépôt](https://github.com/devdownin/myarchitect) |
+| Argos RAG | `AS-RAG` | **Connaissance.** RAG documentaire local cité, fine-tuning QLoRA/DPO et MCP en lecture seule | [site](https://devdownin.github.io/SpectraLLM/) · [dépôt](https://github.com/devdownin/SpectraLLM) |
 
 <!-- ecosystem:start -->
 ## 🧩 Écosystème
@@ -261,10 +262,10 @@ Trois projets open source, publiés sous le même espace Docker Hub, utilisables
 | Projet | Ce qu'il fait | Image | Licence |
 |---|---|---|---|
 | [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) | Explorer Kafka, l'interroger en Flink SQL, l'auditer avec l'IA — et le servir aux agents en serveur MCP en lecture seule | [`compagnonsdudev/kafkaexplorer`](https://hub.docker.com/r/compagnonsdudev/kafkaexplorer) | AGPL-3.0-or-later |
-| [SpectraLLM](https://github.com/devdownin/SpectraLLM) | Transformer vos documents en IA privée et fine-tunée — RAG local, fine-tuning, et un serveur MCP sur le corpus | [`compagnonsdudev/spectrallm`](https://hub.docker.com/r/compagnonsdudev/spectrallm) | AGPL-3.0-or-later |
+| [Argos RAG](https://github.com/devdownin/SpectraLLM) | Transformer vos documents en IA privée et fine-tunée — RAG local, fine-tuning, et un serveur MCP sur le corpus | [`compagnonsdudev/spectrallm`](https://hub.docker.com/r/compagnonsdudev/spectrallm) | AGPL-3.0-or-later |
 | **Argos Supervisor** *(ce projet)* | Un agent IA gouverné qui agit par des outils MCP — supervision, validations humaines, piste d'audit | [`compagnonsdudev/kex-agent-ai`](https://hub.docker.com/r/compagnonsdudev/kex-agent-ai) | GPL-3.0-or-later |
 
-Comment ils s'emboîtent : Argos Supervisor lit Kafka par le serveur MCP d'Argos Explorer et cherche dans les documents par celui de SpectraLLM ; Argos Explorer peut prendre SpectraLLM comme fournisseur de LLM privé.
+Comment ils s'emboîtent : Argos Supervisor lit Kafka par le serveur MCP d'Argos Explorer et cherche dans les documents par celui d'Argos RAG ; Argos Explorer peut prendre Argos RAG comme fournisseur de LLM privé.
 
 **Les trois ensemble**, depuis les images publiées — rien n'est construit :
 
@@ -274,7 +275,7 @@ docker compose -f compose/spectra-hub.yml -f compose/spectra-hub.mcp.yml \
   -f compose/ecosystem.yml up -d
 ```
 
-Les ports, un seul plan pour les trois : **8080** Argos Explorer · **8081** Argos Supervisor · **8088** / **8089** interface / API SpectraLLM · **9092** Kafka. La stack propre de SpectraLLM garde 80 / 8080 quand elle tourne seule ; `SPECTRA_UI_PORT=8088 SPECTRA_API_PORT=8089` la place à côté des deux autres.
+Les ports, un seul plan pour les trois : **8080** Argos Explorer · **8081** Argos Supervisor · **8088** / **8089** interface / API Argos RAG · **9092** Kafka. La stack propre d'Argos RAG garde 80 / 8080 quand elle tourne seule ; `SPECTRA_UI_PORT=8088 SPECTRA_API_PORT=8089` la place à côté des deux autres.
 <!-- ecosystem:end -->
 
 ## 🔌 Brancher votre propre serveur MCP

@@ -1,6 +1,6 @@
 # Guide complet d’Argos Supervisor (pédagogique et exigeant)
 
-> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect) · [Argos RAG](https://github.com/devdownin/SpectraLLM)
 
 Ce document explique **toutes** les caractéristiques d’Argos Supervisor (`Kex-anHarness`), **comment** elles fonctionnent mécaniquement, **comment** les activer et les exploiter au quotidien (configuration, API, console d’exploitation), et **en quoi** elles améliorent réellement la performance — coût en jetons, latence, précision du rappel, sûreté opérationnelle et maintenabilité — sans cacher leurs compromis ni inventer de gains non mesurés.
 

@@ -1,6 +1,6 @@
 # Argos Supervisor, agent généraliste à gouvernance forte
 
-> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect) · [Argos RAG](https://github.com/devdownin/SpectraLLM)
 
 Argos Supervisor n'est pas limité à Kafka : ses outils MCP peuvent observer des fichiers, GitHub, une base SQL ou un système métier. Kafka reste un exemple d'intégration, pas une dépendance conceptuelle.
 
