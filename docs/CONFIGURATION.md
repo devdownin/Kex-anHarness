@@ -260,6 +260,7 @@ commande, et compare ensuite Explorer à la dernière proposition vérifiée (`G
 | `timeout` | `10s` | Délai d'un appel à Explorer |
 | `interval` | `5m` | Cadence du cycle (appliquer, reprendre, vérifier, dérive) |
 | `lock-at-most-for` | `10m` | Plafond du verrou du cycle |
+| `sync-processes` (`KEX_ARGOS_SYNC_PROCESSES`) | `false` | Pousse aussi les processus issus des `flow_links` (avec topics physiques résolus pour `environment`) vers la supervision des processus d'Argos Supervisor, sans jamais écraser un processus statique ou manuel sans le même `componentId`. Expose `kex_argos_process_reconciliations_total{outcome}` et la jauge `kex_argos_managed_processes` |
 
 ### `kex.agent.argos.prometheus.*` — exigences mesurées dans Prometheus
 

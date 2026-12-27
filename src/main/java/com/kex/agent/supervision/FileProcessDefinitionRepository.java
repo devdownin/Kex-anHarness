@@ -43,6 +43,29 @@ class FileProcessDefinitionRepository implements ProcessDefinitionRepository {
         }
         List<MonitoredProcess> updated = new ArrayList<>(saved);
         updated.add(process);
+        writeAtomic(updated);
+    }
+
+    @Override
+    public synchronized void upsert(MonitoredProcess process) {
+        List<MonitoredProcess> updated = new ArrayList<>(saved.size() + 1);
+        boolean replaced = false;
+        for (MonitoredProcess existing : saved) {
+            if (existing.id().equals(process.id())) {
+                updated.add(process);
+                replaced = true;
+            }
+            else {
+                updated.add(existing);
+            }
+        }
+        if (!replaced) {
+            updated.add(process);
+        }
+        writeAtomic(updated);
+    }
+
+    private void writeAtomic(List<MonitoredProcess> updated) {
         Path temporary = null;
         try {
             Files.createDirectories(path.getParent());

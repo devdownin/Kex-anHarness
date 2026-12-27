@@ -27,6 +27,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *                      physiques et décide quelles ENF s'appliquent. Obligatoire, jamais deviné
  * @param interval      la cadence du cycle : appliquer, reprendre, vérifier, chercher la dérive
  * @param lockAtMostFor plafond du verrou du cycle, libéré seul si la réplique tombe
+ * @param syncProcesses pousse aussi les processus déclarés dans les {@code flow_links} d'une
+ *                      proposition approuvée vers la supervision des processus d'Argos Supervisor
+ *                      (éteint par défaut)
  */
 @ConfigurationProperties("kex.agent.argos.sync")
 public record MetricSyncProperties(
@@ -38,7 +41,8 @@ public record MetricSyncProperties(
         @DefaultValue("10s") Duration timeout,
         @DefaultValue("5m") Duration interval,
         @DefaultValue("10m") Duration lockAtMostFor,
-        McpAuthProperties.ClientCredentials clientCredentials) {
+        McpAuthProperties.ClientCredentials clientCredentials,
+        @DefaultValue("false") boolean syncProcesses) {
 
     @ConstructorBinding
     public MetricSyncProperties {
@@ -55,7 +59,13 @@ public record MetricSyncProperties(
 
     public MetricSyncProperties(boolean enabled, String explorerUrl, String token, String managedBy,
                                 String environment, Duration timeout, Duration interval, Duration lockAtMostFor) {
-        this(enabled, explorerUrl, token, managedBy, environment, timeout, interval, lockAtMostFor, null);
+        this(enabled, explorerUrl, token, managedBy, environment, timeout, interval, lockAtMostFor, null, false);
+    }
+
+    public MetricSyncProperties(boolean enabled, String explorerUrl, String token, String managedBy,
+                                String environment, Duration timeout, Duration interval, Duration lockAtMostFor,
+                                McpAuthProperties.ClientCredentials clientCredentials) {
+        this(enabled, explorerUrl, token, managedBy, environment, timeout, interval, lockAtMostFor, clientCredentials, false);
     }
 
     private static boolean isBlank(String value) {

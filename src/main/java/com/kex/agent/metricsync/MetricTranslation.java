@@ -9,13 +9,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.kex.agent.kafka.MetricReconciliationContract.Command;
+import com.kex.agent.supervision.MonitoredProcess;
+import com.kex.agent.supervision.ProcessObservation;
 
 /**
- * Traduit les ENF d'un manifeste en commandes de réconciliation d'Explorer, pour un environnement.
- * Pure et déterministe : le même manifeste donne les mêmes commandes, ce qui permet de rejouer une
+ * Traduit les ENF d'un manifeste en commandes de réconciliation d'Explorer, et ses liens de flux en
+ * processus supervisés pour Argos Supervisor, pour un environnement donné. Pure et déterministe :
+ * le même manifeste donne les mêmes commandes et processus, ce qui permet de rejouer une
  * application interrompue et de vérifier après coup ce qui aurait dû être appliqué.
  *
  * <p>Un vocabulaire fermé, vers des modèles d'Explorer seulement (jamais de SQL) : une ENF que rien
@@ -27,8 +32,23 @@ final class MetricTranslation {
 
     static final String EXPLORER_SOURCE = "kafka_explorer";
 
-    /** Les commandes à envoyer, et ce qui ne le sera pas, avec pourquoi. */
-    record Plan(String componentId, String environment, List<Command> commands, List<Skipped> skipped) {
+    /** Un processus issu des {@code flow_links} du manifeste, avec ses topics physiques résolus pour l'environnement. */
+    record PlannedProcess(String processId, String name, String description, List<String> topics,
+                          List<String> consumerGroups, String businessKey, String componentId) {
+
+        MonitoredProcess toMonitoredProcess() {
+            return new MonitoredProcess(processId, name, description, null, null, List.of(), null,
+                    new ProcessObservation(topics, consumerGroups, businessKey, null, null, componentId));
+        }
+    }
+
+    /** Les commandes à envoyer à Explorer, les processus pour Supervisor, et ce qui est écarté. */
+    record Plan(String componentId, String environment, List<Command> commands, List<Skipped> skipped,
+                List<PlannedProcess> processes) {
+
+        Plan(String componentId, String environment, List<Command> commands, List<Skipped> skipped) {
+            this(componentId, environment, commands, skipped, List.of());
+        }
     }
 
     record Skipped(String nfrId, String reason) {
@@ -82,7 +102,70 @@ final class MetricTranslation {
             commands.add(new Command(externalKey(componentId, id, environment),
                     appliesTo(nfr, environment) ? "ACTIVE" : "NOT_APPLICABLE", Map.copyOf(metric)));
         }
-        return new Plan(componentId, environment, List.copyOf(commands), List.copyOf(skipped));
+        return new Plan(componentId, environment, List.copyOf(commands), List.copyOf(skipped),
+                translateProcesses(componentId, manifest, environment));
+    }
+
+    static List<PlannedProcess> translateProcesses(String componentId, JsonNode manifest, String environment) {
+        Map<String, List<JsonNode>> linksByProcess = new TreeMap<>();
+        for (JsonNode link : manifest.path("flow_links")) {
+            String processId = text(link, "process_id");
+            if (processId != null) {
+                linksByProcess.computeIfAbsent(processId, p -> new ArrayList<>()).add(link);
+            }
+        }
+        List<PlannedProcess> processes = new ArrayList<>();
+        linksByProcess.forEach((processId, processLinks) -> {
+            List<JsonNode> ordered = new ArrayList<>(processLinks);
+            ordered.sort((a, b) -> {
+                JsonNode oa = a.get("step_order");
+                JsonNode ob = b.get("step_order");
+                boolean ha = oa != null && oa.canConvertToInt();
+                boolean hb = ob != null && ob.canConvertToInt();
+                if (!ha && !hb) return 0;
+                if (!ha) return 1;
+                if (!hb) return -1;
+                return Integer.compare(oa.intValue(), ob.intValue());
+            });
+            Set<String> logicalTopics = new LinkedHashSet<>();
+            Set<String> physicalTopics = new LinkedHashSet<>();
+            Set<String> keys = new TreeSet<>();
+            List<String> stepNames = new ArrayList<>();
+            for (JsonNode link : ordered) {
+                String stepName = text(link, "step_name");
+                if (stepName != null) {
+                    stepNames.add(stepName);
+                }
+                String in = text(link, "input_topic");
+                if (in != null) {
+                    logicalTopics.add(in);
+                    physicalTopics.add(physicalTopic(manifest, in, environment));
+                }
+                String out = text(link, "output_topic");
+                if (out != null) {
+                    logicalTopics.add(out);
+                    physicalTopics.add(physicalTopic(manifest, out, environment));
+                }
+                String key = text(link, "business_key_path");
+                if (key != null) {
+                    keys.add(key);
+                }
+            }
+            Set<String> groups = new TreeSet<>();
+            for (JsonNode consumed : manifest.path("kafka").path("consumes")) {
+                if (logicalTopics.contains(text(consumed, "logical_topic"))) {
+                    String group = text(consumed, "consumer_group");
+                    if (group != null) {
+                        groups.add(group);
+                    }
+                }
+            }
+            String description = "ARGOS " + componentId + " (" + environment + ")"
+                    + (stepNames.isEmpty() ? "" : " : " + String.join(" -> ", stepNames));
+            processes.add(new PlannedProcess(processId, processId, description, List.copyOf(physicalTopics),
+                    List.copyOf(groups), keys.size() == 1 ? keys.iterator().next() : null, componentId));
+        });
+        return List.copyOf(processes);
     }
 
     private record Translated(String templateType, Map<String, Object> params, String refusal) {

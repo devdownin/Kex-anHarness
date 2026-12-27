@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -26,18 +27,27 @@ import com.kex.agent.kafka.MetricReconciliationContract.Response;
 import com.kex.agent.manifest.ManifestStore;
 import com.kex.agent.manifest.ReceivedManifest;
 import com.kex.agent.metricsync.MetricTranslation.Plan;
+import com.kex.agent.metricsync.MetricTranslation.PlannedProcess;
 import com.kex.agent.proposal.ProposalConflictException;
 import com.kex.agent.proposal.ProposalForbiddenException;
 import com.kex.agent.proposal.ProposalNotFoundException;
 import com.kex.agent.proposal.ProposalService;
 import com.kex.agent.proposal.ProposalState;
 import com.kex.agent.proposal.SupervisionProposal;
+import com.kex.agent.supervision.MonitoredProcess;
+import com.kex.agent.supervision.ProcessObservation;
+import com.kex.agent.supervision.SupervisionService;
+import com.kex.agent.supervision.SupervisionService.ProcessReconcileOutcome;
+import com.kex.agent.supervision.SupervisionService.ProcessReconcileResult;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Applique à Explorer une proposition approuvée, vérifie ce qu'Explorer en a gardé, et cherche
- * ensuite la dérive (A2.6). {@code APPROVED → APPLYING → APPLIED → VERIFIED}, ou {@code FAILED}.
+ * Applique à Explorer (et, en opt-in via {@code sync-processes}, à la supervision des processus
+ * d'Argos Supervisor) une proposition approuvée, vérifie ce qui a été gardé, et cherche ensuite la
+ * dérive (A2.6). {@code APPROVED → APPLYING → APPLIED → VERIFIED}, ou {@code FAILED}.
  *
  * <p>Une proposition porte un identifiant de commande à elle ({@code argos-<id>}), le même à chaque
  * essai : une application coupée par une panne d'Explorer reprend avec cet identifiant, et ce
@@ -46,7 +56,8 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Ce qu'un manifeste ne déclare plus est déprécié, jamais supprimé ; seules les métriques marquées
  * {@link MetricSyncProperties#managedBy()} sous les clés de ce composant et de cet environnement
- * sont touchées. Une métrique faite à la main dans Explorer n'est jamais lue comme la nôtre.
+ * sont touchées. Une métrique faite à la main dans Explorer ou un processus manuel sans le même
+ * {@code componentId} n'est jamais écrasé.
  */
 public class MetricSyncService {
 
@@ -63,10 +74,18 @@ public class MetricSyncService {
     private final MetricSyncProperties properties;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final SupervisionService supervision;
+    private final MeterRegistry meters;
     private final Map<String, DriftReport> drift = new ConcurrentHashMap<>();
 
     public MetricSyncService(ProposalService proposals, ManifestStore manifests, ExplorerMetricsClient explorer,
                              MetricSyncProperties properties, ObjectMapper objectMapper, Clock clock) {
+        this(proposals, manifests, explorer, properties, objectMapper, clock, null, null);
+    }
+
+    public MetricSyncService(ProposalService proposals, ManifestStore manifests, ExplorerMetricsClient explorer,
+                             MetricSyncProperties properties, ObjectMapper objectMapper, Clock clock,
+                             SupervisionService supervision, MeterRegistry meters) {
         if (properties.environment() == null || properties.environment().isBlank()) {
             throw new IllegalStateException("kex.agent.argos.sync.environment est obligatoire : il choisit les topics"
                     + " physiques et les ENF applicables, et ne se devine pas");
@@ -77,6 +96,8 @@ public class MetricSyncService {
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.clock = clock;
+        this.supervision = supervision;
+        this.meters = meters;
     }
 
     /** Ce qu'une application a fait : la proposition, les ENF écartées, ce que la vérification a trouvé. */
@@ -84,7 +105,7 @@ public class MetricSyncService {
                               List<String> findings) {
     }
 
-    /** L'état de la configuration d'un composant dans Explorer, au dernier contrôle. */
+    /** L'état de la configuration d'un composant dans Explorer (et Supervisor), au dernier contrôle. */
     public record DriftReport(String componentId, String proposalId, String commit, Instant checkedAt,
                               DriftStatus status, List<String> findings) {
     }
@@ -132,20 +153,21 @@ public class MetricSyncService {
     }
 
     private SupervisionProposal send(SupervisionProposal proposal, Plan plan, String actor) {
+        String explorerNote;
         try {
             List<Command> commands = new ArrayList<>(plan.commands());
             commands.addAll(deprecations(explorer.metrics(), plan));
             if (commands.isEmpty()) {
-                return proposals.transition(proposal.id(), ProposalState.APPLIED, actor,
-                        "Aucune métrique à confier à Explorer" + skippedNote(plan));
+                explorerNote = "Aucune métrique à confier à Explorer";
+            } else {
+                Response response = explorer.reconcile(commandId(proposal), new Request(properties.managedBy(), commands));
+                List<String> refused = refusals(commands, response);
+                if (!refused.isEmpty()) {
+                    return proposals.transition(proposal.id(), ProposalState.FAILED, actor,
+                            "Explorer a refusé : " + String.join(" ; ", refused));
+                }
+                explorerNote = summary(response);
             }
-            Response response = explorer.reconcile(commandId(proposal), new Request(properties.managedBy(), commands));
-            List<String> refused = refusals(commands, response);
-            if (!refused.isEmpty()) {
-                return proposals.transition(proposal.id(), ProposalState.FAILED, actor,
-                        "Explorer a refusé : " + String.join(" ; ", refused));
-            }
-            return proposals.transition(proposal.id(), ProposalState.APPLIED, actor, summary(response) + skippedNote(plan));
         } catch (ExplorerMetricsClient.Unavailable e) {
             log.warn("ARGOS : application de {} interrompue, reprise au prochain cycle : {}", proposal.id(),
                     e.getMessage());
@@ -153,6 +175,27 @@ public class MetricSyncService {
         } catch (ExplorerMetricsClient.Refused e) {
             return proposals.transition(proposal.id(), ProposalState.FAILED, actor, e.getMessage());
         }
+
+        String processNote = "";
+        if (properties.syncProcesses() && supervision != null && !plan.processes().isEmpty()) {
+            List<ProcessReconcileResult> results = new ArrayList<>();
+            List<String> conflicts = new ArrayList<>();
+            for (PlannedProcess planned : plan.processes()) {
+                ProcessReconcileResult result = supervision.reconcileProcess(planned.toMonitoredProcess(), actor);
+                results.add(result);
+                recordProcessOutcome(result.outcome());
+                if (result.outcome() == ProcessReconcileOutcome.CONFLICT) {
+                    conflicts.add(result.processId() + " (" + result.reason() + ")");
+                }
+            }
+            if (!conflicts.isEmpty()) {
+                return proposals.transition(proposal.id(), ProposalState.FAILED, actor,
+                        "Processus Supervisor en conflit : " + String.join(" ; ", conflicts));
+            }
+            processNote = " ; " + processSummary(results);
+        }
+        return proposals.transition(proposal.id(), ProposalState.APPLIED, actor,
+                explorerNote + processNote + skippedNote(plan));
     }
 
     private Application verify(SupervisionProposal proposal, Plan plan, String actor) {
@@ -164,13 +207,17 @@ public class MetricSyncService {
             // cycle suivant revérifie.
             return new Application(proposal, plan.skipped(), List.of(RETRYABLE + " : " + e.getMessage()));
         }
-        List<String> findings = findings(plan, current);
+        List<String> findings = new ArrayList<>(findings(plan, current));
+        findings.addAll(processFindings(plan));
         if (!findings.isEmpty()) {
             return new Application(proposals.transition(proposal.id(), ProposalState.FAILED, actor,
-                    "Vérification : " + String.join(" ; ", findings)), plan.skipped(), findings);
+                    "Vérification : " + String.join(" ; ", findings)), plan.skipped(), List.copyOf(findings));
         }
-        SupervisionProposal verified = proposals.transition(proposal.id(), ProposalState.VERIFIED, actor,
-                "Explorer porte les " + plan.commands().size() + " métrique(s) attendue(s)");
+        String verifiedReason = "Explorer porte les " + plan.commands().size() + " métrique(s) attendue(s)";
+        if (properties.syncProcesses() && supervision != null && !plan.processes().isEmpty()) {
+            verifiedReason += " ; Supervisor porte les " + plan.processes().size() + " processus attendu(s)";
+        }
+        SupervisionProposal verified = proposals.transition(proposal.id(), ProposalState.VERIFIED, actor, verifiedReason);
         for (SupervisionProposal older : proposals.list(null)) {
             if (older.componentId().equals(verified.componentId()) && !older.id().equals(verified.id())
                     && (older.state() == ProposalState.VERIFIED || older.state() == ProposalState.FAILED)) {
@@ -185,7 +232,7 @@ public class MetricSyncService {
 
     /**
      * Le cycle : appliquer ce qui est approuvé, reprendre ce qu'une panne a interrompu, revérifier ce
-     * qui attend, puis comparer Explorer à la dernière proposition vérifiée de chaque composant.
+     * qui attend, puis comparer Explorer (et Supervisor) à la dernière proposition vérifiée de chaque composant.
      */
     public void runCycle() {
         for (ProposalState state : List.of(ProposalState.APPROVED, ProposalState.APPLYING, ProposalState.FAILED,
@@ -206,7 +253,7 @@ public class MetricSyncService {
         checkDrift();
     }
 
-    /** La dérive : ce qu'Explorer porte aujourd'hui, comparé à la dernière proposition vérifiée. */
+    /** La dérive : ce qu'Explorer et Supervisor portent aujourd'hui, comparé à la dernière proposition vérifiée. */
     public List<DriftReport> checkDrift() {
         Map<String, SupervisionProposal> latest = new LinkedHashMap<>();
         for (SupervisionProposal proposal : proposals.list(ProposalState.VERIFIED)) {
@@ -230,19 +277,21 @@ public class MetricSyncService {
                 report = new DriftReport(proposal.componentId(), proposal.id(), proposal.commit(), clock.instant(),
                         DriftStatus.UNKNOWN, List.of(unreadable));
             } else {
-                List<String> findings;
+                List<String> findings = new ArrayList<>();
                 try {
-                    findings = findings(plan(proposal), current);
+                    Plan plan = plan(proposal);
+                    findings.addAll(findings(plan, current));
+                    findings.addAll(processFindings(plan));
                 } catch (RuntimeException e) {
                     drift.put(proposal.componentId(), new DriftReport(proposal.componentId(), proposal.id(),
                             proposal.commit(), clock.instant(), DriftStatus.UNKNOWN, List.of(String.valueOf(e.getMessage()))));
                     continue;
                 }
                 report = new DriftReport(proposal.componentId(), proposal.id(), proposal.commit(), clock.instant(),
-                        findings.isEmpty() ? DriftStatus.CONFORM : DriftStatus.DRIFTED, findings);
+                        findings.isEmpty() ? DriftStatus.CONFORM : DriftStatus.DRIFTED, List.copyOf(findings));
                 DriftReport previous = drift.get(proposal.componentId());
                 if (!findings.isEmpty() && (previous == null || !findings.equals(previous.findings()))) {
-                    log.warn("ARGOS : dérive de configuration de {} dans Explorer : {}", proposal.componentId(),
+                    log.warn("ARGOS : dérive de configuration de {} : {}", proposal.componentId(),
                             String.join(" ; ", findings));
                 }
             }
@@ -366,6 +415,61 @@ public class MetricSyncService {
             }
         });
         return findings;
+    }
+
+    /** Vérifie que chaque processus planifié existe dans Argos Supervisor avec la même observation. */
+    private List<String> processFindings(Plan plan) {
+        if (!properties.syncProcesses() || supervision == null || plan.processes().isEmpty()) {
+            return List.of();
+        }
+        Map<String, MonitoredProcess> byId = new HashMap<>();
+        supervision.processes().forEach(p -> byId.put(p.id(), p));
+        List<String> findings = new ArrayList<>();
+        for (PlannedProcess planned : plan.processes()) {
+            MonitoredProcess actual = byId.get(planned.processId());
+            if (actual == null) {
+                findings.add("processus " + planned.processId() + " absent de Supervisor");
+                continue;
+            }
+            ProcessObservation obs = actual.observation();
+            if (obs == null || !Objects.equals(planned.componentId(), obs.componentId())) {
+                findings.add("processus " + planned.processId() + " : componentId "
+                        + (obs == null ? "absent" : obs.componentId()) + " au lieu de " + planned.componentId());
+                continue;
+            }
+            if (!Objects.equals(planned.topics(), obs.topics())) {
+                findings.add("processus " + planned.processId() + " : topics " + obs.topics() + " au lieu de "
+                        + planned.topics());
+            }
+            if (!Objects.equals(planned.consumerGroups(), obs.consumerGroups())) {
+                findings.add("processus " + planned.processId() + " : consumerGroups " + obs.consumerGroups()
+                        + " au lieu de " + planned.consumerGroups());
+            }
+            if (!Objects.equals(planned.businessKey(), obs.businessKey())) {
+                findings.add("processus " + planned.processId() + " : businessKey " + obs.businessKey()
+                        + " au lieu de " + planned.businessKey());
+            }
+        }
+        return findings;
+    }
+
+    private void recordProcessOutcome(ProcessReconcileOutcome outcome) {
+        if (meters == null || outcome == null) {
+            return;
+        }
+        Counter.builder("kex.argos.process.reconciliations")
+                .description("Réconciliations de processus ARGOS vers Supervisor, par issue")
+                .tag("outcome", outcome.name().toLowerCase(Locale.ROOT))
+                .register(meters)
+                .increment();
+    }
+
+    private static String processSummary(List<ProcessReconcileResult> results) {
+        Map<ProcessReconcileOutcome, Integer> counts = new java.util.EnumMap<>(ProcessReconcileOutcome.class);
+        results.forEach(r -> counts.merge(r.outcome(), 1, Integer::sum));
+        List<String> parts = new ArrayList<>();
+        counts.forEach((outcome, count) -> parts.add(count + " " + outcome.name()));
+        return "Supervisor processus : " + String.join(", ", parts);
     }
 
     private static String summary(Response response) {

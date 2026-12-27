@@ -11,4 +11,7 @@ interface ProcessDefinitionRepository {
 
     /** Création atomique : un identifiant existant ne peut pas être remplacé par accident. */
     void create(MonitoredProcess process);
+
+    /** Remplacement atomique d'un processus déjà géré (ou création s'il n'existe pas encore). */
+    void upsert(MonitoredProcess process);
 }
