@@ -238,4 +238,36 @@ class InvestigationRunnerTest {
         assertThat(InvestigationRunner.alertComponent(Map.of("labels", Map.of("service", "payments-api")))).isEqualTo("payments-api");
         assertThat(InvestigationRunner.alertComponent(Map.of("alertname", "NoService"))).isNull();
     }
+
+    @Test
+    void la_collecte_correle_les_deploiements_recents_pr_impact_et_avertit_si_doc_stale() {
+        ToolNaming naming = new ToolNaming(
+                List.of("kex_consumer_lag", "kex_deployment_events", "kex_recent_changes", "spectrallm__spectra_search"),
+                SreToolMapping.KAFKA_EXPLORER);
+        assertThat(naming.family("kex_deployment_events")).isEqualTo("deployments");
+        assertThat(naming.family("kex_recent_changes")).isEqualTo("kafka");
+
+        String id = engine.ingest(TENANT, "alertmanager", "HighLag",
+                Map.of("service", "order-service", "topic", "prod.orders.created"),
+                Map.of("total_lag", 4500)).investigation().id();
+        Investigation inv = engine.resume(TENANT, id).orElseThrow();
+
+        InvestigationRunner runner = new InvestigationRunner(engine,
+                (o, c, p, t) -> new InvestigationRunner.Answer("", List.of(), 0),
+                naming,
+                Set.of("kex_consumer_lag", "kex_deployment_events", "kex_recent_changes", "spectrallm__spectra_search"),
+                Map.of(), 1, clock,
+                component -> "Attention fraîcheur Argos RAG (STALE) : commit old123 vs new456");
+
+        assertThat(runner.deploymentHypothesisHint()).contains("déploiement");
+        assertThat(runner.deploymentScopingHint(inv))
+                .contains("kex_deployment_events")
+                .contains("componentIds=[\"order-service\"]")
+                .contains("kex_recent_changes")
+                .contains("topics=[\"prod.orders.created\"]")
+                .contains("docType=\"PR_IMPACT\"");
+        assertThat(runner.ragScopingHint(inv))
+                .contains("PR_IMPACT")
+                .contains("Attention fraîcheur Argos RAG (STALE)");
+    }
 }

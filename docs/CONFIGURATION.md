@@ -262,6 +262,27 @@ commande, et compare ensuite Explorer à la dernière proposition vérifiée (`G
 | `lock-at-most-for` | `10m` | Plafond du verrou du cycle |
 | `sync-processes` (`KEX_ARGOS_SYNC_PROCESSES`) | `false` | Pousse aussi les processus issus des `flow_links` (avec topics physiques résolus pour `environment`) vers la supervision des processus d'Argos Supervisor, sans jamais écraser un processus statique ou manuel sans le même `componentId`. Expose `kex_argos_process_reconciliations_total{outcome}` et la jauge `kex_argos_managed_processes` |
 
+### `kex.agent.argos.doc-freshness.*` — fraîcheur documentaire Argos RAG (`FRESH` / `STALE` / `MISSING`)
+
+Contrôle en lecture seule qui compare, pour chaque composant ayant un manifeste ARGOS en vigueur, le
+commit déployé au `argos_commit_sha` indexé dans Argos RAG (`GET /api/sources/argos-freshness`). Actif
+**par défaut** dès que `kex.agent.argos.manifests.enabled=true` et que `rag-url` (ou `SPECTRALLM_URL`)
+est renseigné ; totalement inerte si `rag-url` est vide. Expose `GET /api/agent/supervision/sync/doc-freshness`,
+`POST /api/agent/supervision/sync/doc-freshness/check`, les jauges Prometheus
+`kex_argos_doc_freshness_components{status}` (`FRESH`, `STALE`, `MISSING`, `UNKNOWN`) et
+`kex_argos_doc_freshness_check_age_seconds`, et injecte un avertissement ciblé dans
+`InvestigationRunner` si le composant investigué est `STALE` ou `MISSING`.
+
+| Propriété | Défaut | Rôle |
+|---|---|---|
+| `enabled` (`KEX_ARGOS_DOC_FRESHNESS_ENABLED`) | `true` | Active le contrôle de fraîcheur (inerte tant que `rag-url` est vide) |
+| `rag-url` (`KEX_ARGOS_DOC_FRESHNESS_RAG_URL` / `SPECTRALLM_URL`) | *(vide)* | URL de l'API Argos RAG |
+| `api-key` (`KEX_ARGOS_DOC_FRESHNESS_API_KEY` / `SPECTRA_API_KEY`) | *(vide)* | Clé envoyée dans `X-API-Key` |
+| `collection` (`KEX_ARGOS_DOC_FRESHNESS_COLLECTION` / `SPECTRA_ARGOS_COLLECTION`) | `argos_architecture` | Collection Argos RAG inspectée |
+| `timeout` | `10s` | Délai d'appel à Argos RAG |
+| `interval` | `5m` | Cadence du contrôle périodique |
+| `require-dex` | `true` | Exige qu'un `DEX` soit présent pour classer un composant `FRESH` (sinon `MISSING`) |
+
 ### `kex.agent.argos.prometheus.*` — exigences mesurées dans Prometheus
 
 Argos Supervisor confronte à Prometheus les ENF `data_source: prometheus` du dernier contrat approuvé de chaque

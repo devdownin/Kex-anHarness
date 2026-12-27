@@ -181,11 +181,23 @@ Lorsque les dossiers d'Argos Architect (`myarchitec rag-export`) et les retours 
 d'Argos Supervisor (`kex.agent.rag-feedback.enabled=true`) sont synchronisés dans Argos RAG
 (voir [Argos `docs/rag-sync.md`](https://github.com/devdownin/Argos/blob/main/docs/rag-sync.md)),
 `spectra_search` accepte les filtres optionnels `componentId` et `docType` (`DEX`, `DAT`, `DAA`,
-`SPEC`, `ADR`, `POSTMORTEM`, `RUNBOOK`…). Pendant une investigation AMIS ou d'alerte,
-`InvestigationRunner` oriente automatiquement l'agent sur le `component_id` / `service` de
-l'alerte, son `DEX` et ses `POSTMORTEM` / `RUNBOOK` avant d'élargir.
+`SPEC`, `ADR`, `PR_IMPACT`, `POSTMORTEM`, `RUNBOOK`…). Pendant une investigation AMIS ou d'alerte,
+`InvestigationRunner` :
 
-Dans le sens retour (**Supervisor → Argos RAG**, éteint par défaut), `kex.agent.rag-feedback.enabled=true`
+- oriente automatiquement l'agent sur le `component_id` / `service` de l'alerte, son `DEX` et ses
+  `POSTMORTEM` / `RUNBOOK` avant d'élargir ;
+- **corrèle les déploiements récents** : lorsque `kex_deployment_events` (famille de preuves
+  indépendante `deployments`) et/ou `kex_recent_changes` sont autorisés, le harnais impose
+  d'explorer l'hypothèse d'une régression de release sur une fenêtre de 2 h, puis recoupe tout
+  déploiement détecté avec `spectra_search(componentId=..., docType="PR_IMPACT")` pour identifier
+  immédiatement les contrats ou topics modifiés par le commit ;
+- **avertit sur la fraîcheur documentaire (`STALE` / `MISSING`)** : [`DocFreshnessService`](../src/main/java/com/kex/agent/metricsync/DocFreshnessService.java)
+  compare en lecture seule le `argos_commit_sha` indexé dans Argos RAG (`GET /api/sources/argos-freshness`)
+  au commit du manifeste en vigueur ; si le `DEX` indexé est en retard, un avertissement explicite
+  est injecté dans la collecte pour que l'agent recoupe avec les observations runtime plutôt que
+  de suivre une procédure obsolète.
+
+Dans le sens retour (**Supervisor → Argos RAG**), `kex.agent.rag-feedback.enabled=true`
 exporte automatiquement au format canonique `argos-rag-doc/v1` (masqué via `ToolOutputScrubber`)
 chaque incident issu d'une investigation `CLOSED` (`docType=POSTMORTEM`) et chaque compétence
 `APPROVED` (`docType=RUNBOOK`, supprimée si retirée). Un administrateur peut aussi déclencher une

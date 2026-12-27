@@ -131,7 +131,8 @@ class InvestigationConfiguration {
 
     @Bean
     InvestigationRunner investigationRunner(InvestigationEngine engine, ObjectProvider<AgentService> agent, SreToolMapping mapping,
-                                            InvestigationProperties properties) {
+                                            InvestigationProperties properties,
+                                            ObjectProvider<com.kex.agent.metricsync.DocFreshnessService> docFreshness) {
         Map<String, RiskLevel> risks = properties.risks();
         // Le niveau est lu sur le nom canonique ; les noms exposés de la liste blanche y sont rapprochés.
         ToolNaming naming = new ToolNaming(risks.keySet(), mapping);
@@ -142,8 +143,12 @@ class InvestigationConfiguration {
             AgentAnswer answer = agent.getObject().askReadOnly(owner, conversation, prompt, tools);
             return new InvestigationRunner.Answer(answer.content(), answer.tools(), tokens(answer.usage()));
         };
+        java.util.function.Function<String, String> freshnessHint = component -> {
+            com.kex.agent.metricsync.DocFreshnessService svc = docFreshness == null ? null : docFreshness.getIfAvailable();
+            return svc == null ? "" : svc.investigationHint(component);
+        };
         return new InvestigationRunner(engine, model, naming, Set.copyOf(properties.readOnlyTools()), canonical,
-                properties.maxRounds(), Clock.systemUTC());
+                properties.maxRounds(), Clock.systemUTC(), freshnessHint);
     }
 
     @Bean

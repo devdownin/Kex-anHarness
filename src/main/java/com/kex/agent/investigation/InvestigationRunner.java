@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.JsonParser;
@@ -69,6 +70,7 @@ public final class InvestigationRunner {
     private final Map<String, RiskLevel> risks;
     private final int maxRounds;
     private final Clock clock;
+    private final Function<String, String> docFreshnessHint;
 
     /**
      * @param allowedTools noms exposés des outils de lecture que la collecte peut appeler
@@ -76,6 +78,12 @@ public final class InvestigationRunner {
      */
     public InvestigationRunner(InvestigationEngine engine, Model model, ToolNaming naming, Set<String> allowedTools,
                                Map<String, RiskLevel> risks, int maxRounds, Clock clock) {
+        this(engine, model, naming, allowedTools, risks, maxRounds, clock, component -> "");
+    }
+
+    public InvestigationRunner(InvestigationEngine engine, Model model, ToolNaming naming, Set<String> allowedTools,
+                               Map<String, RiskLevel> risks, int maxRounds, Clock clock,
+                               Function<String, String> docFreshnessHint) {
         if (maxRounds < 1) throw new IllegalArgumentException("Au moins un tour de collecte");
         this.engine = engine;
         this.model = model;
@@ -84,6 +92,7 @@ public final class InvestigationRunner {
         this.risks = Map.copyOf(risks);
         this.maxRounds = maxRounds;
         this.clock = clock;
+        this.docFreshnessHint = docFreshnessHint == null ? component -> "" : docFreshnessHint;
     }
 
     /** Mène une investigation reçue jusqu'à un diagnostic ou une escalade. */
@@ -186,11 +195,11 @@ public final class InvestigationRunner {
                 Alerte :
                 %s
 
-                Outils de lecture disponibles pour la collecte : %s
+                Outils de lecture disponibles pour la collecte : %s%s
 
                 Réponds uniquement par un objet JSON :
                 {"hypotheses": [{"hypothesis_id": "HYP-01", "statement": "...", "missing_checks": ["..."]}]}
-                """.formatted(alert(investigation), toolList());
+                """.formatted(alert(investigation), toolList(), deploymentHypothesisHint());
     }
 
     private String collectionPrompt(Investigation investigation, int round) {
@@ -201,37 +210,93 @@ public final class InvestigationRunner {
                 tu as observé, sans conclure.
 
                 Hypothèses :
-                %s%s
-                """.formatted(round, budget(investigation), hypothesesText(investigation), ragScopingHint(investigation));
+                %s%s%s
+                """.formatted(round, budget(investigation), hypothesesText(investigation),
+                deploymentScopingHint(investigation), ragScopingHint(investigation));
+    }
+
+    String deploymentHypothesisHint() {
+        boolean hasDeploys = hasTool("kex_deployment_events", "deployments.list_recent");
+        boolean hasChanges = hasTool("kex_recent_changes", "kafka.list_recent_changes");
+        if (!hasDeploys && !hasChanges) return "";
+        return "\n\nCorrélation release disponible : inclus explicitement l'hypothèse d'une régression liée à un "
+                + "déploiement ou un changement Kafka récent (vérifiable et écartable par preuve).";
+    }
+
+    String deploymentScopingHint(Investigation investigation) {
+        boolean hasDeploys = hasTool("kex_deployment_events", "deployments.list_recent");
+        boolean hasChanges = hasTool("kex_recent_changes", "kafka.list_recent_changes");
+        if (!hasDeploys && !hasChanges) return "";
+        Instant base = investigation.createdAt() != null ? investigation.createdAt() : clock.instant();
+        Instant since = base.minus(Duration.ofHours(2));
+        String component = alertComponent(investigation.alert());
+        String topic = alertValue(investigation.alert(), List.of("topic", "kafka_topic"));
+        StringBuilder sb = new StringBuilder("\n\nCorrélation déploiements & changements récents (depuis ")
+                .append(since).append(") : ");
+        if (hasDeploys) {
+            sb.append("appelle `kex_deployment_events` avec `since=\"").append(since).append("\"");
+            if (component != null) {
+                sb.append("`, `componentIds=[\"").append(component).append("\"]");
+            } else {
+                sb.append('`');
+            }
+            if (hasChanges) sb.append(" ; ");
+        }
+        if (hasChanges) {
+            sb.append("appelle `kex_recent_changes` avec `since=\"").append(since).append("\"");
+            if (topic != null) {
+                sb.append("`, `topics=[\"").append(topic).append("\"]");
+            } else {
+                sb.append('`');
+            }
+        }
+        if (hasTool("spectra_search", null) && component != null) {
+            sb.append(". Si un déploiement récent ressort, recoupe immédiatement via `spectra_search` avec "
+                    + "`componentId=\"").append(component).append("\"` et `docType=\"PR_IMPACT\"`");
+        }
+        sb.append('.');
+        return sb.toString();
     }
 
     String ragScopingHint(Investigation investigation) {
-        boolean hasSpectraSearch = allowedTools.stream()
-                .map(naming::canonical)
-                .anyMatch(t -> "spectra_search".equals(t) || t.endsWith("__spectra_search"));
-        if (!hasSpectraSearch) return "";
+        if (!hasTool("spectra_search", null)) return "";
         String component = alertComponent(investigation.alert());
         if (component == null) return "";
+        String freshnessNote = docFreshnessHint.apply(component);
+        String freshnessSuffix = freshnessNote == null || freshnessNote.isBlank() ? "" : "\n" + freshnessNote.strip();
         return """
 
 
                 Documentation Argos RAG disponible : pour le composant « %s », cible d'abord `spectra_search`
-                avec `componentId="%s"` et `docType="DEX"` ou `docType="POSTMORTEM"` (puis `RUNBOOK`/`DAT`/`SPEC`
+                avec `componentId="%s"` et `docType="DEX"` ou `docType="POSTMORTEM"` (puis `PR_IMPACT`/`RUNBOOK`/`DAT`/`SPEC`
                 ou sans filtre si aucun document indexé ne répond), et appelle `spectra_read_document` pour
-                relire la procédure citée.
-                """.formatted(component, component).stripTrailing();
+                relire la procédure citée.%s
+                """.formatted(component, component, freshnessSuffix).stripTrailing();
+    }
+
+    private boolean hasTool(String rawName, String canonicalRole) {
+        return allowedTools.stream().anyMatch(exposed -> {
+            String canonical = naming.canonical(exposed);
+            if (canonicalRole != null && canonicalRole.equals(canonical)) return true;
+            return rawName.equals(exposed) || rawName.equals(canonical)
+                    || exposed.endsWith("__" + rawName) || canonical.endsWith("__" + rawName);
+        });
     }
 
     static String alertComponent(Map<String, Object> alert) {
+        return alertValue(alert, List.of("component_id", "componentId", "component", "service", "app"));
+    }
+
+    private static String alertValue(Map<String, Object> alert, List<String> keys) {
         if (alert == null || alert.isEmpty()) return null;
-        for (String key : List.of("component_id", "componentId", "component", "service", "app")) {
+        for (String key : keys) {
             String value = nonBlankString(alert.get(key));
             if (value != null) return value;
         }
         for (String containerKey : List.of("scope", "labels")) {
             Object nestedObj = alert.get(containerKey);
             if (nestedObj instanceof Map<?, ?> nested) {
-                for (String key : List.of("component_id", "componentId", "component", "service", "app")) {
+                for (String key : keys) {
                     String value = nonBlankString(nested.get(key));
                     if (value != null) return value;
                 }
