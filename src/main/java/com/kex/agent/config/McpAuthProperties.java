@@ -2,15 +2,42 @@
 // Copyright (C) 2026 Kex Agent AI Contributors
 package com.kex.agent.config;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
-/** Jetons à injecter sur les transports MCP HTTP, par préfixe d'URL. */
+/**
+ * Jetons à injecter sur les transports MCP HTTP, par préfixe d'URL.
+ *
+ * <p>Les entrées nommées ({@code kex.mcp.tokens.<nom>.*}) fusionnent naturellement entre surcouches
+ * Docker Compose (ex. {@code compose.identity.yml} + {@code compose.rag.yml}), contrairement à la
+ * liste positionnelle historique {@code kex.mcp.bearer-tokens[]} qu'une surcouche remplace en bloc.
+ */
 @ConfigurationProperties("kex.mcp")
-public record McpAuthProperties(@DefaultValue List<BearerToken> bearerTokens) {
+public record McpAuthProperties(@DefaultValue List<BearerToken> bearerTokens,
+                                Map<String, BearerToken> tokens) {
+
+    @ConstructorBinding
+    public McpAuthProperties {
+        bearerTokens = bearerTokens == null ? List.of() : List.copyOf(bearerTokens);
+        tokens = tokens == null ? Map.of() : Map.copyOf(tokens);
+    }
+
+    public McpAuthProperties(List<BearerToken> bearerTokens) {
+        this(bearerTokens, Map.of());
+    }
+
+    /** Entrées nommées en priorité (gagnent sur même préfixe), suivies de la liste historique. */
+    public List<BearerToken> effectiveTokens() {
+        List<BearerToken> merged = new ArrayList<>(tokens.size() + bearerTokens.size());
+        merged.addAll(tokens.values());
+        merged.addAll(bearerTokens);
+        return List.copyOf(merged);
+    }
 
     /**
      * @param header en-tête qui porte le jeton tel quel ; absent, {@code Authorization: Bearer}.

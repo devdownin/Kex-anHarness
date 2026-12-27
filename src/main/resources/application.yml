@@ -163,6 +163,17 @@ kex:
     retry-max-attempts: 3
     retry-wait-duration: 500ms
 
+  argos:
+    doc-freshness:
+      # Contrôle en lecture seule de la fraîcheur documentaire dans Argos RAG (GET /api/sources/argos-freshness).
+      # Alimente la jauge Prometheus kex.argos.doc.freshness.components{status=FRESH|STALE|MISSING|UNKNOWN}.
+      enabled: ${KEX_ARGOS_DOC_FRESHNESS_ENABLED:false}
+      rag-url: ${KEX_ARGOS_DOC_FRESHNESS_RAG_URL:${SPECTRALLM_URL:}}
+      api-key: ${KEX_ARGOS_DOC_FRESHNESS_API_KEY:${SPECTRA_API_KEY:}}
+      collection: ${KEX_ARGOS_DOC_FRESHNESS_COLLECTION:argos_architecture}
+      timeout: ${KEX_ARGOS_DOC_FRESHNESS_TIMEOUT:10s}
+      interval: ${KEX_ARGOS_DOC_FRESHNESS_INTERVAL:2m}
+
   mcp:
     # Le transport MCP n'a pas de propriété d'en-tête : le jeton est injecté par
     # McpBearerTokenCustomizer, restreint au préfixe d'URL pour ne pas le diffuser ailleurs.

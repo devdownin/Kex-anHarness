@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Kex Agent AI Contributors
+package com.kex.agent.manifest;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.springframework.util.StringUtils;
+
+/**
+ * Compare le commit de chaque manifeste actif au dernier commit indexé dans Argos RAG.
+ *
+ * <p>Si Argos RAG est injoignable ou renvoie une réponse illisible, chaque composant reçoit
+ * {@link DocFreshnessReading.Status#UNKNOWN} afin qu'une panne de l'indexeur ne déclenche jamais de
+ * faux positifs {@code MISSING} ou {@code STALE}.
+ */
+public class DocFreshnessService {
+
+    private final ManifestStore manifests;
+    private final DocFreshnessClient client;
+    private final Clock clock;
+    private final AtomicReference<List<DocFreshnessReading>> latest = new AtomicReference<>(List.of());
+
+    DocFreshnessService(ManifestStore manifests, DocFreshnessClient client, Clock clock) {
+        this.manifests = manifests;
+        this.client = client;
+        this.clock = clock;
+    }
+
+    public List<DocFreshnessReading> check() {
+        Instant now = clock.instant();
+        List<ReceivedManifest> active = manifests.current();
+        if (active.isEmpty()) {
+            latest.set(List.of());
+            return List.of();
+        }
+        Optional<Map<String, DocFreshnessClient.IndexedComponent>> indexed = client.fetch();
+        List<DocFreshnessReading> results = new ArrayList<>(active.size());
+        for (ReceivedManifest manifest : active) {
+            if (indexed.isEmpty()) {
+                results.add(new DocFreshnessReading(
+                        manifest.componentId(), manifest.commit(), null, List.of(), 0,
+                        DocFreshnessReading.Status.UNKNOWN, now, "Argos RAG indisponible ou illisible"));
+                continue;
+            }
+            DocFreshnessClient.IndexedComponent entry = indexed.get().get(manifest.componentId());
+            if (entry == null || entry.documentCount() <= 0) {
+                results.add(new DocFreshnessReading(
+                        manifest.componentId(), manifest.commit(), null, List.of(), 0,
+                        DocFreshnessReading.Status.MISSING, now, "Aucun document indexé pour ce composant"));
+                continue;
+            }
+            List<String> docTypes = entry.docTypes() == null ? List.of() : List.copyOf(entry.docTypes());
+            boolean fresh = StringUtils.hasText(manifest.commit())
+                    && manifest.commit().equals(entry.latestCommitSha());
+            results.add(new DocFreshnessReading(
+                    manifest.componentId(), manifest.commit(), entry.latestCommitSha(), docTypes,
+                    entry.documentCount(),
+                    fresh ? DocFreshnessReading.Status.FRESH : DocFreshnessReading.Status.STALE,
+                    now,
+                    fresh ? null : "Le commit indexé diffère du manifeste en vigueur"));
+        }
+        List<DocFreshnessReading> snapshot = List.copyOf(results);
+        latest.set(snapshot);
+        return snapshot;
+    }
+
+    public List<DocFreshnessReading> readings() {
+        return latest.get();
+    }
+}

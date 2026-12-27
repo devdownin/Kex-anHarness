@@ -47,6 +47,21 @@ class ManifestHashTest {
     }
 
     @Test
+    void tous_les_vecteurs_canoniques_d_argos_donnent_la_meme_empreinte() throws IOException {
+        ObjectNode vectorsDoc = fixture("manifest-hash-vectors.json");
+        JsonNode vectors = vectorsDoc.get("vectors");
+        assertThat(vectors).isNotNull();
+        assertThat(vectors.size()).isGreaterThanOrEqualTo(3);
+        for (JsonNode entry : vectors) {
+            String id = entry.get("id").asText();
+            String expected = entry.get("expected_content_hash").asText();
+            assertThat(ManifestHash.contentHash(entry.get("manifest")))
+                    .as("Vecteur canonique Argos %s", id)
+                    .isEqualTo(expected);
+        }
+    }
+
+    @Test
     void l_ordre_des_tableaux_et_les_citations_ne_changent_pas_l_empreinte() throws IOException {
         ObjectNode manifest = fixture("supervision-manifest.json");
         String before = ManifestHash.contentHash(manifest);
