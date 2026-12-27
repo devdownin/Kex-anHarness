@@ -177,11 +177,19 @@ l'agent ne fixe plus lui-même. `spectra_search` rend les mêmes passages sans a
 `spectra_status` est refusé aussi : il sert au diagnostic d'un opérateur (`spectra-mcp-probe`
 ci-dessous), pas à une réponse.
 
-Lorsque les dossiers d'Argos Architect sont exportés via `myarchitec rag-export` et synchronisés
-dans Argos RAG (voir [Argos `docs/rag-sync.md`](https://github.com/devdownin/Argos/blob/main/docs/rag-sync.md)),
+Lorsque les dossiers d'Argos Architect (`myarchitec rag-export`) et les retours d'expérience
+d'Argos Supervisor (`kex.agent.rag-feedback.enabled=true`) sont synchronisés dans Argos RAG
+(voir [Argos `docs/rag-sync.md`](https://github.com/devdownin/Argos/blob/main/docs/rag-sync.md)),
 `spectra_search` accepte les filtres optionnels `componentId` et `docType` (`DEX`, `DAT`, `DAA`,
-`SPEC`, `ADR`…). Pendant une investigation AMIS ou d'alerte, `InvestigationRunner` oriente
-automatiquement l'agent sur le `component_id` / `service` de l'alerte et son `DEX` avant d'élargir.
+`SPEC`, `ADR`, `POSTMORTEM`, `RUNBOOK`…). Pendant une investigation AMIS ou d'alerte,
+`InvestigationRunner` oriente automatiquement l'agent sur le `component_id` / `service` de
+l'alerte, son `DEX` et ses `POSTMORTEM` / `RUNBOOK` avant d'élargir.
+
+Dans le sens retour (**Supervisor → Argos RAG**, éteint par défaut), `kex.agent.rag-feedback.enabled=true`
+exporte automatiquement au format canonique `argos-rag-doc/v1` (masqué via `ToolOutputScrubber`)
+chaque incident issu d'une investigation `CLOSED` (`docType=POSTMORTEM`) et chaque compétence
+`APPROVED` (`docType=RUNBOOK`, supprimée si retirée). Un administrateur peut aussi déclencher une
+réconciliation complète via `POST /api/agent/rag-feedback/export` (`GET /api/agent/rag-feedback/status`).
 
 Le refus est une règle `kex.agent.tools.rules` (voir [TOOL-CONTROLS.md](TOOL-CONTROLS.md)). Il
 s'applique au modèle comme aux appels directs de la console. Pour le lever :

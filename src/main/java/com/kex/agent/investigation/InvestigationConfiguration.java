@@ -100,15 +100,27 @@ class InvestigationConfiguration {
         return new HypothesisEngine(properties.confidenceThreshold());
     }
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(InvestigationConfiguration.class);
+
     @Bean
     InvestigationEngine investigationEngine(InvestigationRepository repository, HypothesisEngine hypotheses,
                                             InvestigationProperties properties, EpisodicMemory episodic,
-                                            SemanticMemory semantic) {
+                                            SemanticMemory semantic,
+                                            ObjectProvider<RagFeedbackExporter> ragFeedback) {
         InvestigationEngine engine = new InvestigationEngine(repository, hypotheses, properties::budgetFor,
                 Set.copyOf(properties.documentaryTools()), Clock.systemUTC());
         // Une investigation close, et seulement close, entre en mémoire épisodique (ADR-04).
-        engine.onClosed((investigation, runbookId, resolution, actor) ->
-                episodic.capture(investigation, runbookId, resolution, actor));
+        engine.onClosed((investigation, runbookId, resolution, actor) -> {
+            IncidentRecord saved = episodic.capture(investigation, runbookId, resolution, actor);
+            RagFeedbackExporter exporter = ragFeedback == null ? null : ragFeedback.getIfAvailable();
+            if (saved != null && exporter != null) {
+                try {
+                    exporter.exportIncident(saved);
+                } catch (RuntimeException ex) {
+                    log.warn("Export post-mortem Argos RAG ignoré pour {} : {}", saved.incidentId(), ex.getMessage());
+                }
+            }
+        });
         var topology = properties.topology();
         if (topology.correlation()) {
             engine.correlator(new AlertCorrelator(semantic.graph(), topology.correlationWindow(),

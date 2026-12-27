@@ -228,6 +228,8 @@ class InvestigationRunnerTest {
         assertThat(withSpectra.ragScopingHint(inv))
                 .contains("componentId=\"order-service\"")
                 .contains("docType=\"DEX\"")
+                .contains("docType=\"POSTMORTEM\"")
+                .contains("RUNBOOK")
                 .contains("spectra_read_document");
 
         InvestigationRunner withoutSpectra = runner(1);

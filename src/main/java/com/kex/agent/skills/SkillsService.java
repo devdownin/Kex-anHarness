@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -27,10 +29,22 @@ import com.kex.agent.memory.SkillScope;
 public final class SkillsService {
     private final LearningRepository repository;
     private final Clock clock;
+    private final List<Consumer<LearningEntry>> approvedListeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<String>> retiredListeners = new CopyOnWriteArrayList<>();
 
     public SkillsService(LearningRepository repository, Clock clock) {
         this.repository = repository;
         this.clock = clock;
+    }
+
+    /** Enregistre un observateur appelé après approbation humaine ({@code APPROVED}) d'une compétence. */
+    public void onApproved(Consumer<LearningEntry> listener) {
+        if (listener != null) approvedListeners.add(listener);
+    }
+
+    /** Enregistre un observateur appelé après retrait humain ({@code RETIRED}) d'une compétence approuvée. */
+    public void onRetired(Consumer<String> listener) {
+        if (listener != null) retiredListeners.add(listener);
     }
 
     public LearningEntry propose(String owner, String title, String markdown, String evidence, String conversationId) {
@@ -225,6 +239,7 @@ public final class SkillsService {
         if (!repository.replace(entry.reviewed("RETIRED", actor, clock.instant(), reason), "APPROVED")) {
             throw new IllegalStateException("Compétence inconnue ou non approuvée");
         }
+        retiredListeners.forEach(listener -> listener.accept(id));
     }
 
     /**
@@ -251,7 +266,11 @@ public final class SkillsService {
         if (!repository.review(owner, id, approve ? "APPROVED" : "REJECTED", actor, clock.instant(), reason)) {
             throw new IllegalStateException("Compétence inconnue ou déjà examinée");
         }
-        return list(owner).stream().filter(entry -> entry.id().equals(id)).findFirst().orElseThrow();
+        LearningEntry updated = list(owner).stream().filter(entry -> entry.id().equals(id)).findFirst().orElseThrow();
+        if (approve) {
+            approvedListeners.forEach(listener -> listener.accept(updated));
+        }
+        return updated;
     }
 
     /**

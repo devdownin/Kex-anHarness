@@ -140,6 +140,7 @@ class SecurityConfig {
                                 "/api/agent/skills/*/reject", "/api/agent/skills/*/probe", "/api/agent/skills/probe-together",
                                 "/api/agent/skills/*/retire", "/api/agent/skills/import/*",
                                 "/api/agent/skills/consolidation/draft-runbook",
+                                "/api/agent/rag-feedback/export",
                                 "/api/agent/memory/summaries/*/contradict").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/agent/mcp/servers",
                                 "/api/agent/supervision/processes",
@@ -161,6 +162,7 @@ class SecurityConfig {
                         // ordinaire de compétences.
                         .requestMatchers(HttpMethod.GET, "/api/agent/skills/review-queue",
                                 "/api/agent/skills/consolidation",
+                                "/api/agent/rag-feedback/status",
                                 "/api/agent/skills/*/probe-suggestion", "/api/agent/skills/*/precedents",
                                 "/api/agent/skills/*/promotion-check").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/agent/memory/*",
