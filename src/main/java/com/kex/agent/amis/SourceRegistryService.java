@@ -299,6 +299,48 @@ public final class SourceRegistryService {
         metrics.recordSourceHealth(source.tenantId(), source.sourceKey(), HealthState.UP);
     }
 
+    public SourceHealth recordPullSuccess(MonitoringSource source, long latencyMs) {
+        Instant now = clock.instant();
+        SourceHealth prev = store.findHealth(source.tenantId(), source.id())
+                .orElseGet(() -> SourceHealth.initial(source.id(), source.tenantId(), now));
+        SourceHealth next = new SourceHealth(source.id(), source.tenantId(), HealthState.UP,
+                now, prev.lastFailureAt(), latencyMs, 0, null, prev.lastWatchdogAt(), now);
+        store.saveHealth(next);
+        metrics.recordSourceHealth(source.tenantId(), source.sourceKey(), HealthState.UP);
+        return next;
+    }
+
+    public Optional<SourceHealthEvent> recordPullFailure(MonitoringSource source, String errorCategory,
+                                                         long latencyMs) {
+        Instant now = clock.instant();
+        SourceHealth prev = store.findHealth(source.tenantId(), source.id())
+                .orElseGet(() -> SourceHealth.initial(source.id(), source.tenantId(), now));
+        int failures = prev.consecutiveFailures() + 1;
+        HealthState target = failures >= 3 ? HealthState.DOWN : HealthState.DEGRADED;
+        SourceHealth next = new SourceHealth(source.id(), source.tenantId(), target,
+                prev.lastSuccessAt(), now, latencyMs, failures,
+                errorCategory == null || errorCategory.isBlank() ? "UNKNOWN" : errorCategory,
+                prev.lastWatchdogAt(), now);
+        store.saveHealth(next);
+        metrics.recordSourceHealth(source.tenantId(), source.sourceKey(), target);
+        if (target == prev.state()) {
+            return Optional.empty();
+        }
+        return Optional.of(new SourceHealthEvent(
+                UUID.randomUUID().toString(),
+                "3.0",
+                "SOURCE_HEALTH_CHANGED",
+                source.tenantId(),
+                now,
+                source.id(),
+                source.sourceKey(),
+                source.type(),
+                prev.state(),
+                target,
+                next.errorCategory(),
+                prev.lastSuccessAt() != null ? prev.lastSuccessAt() : source.createdAt()));
+    }
+
     /**
      * Évalue l'expiration du signal {@code Watchdog} (§4.4) : absence au-delà de
      * {@code 2 * watchdogRepeatInterval} -> {@code DEGRADED}, au-delà de

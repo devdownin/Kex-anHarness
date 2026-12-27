@@ -12,7 +12,6 @@ import java.util.NoSuchElementException;
 import java.util.UUID;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.amis.AmisModels.AlertEvent;
 import com.kex.agent.amis.AmisModels.AlertInstance;
 import com.kex.agent.amis.AmisModels.AlertStatus;
@@ -102,24 +101,42 @@ public final class AmisMonitoringController {
             int openQuarantineCount,
             int recentRejectionsCount) {}
 
+    public record PromqlQueryRequest(
+            String promql,
+            Instant start,
+            Instant end,
+            Long stepSeconds,
+            Long timeoutSeconds,
+            Integer maxSeries) {}
+
+    public record EvaluateRequirementsRequest(List<AmisRequirementFacade.EvaluationRequest> requests) {}
+
     private final SourceRegistryService sourceRegistry;
     private final WebhookIngestionService ingestion;
     private final AlertLifecycleService lifecycle;
     private final ParserRegistry parserRegistry;
     private final AmisAuditService audit;
     private final AmisStore store;
-    private final ObjectMapper mapper;
+    private final PromqlGuard promqlGuard;
+    private final AmisPrometheusClient prometheusClient;
+    private final PushPullReconciler reconciler;
+    private final AmisRequirementFacade requirementFacade;
 
     public AmisMonitoringController(SourceRegistryService sourceRegistry, WebhookIngestionService ingestion,
                                     AlertLifecycleService lifecycle, ParserRegistry parserRegistry,
-                                    AmisAuditService audit, AmisStore store, ObjectMapper mapper) {
+                                    AmisAuditService audit, AmisStore store,
+                                    PromqlGuard promqlGuard, AmisPrometheusClient prometheusClient,
+                                    PushPullReconciler reconciler, AmisRequirementFacade requirementFacade) {
         this.sourceRegistry = sourceRegistry;
         this.ingestion = ingestion;
         this.lifecycle = lifecycle;
         this.parserRegistry = parserRegistry;
         this.audit = audit;
         this.store = store;
-        this.mapper = mapper;
+        this.promqlGuard = promqlGuard;
+        this.prometheusClient = prometheusClient;
+        this.reconciler = reconciler;
+        this.requirementFacade = requirementFacade;
     }
 
     // ── §14.1 Sources ──
@@ -173,6 +190,79 @@ public final class AmisMonitoringController {
     public SourceHealth sourceHealth(Principal principal, @PathVariable String id) {
         return sourceRegistry.health(tenant(principal), id)
                 .orElseThrow(() -> new NoSuchElementException("Santé de source introuvable : " + id));
+    }
+
+    @PostMapping("/api/v1/monitoring/sources/{id}/test")
+    public AmisPrometheusClient.ConnectionTestResult testSource(Principal principal, @PathVariable String id) {
+        String tenantId = tenant(principal);
+        MonitoringSource source = sourceRegistry.findById(tenantId, id)
+                .orElseThrow(() -> new NoSuchElementException("Source introuvable : " + id));
+        AmisPrometheusClient.ConnectionTestResult result;
+        if (source.type() == AmisModels.SourceType.PROMETHEUS) {
+            result = prometheusClient.testConnection(source);
+            if (result.reachable()) {
+                sourceRegistry.recordPullSuccess(source, result.latencyMs());
+            } else {
+                sourceRegistry.recordPullFailure(source, result.errorCategory(), result.latencyMs());
+            }
+        } else {
+            result = new AmisPrometheusClient.ConnectionTestResult(true, null, 0L, null,
+                    "Source Push prête (endpoint configuré)");
+        }
+        audit.record(tenantId, actor(principal), "SOURCE_TESTED", "MONITORING_SOURCE", id,
+                null, "reachable=" + result.reachable() + ",latencyMs=" + result.latencyMs());
+        return result;
+    }
+
+    @PostMapping("/api/v1/monitoring/sources/{id}/query")
+    public ResponseEntity<?> querySource(Principal principal, @PathVariable String id,
+                                         @RequestBody PromqlQueryRequest req) {
+        String tenantId = tenant(principal);
+        if (req == null) {
+            throw new IllegalArgumentException("Corps de requête PromQL obligatoire");
+        }
+        MonitoringSource source = sourceRegistry.findById(tenantId, id)
+                .orElseThrow(() -> new NoSuchElementException("Source introuvable : " + id));
+        if (source.type() != AmisModels.SourceType.PROMETHEUS) {
+            throw new IllegalArgumentException("Les requêtes PromQL sont réservées aux sources PROMETHEUS");
+        }
+        java.time.Duration timeout = req.timeoutSeconds() == null ? null : java.time.Duration.ofSeconds(req.timeoutSeconds());
+        if (req.start() != null || req.end() != null) {
+            java.time.Duration step = req.stepSeconds() == null ? null : java.time.Duration.ofSeconds(req.stepSeconds());
+            PromqlGuard.ValidatedRangeQuery validated = promqlGuard.validateRange(
+                    req.promql(), source.enforcedLabelMatchers(), req.start(), req.end(),
+                    step, timeout, req.maxSeries());
+            audit.record(tenantId, actor(principal), "PROMQL_RANGE_EXECUTED", "MONITORING_SOURCE", id,
+                    null, "len=" + validated.promql().length());
+            return ResponseEntity.ok(prometheusClient.queryRange(source, validated));
+        }
+        PromqlGuard.ValidatedQuery validated = promqlGuard.validateInstant(
+                req.promql(), source.enforcedLabelMatchers(), timeout, req.maxSeries());
+        audit.record(tenantId, actor(principal), "PROMQL_INSTANT_EXECUTED", "MONITORING_SOURCE", id,
+                null, "len=" + validated.promql().length());
+        return ResponseEntity.ok(prometheusClient.queryInstant(source, validated));
+    }
+
+    @PostMapping("/api/v1/monitoring/sources/{id}/reconcile")
+    public PushPullReconciler.ReconciliationSummary reconcileSource(Principal principal, @PathVariable String id) {
+        String tenantId = tenant(principal);
+        MonitoringSource source = sourceRegistry.findById(tenantId, id)
+                .orElseThrow(() -> new NoSuchElementException("Source introuvable : " + id));
+        PushPullReconciler.ReconciliationSummary summary = reconciler.reconcile(source);
+        audit.record(tenantId, actor(principal), "SOURCE_RECONCILED", "MONITORING_SOURCE", id,
+                null, "available=" + summary.sourceAvailable() + ",mismatches=" + summary.mismatchesDetected());
+        return summary;
+    }
+
+    // ── §14.5 Façade ENF multi-Prometheus ──
+
+    @PostMapping("/api/v1/monitoring/requirements/evaluate")
+    public List<AmisRequirementFacade.EvaluationResult> evaluateRequirements(
+            Principal principal, @RequestBody EvaluateRequirementsRequest req) {
+        if (req == null || req.requests() == null) {
+            throw new IllegalArgumentException("Liste requests obligatoire");
+        }
+        return requirementFacade.evaluate(tenant(principal), req.requests());
     }
 
     // ── §14.2 Notifications & Rejets ──
@@ -330,10 +420,26 @@ public final class AmisMonitoringController {
         return problem(HttpStatus.NOT_FOUND, "NOT_FOUND", ex.getMessage());
     }
 
-    @ExceptionHandler({IllegalArgumentException.class, AmisEndpointValidator.SecurityException.class})
+    @ExceptionHandler({
+            IllegalArgumentException.class,
+            AmisEndpointValidator.SecurityException.class,
+            PromqlGuard.PromqlRejectedException.class
+    })
     public ResponseEntity<ProblemDetail> badRequest(RuntimeException ex) {
-        String code = ex instanceof AmisEndpointValidator.SecurityException ? "SSRF_REJECTED" : "INVALID_REQUEST";
+        String code;
+        if (ex instanceof AmisEndpointValidator.SecurityException) {
+            code = "SSRF_REJECTED";
+        } else if (ex instanceof PromqlGuard.PromqlRejectedException) {
+            code = "PROMQL_REJECTED";
+        } else {
+            code = "INVALID_REQUEST";
+        }
         return problem(HttpStatus.BAD_REQUEST, code, ex.getMessage());
+    }
+
+    @ExceptionHandler(AmisPrometheusClient.UnavailableException.class)
+    public ResponseEntity<ProblemDetail> serviceUnavailable(AmisPrometheusClient.UnavailableException ex) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "SOURCE_UNAVAILABLE", ex.getMessage());
     }
 
     @ExceptionHandler(IllegalStateException.class)

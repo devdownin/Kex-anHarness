@@ -3,12 +3,17 @@
 package com.kex.agent.amis;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kex.agent.supervision.CycleLock;
+import com.kex.agent.supervision.JdbcCycleLock;
+import com.kex.agent.supervision.LocalCycleLock;
 import com.kex.agent.tools.ToolOutputScrubber;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -94,6 +99,49 @@ public class AmisConfig {
                 clock.getIfAvailable(Clock::systemUTC));
     }
 
+    @Bean
+    PromqlGuard promqlGuard() {
+        return new PromqlGuard();
+    }
+
+    @Bean
+    AmisPrometheusClient amisPrometheusClient(AmisEndpointValidator validator, ObjectMapper objectMapper,
+                                              AmisMetrics metrics, ObjectProvider<Clock> clock) {
+        return new AmisPrometheusClient(validator, objectMapper, metrics,
+                clock.getIfAvailable(Clock::systemUTC));
+    }
+
+    @Bean
+    AlertmanagerApiClient alertmanagerApiClient(AmisEndpointValidator validator, ObjectMapper objectMapper) {
+        return new AlertmanagerApiClient(validator, objectMapper);
+    }
+
+    @Bean(name = "amisReconcileLock")
+    @Profile("!shared-memory")
+    CycleLock localAmisReconcileLock() {
+        return new LocalCycleLock();
+    }
+
+    @Bean
+    PushPullReconciler pushPullReconciler(AmisStore store, AmisPrometheusClient prometheusClient,
+                                          AlertmanagerApiClient alertmanagerApiClient,
+                                          CanonicalNormalizer normalizer, AlertLifecycleService lifecycle,
+                                          SourceRegistryService sourceRegistry, AmisMetrics metrics,
+                                          @Qualifier("amisReconcileLock") CycleLock reconcileLock,
+                                          ObjectProvider<Clock> clock) {
+        return new PushPullReconciler(store, prometheusClient, alertmanagerApiClient, normalizer, lifecycle,
+                sourceRegistry, metrics, reconcileLock, clock.getIfAvailable(Clock::systemUTC),
+                PushPullReconciler.DEFAULT_GRACE_WINDOW);
+    }
+
+    @Bean
+    AmisRequirementFacade amisRequirementFacade(AmisStore store, PromqlGuard promqlGuard,
+                                                AmisPrometheusClient prometheusClient,
+                                                ObjectProvider<Clock> clock) {
+        return new AmisRequirementFacade(store, promqlGuard, prometheusClient,
+                clock.getIfAvailable(Clock::systemUTC));
+    }
+
     @Configuration(proxyBeanMethods = false)
     @Profile("shared-memory")
     static class JdbcAmisConfig {
@@ -101,6 +149,12 @@ public class AmisConfig {
         @Bean
         AmisStore jdbcAmisStore(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
             return new JdbcAmisStore(jdbcTemplate, objectMapper);
+        }
+
+        @Bean(name = "amisReconcileLock")
+        CycleLock jdbcAmisReconcileLock(JdbcTemplate jdbcTemplate, ObjectProvider<Clock> clock) {
+            return new JdbcCycleLock("amis-prometheus-reconcile", jdbcTemplate,
+                    clock.getIfAvailable(Clock::systemUTC), Duration.ofMinutes(2));
         }
     }
 }
