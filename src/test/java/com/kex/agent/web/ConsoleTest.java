@@ -73,6 +73,7 @@ class ConsoleTest {
         // Les modules sont importés les uns par les autres : un seul 404 casse toute la console.
         for (String asset : List.of("forecasts.js", "console.js", "core.js", "supervision.js", "tools.js", "chat.js",
                 "kafka.js", "kafka-sql-assist.js", "kafka-sql-assist-view.js", "memory.js", "llm.js",
+                "amis.js", "amis-model.js",
                 "console.css", "brand/supervisor.svg", "brand/supervisor-dark.svg", "brand/supervisor-180.png")) {
             assertThat(get("/assets/" + asset).statusCode()).as(asset).isEqualTo(200);
         }
@@ -126,12 +127,17 @@ class ConsoleTest {
         String modules = get("/assets/console.js").body() + get("/assets/chat.js").body()
                 + get("/assets/tools.js").body() + get("/assets/supervision.js").body()
                 + get("/assets/kafka.js").body() + get("/assets/kafka-sql-assist.js").body()
-                + get("/assets/llm.js").body();
+                + get("/assets/llm.js").body() + get("/assets/amis.js").body();
         assertThat(modules)
                 .contains("/api/agent/chat/stream")
                 .contains("/api/agent/conversations/")
                 .contains("/api/agent/mcp/servers")
-                .contains("/api/agent/supervision");
+                .contains("/api/agent/supervision")
+                .contains("/api/v1/monitoring/sources")
+                .contains("/api/v1/monitoring/alerts")
+                .contains("/api/v1/monitoring/quarantine")
+                .contains("/api/v1/monitoring/replay-jobs")
+                .contains("/api/v1/monitoring/parsers");
 
         // Les vues de supervision et les routes du contrôleur doivent citer les mêmes segments.
         for (String route : List.of("/overview", "/status", "/cycles", "/decisions", "/policy",

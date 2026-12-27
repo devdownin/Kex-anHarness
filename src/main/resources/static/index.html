@@ -44,6 +44,9 @@
       <a class="nav-item nav-primary" href="#/integrations" data-view="integrations" aria-label="Flux &amp; intégrations">
         <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 7h8v10H8z"/><path d="M4 10h4M16 10h4M4 14h4M16 14h4"/></svg>
         <span class="nav-label-long">Flux &amp; intégrations</span><span class="nav-label-short" aria-hidden="true">Flux</span></a>
+      <a class="nav-item" href="#/monitoring" data-view="monitoring" aria-label="Supervision AMIS">
+        <svg class="nav-ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>
+        Supervision AMIS</a>
 
       <hr>
       <span class="nav-section">Analyse &amp; action</span>
@@ -249,6 +252,7 @@
         <div class="hero-cluster" id="overview-cluster" aria-live="polite"></div>
       </section>
       <div class="kpis" id="kpis" data-dashboard-block="kpis"></div>
+      <div class="amis-overview-strip" id="overview-amis-strip" hidden aria-live="polite"></div>
       <section class="panel" data-dashboard-block="flows" aria-labelledby="overview-flows-title">
         <div class="panel-head">
           <div><span class="panel-kicker">Supervision</span><h2 id="overview-flows-title">Carte des flux</h2></div>
@@ -1054,6 +1058,154 @@
         </section>
       </div>
     </section>
+
+    <!-- ══ Supervision AMIS (§18, chargement dynamique) ══ -->
+    <section class="view" id="view-monitoring" hidden>
+      <header class="workspace-heading">
+        <div>
+          <h1>Supervision AMIS</h1>
+          <p>Sources Prometheus &amp; Alertmanager multi-tenant, réconciliation Push/Pull, quarantaine, replay audité et parseurs déclaratifs DSL.</p>
+        </div>
+        <div class="panel-actions">
+          <button type="button" class="primary" id="amis-open-create-source">Nouvelle source</button>
+          <button type="button" class="ghost" id="amis-refresh">Actualiser</button>
+        </div>
+      </header>
+
+      <div id="amis-disabled" hidden></div>
+
+      <div id="amis-content">
+        <div class="amis-health-strip" id="amis-health-strip" role="status" aria-live="polite"></div>
+
+        <div class="amis-tablist" id="amis-tablist" role="tablist" aria-label="Sections de supervision AMIS">
+          <button type="button" role="tab" id="amis-tab-sources" data-tab="sources" aria-selected="true" tabindex="0">Sources &amp; PromQL</button>
+          <button type="button" role="tab" id="amis-tab-alerts" data-tab="alerts" aria-selected="false" tabindex="-1">Alertes &amp; Réconciliation</button>
+          <button type="button" role="tab" id="amis-tab-quarantine" data-tab="quarantine" aria-selected="false" tabindex="-1">Quarantaine &amp; Replay</button>
+          <button type="button" role="tab" id="amis-tab-parsers" data-tab="parsers" aria-selected="false" tabindex="-1">Parseurs DSL &amp; Shadow</button>
+        </div>
+
+        <div role="tabpanel" id="amis-panel-sources" aria-labelledby="amis-tab-sources">
+          <div class="amis-panel-inner">
+            <div id="amis-sources-host" aria-live="polite"></div>
+            <section class="panel amis-promql-box" aria-labelledby="amis-promql-title">
+              <div class="panel-head">
+                <div>
+                  <span class="panel-kicker">Diagnostic borné · §5.3</span>
+                  <h2 id="amis-promql-title">Console PromQL sécurisée</h2>
+                </div>
+              </div>
+              <div class="amis-filter-bar">
+                <label>Source Prometheus
+                  <select id="amis-promql-source"></select>
+                </label>
+                <div class="amis-presets" id="amis-promql-presets"></div>
+              </div>
+              <div id="amis-promql-enforced" class="amis-source-meta"></div>
+              <label class="sr-only" for="amis-promql-input">Requête PromQL</label>
+              <textarea id="amis-promql-input" class="amis-code" rows="2" placeholder="up{job!=&quot;&quot;}"></textarea>
+              <div class="row-end">
+                <button type="button" class="primary" id="amis-promql-run">Exécuter (PromqlGuard)</button>
+              </div>
+              <div id="amis-promql-output" class="stack" aria-live="polite"></div>
+            </section>
+          </div>
+        </div>
+
+        <div role="tabpanel" id="amis-panel-alerts" aria-labelledby="amis-tab-alerts" hidden="until-found">
+          <div class="amis-panel-inner">
+            <div class="amis-filter-bar">
+              <label>Statut
+                <select id="amis-filter-status">
+                  <option value="">Tous</option>
+                  <option value="FIRING">FIRING</option>
+                  <option value="RESOLVED">RESOLVED</option>
+                  <option value="STALE">STALE</option>
+                  <option value="UNKNOWN">UNKNOWN</option>
+                </select>
+              </label>
+              <label>Sévérité
+                <select id="amis-filter-severity">
+                  <option value="">Toutes</option>
+                  <option value="CRITICAL">CRITICAL</option>
+                  <option value="HIGH">HIGH</option>
+                  <option value="WARNING">WARNING</option>
+                  <option value="INFO">INFO</option>
+                  <option value="UNKNOWN">UNKNOWN</option>
+                </select>
+              </label>
+              <label>Source
+                <input id="amis-filter-source" type="search" placeholder="sourceKey…" maxlength="128">
+              </label>
+            </div>
+            <div id="amis-alerts-host" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div role="tabpanel" id="amis-panel-quarantine" aria-labelledby="amis-tab-quarantine" hidden="until-found">
+          <div class="amis-panel-inner">
+            <section class="panel" aria-labelledby="amis-unknown-title">
+              <div class="panel-head">
+                <div><span class="panel-kicker">Regroupement structure_hash</span><h2 id="amis-unknown-title">Formats JSON inconnus</h2></div>
+              </div>
+              <div id="amis-unknown-host" aria-live="polite"></div>
+            </section>
+            <section class="panel" aria-labelledby="amis-replay-title">
+              <div class="panel-head">
+                <div><span class="panel-kicker">Workflow 2 étapes · §13.2</span><h2 id="amis-replay-title">Replay borné de la quarantaine</h2></div>
+              </div>
+              <div class="amis-replay-grid">
+                <label>Parseur cible (parserId)
+                  <input id="amis-replay-parser-id" placeholder="alertmanager-v4" maxlength="128">
+                </label>
+                <label>Version explicite (parserVersion)
+                  <input id="amis-replay-parser-version" placeholder="4.0.0" maxlength="64">
+                </label>
+                <label>Filtre structure_hash (facultatif)
+                  <input id="amis-replay-hash" placeholder="empreinte structurelle" maxlength="64">
+                </label>
+                <label>Plafond (maxItems ≤ 10 000)
+                  <input id="amis-replay-max" type="number" min="1" max="10000" value="500">
+                </label>
+              </div>
+              <label>Motif audité (obligatoire)
+                <input id="amis-replay-reason" placeholder="Ex. Rattrapage après activation du parseur v1.0.0" maxlength="512">
+              </label>
+              <div class="amis-source-actions">
+                <button type="button" class="ghost" id="amis-replay-dryrun">1. Simuler (DRY_RUN)</button>
+                <button type="button" class="primary" id="amis-replay-apply" disabled>2. Appliquer (APPLY)</button>
+              </div>
+              <div id="amis-replay-status" class="amis-source-meta" role="status" aria-live="polite"></div>
+            </section>
+            <section class="panel" aria-labelledby="amis-quarantine-title">
+              <div class="panel-head">
+                <div><span class="panel-kicker">Isolation unitaire</span><h2 id="amis-quarantine-title">Quarantaine ouverte</h2></div>
+              </div>
+              <div id="amis-quarantine-host" aria-live="polite"></div>
+            </section>
+          </div>
+        </div>
+
+        <div role="tabpanel" id="amis-panel-parsers" aria-labelledby="amis-tab-parsers" hidden="until-found">
+          <div class="amis-panel-inner">
+            <div id="amis-parsers-host" aria-live="polite"></div>
+            <section class="panel amis-promql-box" aria-labelledby="amis-parser-bench-title">
+              <div class="panel-head">
+                <div>
+                  <span class="panel-kicker">Banc de test · §8.3</span>
+                  <h2 id="amis-parser-bench-title">Tester détection &amp; extraction sur un JSON</h2>
+                </div>
+              </div>
+              <label class="sr-only" for="amis-parser-test-input">Payload JSON d’exemple</label>
+              <textarea id="amis-parser-test-input" class="amis-code" rows="4" placeholder='{"version":"4","status":"firing","alerts":[{"status":"firing","labels":{"alertname":"DemoLag","severity":"warning"}}]}'></textarea>
+              <div class="row-end">
+                <button type="button" class="primary" id="amis-parser-test-run">Exécuter le banc de test</button>
+              </div>
+              <div id="amis-parser-test-output" class="stack" aria-live="polite"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Panneau latéral : le détail sans perdre le contexte de la liste. -->
@@ -1317,6 +1469,31 @@
     <div class="row-end">
       <button type="button" class="ghost" id="cancel-a2a-reply">Annuler</button>
       <button type="submit" class="primary" id="submit-a2a-reply">Envoyer</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="amis-source-dialog">
+  <form class="stack" id="amis-source-form">
+    <h2>Enregistrer une source AMIS</h2>
+    <p class="hint">Les URL sortantes sont vérifiées anti-SSRF. Les sources Push reçoivent un identifiant opaque et un secret émis une seule fois.</p>
+    <label for="amis-src-key">Clé unique (sourceKey)</label>
+    <input id="amis-src-key" required maxlength="128" pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]{0,127}" placeholder="prom-prod-eu">
+    <label for="amis-src-name">Nom affiché</label>
+    <input id="amis-src-name" required maxlength="200" placeholder="Prometheus Production EU">
+    <label for="amis-src-type">Type de source</label>
+    <select id="amis-src-type">
+      <option value="PROMETHEUS">PROMETHEUS (Pull + PromQL)</option>
+      <option value="ALERTMANAGER">ALERTMANAGER (Webhook Push)</option>
+      <option value="WEBHOOK_GENERIC">WEBHOOK_GENERIC (HMAC Push)</option>
+    </select>
+    <label for="amis-src-url">URL de base (obligatoire pour PROMETHEUS)</label>
+    <input id="amis-src-url" type="url" maxlength="1024" placeholder="https://prometheus.example.com">
+    <label for="amis-src-env">Environnement</label>
+    <input id="amis-src-env" required maxlength="64" value="PRODUCTION">
+    <div class="row-end">
+      <button type="button" class="ghost" id="amis-cancel-source">Annuler</button>
+      <button type="submit" class="primary">Enregistrer</button>
     </div>
   </form>
 </dialog>

@@ -90,7 +90,7 @@ public final class AmisMonitoringController {
 
     public record DismissRequest(String reason) {}
 
-    public record ParserTestRequest(String parserId, String sourceId, JsonNode payload) {}
+    public record ParserTestRequest(String parserId, String sourceId, Object payload) {}
 
     public record ParserTestResponse(DetectionResult detection, String selectedParserId, ParseResult parseResult) {}
 
@@ -382,11 +382,12 @@ public final class AmisMonitoringController {
         if (req == null || req.payload() == null) {
             throw new IllegalArgumentException("payload JSON obligatoire");
         }
+        JsonNode payloadNode = objectMapper.valueToTree(req.payload());
         String tenantId = tenant(principal);
         MonitoringSource source = (req.sourceId() == null || req.sourceId().isBlank()) ? null
                 : sourceRegistry.findById(tenantId, req.sourceId()).orElse(null);
         List<AlertPayloadParser> activeDecl = declarativeParsers.activeParsersFor(tenantId);
-        ParserRegistry.Resolution resolution = parserRegistry.resolve(req.payload(), source, activeDecl);
+        ParserRegistry.Resolution resolution = parserRegistry.resolve(payloadNode, source, activeDecl);
         AlertPayloadParser selected;
         if (req.parserId() != null && !req.parserId().isBlank()) {
             selected = declarativeParsers.findCompiledVersion(tenantId, req.parserId(), null)
@@ -396,7 +397,7 @@ public final class AmisMonitoringController {
             selected = resolution.parser().orElse(null);
         }
         ParseResult parsed = selected == null ? null
-                : selected.parse(req.payload(), new AlertPayloadParser.ParseContext(source,
+                : selected.parse(payloadNode, new AlertPayloadParser.ParseContext(source,
                         source == null ? 500 : source.maxAlertsPerPayload()));
         return new ParserTestResponse(resolution.detection(),
                 selected == null ? null : selected.parserId(), parsed);

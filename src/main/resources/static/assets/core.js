@@ -98,18 +98,29 @@ export const onUnauthorized = (handler) => {
 };
 
 /**
- * Les fonctions optionnelles que le serveur a réellement montées, lues une fois par jeton dans
- * `whoami`. Appeler une route éteinte pour lire son 404 inscrivait une erreur dans la console du
- * navigateur à chaque ouverture, pour une simple propriété à `false`.
+ * Identité et fonctions optionnelles montées sur le serveur, lues une seule fois par jeton dans
+ * `whoami`. Évite les appels redondants et les 404 console sur les routes éteintes.
  */
-let featuresFor = null;
-let featuresPromise = null;
-function features() {
-  if (featuresFor !== memoryKey) {
-    featuresFor = memoryKey;
-    featuresPromise = api('/api/agent/whoami').then((me) => me?.features || {}).catch(() => ({}));
+let identityFor = null;
+let identityPromise = null;
+export function currentIdentity() {
+  if (identityFor !== memoryKey) {
+    identityFor = memoryKey;
+    identityPromise = api('/api/agent/whoami').catch(() => null);
   }
-  return featuresPromise;
+  return identityPromise;
+}
+
+function features() {
+  return currentIdentity().then((me) => me?.features || {});
+}
+
+/** Vrai si le principal courant porte au moins un des rôles demandés (ou `ADMIN`). */
+export async function hasRole(...roles) {
+  const me = await currentIdentity();
+  const owned = new Set(me?.roles || []);
+  if (owned.has('ADMIN')) return true;
+  return roles.some((role) => owned.has(role));
 }
 
 /** Faux seulement quand le serveur a déclaré la fonction éteinte : une lecture de whoami en échec ne cache rien. */
@@ -122,6 +133,21 @@ export async function featureApi(feature, path, options = {}) {
   if ((await features())[feature] === false) throw new ApiError(404, 'Fonction non activée sur ce serveur');
   return api(path, options);
 }
+
+/* ── Annulation réseau à la navigation (AbortController) ──────────────── */
+
+let activeViewAbort = new AbortController();
+
+/** Annule les requêtes de la vue quittée afin d'éviter les courses DOM et saturer le pool HTTP. */
+export function abortViewRequests() {
+  activeViewAbort.abort();
+  activeViewAbort = new AbortController();
+  return activeViewAbort.signal;
+}
+
+export const viewSignal = () => activeViewAbort.signal;
+
+export const isAbortError = (error) => error?.name === 'AbortError';
 
 export async function api(path, options = {}) {
   const response = await fetch(path, {
@@ -214,7 +240,10 @@ export function toast(message, kind, action) {
   resume();
 }
 
-export const report = (error) => toast(error instanceof Error ? error.message : String(error), 'error');
+export const report = (error) => {
+  if (isAbortError(error)) return;
+  toast(error instanceof Error ? error.message : String(error), 'error');
+};
 
 /* ── États UX ──────────────────────────────────────────────────────────── */
 
