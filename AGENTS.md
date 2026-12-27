@@ -98,7 +98,7 @@ Chacune a coûté un défaut ; la raison est dans [`docs/PIEGES.md`](docs/PIEGES
 | Serveurs MCP | [`docs/MCP.md`](docs/MCP.md) |
 | Protocole A2A v1.0.1 | [`docs/A2A-ROADMAP.md`](docs/A2A-ROADMAP.md) |
 | Évolution 3 AIOps/SRE & benchmark `BENCH-SCN-001` | [`docs/EVOLUTION-3-AIOPS-ROADMAP.md`](docs/EVOLUTION-3-AIOPS-ROADMAP.md) |
-| Spécification supervision applicative AMIS v2.0 | [`docs/ARGOS-SUPERVISION-AMIS.md`](docs/ARGOS-SUPERVISION-AMIS.md) |
+| Spécification supervision applicative AMIS v3.0 | [`docs/ARGOS-SUPERVISION-AMIS.md`](docs/ARGOS-SUPERVISION-AMIS.md) |
 | Vues A2UI sous les réponses du chat | [`docs/A2UI-ROADMAP.md`](docs/A2UI-ROADMAP.md) |
 | Métriques, traces, audit | [`docs/OBSERVABILITE.md`](docs/OBSERVABILITE.md) |
 | Vue pédagogique complète et rigoureuse | [`docs/GUIDE-COMPLET-AGENT.md`](docs/GUIDE-COMPLET-AGENT.md) |
