@@ -11,6 +11,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -23,10 +28,14 @@ import com.kex.agent.amis.AmisModels.SourceType;
  * <p>Aucun PromQL libre n'est accepté sur cette façade : l'appelant nomme une métrique du
  * vocabulaire fermé (10 métriques alignées sur {@code RequirementQuery}), traduite côté serveur,
  * contrôlée et réécrite par {@link PromqlGuard} (injection des {@code enforced_label_matchers}),
- * puis exécutée sur le Prometheus du locataire. Une série absente, {@code NaN}, {@code ±Inf} ou
- * tronquée n'est jamais assimilée à {@code 0} ni à {@code OK}.
+ * puis exécutée sur le Prometheus du locataire (en parallèle sur Virtual Threads pour les lots,
+ * bornée par un sémaphore de concurrence aligné sur le {@code Bulkhead} par source
+ * d'{@link AmisPrometheusClient}). Une série absente, {@code NaN}, {@code ±Inf} ou tronquée n'est
+ * jamais assimilée à {@code 0} ni à {@code OK}.
  */
 public final class AmisRequirementFacade {
+
+    private static final int MAX_BATCH_CONCURRENCY = 4;
 
     public enum Outcome {
         MEASURED,
@@ -105,9 +114,53 @@ public final class AmisRequirementFacade {
         if (requests == null || requests.isEmpty()) {
             return List.of();
         }
+        if (requests.size() == 1) {
+            return List.of(evaluateOne(tenantId, requests.getFirst()));
+        }
         List<EvaluationResult> results = new ArrayList<>(requests.size());
-        for (EvaluationRequest req : requests) {
-            results.add(evaluateOne(tenantId, req));
+        Semaphore permits = new Semaphore(MAX_BATCH_CONCURRENCY);
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<EvaluationResult>> futures = new ArrayList<>(requests.size());
+            for (EvaluationRequest req : requests) {
+                futures.add(executor.submit(() -> {
+                    permits.acquire();
+                    try {
+                        return evaluateOne(tenantId, req);
+                    } finally {
+                        permits.release();
+                    }
+                }));
+            }
+            for (int i = 0; i < futures.size(); i++) {
+                EvaluationRequest req = requests.get(i);
+                try {
+                    results.add(futures.get(i).get());
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    results.add(new EvaluationResult(
+                            req == null ? null : req.requirementQueryId(),
+                            req == null ? null : req.sourceKey(),
+                            Outcome.SOURCE_UNAVAILABLE,
+                            null,
+                            req == null ? null : req.unit(),
+                            clock.instant(),
+                            false,
+                            List.of(),
+                            "Évaluation interrompue"));
+                } catch (ExecutionException ex) {
+                    Throwable cause = ex.getCause() == null ? ex : ex.getCause();
+                    results.add(new EvaluationResult(
+                            req == null ? null : req.requirementQueryId(),
+                            req == null ? null : req.sourceKey(),
+                            Outcome.SOURCE_UNAVAILABLE,
+                            null,
+                            req == null ? null : req.unit(),
+                            clock.instant(),
+                            false,
+                            List.of(),
+                            "Erreur d'évaluation : " + cause.getMessage()));
+                }
+            }
         }
         return results;
     }

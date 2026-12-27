@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.locks.ReentrantLock;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.kex.agent.amis.AmisModels.AlertEvent;
@@ -35,7 +36,8 @@ import com.kex.agent.amis.AmisModels.SourceHealth;
 /**
  * Moteur de traitement, cycle de vie {@link AlertInstance} et quarantaine AMIS (§10 & §13) :
  * <ul>
- *   <li>attribue un {@code instanceSeq} strictement croissant par {@code (tenantId, canonicalKey)} ;</li>
+ *   <li>attribue un {@code instanceSeq} strictement croissant par {@code (tenantId, canonicalKey)}
+ *       à l'aide d'un verrouillage à bandes ({@code 256 stripes}) sans contention inter-locataires ;</li>
  *   <li>applique la garde anti-désordre ({@code firing} retardé de {@code startsAt <= lastEndsAt}
  *       ne rouvre jamais une instance {@code RESOLVED}) ;</li>
  *   <li>consomme les alertes {@code Watchdog} pour la santé de source sans émettre d'alerte métier ;</li>
@@ -43,6 +45,8 @@ import com.kex.agent.amis.AmisModels.SourceHealth;
  * </ul>
  */
 public final class AlertLifecycleService {
+
+    private static final int LOCK_STRIPES = 256;
 
     public record ProcessingSummary(
             NotificationStatus status,
@@ -61,6 +65,7 @@ public final class AlertLifecycleService {
     private final Clock clock;
     private final DeclarativeParserService declarativeParsers;
     private final AmisOutboxService outboxService;
+    private final ReentrantLock[] keyLocks = initLocks();
 
     public AlertLifecycleService(AmisStore store, ParserRegistry parserRegistry,
                                  CanonicalNormalizer normalizer, SourceRegistryService sourceRegistry,
@@ -81,6 +86,19 @@ public final class AlertLifecycleService {
         this.clock = clock;
         this.declarativeParsers = declarativeParsers;
         this.outboxService = outboxService;
+    }
+
+    private static ReentrantLock[] initLocks() {
+        ReentrantLock[] locks = new ReentrantLock[LOCK_STRIPES];
+        for (int i = 0; i < LOCK_STRIPES; i++) {
+            locks[i] = new ReentrantLock();
+        }
+        return locks;
+    }
+
+    private ReentrantLock lockFor(String tenantId, String canonicalKey) {
+        int idx = Math.floorMod((tenantId + ":" + canonicalKey).hashCode(), LOCK_STRIPES);
+        return keyLocks[idx];
     }
 
     public ProcessingSummary processNotification(MonitoringSource source, RawNotification raw,
@@ -170,13 +188,27 @@ public final class AlertLifecycleService {
 
     /**
      * Applique la transition d'état sur {@link AlertInstance} avec séquence {@code instanceSeq}
-     * monotone et garde anti-désordre (§10). Retourne {@link Optional#empty()} si l'événement est un
+     * monotone et garde anti-désordre (§10), synchronisée finement par
+     * {@code (tenantId, canonicalKey)}. Retourne {@link Optional#empty()} si l'événement est un
      * {@code LATE_DUPLICATE} ignoré.
      */
-    public synchronized Optional<AlertEvent> applyTransition(MonitoringSource source, RawNotification raw,
-                                                             CanonicalNormalizer.NormalizedAlert norm,
-                                                             String parserId, String parserVersion,
-                                                             EventOrigin origin) {
+    public Optional<AlertEvent> applyTransition(MonitoringSource source, RawNotification raw,
+                                                CanonicalNormalizer.NormalizedAlert norm,
+                                                String parserId, String parserVersion,
+                                                EventOrigin origin) {
+        ReentrantLock lock = lockFor(source.tenantId(), norm.canonicalKey());
+        lock.lock();
+        try {
+            return applyTransitionLocked(source, raw, norm, parserId, parserVersion, origin);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private Optional<AlertEvent> applyTransitionLocked(MonitoringSource source, RawNotification raw,
+                                                       CanonicalNormalizer.NormalizedAlert norm,
+                                                       String parserId, String parserVersion,
+                                                       EventOrigin origin) {
         Instant now = clock.instant();
         Optional<AlertInstance> existingOpt = store.findAlertInstanceByCanonicalKey(
                 source.tenantId(), norm.canonicalKey());
@@ -280,28 +312,40 @@ public final class AlertLifecycleService {
      * source (§5.5 / §10.1) : bascule en {@code STALE} si la source est {@code UP}, ou
      * {@code UNKNOWN} si la source est {@code DOWN} — jamais en {@code RESOLVED}.
      */
-    public synchronized List<AlertInstance> evaluateStaleInstances(MonitoringSource source) {
+    public List<AlertInstance> evaluateStaleInstances(MonitoringSource source) {
         Instant now = clock.instant();
         SourceHealth health = store.findHealth(source.tenantId(), source.id())
                 .orElseGet(() -> SourceHealth.initial(source.id(), source.tenantId(), now));
         AlertStatus targetStatus = health.state() == HealthState.DOWN ? AlertStatus.UNKNOWN : AlertStatus.STALE;
         List<AlertInstance> transitioned = new ArrayList<>();
-        for (AlertInstance cur : store.listAlertInstances(source.tenantId(), null, null, source.sourceKey(), 10_000)) {
-            if (cur.status() != AlertStatus.FIRING && cur.status() != AlertStatus.UNKNOWN) continue;
-            if (cur.status() == targetStatus) continue;
-            if (Duration.between(cur.lastObservedAt(), now).compareTo(source.staleAfter()) <= 0) continue;
-            long nextSeq = cur.instanceSeq() + 1L;
-            AlertInstance next = new AlertInstance(
-                    cur.id(), cur.tenantId(), cur.canonicalKey(), cur.sourceId(), cur.sourceKey(),
-                    cur.alertName(), cur.cycleId(), nextSeq, targetStatus, cur.suppression(),
-                    cur.severityNormalized(), cur.severityRaw(), cur.startsAt(), cur.endsAt(),
-                    cur.lastOccurredAt(), now, cur.lastEndsAt(), cur.reconciliation(),
-                    cur.resource(), cur.labels(), cur.annotations());
-            store.saveAlertInstance(next);
-            store.saveTransition(new AlertTransition(UUID.randomUUID().toString(), cur.id(), cur.tenantId(),
-                    nextSeq, cur.cycleId(), cur.status(), targetStatus, null,
-                    "stale_after_exceeded:source_" + health.state(), now));
-            transitioned.add(next);
+        for (AlertInstance candidate : store.listAlertInstances(
+                source.tenantId(), null, null, source.sourceKey(), 10_000)) {
+            if (candidate.status() != AlertStatus.FIRING && candidate.status() != AlertStatus.UNKNOWN) continue;
+            if (candidate.status() == targetStatus) continue;
+            if (Duration.between(candidate.lastObservedAt(), now).compareTo(source.staleAfter()) <= 0) continue;
+            ReentrantLock lock = lockFor(candidate.tenantId(), candidate.canonicalKey());
+            lock.lock();
+            try {
+                AlertInstance cur = store.findAlertInstanceById(candidate.tenantId(), candidate.id()).orElse(null);
+                if (cur == null) continue;
+                if (cur.status() != AlertStatus.FIRING && cur.status() != AlertStatus.UNKNOWN) continue;
+                if (cur.status() == targetStatus) continue;
+                if (Duration.between(cur.lastObservedAt(), now).compareTo(source.staleAfter()) <= 0) continue;
+                long nextSeq = cur.instanceSeq() + 1L;
+                AlertInstance next = new AlertInstance(
+                        cur.id(), cur.tenantId(), cur.canonicalKey(), cur.sourceId(), cur.sourceKey(),
+                        cur.alertName(), cur.cycleId(), nextSeq, targetStatus, cur.suppression(),
+                        cur.severityNormalized(), cur.severityRaw(), cur.startsAt(), cur.endsAt(),
+                        cur.lastOccurredAt(), now, cur.lastEndsAt(), cur.reconciliation(),
+                        cur.resource(), cur.labels(), cur.annotations());
+                store.saveAlertInstance(next);
+                store.saveTransition(new AlertTransition(UUID.randomUUID().toString(), cur.id(), cur.tenantId(),
+                        nextSeq, cur.cycleId(), cur.status(), targetStatus, null,
+                        "stale_after_exceeded:source_" + health.state(), now));
+                transitioned.add(next);
+            } finally {
+                lock.unlock();
+            }
         }
         return transitioned;
     }

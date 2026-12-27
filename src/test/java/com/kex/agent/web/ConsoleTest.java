@@ -137,7 +137,8 @@ class ConsoleTest {
                 .contains("/api/v1/monitoring/alerts")
                 .contains("/api/v1/monitoring/quarantine")
                 .contains("/api/v1/monitoring/replay-jobs")
-                .contains("/api/v1/monitoring/parsers");
+                .contains("/api/v1/monitoring/parsers")
+                .contains("/propose-mapping");
 
         // Les vues de supervision et les routes du contrôleur doivent citer les mêmes segments.
         for (String route : List.of("/overview", "/status", "/cycles", "/decisions", "/policy",

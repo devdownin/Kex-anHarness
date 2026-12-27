@@ -21,6 +21,7 @@ import com.kex.agent.amis.AmisModels.AuditEntry;
 import com.kex.agent.amis.AmisModels.DeclarativeParserDefinition;
 import com.kex.agent.amis.AmisModels.DetectionResult;
 import com.kex.agent.amis.AmisModels.FormatType;
+import com.kex.agent.amis.AmisModels.HealthState;
 import com.kex.agent.amis.AmisModels.IngestionRejection;
 import com.kex.agent.amis.AmisModels.MonitoringSource;
 import com.kex.agent.amis.AmisModels.OutboxRecord;
@@ -128,6 +129,21 @@ public final class InMemoryAmisStore implements AmisStore {
     }
 
     @Override
+    public Map<HealthState, Long> countSourcesByHealth(String tenantId) {
+        Map<HealthState, Long> counts = new LinkedHashMap<>();
+        for (HealthState st : HealthState.values()) {
+            counts.put(st, 0L);
+        }
+        for (MonitoringSource s : sourcesById.values()) {
+            if (!s.tenantId().equals(tenantId)) continue;
+            SourceHealth h = healthBySourceId.get(s.id());
+            HealthState st = (h != null && h.tenantId().equals(tenantId)) ? h.state() : HealthState.UNKNOWN;
+            counts.merge(st, 1L, Long::sum);
+        }
+        return counts;
+    }
+
+    @Override
     public RawNotification saveNotification(RawNotification notification) {
         notificationsById.put(notification.id(), notification);
         return notification;
@@ -150,6 +166,19 @@ public final class InMemoryAmisStore implements AmisStore {
     }
 
     @Override
+    public List<RawNotification> listNotificationsByStructureHash(String tenantId, String structureHash, int limit) {
+        if (structureHash == null || structureHash.isBlank()) {
+            return List.of();
+        }
+        String target = structureHash.trim();
+        return notificationsById.values().stream()
+                .filter(n -> n.tenantId().equals(tenantId) && target.equals(n.structureHash()))
+                .sorted(Comparator.comparing(RawNotification::receivedAt).reversed())
+                .limit(Math.max(1, limit))
+                .toList();
+    }
+
+    @Override
     public synchronized IngestionRejection saveRejection(IngestionRejection rejection) {
         rejections.add(rejection);
         return rejection;
@@ -165,6 +194,11 @@ public final class InMemoryAmisStore implements AmisStore {
     }
 
     @Override
+    public synchronized long countRejections(String tenantId) {
+        return rejections.stream().filter(r -> r.tenantId().equals(tenantId)).count();
+    }
+
+    @Override
     public void saveDetection(String tenantId, String notificationId, DetectionResult detection) {
         detectionsByNotifId.put(tenantId + ":" + notificationId, detection);
     }
@@ -172,6 +206,22 @@ public final class InMemoryAmisStore implements AmisStore {
     @Override
     public Optional<DetectionResult> findDetection(String tenantId, String notificationId) {
         return Optional.ofNullable(detectionsByNotifId.get(tenantId + ":" + notificationId));
+    }
+
+    @Override
+    public Map<String, DetectionResult> findDetections(String tenantId, List<String> notificationIds) {
+        if (notificationIds == null || notificationIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, DetectionResult> out = new LinkedHashMap<>();
+        for (String id : notificationIds) {
+            if (id == null || id.isBlank()) continue;
+            DetectionResult det = detectionsByNotifId.get(tenantId + ":" + id);
+            if (det != null) {
+                out.put(id, det);
+            }
+        }
+        return out;
     }
 
     @Override
@@ -261,6 +311,14 @@ public final class InMemoryAmisStore implements AmisStore {
                 .sorted(Comparator.comparing(QuarantineItem::createdAt).reversed())
                 .limit(Math.max(1, limit))
                 .toList();
+    }
+
+    @Override
+    public long countQuarantine(String tenantId, QuarantineStatus status) {
+        return quarantineById.values().stream()
+                .filter(q -> q.tenantId().equals(tenantId))
+                .filter(q -> status == null || q.status() == status)
+                .count();
     }
 
     @Override

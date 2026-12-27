@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kex.agent.investigation.AlertIntake;
 import com.kex.agent.supervision.CycleLock;
 import com.kex.agent.supervision.JdbcCycleLock;
 import com.kex.agent.supervision.LocalCycleLock;
@@ -14,10 +15,12 @@ import com.kex.agent.tools.ToolOutputScrubber;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -83,9 +86,26 @@ public class AmisConfig {
     }
 
     @Bean
-    @ConditionalOnMissingBean(AlertEventPublisher.class)
-    AlertEventPublisher defaultAlertEventPublisher() {
-        return record -> AlertEventPublisher.PublishResult.ok();
+    AmisUnknownFormatProposer amisUnknownFormatProposer(AmisStore store, AmisSecretStore secretStore,
+                                                        DeclarativeParserService declarativeParsers,
+                                                        AmisAuditService audit,
+                                                        ObjectProvider<ToolOutputScrubber> scrubber,
+                                                        ObjectMapper objectMapper) {
+        return new AmisUnknownFormatProposer(store, secretStore, declarativeParsers, audit,
+                scrubber.getIfAvailable(ToolOutputScrubber::new), objectMapper);
+    }
+
+    @Bean
+    @Primary
+    AmisAlertIntakeBridge amisAlertIntakeBridge(
+            ObjectProvider<AlertIntake> alertIntake,
+            AmisStore store,
+            ObjectMapper objectMapper,
+            ObjectProvider<KafkaAlertEventPublisher> kafkaDelegate,
+            @Value("${kex.agent.amis.intake.auto-run:false}") boolean autoRun,
+            @Value("${kex.agent.amis.intake.open-on-replay:false}") boolean openOnReplay) {
+        return new AmisAlertIntakeBridge(alertIntake, store, objectMapper, kafkaDelegate.getIfAvailable(),
+                autoRun, AmisAlertIntakeBridge.DEFAULT_COOLDOWN, openOnReplay);
     }
 
     @Bean
@@ -180,9 +200,8 @@ public class AmisConfig {
     static class KafkaAmisConfig {
 
         @Bean(destroyMethod = "close")
-        AlertEventPublisher kafkaAlertEventPublisher(
-                @org.springframework.beans.factory.annotation.Value("${kex.agent.amis.kafka.bootstrap-servers:localhost:9092}")
-                String bootstrapServers) {
+        KafkaAlertEventPublisher kafkaAlertEventPublisher(
+                @Value("${kex.agent.amis.kafka.bootstrap-servers:localhost:9092}") String bootstrapServers) {
             return new KafkaAlertEventPublisher(bootstrapServers);
         }
     }
