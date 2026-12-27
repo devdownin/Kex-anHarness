@@ -2,8 +2,8 @@
 
 > Part of the [Argos suite](https://devdownin.github.io/Argos/): [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
 
-**Governed AI agent with MCP tools, task-based multi-model routing, A2A v1.0.1 multi-agent orchestration, supervision and human approvals.** It watches your integration
-processes — Kafka out of the box — explains what it sees, and asks a named human before it acts,
+**Governed AI agent with MCP tools, AMIS v3.0 multi-Prometheus & Alertmanager monitoring, task-based multi-model routing, A2A v1.0.1 multi-agent orchestration, supervision and human approvals.** It watches your integration
+processes — Kafka out of the box, plus Prometheus and Alertmanager when AMIS is enabled — explains what it sees, and asks a named human before it acts,
 every decision carrying its confidence, its evidence and an audit trail.
 
 Built on Spring Boot 4 / Spring AI 2, Java 21. Ships with a browser console (the **Control Center**)
@@ -73,6 +73,7 @@ On images built from a release **after 0.60.0**, the console is reorganised arou
 |---|---|
 | **Centre d'opérations** | Overall state, what needs a human, predicted breaches; the setup checklist folds to one line while an anomaly or an approval is waiting |
 | **Incidents & anomalies** | Symptoms, evidence, decisions and timeline on one screen. Processes hit in the same cycle form a *Regroupement corrélé* (correlated grouping) — never an established incident. Alerts are a tab here |
+| **Supervision AMIS** *(opt-in)* | Lazy-loaded five-tab monitoring workspace: multi-Prometheus/Alertmanager sources & secret rotation, canonical alerts & Push/Pull reconciliation, quarantine/replay & `DRAFT` mapping proposer, RE2/J DSL four-eyes workshop & Shadow reports, and guided PromQL console |
 | **Investigations** | The confidence threshold, what holds each hypothesis back, every cited piece of evidence counted or set aside with its reason, and similar closed incidents (opt-in) |
 | **Flux & intégrations** | The Kafka cluster first — a topic opens as producers → topic → consumer groups → downstream services, each marked declared or observed; then MCP connections and A2A peers |
 | **Applications & services** | Per-process state, delay and coverage, plus declared services and their dependencies |
@@ -82,6 +83,33 @@ On images built from a release **after 0.60.0**, the console is reorganised arou
 action declared `N2` is never run by the agent on its own, `N3` is blocked even once approved. An
 unannotated tool is *unclassified*, never given a level. Declare a capability's level with
 `kex.agent.supervision.actions.<CAPABILITY>.risk` — for instance through `SPRING_APPLICATION_JSON`.
+
+## Application monitoring integration (AMIS v3.0)
+
+Opt-in (`KEX_AGENT_AMIS_ENABLED=true`, off by default), **AMIS v3.0** turns Argos Supervisor into a multi-tenant Prometheus, Alertmanager and generic-webhook monitoring hub without loosening any security boundary:
+
+- **Hardened Push & Pull** — 128-bit opaque webhook endpoints (`POST /api/v1/ingestion/webhooks/{endpointId}`) with zero-downtime dual-key rotation and HMAC-SHA256 anti-replay (`202 Accepted`), SSRF & `Redirect.NEVER` protection on outbound Pull, `PromqlGuard` AST rewriting injecting `enforced_label_matchers`, per-source Resilience4j circuit breakers (`amis-prom-*`) and Push/Pull reconciliation behind a distributed `CycleLock`.
+- **ReDoS-free declarative DSL & four-eyes governance** — RFC 6901 JSON Pointer extraction + whitelisted transforms on linear-time **RE2/J**, strict `DRAFT → TESTED → SHADOW → ACTIVE` lifecycle preventing self-promotion, compiled parser caching, and an assisted `DRAFT` mapping proposer (`POST /api/v1/monitoring/formats/unknown/{hash}/propose-mapping`) built from scrubbed `<tool_result trust="untrusted">` samples.
+- **Deterministic lifecycle, sharded Outbox & Supervisor bridge** — 256-stripe locking per `(tenantId, canonicalKey)`, 16-shard leased outbox with optional Kafka relay (`KEX_AGENT_AMIS_KAFKA_ENABLED=true`), `AmisAlertIntakeBridge` forwarding `ALERT_FIRING` / `ALERT_RESOLVED` to `AlertIntake` while ignoring `SILENCED`, `INHIBITED` and `REPLAY` events, and `AmisPrometheusClientAdapter` + Virtual-Thread parallel ENF evaluation (`NaN`/empty never becomes `0` or `OK`).
+- **Six isolated RBAC roles & PostgreSQL support** — `MONITORING_VIEWER`, `MONITORING_OPERATOR`, `MONITORING_ADMIN`, `PARSER_ADMIN`, `RAW_PAYLOAD_READER` (audited raw reads) and `MONITORING_SERVICE`, backed by Flyway migrations `V23`–`V24` under `shared-memory` and aggregate SQL counts without N+1 queries.
+
+```bash
+docker run --rm -p 8081:8081 \
+  -e ANTHROPIC_API_KEY=sk-ant-... \
+  -e KEX_AGENT_API_KEY="$(openssl rand -hex 32)" \
+  -e KEX_AGENT_AMIS_ENABLED=true \
+  -e KEX_AGENT_AMIS_ALLOWED_PRIVATE_HOSTS=prometheus.internal,alertmanager.internal \
+  compagnonsdudev/kex-agent-ai:latest
+```
+
+[Full AMIS v3.0 specification](https://github.com/devdownin/Kex-anHarness/blob/main/docs/ARGOS-SUPERVISION-AMIS.md) · [AMIS configuration](https://github.com/devdownin/Kex-anHarness/blob/main/docs/CONFIGURATION.md#supervision-applicative-amis-kexagentamis) · [AMIS Prometheus metrics](https://github.com/devdownin/Kex-anHarness/blob/main/docs/OBSERVABILITE.md#supervision-applicative-amis-argos_amis_).
+
+## Memory, hybrid recall & harness performance
+
+- **Session deduplication (`KEX_AGENT_HARNESS_DELTA_ENABLED=true`)** — omits unchanged durable-context blocks (charter, verified summaries, approved skills) on follow-up turns via SHA-256 tracking (>60% durable-context character reduction on multi-turn dialogues), with on-demand re-read (`read_delivered_context`) and automatic reset after compaction.
+- **Bi-temporal memory & 5-channel RRF recall** — operational fact conflict detection + `asOf` historical reads (`V22`), weighted 5-channel Reciprocal Rank Fusion (lexical, vector with transparent fallback, topology BFS, temporal, runbook guardrail) steered by `QueryIntentRouter`, and `CapabilityTier` (`SMALL_LOCAL` / `MID` / `FRONTIER`) context shaping.
+- **Governed consolidation & SIM promotion gate** — four deterministic passes (`ADMIN` on-demand: quasi-duplicates, stale MCP anchors, recurring incident clusters without runbooks, active conflicts) plus 5-invariant `PromotionGate` diagnostics before approving skills.
+  [Complete pedagogical & performance guide](https://github.com/devdownin/Kex-anHarness/blob/main/docs/GUIDE-COMPLET-AGENT.md).
 
 ## MCP from the browser
 
@@ -169,6 +197,10 @@ as unmeasured.
 | `KEX_MCP_STDIO_ALLOWED_COMMANDS` | Explicit allowlist of executables accepted for stdio MCP servers |
 | `SPECTRALLM_URL`, `SPECTRA_API_KEY` | SpectraLLM's API and key, sent as `X-API-Key` to that URL only — see above |
 | `KEX_AGENT_TASKS_ENABLED` | `true` turns on durable tasks (plan, approval, execution). Off, the **Tâches** screen says so and names this variable |
+| `KEX_AGENT_AMIS_ENABLED` | `true` activates AMIS v3.0 multi-Prometheus/Alertmanager monitoring (`/api/v1/monitoring/**`, `/api/v1/ingestion/**` and **Supervision AMIS** UI) |
+| `KEX_AGENT_AMIS_ENCRYPTION_KEY` | 32-byte Base64 AES-256 key required only for AMIS sources using `ENCRYPTED_RAW` payload storage |
+| `KEX_AGENT_AMIS_INTAKE_AUTO_RUN` | `true` lets the AMIS → `AlertIntake` bridge auto-start investigation loops on `ALERT_FIRING` (off by default) |
+| `KEX_AGENT_HARNESS_DELTA_ENABLED` | `true` activates SHA-256 durable-context session deduplication (`--delta`, >60% multi-turn character reduction) |
 | `KEX_A2A_SERVER_ENABLED` | `true` exposes the read-only A2A v1.0.1 Agent Card and JSON-RPC/SSE endpoints (off by default). Set `KEX_A2A_SERVER_PUBLIC_BASE_URL` explicitly |
 | `KEX_MODELS_ENABLED` | `true` activates task-based multi-model routing (`kex.models.*`), Canary and Shadow Mode A |
 | `KEX_AGENT_SUPERVISION_TWO_PHASE_REASONING` | `true` splits supervision into Phase 1 MCP collection (`DIAGNOSTIC`) and Phase 2 JSON synthesis (`REASONING`) |
@@ -181,7 +213,8 @@ still can. [Every setting, with its reasons](https://github.com/devdownin/Kex-an
 | Endpoint | Content |
 |---|---|
 | `/actuator/health` | Liveness and readiness — the only route left open, deliberately |
-| `/actuator/prometheus` | Metrics, bearer required |
+| `/actuator/prometheus` | Metrics (`gen_ai_*`, `kex_*`, `argos_amis_*`, Resilience4j circuit breakers), bearer required |
+| `/api/v1/monitoring/health` | AMIS summary (source health, open quarantine, rejections, outbox lag), when AMIS is enabled |
 | `/swagger-ui.html` | The API, documented from the running instance |
 
 The container exposes `8081` and runs as an unprivileged user (`10001:10001`).
@@ -197,8 +230,8 @@ container does:
 docker run --rm -p 8081:8081 -v kex_state:/var/lib/kex ... compagnonsdudev/kex-agent-ai:latest
 ```
 
-With the `shared-memory` profile and a PostgreSQL datasource, memory, skills, the supervision audit
-and the decision state move to the database instead — which is what you want behind a load
+With the `shared-memory` profile and a PostgreSQL datasource, memory (`V22` bi-temporal), skills, the supervision audit,
+decision state and the full AMIS v3.0 store (`V23`–`V24`: sources, alerts, DSL parsers, sharded outbox and replay jobs) move to the database instead — which is what you want behind a load
 balancer, where a decision approved on one replica has to exist for the others. The encrypted MCP
 connections stay on disk either way, so the volume is never pointless.
 

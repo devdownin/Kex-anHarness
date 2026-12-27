@@ -11,13 +11,13 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 ## Sommaire
 
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
-- [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 15
+- [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 16
 - [Modèle et conversation](#modèle-et-conversation) — 25
 - [Serveurs MCP](#serveurs-mcp) — 22
-- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 24
+- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 25
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 55
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 56
 - [Tests](#tests) — 15
 - [CI, image et publication](#ci-image-et-publication) — 12
 - [Protocole A2A](#protocole-a2a) — 19
@@ -155,6 +155,13 @@ Authentification, routes publiques, spécification OpenAPI, rappels Slack et Tea
 - **Une protection livrée éteinte ne protège que ceux qui l'ont lue.** Le masquage des résultats d'outils
   existait, éteint et sans un mot au démarrage : e-mails et jetons lus dans Kafka partaient chez le
   fournisseur du modèle. Il est allumé par défaut (`ToolOutputScrubberTest`).
+
+- **Ne jamais typer un champ de `@RequestBody` en `com.fasterxml.jackson.databind.JsonNode`.** Sous
+  Spring Boot 4.2, la liaison HTTP utilise Jackson 3 (`tools.jackson.*`) alors que les beans métier
+  injectés utilisent Jackson 2 (`com.fasterxml.jackson.*`) : un DTO de contrôleur portant `JsonNode`
+  Jackson 2 lève `HttpMessageConversionException` dès la désérialisation HTTP. Typer le DTO en
+  `Object` / `List<Object>` puis convertir via `objectMapper.valueToTree(...)`. Test :
+  `AmisSecurityAndMvcTest.rbac_lot4_parseurs_quatre_yeux_et_replay_jobs`.
 
 ## Modèle et conversation
 
@@ -615,6 +622,12 @@ Cycle d'analyse, états, preuves, autonomie, verrous, vérification après actio
   rend désormais comme un doublon. Test :
   `InvestigationTopologyTest.un_signal_renvoye_est_un_doublon`.
 
+- **Un fan-out en lot sans sémaphore fait déclencher son propre bulkhead.** `AmisPrometheusClient`
+  protège chaque source par un bulkhead à 4 appels simultanés avec rejet immédiat : paralléliser un
+  lot de 6 requêtes ENF sur la même source sans borner le lot renvoyait `SOURCE_UNAVAILABLE` sur les
+  2 dernières. `AmisRequirementFacade.evaluate` borne chaque lot par un `Semaphore(4)` aligné sur le
+  bulkhead. Test : `AmisLot5AndPerformanceTest.d4_facade_enf_evalue_en_parallele_et_preserve_ordre_entree`.
+
 ## Compétences et mémoire long terme
 
 Revue, classement, rejeu, règles tirées des refus, charte.
@@ -1033,6 +1046,12 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   de connexion affichaient `kex.agent.api-key` et `sessionStorage` : inutile à qui veut entrer, et un
   renseignement pour qui n'a pas la clé. Le message dit quoi faire et qui prévenir ; la propriété
   reste dans `docs/CONFIGURATION.md`. Test : `src/test/frontend/user-messages.mjs`.
+
+- **Une vue opt-in ajoutée au rail ne doit ni déplacer les trois entrées de tête ni dépasser 7 entrées primaires.**
+  `src/test/browser/shell.mjs` vérifie l'ordre de tête (`overview`, `processes`, `integrations`) et
+  `first-run.mjs` borne la barre mobile à 7 entrées primaires. Une vue optionnelle comme *Supervision
+  AMIS* se place en entrée secondaire masquée hors `whoami.features.amis` et se charge à la demande
+  (`import('./amis.js')`). Tests : `src/test/browser/shell.mjs`, `ConsoleTest`.
 
 ## Tests
 

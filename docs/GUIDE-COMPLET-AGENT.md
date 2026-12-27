@@ -20,9 +20,10 @@ Ce document explique **toutes** les caractéristiques d’Argos Supervisor (`Kex
 5. [Compétences gouvernées, rejeu contrastif, `ProbeContract` et porte SIM](#5-compétences-gouvernées-rejeu-contrastif-probecontract-et-porte-sim)
 6. [Consolidation mémoire gouvernée](#6-consolidation-mémoire-gouvernée)
 7. [Supervision, échelle N0–N3, tâches durables et investigations](#7-supervision-échelle-n0n3-tâches-durables-et-investigations)
-8. [Interopérabilité (MCP 2025 / 2026-07-28, A2A v1.0.1) et sécurité](#8-interopérabilité-mcp-2025--2026-07-28-a2a-v101-et-sécurité)
-9. [Matrice « Caractéristique → Effet sur la performance → Limite »](#9-matrice--caractéristique--effet-sur-la-performance--limite-)
-10. [Profils d’activation progressifs et diagnostic par métriques](#10-profils-dactivation-progressifs-et-diagnostic-par-métriques)
+8. [Supervision applicative AMIS v3.0 (multi-Prometheus, Alertmanager, DSL sûr et performances)](#8-supervision-applicative-amis-v30-multi-prometheus-alertmanager-dsl-sûr-et-performances)
+9. [Interopérabilité (MCP 2025 / 2026-07-28, A2A v1.0.1) et sécurité](#9-interopérabilité-mcp-2025--2026-07-28-a2a-v101-et-sécurité)
+10. [Matrice « Caractéristique → Effet sur la performance → Limite »](#10-matrice--caractéristique--effet-sur-la-performance--limite-)
+11. [Profils d’activation progressifs et diagnostic par métriques](#11-profils-dactivation-progressifs-et-diagnostic-par-métriques)
 
 ---
 
@@ -249,15 +250,47 @@ flowchart LR
 
 ---
 
-## 8. Interopérabilité (MCP 2025 / 2026-07-28, A2A v1.0.1) et sécurité
+## 8. Supervision applicative AMIS v3.0 (multi-Prometheus, Alertmanager, DSL sûr et performances)
 
-- **MCP client & serveur** : transports `stdio`, `SSE` et `streamable-HTTP`, époques 2025-11-25 et 2026-07-28 (`protocol: MODERN`), inventaire dynamique chiffré (`mcp-servers.enc`), disjoncteur isolé par connexion (`mcp-tool-<connexion>`), import de compétences MCP vérifié par SHA-256, et exposition d’Argos Supervisor en serveur MCP en lecture seule. Voir [`MCP.md`](MCP.md).
-- **A2A v1.0.1** : registre d’agents (`découverte ≠ approbation`), garde SSRF et anti-boucle (`max-depth=1`), serveur strictement lecture seule, délégations durables idempotentes et missions multi-agents (MCP + A2A) à verdict honnête (`COMPLETE`, `PARTIAL`, `NEEDS_INPUT`, `FAILED`, `UNKNOWN`). Voir [`A2A-ROADMAP.md`](A2A-ROADMAP.md).
-- **Sécurité par défaut** : clés API nommées / OIDC JWT, isolation stricte par locataire (`ActorIdentity`), enveloppe `<tool_result trust="untrusted">`, `ToolOutputScrubber` (y compris URL sensibles), CSP stricte sur la console (zéro script ni style en ligne), audit chaîné par empreintes sous PostgreSQL (`V11__audit_chain`).
+### Pourquoi AMIS complète la supervision MCP
+
+La supervision Kafka via Argos Explorer couvre l'état des flux métier, mais une production moderne génère aussi des alertes **Prometheus / Alertmanager** et des webhooks applicatifs hétérogènes répartis sur plusieurs environnements et locataires. Consommer uniquement des webhooks fait perdre les alertes durant une coupure réseau ; n'interroger Prometheus qu'en Pull fait perdre les silences, inhibitions et temps réel Alertmanager. **AMIS v3.0** (`kex.agent.amis.enabled=true`, spécification [`ARGOS-SUPERVISION-AMIS.md`](ARGOS-SUPERVISION-AMIS.md)) combine les deux modèles sans compromettre l'isolation ni la sûreté :
+
+```mermaid
+flowchart LR
+    AM["Alertmanager / Webhooks<br/>(Bearer · HMAC-SHA256)"] -->|"202 Accepted"| ING["WebhookIngestionService<br/>+ ParserRegistry / DSL RE2/J"]
+    PR["Multi-Prometheus<br/>(Pull + PromqlGuard)"] -->|"CircuitBreaker + Bulkhead"| REC["PushPullReconciler<br/>(CycleLock)"]
+    ING --> LIFE["AlertLifecycleService<br/>(256 stripes · anti-désordre)"]
+    REC --> LIFE
+    LIFE --> OUT["AmisOutboxService<br/>(16 shards · baux)"]
+    OUT --> BRIDGE["AmisAlertIntakeBridge<br/>(filtre SILENCED/REPLAY)"]
+    BRIDGE --> SUP["Argos Supervisor<br/>AlertIntake / Investigations"]
+    ING -.->|"Format inconnu"| Q["Quarantaine & Replay<br/>+ Proposition DRAFT"]
+```
+
+### Ce qui est garanti par construction
+
+1. **Sécurité & isolement multi-tenant** : endpoints webhook opaques (128 bits d'entropie), rotation double-clé sans coupure (`AmisSecretStore`), anti-rejeu HMAC-SHA256, protection SSRF + `Redirect.NEVER` (`AmisEndpointValidator`), `PromqlGuard` (réécriture AST + injection obligatoire des `enforced_label_matchers`), et 6 rôles RBAC cloisonnés (`RAW_PAYLOAD_READER` seul pour les corps bruts, `PARSER_ADMIN` avec principe des quatre yeux).
+2. **DSL déclaratif immunisé contre ReDoS & proposition assistée `DRAFT`** : `DeclarativeParserDsl` interdit toute exécution de code (JSON Pointer RFC 6901 + liste blanche de transformations + regex sur **RE2/J** en temps linéaire). Pour les formats inconnus regroupés par `structure_hash`, `AmisUnknownFormatProposer` (`POST /api/v1/monitoring/formats/unknown/{hash}/propose-mapping`) prépare un échantillon anonymisé encadré `<tool_result trust="untrusted">` et crée un parseur **strictement en `DRAFT`** (passage `TESTED → SHADOW → ACTIVE` par un second administrateur obligatoire).
+3. **Cohérence Push/Pull & intégration Supervisor** : `AlertLifecycleService` maintient une séquence `instanceSeq` monotone, ignore tout `firing` retardé sur une alerte déjà résolue, et bascule les alertes expirées en `STALE`/`UNKNOWN` (jamais `RESOLVED`). `AmisAlertIntakeBridge` applique `ConsumerSequenceGuard` et n'ouvre **jamais** d'investigation pour une alerte `SILENCED`, `INHIBITED` ou `REPLAY` ; `AmisPrometheusClientAdapter` raccorde `RequirementService` au multi-Prometheus en gardant `NaN`/vide distinct de `0`.
+4. **Optimisations de performance backend (D1–D4) et frontend** :
+   - **D1 — Cache DSL compilé** (`DeclarativeParserService`) : zéro recompilation JSON Pointer / RE2/J sur le chemin chaud d'ingestion (`(id, updatedAt)`).
+   - **D2 — Agrégats SQL & lectures groupées** (`AmisStore` / `JdbcAmisStore`) : `LEFT JOIN` + `GROUP BY` sur la santé des sources, `COUNT(*)` sur la quarantaine/rejets et `WHERE raw_notification_id IN (...)` suppriment les requêtes N+1 et la désérialisation de 2 000 JSON par appel `/health`.
+   - **D3 — Concurrence fine** : 256 verrous à bandes (`ReentrantLock`) par `(tenantId, canonicalKey)` dans `AlertLifecycleService` et `ReentrantReadWriteLock` dans `AmisSecretStore` suppriment la contention inter-locataires.
+   - **D4 — Évaluation ENF parallèle** (`AmisRequirementFacade`) : exécution sur Virtual Threads Java 21 bornée par un sémaphore (`4`) aligné sur le bulkhead par source, en préservant l'ordre d'entrée.
+   - **Frontend (`amis.js` / `amis-model.js`)** : chargement paresseux (`import('./amis.js')`, zéro octet chargé tant que l'onglet n'est pas ouvert), annulation `AbortController` au changement de vue/onglet et pause du rafraîchissement au survol/focus.
 
 ---
 
-## 9. Matrice « Caractéristique → Effet sur la performance → Limite »
+## 9. Interopérabilité (MCP 2025 / 2026-07-28, A2A v1.0.1) et sécurité
+
+- **MCP client & serveur** : transports `stdio`, `SSE` et `streamable-HTTP`, époques 2025-11-25 et 2026-07-28 (`protocol: MODERN`), inventaire dynamique chiffré (`mcp-servers.enc`), disjoncteur isolé par connexion (`mcp-tool-<connexion>`), import de compétences MCP vérifié par SHA-256, et exposition d’Argos Supervisor en serveur MCP en lecture seule. Voir [`MCP.md`](MCP.md).
+- **A2A v1.0.1** : registre d’agents (`découverte ≠ approbation`), garde SSRF et anti-boucle (`max-depth=1`), serveur strictement lecture seule, délégations durables idempotentes et missions multi-agents (MCP + A2A) à verdict honnête (`COMPLETE`, `PARTIAL`, `NEEDS_INPUT`, `FAILED`, `UNKNOWN`). Voir [`A2A-ROADMAP.md`](A2A-ROADMAP.md).
+- **Sécurité par défaut** : clés API nommées / OIDC JWT, isolation stricte par locataire (`ActorIdentity`), enveloppe `<tool_result trust="untrusted">`, `ToolOutputScrubber` (y compris URL sensibles), CSP stricte sur la console (zéro script ni style en ligne), audit chaîné par empreintes sous PostgreSQL (`V11__audit_chain` et `V23__amis_core`).
+
+---
+
+## 10. Matrice « Caractéristique → Effet sur la performance → Limite »
 
 | Caractéristique | Ce qui s’améliore | Preuve disponible | Limite / compromis à connaître |
 |---|---|---|---|
@@ -273,17 +306,20 @@ flowchart LR
 | **Consolidation mémoire gouvernée** | Hygiène long terme (doublons, ancres mortes, runbooks manquants, conflits) | Garanti par construction (`MemoryConsolidationServiceTest`) | À la demande (`ADMIN`) ; aucun nettoyage automatique sans validation |
 | **`CompletionGate` & `ToolBudgetReminder`** | Réduction des clôtures prématurées / chiffres non sourçés | Garanti par construction | Au plus `max-rejections` (1) relance ; coût d’un tour supplémentaire si déclenché |
 | **Masquage avant persistance** | Réduction durable du risque de fuite de secrets/PII | Garanti par construction (`ToolOutputScrubber`) | Expressions régulières déterministes : un secret non structuré inhabituel peut échapper |
+| **AMIS v3.0 — Cache DSL + Agrégats SQL + Verrous à bandes + Virtual Threads (D1–D4)** | Débit d'ingestion webhook, latence `/health` et `/notifications`, évaluation ENF en lot sans contention inter-locataires | Vérifié par tests unitaires, concurrence & JDBC H2 (`AmisLot5AndPerformanceTest`, `JdbcAmisStoreTest`) | Cache DSL local à chaque réplique (invalidé par `updatedAt` en base) ; concurrence ENF bornée à 4 par lot |
+| **AMIS v3.0 — Console lazy-loaded & `AbortController`** | Temps de chargement initial nul hors vue AMIS et absence de courses réseau au changement d'onglet | Vérifié par `ConsoleTest` et `src/test/frontend/amis-model.mjs` | Nécessite le chargement à la demande du module ES au premier clic sur *Supervision AMIS* |
 
 ---
 
-## 10. Profils d’activation progressifs et diagnostic par métriques
+## 11. Profils d’activation progressifs et diagnostic par métriques
 
-### Quatre profils prêts à l’emploi
+### Cinq profils prêts à l’emploi
 
 1. **Démarrage minimal (défaut)** : zéro base de données, mémoire en fichiers, supervision à la demande, fonctions avancées éteintes (`404` propre). Idéal pour découvrir la console et valider la connectivité MCP.
 2. **Équipe / qualité** : activer `kex.agent.tools.selection-enabled=true`, `kex.agent.harness.results.enabled=true`, `kex.agent.harness.delta.enabled=true`, `kex.agent.tools.read-cache.enabled=true` (TTL explicites par outil en lecture seule) et définir une charte dans **Gouvernance**.
-3. **Production multi-instance** : activer le profil `shared-memory` (PostgreSQL + Flyway `V1`–`V22`), `kex.agent.supervision.schedule.enabled=true` (verrou distribué `JdbcCycleLock`), `kex.agent.investigation.enabled=true`, authentification OIDC, budgets journaliers et alertes Prometheus ([`OBSERVABILITE.md`](OBSERVABILITE.md)).
+3. **Production multi-instance** : activer le profil `shared-memory` (PostgreSQL + Flyway `V1`–`V24`), `kex.agent.supervision.schedule.enabled=true` (verrou distribué `JdbcCycleLock`), `kex.agent.investigation.enabled=true`, authentification OIDC, budgets journaliers et alertes Prometheus ([`OBSERVABILITE.md`](OBSERVABILITE.md)).
 4. **Petit modèle local (ex. CPU / Ollama / llama-server)** : déclarer `capabilities.tier: SMALL_LOCAL`, activer `selection-enabled=true` (ex. 8 outils max), `delta.enabled=true`, `completion-gate.enabled=true`, désactiver le *thinking* dans le gabarit si nécessaire et aligner les trois délais emboîtés.
+5. **Supervision applicative multi-Prometheus (AMIS v3.0)** : activer `kex.agent.amis.enabled=true` (avec `shared-memory` en multi-instance), attribuer les 6 rôles RBAC dédiés (`MONITORING_*`, `PARSER_ADMIN`, `RAW_PAYLOAD_READER`), déclarer les hôtes Prometheus privés autorisés (`allowed-private-hosts`) et laisser `kex.agent.amis.intake.auto-run=false` jusqu'à validation en Shadow.
 
 ### Tableau de bord des métriques clés (à faible cardinalité)
 
@@ -294,5 +330,6 @@ flowchart LR
 | **Rappel hybride RRF** | `kex_recall_intent_total{intent}`, `kex_recall_channel_hits_total{channel}`, `kex_recall_vector_fallback_total` | Quels canaux portent réellement les rappels ? Le fournisseur d’embeddings tombe-t-il en repli ? |
 | **Consolidation** | `kex_memory_consolidation_runs_total`, `kex_memory_consolidation_proposals_total{kind}`, `kex_memory_consolidation_drafts_total` | Quels défauts d’hygiène reviennent le plus souvent dans la bibliothèque ? |
 | **Routage & cache** | `kex_model_calls_total{endpoint,task,outcome}`, `kex_model_shadow_total`, `kex_agent_tool_read_cache_total{tool,outcome}` | Les bascules ou disjoncteurs se déclenchent-ils ? Quel outil gagne à être mis en cache ? |
+| **Supervision AMIS** | `argos_amis_source_health`, `argos_amis_payloads_quarantined_total`, `argos_amis_outbox_deliveries_total`, `argos_amis_reconciliation_mismatches_total` | Une source Prometheus est-elle en panne ? Des formats inconnus s'accumulent-ils ? L'outbox délivre-t-elle sans dead-letter ? |
 
 Pour la liste exhaustive des métriques et seuils d’alerte, voir [`OBSERVABILITE.md`](OBSERVABILITE.md). Pour la référence complète des clés YAML, voir [`CONFIGURATION.md`](CONFIGURATION.md).
