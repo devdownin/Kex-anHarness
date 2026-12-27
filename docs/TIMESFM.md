@@ -1,6 +1,6 @@
 # Prévisions TimesFM dans Argos Supervisor
 
-> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect) · [Argos RAG](https://github.com/devdownin/SpectraLLM)
 
 La vue **Pilotage → Prévisions** consulte les résultats déjà calculés par Argos Explorer.
 L’agent peut les expliquer dans une conversation et les rapprocher des mesures actuelles.

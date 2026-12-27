@@ -1,6 +1,6 @@
 # Anomalies de gare avec mcpautoroute
 
-> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect)
+> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect) · [Argos RAG](https://github.com/devdownin/SpectraLLM)
 
 L'agent peut exploiter les preuves d'audit et les événements récupérés, puis déclarer les incidents
 établis via le [MCP autoroutes](https://github.com/SteelDevAndroid/autoroutes/blob/main/docs/mcp-anomalies.md).
