@@ -164,6 +164,26 @@ public final class JdbcAmisStore implements AmisStore {
     }
 
     @Override
+    public Map<HealthState, Long> countSourcesByHealth(String tenantId) {
+        Map<HealthState, Long> counts = new LinkedHashMap<>();
+        for (HealthState st : HealthState.values()) {
+            counts.put(st, 0L);
+        }
+        jdbc.query(
+                "SELECT COALESCE(h.state, 'UNKNOWN'), COUNT(*) "
+                        + "FROM amis_monitoring_source s "
+                        + "LEFT JOIN amis_source_health h ON h.source_id = s.id AND h.tenant_id = s.tenant_id "
+                        + "WHERE s.tenant_id=? "
+                        + "GROUP BY COALESCE(h.state, 'UNKNOWN')",
+                rs -> {
+                    HealthState st = HealthState.valueOf(rs.getString(1));
+                    counts.put(st, rs.getLong(2));
+                },
+                tenantId);
+        return counts;
+    }
+
+    @Override
     public RawNotification saveNotification(RawNotification n) {
         String scrubbedJson = writeJson(n.scrubbedFields());
         String fmt = n.detectedFormat() == null ? null : n.detectedFormat().name();
@@ -219,6 +239,21 @@ public final class JdbcAmisStore implements AmisStore {
     }
 
     @Override
+    public List<RawNotification> listNotificationsByStructureHash(String tenantId, String structureHash, int limit) {
+        if (structureHash == null || structureHash.isBlank()) {
+            return List.of();
+        }
+        return jdbc.query(
+                "SELECT id, tenant_id, source_id, source_key, received_at, content_type, size_bytes, "
+                        + "sha256_raw, storage_policy, stored_payload, scrubbed_fields_json, "
+                        + "truncated_by_sender, overflow_count, status, detected_format, structure_hash "
+                        + "FROM amis_raw_notification WHERE tenant_id=? AND structure_hash=? "
+                        + "ORDER BY received_at DESC LIMIT ?",
+                (rs, rowNum) -> mapNotification(rs),
+                tenantId, structureHash.trim(), Math.max(1, limit));
+    }
+
+    @Override
     public IngestionRejection saveRejection(IngestionRejection r) {
         jdbc.update(
                 "INSERT INTO amis_ingestion_rejection (id, tenant_id, source_id, received_at, reason, "
@@ -238,6 +273,14 @@ public final class JdbcAmisStore implements AmisStore {
                         rs.getString(1), rs.getString(2), rs.getString(3), inst(rs.getTimestamp(4)),
                         rs.getString(5), rs.getInt(6), rs.getInt(7), rs.getString(8), rs.getString(9)),
                 tenantId, Math.max(1, limit));
+    }
+
+    @Override
+    public long countRejections(String tenantId) {
+        Long c = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM amis_ingestion_rejection WHERE tenant_id=?",
+                Long.class, tenantId);
+        return c == null ? 0L : c;
     }
 
     @Override
@@ -262,6 +305,37 @@ public final class JdbcAmisStore implements AmisStore {
                 (rs, rowNum) -> readJson(rs.getString(1), DetectionResult.class),
                 tenantId, notificationId);
         return rows.stream().findFirst();
+    }
+
+    @Override
+    public Map<String, DetectionResult> findDetections(String tenantId, List<String> notificationIds) {
+        if (notificationIds == null || notificationIds.isEmpty()) {
+            return Map.of();
+        }
+        List<String> uniqueIds = notificationIds.stream()
+                .filter(id -> id != null && !id.isBlank())
+                .distinct()
+                .toList();
+        if (uniqueIds.isEmpty()) {
+            return Map.of();
+        }
+        StringBuilder placeholders = new StringBuilder();
+        List<Object> params = new ArrayList<>(uniqueIds.size() + 1);
+        params.add(tenantId);
+        for (int i = 0; i < uniqueIds.size(); i++) {
+            if (i > 0) placeholders.append(',');
+            placeholders.append('?');
+            params.add(uniqueIds.get(i));
+        }
+        Map<String, DetectionResult> out = new LinkedHashMap<>();
+        jdbc.query(
+                "SELECT raw_notification_id, detection_json FROM amis_payload_detection "
+                        + "WHERE tenant_id=? AND raw_notification_id IN (" + placeholders + ")",
+                rs -> {
+                    out.put(rs.getString(1), readJson(rs.getString(2), DetectionResult.class));
+                },
+                params.toArray());
+        return out;
     }
 
     @Override
@@ -426,6 +500,16 @@ public final class JdbcAmisStore implements AmisStore {
         return jdbc.query(sql.toString(),
                 (rs, rowNum) -> readJson(rs.getString(1), QuarantineItem.class),
                 params.toArray());
+    }
+
+    @Override
+    public long countQuarantine(String tenantId, QuarantineStatus status) {
+        Long c = status == null
+                ? jdbc.queryForObject("SELECT COUNT(*) FROM amis_quarantine_item WHERE tenant_id=?",
+                        Long.class, tenantId)
+                : jdbc.queryForObject("SELECT COUNT(*) FROM amis_quarantine_item WHERE tenant_id=? AND status=?",
+                        Long.class, tenantId, status.name());
+        return c == null ? 0L : c;
     }
 
     @Override

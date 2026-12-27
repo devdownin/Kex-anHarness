@@ -10,8 +10,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.kex.agent.amis.AmisModels.DeclarativeParserDefinition;
@@ -30,7 +33,9 @@ import com.kex.agent.amis.AmisModels.ParserShadowResult;
  *
  * <p>Applique strictement le <strong>principe des quatre yeux</strong> (§15 / §20.3) : l'auteur
  * d'un parseur ne peut jamais le promouvoir lui-même en {@code ACTIVE}. Exécute les parseurs
- * {@code SHADOW} en observation seule sans jamais émettre d'{@code AlertEvent}.
+ * {@code SHADOW} en observation seule sans jamais émettre d'{@code AlertEvent}, et met en cache les
+ * parseurs compilés (JSON Pointer + RE2/J) par {@code (id, updatedAt)} pour éviter toute
+ * recompilation sur le chemin chaud d'ingestion.
  */
 public final class DeclarativeParserService {
 
@@ -61,16 +66,25 @@ public final class DeclarativeParserService {
             long divergenceCount,
             List<ParserShadowResult> recentResults) {}
 
+    private record CachedCompiled(Instant updatedAt, AlertPayloadParser parser) {}
+
     private final AmisStore store;
     private final AmisAuditService audit;
     private final AmisMetrics metrics;
     private final Clock clock;
+    private final Map<String, CachedCompiled> compiledCache = new ConcurrentHashMap<>();
+    private final AtomicLong compileCount = new AtomicLong();
 
     public DeclarativeParserService(AmisStore store, AmisAuditService audit, AmisMetrics metrics, Clock clock) {
         this.store = store;
         this.audit = audit;
         this.metrics = metrics;
         this.clock = clock;
+    }
+
+    /** Nombre de compilations DSL effectivement exécutées (diagnostic et tests de cache). */
+    long compileCount() {
+        return compileCount.get();
     }
 
     public DeclarativeParserDefinition createDraft(String tenantId, String actor,
@@ -109,8 +123,9 @@ public final class DeclarativeParserService {
                 now,
                 now);
         // Validation fail-closed dès la création (JSON Pointer + liste blanche + RE2/J).
-        DeclarativeParserDsl.compile(def);
+        AlertPayloadParser compiled = compileAndTrack(def);
         store.saveDeclarativeParser(def);
+        compiledCache.put(def.id(), new CachedCompiled(def.updatedAt(), compiled));
         audit.record(tenantId, actor, "PARSER_DRAFT_CREATED", "DECLARATIVE_PARSER", def.id(),
                 null, def.parserId() + "@" + def.parserVersion());
         return def;
@@ -141,6 +156,7 @@ public final class DeclarativeParserService {
                     tenantId, cur.parserId(), ParserLifecycleState.ACTIVE)) {
                 if (!prev.id().equals(cur.id())) {
                     store.saveDeclarativeParser(withState(prev, ParserLifecycleState.DEPRECATED, prev.promotedBy(), now));
+                    compiledCache.remove(prev.id());
                 }
             }
         }
@@ -152,6 +168,15 @@ public final class DeclarativeParserService {
         String promoter = target == ParserLifecycleState.ACTIVE ? actor : cur.promotedBy();
         DeclarativeParserDefinition updated = withState(cur, target, promoter, now);
         store.saveDeclarativeParser(updated);
+        if (target == ParserLifecycleState.RETIRED) {
+            compiledCache.remove(updated.id());
+        } else {
+            // Conserve le parseur compilé sous la nouvelle date updatedAt si déjà présent, sinon évince.
+            CachedCompiled prev = compiledCache.remove(updated.id());
+            if (prev != null && Objects.equals(prev.updatedAt(), cur.updatedAt())) {
+                compiledCache.put(updated.id(), new CachedCompiled(updated.updatedAt(), prev.parser()));
+            }
+        }
         audit.record(tenantId, actor, "PARSER_TRANSITIONED", "DECLARATIVE_PARSER", cur.id(),
                 reason, cur.parserId() + "@" + cur.parserVersion() + ":" + cur.status() + "->" + target);
         return updated;
@@ -170,7 +195,7 @@ public final class DeclarativeParserService {
         List<AlertPayloadParser> out = new ArrayList<>();
         for (DeclarativeParserDefinition def : store.listDeclarativeParsers(
                 tenantId, null, ParserLifecycleState.ACTIVE)) {
-            out.add(DeclarativeParserDsl.compile(def));
+            out.add(getOrCompile(def));
         }
         return out;
     }
@@ -179,7 +204,7 @@ public final class DeclarativeParserService {
         for (DeclarativeParserDefinition def : store.listDeclarativeParsers(tenantId, parserId, null)) {
             if (def.status() == ParserLifecycleState.RETIRED) continue;
             if (parserVersion == null || parserVersion.isBlank() || def.parserVersion().equals(parserVersion)) {
-                return Optional.of(DeclarativeParserDsl.compile(def));
+                return Optional.of(getOrCompile(def));
             }
         }
         return Optional.empty();
@@ -201,7 +226,7 @@ public final class DeclarativeParserService {
         for (DeclarativeParserDefinition def : shadows) {
             Instant started = clock.instant();
             try {
-                AlertPayloadParser compiled = DeclarativeParserDsl.compile(def);
+                AlertPayloadParser compiled = getOrCompile(def);
                 if (!compiled.supports(payload, source).supported()) {
                     continue;
                 }
@@ -235,12 +260,28 @@ public final class DeclarativeParserService {
         return new ShadowReport(parserId, results.size(), matched, diverged, results);
     }
 
-    private static void verifySamples(DeclarativeParserDefinition def, List<JsonNode> samples) {
+    private AlertPayloadParser getOrCompile(DeclarativeParserDefinition def) {
+        CachedCompiled hit = compiledCache.get(def.id());
+        if (hit != null && Objects.equals(hit.updatedAt(), def.updatedAt())) {
+            return hit.parser();
+        }
+        AlertPayloadParser compiled = compileAndTrack(def);
+        compiledCache.put(def.id(), new CachedCompiled(def.updatedAt(), compiled));
+        return compiled;
+    }
+
+    private AlertPayloadParser compileAndTrack(DeclarativeParserDefinition def) {
+        AlertPayloadParser compiled = DeclarativeParserDsl.compile(def);
+        compileCount.incrementAndGet();
+        return compiled;
+    }
+
+    private void verifySamples(DeclarativeParserDefinition def, List<JsonNode> samples) {
         if (samples == null || samples.isEmpty()) {
             throw new IllegalArgumentException(
                     "Au moins un exemple JSON (samples) est obligatoire pour passer de DRAFT à TESTED");
         }
-        AlertPayloadParser compiled = DeclarativeParserDsl.compile(def);
+        AlertPayloadParser compiled = getOrCompile(def);
         for (int i = 0; i < samples.size(); i++) {
             JsonNode sample = samples.get(i);
             if (!compiled.supports(sample, null).supported()) {

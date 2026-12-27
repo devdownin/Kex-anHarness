@@ -5,7 +5,6 @@ package com.kex.agent.amis;
 import java.net.URI;
 import java.security.Principal;
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -131,6 +130,7 @@ public final class AmisMonitoringController {
     private final AmisPrometheusClient prometheusClient;
     private final PushPullReconciler reconciler;
     private final AmisRequirementFacade requirementFacade;
+    private final AmisUnknownFormatProposer unknownFormatProposer;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
 
     public AmisMonitoringController(SourceRegistryService sourceRegistry, WebhookIngestionService ingestion,
@@ -139,6 +139,7 @@ public final class AmisMonitoringController {
                                     AmisOutboxService outboxService, AmisAuditService audit, AmisStore store,
                                     PromqlGuard promqlGuard, AmisPrometheusClient prometheusClient,
                                     PushPullReconciler reconciler, AmisRequirementFacade requirementFacade,
+                                    AmisUnknownFormatProposer unknownFormatProposer,
                                     com.fasterxml.jackson.databind.ObjectMapper objectMapper) {
         this.sourceRegistry = sourceRegistry;
         this.ingestion = ingestion;
@@ -153,6 +154,7 @@ public final class AmisMonitoringController {
         this.prometheusClient = prometheusClient;
         this.reconciler = reconciler;
         this.requirementFacade = requirementFacade;
+        this.unknownFormatProposer = unknownFormatProposer;
         this.objectMapper = objectMapper;
     }
 
@@ -290,8 +292,11 @@ public final class AmisMonitoringController {
             @RequestParam(required = false) String sourceId,
             @RequestParam(defaultValue = "50") int limit) {
         String tenantId = tenant(principal);
-        return store.listNotifications(tenantId, sourceId, bounded(limit)).stream()
-                .map(n -> NotificationMetadata.from(n, store.findDetection(tenantId, n.id()).orElse(null)))
+        List<RawNotification> notifications = store.listNotifications(tenantId, sourceId, bounded(limit));
+        Map<String, DetectionResult> detections = store.findDetections(
+                tenantId, notifications.stream().map(RawNotification::id).toList());
+        return notifications.stream()
+                .map(n -> NotificationMetadata.from(n, detections.get(n.id())))
                 .toList();
     }
 
@@ -408,6 +413,16 @@ public final class AmisMonitoringController {
         return store.listUnknownFormatGroups(tenant(principal));
     }
 
+    @PostMapping("/api/v1/monitoring/formats/unknown/{structureHash}/propose-mapping")
+    public ResponseEntity<AmisUnknownFormatProposer.ProposedMappingResult> proposeUnknownFormatMapping(
+            Principal principal,
+            @PathVariable String structureHash,
+            @RequestBody(required = false) AmisUnknownFormatProposer.ProposeMappingRequest req) {
+        AmisUnknownFormatProposer.ProposedMappingResult proposed = unknownFormatProposer.proposeDraft(
+                tenant(principal), actor(principal), structureHash, req);
+        return ResponseEntity.status(HttpStatus.CREATED).body(proposed);
+    }
+
     @GetMapping("/api/v1/monitoring/quarantine")
     public List<QuarantineItem> listQuarantine(
             Principal principal,
@@ -485,20 +500,14 @@ public final class AmisMonitoringController {
     @GetMapping("/api/v1/monitoring/health")
     public AmisHealthSummary healthSummary(Principal principal) {
         String tenantId = tenant(principal);
-        List<MonitoringSource> sources = sourceRegistry.list(tenantId);
-        Map<HealthState, Long> counts = new LinkedHashMap<>();
-        for (HealthState st : HealthState.values()) counts.put(st, 0L);
-        for (MonitoringSource s : sources) {
-            HealthState st = sourceRegistry.health(tenantId, s.id())
-                    .map(SourceHealth::state).orElse(HealthState.UNKNOWN);
-            counts.merge(st, 1L, Long::sum);
-        }
-        int openQ = store.listQuarantine(tenantId, QuarantineStatus.OPEN, null, 1000).size();
-        int rej = store.listRejections(tenantId, 1000).size();
+        Map<HealthState, Long> counts = store.countSourcesByHealth(tenantId);
+        int totalSources = (int) counts.values().stream().mapToLong(Long::longValue).sum();
+        int openQ = Math.toIntExact(store.countQuarantine(tenantId, QuarantineStatus.OPEN));
+        int rej = Math.toIntExact(store.countRejections(tenantId));
         long outboxPending = outboxService.pendingCount(tenantId);
         long outboxAgeSec = outboxService.oldestPendingAgeSeconds(tenantId);
-        String overall = counts.get(HealthState.DOWN) > 0 ? "DEGRADED" : "UP";
-        return new AmisHealthSummary(overall, sources.size(), counts, openQ, rej, outboxPending, outboxAgeSec);
+        String overall = counts.getOrDefault(HealthState.DOWN, 0L) > 0 ? "DEGRADED" : "UP";
+        return new AmisHealthSummary(overall, totalSources, counts, openQ, rej, outboxPending, outboxAgeSec);
     }
 
     @GetMapping("/api/v1/monitoring/audit")

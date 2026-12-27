@@ -419,9 +419,10 @@ async function loadQuarantineTab(signal) {
   }
 
   try {
-    const [unknowns, items] = await Promise.all([
+    const [unknowns, items, isParserAdmin] = await Promise.all([
       featureApi('amis', '/api/v1/monitoring/formats/unknown', { signal }),
       featureApi('amis', '/api/v1/monitoring/quarantine?status=OPEN&limit=50', { signal }),
+      hasRole('PARSER_ADMIN'),
     ]);
 
     if (!unknowns?.length) {
@@ -429,18 +430,37 @@ async function loadQuarantineTab(signal) {
     } else {
       const rows = unknowns.map((u) => {
         const tr = document.createElement('tr');
+        const actions = el('div', 'amis-source-actions');
+        const proposeBtn = roleGuardedButton('Proposer mapping (brouillon)', 'primary compact', isParserAdmin, 'PARSER_ADMIN', async () => {
+          await busy(proposeBtn, 'Analyse…', async () => {
+            const res = await featureApi(
+              'amis',
+              `/api/v1/monitoring/formats/unknown/${encodeURIComponent(u.structureHash)}/propose-mapping`,
+              { method: 'POST', body: {} },
+            );
+            toast(`Brouillon ${res.draft.parserId}@${res.draft.parserVersion} créé (DRAFT).`);
+            const hashInput = $('#amis-replay-hash');
+            const pidInput = $('#amis-replay-parser-id');
+            const pverInput = $('#amis-replay-parser-version');
+            if (hashInput) hashInput.value = u.structureHash;
+            if (pidInput) pidInput.value = res.draft.parserId;
+            if (pverInput) pverInput.value = res.draft.parserVersion;
+            openProposedMappingDrawer(res);
+          });
+        });
         const prefillBtn = el('button', 'ghost compact', 'Cibler en Replay');
         prefillBtn.type = 'button';
         prefillBtn.addEventListener('click', () => {
           const hashInput = $('#amis-replay-hash');
           if (hashInput) { hashInput.value = u.structureHash; hashInput.focus(); }
         });
+        actions.append(proposeBtn, prefillBtn);
         tr.append(
           el('th', null, u.structureHash.slice(0, 16) + '…'),
           td('Volume', String(u.count)),
           td('Sources', (u.sourceKeys || []).join(', ')),
           td('Dernière vue', u.lastSeenAt ? ago(u.lastSeenAt) : '—'),
-          td('Action', prefillBtn),
+          td('Action', actions),
         );
         return tr;
       });
@@ -491,6 +511,44 @@ async function loadQuarantineTab(signal) {
       qHost.replaceChildren(empty('Impossible de lire la quarantaine.', error.message));
     }
   }
+}
+
+function openProposedMappingDrawer(result) {
+  const draft = result.draft || {};
+  const box = el('div', 'stack');
+  const meta = el('div', 'amis-source-meta');
+  meta.append(
+    pill(`État : ${draft.status || 'DRAFT'}`, 'warn'),
+    pill(`Alertes extraites (test) : ${result.sampleExtractedCount ?? 0}`, result.sampleExtractedCount > 0 ? 'ok' : 'warn'),
+    pill(`${result.provider || 'proposer'} · ${result.model || ''}`, 'accent'),
+  );
+  const notesList = el('ul', 'stack');
+  for (const note of result.notes || []) {
+    notesList.append(el('li', null, note));
+  }
+  const dslPreview = el('pre', 'amis-payload-pre', JSON.stringify({
+    parserId: draft.parserId,
+    parserVersion: draft.parserVersion,
+    status: draft.status,
+    structureHashFilter: draft.structureHashFilter,
+    itemsPointer: draft.itemsPointer,
+    requiredPointers: draft.requiredPointers,
+    nameMapping: draft.nameMapping,
+    statusMapping: draft.statusMapping,
+    severityMapping: draft.severityMapping,
+    startsAtMapping: draft.startsAtMapping,
+    labelPointers: draft.labelPointers,
+  }, null, 2));
+  const samplePreview = el('pre', 'amis-payload-pre', result.anonymizedSample || '');
+  box.append(
+    meta,
+    notesList,
+    el('h4', null, 'Définition DSL proposée (DRAFT uniquement — 4 yeux requis)'),
+    dslPreview,
+    el('h4', null, 'Échantillon structurel anonymisé (non fiable)'),
+    samplePreview,
+  );
+  openDrawer(`Brouillon proposé · ${draft.parserId || ''}@${draft.parserVersion || ''}`, box);
 }
 
 async function runReplayStep(mode) {

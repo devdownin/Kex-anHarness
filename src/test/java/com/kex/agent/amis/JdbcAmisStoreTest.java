@@ -101,12 +101,29 @@ class JdbcAmisStoreTest {
                     "{not-json".getBytes(StandardCharsets.UTF_8)));
             assertThat(bad.httpStatus()).isEqualTo(400);
 
-            assertThat(store.listNotifications("tenant-a", null, 10)).hasSize(2);
+            var notifsA = store.listNotifications("tenant-a", null, 10);
+            assertThat(notifsA).hasSize(2);
             assertThat(store.listRejections("tenant-a", 10)).hasSize(1);
             assertThat(store.listAlertInstances("tenant-a", AlertStatus.FIRING, null, null, 10)).hasSize(1);
             assertThat(store.listEvents("tenant-a", null, 10)).hasSize(1);
             assertThat(store.listQuarantine("tenant-a", QuarantineStatus.OPEN, null, 10)).hasSize(1);
-            assertThat(store.listUnknownFormatGroups("tenant-a")).hasSize(1);
+            var unknownGroups = store.listUnknownFormatGroups("tenant-a");
+            assertThat(unknownGroups).hasSize(1);
+
+            // Option 1 (D2) : agrégats SQL COUNT/GROUP BY et lecture groupée des détections (sans N+1)
+            assertThat(store.countSourcesByHealth("tenant-a").get(AmisModels.HealthState.UP)).isEqualTo(1L);
+            assertThat(store.countSourcesByHealth("tenant-b").get(AmisModels.HealthState.UNKNOWN)).isEqualTo(1L);
+            assertThat(store.countQuarantine("tenant-a", QuarantineStatus.OPEN)).isEqualTo(1L);
+            assertThat(store.countQuarantine("tenant-b", QuarantineStatus.OPEN)).isZero();
+            assertThat(store.countRejections("tenant-a")).isEqualTo(1L);
+            assertThat(store.countRejections("tenant-b")).isZero();
+            var batchDet = store.findDetections("tenant-a",
+                    notifsA.stream().map(AmisModels.RawNotification::id).toList());
+            assertThat(batchDet).hasSize(2);
+            assertThat(store.findDetections("tenant-b",
+                    notifsA.stream().map(AmisModels.RawNotification::id).toList())).isEmpty();
+            assertThat(store.listNotificationsByStructureHash("tenant-a",
+                    unknownGroups.getFirst().structureHash(), 5)).hasSize(1);
 
             // Isolation stricte : tenant-b ne voit aucune donnée de tenant-a
             assertThat(store.listNotifications("tenant-b", null, 10)).isEmpty();

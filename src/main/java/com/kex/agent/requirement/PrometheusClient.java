@@ -25,7 +25,7 @@ public class PrometheusClient {
     /** Prometheus n'a pas répondu, ou a répondu par une erreur : cela ne dit rien du composant. */
     public static class Unavailable extends RuntimeException {
 
-        Unavailable(String message, Throwable cause) {
+        public Unavailable(String message, Throwable cause) {
             super(message, cause);
         }
     }

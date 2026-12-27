@@ -11,9 +11,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.SecretKey;
@@ -26,7 +27,8 @@ import javax.crypto.spec.SecretKeySpec;
  * <ul>
  *   <li>double clé par endpoint pour rotation sans coupure ({@code primary} + {@code secondary}
  *       pendant la fenêtre de grâce, détection si la clé secondaire n'a jamais servi avant clôture) ;</li>
- *   <li>comparaison en temps constant ({@link MessageDigest#isEqual}) ;</li>
+ *   <li>comparaison en temps constant ({@link MessageDigest#isEqual}) sous verrou lecture/écriture
+ *       ({@link ReentrantReadWriteLock}) pour une vérification concurrente sans contention ;</li>
  *   <li>vérification HMAC-SHA256 avec horodatage et fenêtre anti-rejeu pour {@code WEBHOOK_GENERIC} ;</li>
  *   <li>chiffrement/déchiffrement AES-256-GCM (IV 96 bits aléatoire + tag 128 bits).</li>
  * </ul>
@@ -42,6 +44,7 @@ public final class AmisSecretStore {
     private final Duration rotationWindow;
     private final Duration hmacReplayWindow;
     private final SecretKey masterKey;
+    private final ReentrantReadWriteLock rwLock = new ReentrantReadWriteLock();
     private final Map<String, EndpointSecret> secrets = new ConcurrentHashMap<>();
     private final Map<String, Instant> seenHmacSignatures = new ConcurrentHashMap<>();
 
@@ -58,7 +61,7 @@ public final class AmisSecretStore {
         byte[] primary;
         byte[] secondary;
         Instant rotationExpiresAt;
-        boolean secondaryUsed;
+        final AtomicBoolean secondaryUsed = new AtomicBoolean(false);
 
         EndpointSecret(byte[] primary) {
             this.primary = primary;
@@ -84,82 +87,115 @@ public final class AmisSecretStore {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    public synchronized SecretIssue registerSecret(String endpointId, String optionalProvidedSecret) {
+    public SecretIssue registerSecret(String endpointId, String optionalProvidedSecret) {
         String plain = (optionalProvidedSecret == null || optionalProvidedSecret.isBlank())
                 ? generateSecret() : optionalProvidedSecret.trim();
-        secrets.put(endpointId, new EndpointSecret(plain.getBytes(StandardCharsets.UTF_8)));
+        rwLock.writeLock().lock();
+        try {
+            secrets.put(endpointId, new EndpointSecret(plain.getBytes(StandardCharsets.UTF_8)));
+        } finally {
+            rwLock.writeLock().unlock();
+        }
         return new SecretIssue(endpointId, plain,
                 new RotationStatus(endpointId, false, null, false, null));
     }
 
-    public synchronized SecretIssue startRotation(String endpointId, String optionalNewSecret) {
-        EndpointSecret current = secrets.get(endpointId);
-        if (current == null) {
-            throw new IllegalArgumentException("Endpoint inconnu pour rotation");
-        }
+    public SecretIssue startRotation(String endpointId, String optionalNewSecret) {
         String next = (optionalNewSecret == null || optionalNewSecret.isBlank())
                 ? generateSecret() : optionalNewSecret.trim();
-        current.secondary = next.getBytes(StandardCharsets.UTF_8);
-        current.rotationExpiresAt = clock.instant().plus(rotationWindow);
-        current.secondaryUsed = false;
+        Instant expiresAt;
+        rwLock.writeLock().lock();
+        try {
+            EndpointSecret current = secrets.get(endpointId);
+            if (current == null) {
+                throw new IllegalArgumentException("Endpoint inconnu pour rotation");
+            }
+            current.secondary = next.getBytes(StandardCharsets.UTF_8);
+            expiresAt = clock.instant().plus(rotationWindow);
+            current.rotationExpiresAt = expiresAt;
+            current.secondaryUsed.set(false);
+        } finally {
+            rwLock.writeLock().unlock();
+        }
         return new SecretIssue(endpointId, next,
-                new RotationStatus(endpointId, true, current.rotationExpiresAt, false, null));
+                new RotationStatus(endpointId, true, expiresAt, false, null));
     }
 
-    public synchronized RotationStatus completeRotation(String endpointId) {
-        EndpointSecret current = secrets.get(endpointId);
-        if (current == null || current.secondary == null) {
-            throw new IllegalStateException("Aucune rotation en cours pour cet endpoint");
+    public RotationStatus completeRotation(String endpointId) {
+        rwLock.writeLock().lock();
+        try {
+            EndpointSecret current = secrets.get(endpointId);
+            if (current == null || current.secondary == null) {
+                throw new IllegalStateException("Aucune rotation en cours pour cet endpoint");
+            }
+            boolean used = current.secondaryUsed.get();
+            String warning = used ? null
+                    : "La clé secondaire n'a jamais été utilisée avant la clôture : vérifier la migration de l'émetteur";
+            current.primary = current.secondary;
+            current.secondary = null;
+            current.rotationExpiresAt = null;
+            current.secondaryUsed.set(false);
+            return new RotationStatus(endpointId, false, null, used, warning);
+        } finally {
+            rwLock.writeLock().unlock();
         }
-        boolean used = current.secondaryUsed;
-        String warning = used ? null
-                : "La clé secondaire n'a jamais été utilisée avant la clôture : vérifier la migration de l'émetteur";
-        current.primary = current.secondary;
-        current.secondary = null;
-        current.rotationExpiresAt = null;
-        current.secondaryUsed = false;
-        return new RotationStatus(endpointId, false, null, used, warning);
     }
 
-    public synchronized RotationStatus rotationStatus(String endpointId) {
-        EndpointSecret current = secrets.get(endpointId);
-        if (current == null || current.secondary == null) {
-            return new RotationStatus(endpointId, false, null, false, null);
+    public RotationStatus rotationStatus(String endpointId) {
+        rwLock.readLock().lock();
+        try {
+            EndpointSecret current = secrets.get(endpointId);
+            if (current == null || current.secondary == null) {
+                return new RotationStatus(endpointId, false, null, false, null);
+            }
+            return new RotationStatus(endpointId, true, current.rotationExpiresAt, current.secondaryUsed.get(), null);
+        } finally {
+            rwLock.readLock().unlock();
         }
-        return new RotationStatus(endpointId, true, current.rotationExpiresAt, current.secondaryUsed, null);
     }
 
-    public synchronized void removeEndpoint(String endpointId) {
-        if (endpointId != null) {
+    public void removeEndpoint(String endpointId) {
+        if (endpointId == null) return;
+        rwLock.writeLock().lock();
+        try {
             secrets.remove(endpointId);
+        } finally {
+            rwLock.writeLock().unlock();
         }
     }
 
     /** Vérifie un secret Bearer ou Basic en temps constant, en tenant compte de la clé de rotation. */
-    public synchronized boolean verifyToken(String endpointId, String presentedSecret) {
-        EndpointSecret entry = secrets.get(endpointId);
-        if (entry == null || presentedSecret == null || presentedSecret.isEmpty()) {
+    public boolean verifyToken(String endpointId, String presentedSecret) {
+        if (endpointId == null || presentedSecret == null || presentedSecret.isEmpty()) {
             return false;
         }
-        byte[] candidate = presentedSecret.getBytes(StandardCharsets.UTF_8);
-        boolean primaryMatch = MessageDigest.isEqual(entry.primary, candidate);
-        boolean secondaryActive = entry.secondary != null
-                && (entry.rotationExpiresAt == null || !clock.instant().isAfter(entry.rotationExpiresAt));
-        boolean secondaryMatch = secondaryActive && MessageDigest.isEqual(entry.secondary, candidate);
-        if (secondaryMatch) {
-            entry.secondaryUsed = true;
+        rwLock.readLock().lock();
+        try {
+            EndpointSecret entry = secrets.get(endpointId);
+            if (entry == null) {
+                return false;
+            }
+            byte[] candidate = presentedSecret.getBytes(StandardCharsets.UTF_8);
+            boolean primaryMatch = MessageDigest.isEqual(entry.primary, candidate);
+            boolean secondaryActive = entry.secondary != null
+                    && (entry.rotationExpiresAt == null || !clock.instant().isAfter(entry.rotationExpiresAt));
+            boolean secondaryMatch = secondaryActive && MessageDigest.isEqual(entry.secondary, candidate);
+            if (secondaryMatch) {
+                entry.secondaryUsed.set(true);
+            }
+            return primaryMatch || secondaryMatch;
+        } finally {
+            rwLock.readLock().unlock();
         }
-        return primaryMatch || secondaryMatch;
     }
 
     /**
      * Vérifie une signature HMAC-SHA256 ({@code WEBHOOK_GENERIC}) avec fenêtre d'horodatage et
      * détection de rejeu exact sur la fenêtre configurée (§6.1).
      */
-    public synchronized boolean verifyHmac(String endpointId, String timestampHeader, String signatureHeader,
-                                           byte[] rawBody) {
-        EndpointSecret entry = secrets.get(endpointId);
-        if (entry == null || timestampHeader == null || signatureHeader == null || rawBody == null) {
+    public boolean verifyHmac(String endpointId, String timestampHeader, String signatureHeader,
+                              byte[] rawBody) {
+        if (endpointId == null || timestampHeader == null || signatureHeader == null || rawBody == null) {
             return false;
         }
         Instant now = clock.instant();
@@ -179,23 +215,32 @@ public final class AmisSecretStore {
         byte[] candidateSig = normalizedSig.toLowerCase().getBytes(StandardCharsets.UTF_8);
         byte[] payloadToSign = concatTimestampAndBody(timestampHeader.trim(), rawBody);
 
-        boolean primaryMatch = MessageDigest.isEqual(hmacHex(entry.primary, payloadToSign), candidateSig);
-        boolean secondaryActive = entry.secondary != null
-                && (entry.rotationExpiresAt == null || !now.isAfter(entry.rotationExpiresAt));
-        boolean secondaryMatch = secondaryActive
-                && MessageDigest.isEqual(hmacHex(entry.secondary, payloadToSign), candidateSig);
-        if (!primaryMatch && !secondaryMatch) {
-            return false;
+        rwLock.readLock().lock();
+        try {
+            EndpointSecret entry = secrets.get(endpointId);
+            if (entry == null) {
+                return false;
+            }
+            boolean primaryMatch = MessageDigest.isEqual(hmacHex(entry.primary, payloadToSign), candidateSig);
+            boolean secondaryActive = entry.secondary != null
+                    && (entry.rotationExpiresAt == null || !now.isAfter(entry.rotationExpiresAt));
+            boolean secondaryMatch = secondaryActive
+                    && MessageDigest.isEqual(hmacHex(entry.secondary, payloadToSign), candidateSig);
+            if (!primaryMatch && !secondaryMatch) {
+                return false;
+            }
+            purgeExpiredSignatures(now);
+            String replayKey = endpointId + ":" + timestampHeader.trim() + ":" + normalizedSig.toLowerCase();
+            if (seenHmacSignatures.putIfAbsent(replayKey, now.plus(hmacReplayWindow)) != null) {
+                return false;
+            }
+            if (secondaryMatch) {
+                entry.secondaryUsed.set(true);
+            }
+            return true;
+        } finally {
+            rwLock.readLock().unlock();
         }
-        purgeExpiredSignatures(now);
-        String replayKey = endpointId + ":" + timestampHeader.trim() + ":" + normalizedSig.toLowerCase();
-        if (seenHmacSignatures.putIfAbsent(replayKey, now.plus(hmacReplayWindow)) != null) {
-            return false;
-        }
-        if (secondaryMatch) {
-            entry.secondaryUsed = true;
-        }
-        return true;
     }
 
     public boolean encryptionAvailable() {
@@ -278,12 +323,7 @@ public final class AmisSecretStore {
     }
 
     private void purgeExpiredSignatures(Instant now) {
-        Iterator<Map.Entry<String, Instant>> it = seenHmacSignatures.entrySet().iterator();
-        while (it.hasNext()) {
-            if (it.next().getValue().isBefore(now)) {
-                it.remove();
-            }
-        }
+        seenHmacSignatures.entrySet().removeIf(entry -> entry.getValue().isBefore(now));
     }
 
     private static SecretKey parseMasterKey(String base64) {

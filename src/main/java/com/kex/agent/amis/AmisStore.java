@@ -4,6 +4,7 @@ package com.kex.agent.amis;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import com.kex.agent.amis.AmisModels.AlertEvent;
@@ -13,6 +14,7 @@ import com.kex.agent.amis.AmisModels.AlertTransition;
 import com.kex.agent.amis.AmisModels.AuditEntry;
 import com.kex.agent.amis.AmisModels.DeclarativeParserDefinition;
 import com.kex.agent.amis.AmisModels.DetectionResult;
+import com.kex.agent.amis.AmisModels.HealthState;
 import com.kex.agent.amis.AmisModels.IngestionRejection;
 import com.kex.agent.amis.AmisModels.MonitoringSource;
 import com.kex.agent.amis.AmisModels.OutboxRecord;
@@ -53,6 +55,9 @@ public interface AmisStore {
 
     Optional<SourceHealth> findHealth(String tenantId, String sourceId);
 
+    /** Compte les sources d'un locataire regroupées par {@link HealthState} (zéro requête N+1). */
+    Map<HealthState, Long> countSourcesByHealth(String tenantId);
+
     // ── Notifications brutes, rejets & détections ──
     RawNotification saveNotification(RawNotification notification);
 
@@ -60,13 +65,20 @@ public interface AmisStore {
 
     List<RawNotification> listNotifications(String tenantId, String sourceId, int limit);
 
+    List<RawNotification> listNotificationsByStructureHash(String tenantId, String structureHash, int limit);
+
     IngestionRejection saveRejection(IngestionRejection rejection);
 
     List<IngestionRejection> listRejections(String tenantId, int limit);
 
+    long countRejections(String tenantId);
+
     void saveDetection(String tenantId, String notificationId, DetectionResult detection);
 
     Optional<DetectionResult> findDetection(String tenantId, String notificationId);
+
+    /** Lecture groupée des détections pour un lot d'identifiants de notifications (évite le N+1). */
+    Map<String, DetectionResult> findDetections(String tenantId, List<String> notificationIds);
 
     // ── Alertes canoniques, instances & transitions ──
     Optional<AlertInstance> findAlertInstanceByCanonicalKey(String tenantId, String canonicalKey);
@@ -92,6 +104,8 @@ public interface AmisStore {
     Optional<QuarantineItem> findQuarantine(String tenantId, String id);
 
     List<QuarantineItem> listQuarantine(String tenantId, QuarantineStatus status, QuarantineReason reason, int limit);
+
+    long countQuarantine(String tenantId, QuarantineStatus status);
 
     List<UnknownFormatGroup> listUnknownFormatGroups(String tenantId);
 

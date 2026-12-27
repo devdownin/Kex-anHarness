@@ -294,4 +294,74 @@ class AmisSecurityAndMvcTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.selectedParserId").value("mvc-custom"));
     }
+
+    @Test
+    void rbac_lot5_proposition_mapping_format_inconnu_en_draft_uniquement() throws Exception {
+        // Crée une source webhook et envoie un format inconnu contenant un secret
+        String createdJson = mvc.perform(post("/api/v1/monitoring/sources")
+                        .header("Authorization", "Bearer tok-admin-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "sourceKey": "custom-lot5-mvc",
+                                  "name": "Custom Vendor MVC",
+                                  "type": "ALERTMANAGER",
+                                  "environment": "PRODUCTION"
+                                }"""))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode created = mapper.readTree(createdJson);
+        String endpointId = created.path("source").path("webhookEndpointId").asText();
+        String secret = created.path("issuedWebhookSecret").asText();
+
+        String unknownPayload = """
+                {
+                  "vendor": "acme-monitor",
+                  "api_token": "sk-proj-secretValue12345678901234567890",
+                  "incidents": [
+                    {
+                      "rule_name": "HighDbConnections",
+                      "event_state": "triggered",
+                      "criticality": "critical",
+                      "triggered_at": "2026-12-27T07:30:00Z",
+                      "headline": "DB pool > 95%",
+                      "service": "checkout"
+                    }
+                  ]
+                }""";
+        mvc.perform(post("/api/v1/ingestion/webhooks/" + endpointId)
+                        .header("Authorization", "Bearer " + secret)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(unknownPayload))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.notificationId").isNotEmpty());
+
+        String unknownListJson = mvc.perform(get("/api/v1/monitoring/formats/unknown")
+                        .header("Authorization", "Bearer tok-viewer-a"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode unknownList = mapper.readTree(unknownListJson);
+        assertThat(unknownList.isArray() && !unknownList.isEmpty()).isTrue();
+        String structureHash = unknownList.get(0).path("structureHash").asText();
+
+        // MONITORING_ADMIN refusé (403 — réservé à PARSER_ADMIN)
+        mvc.perform(post("/api/v1/monitoring/formats/unknown/" + structureHash + "/propose-mapping")
+                        .header("Authorization", "Bearer tok-admin-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
+
+        // PARSER_ADMIN autorisé -> 201 Created, état strictement DRAFT, secret absent de l'échantillon
+        String proposedJson = mvc.perform(post("/api/v1/monitoring/formats/unknown/" + structureHash + "/propose-mapping")
+                        .header("Authorization", "Bearer tok-padmin1-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.draft.status").value("DRAFT"))
+                .andExpect(jsonPath("$.sampleExtractedCount").value(1))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(proposedJson).doesNotContain("secretValue12345678901234567890");
+        assertThat(mapper.readTree(proposedJson).path("anonymizedSample").asText())
+                .contains("<tool_result trust=\"untrusted\">");
+    }
 }
