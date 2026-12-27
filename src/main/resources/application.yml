@@ -407,6 +407,27 @@ kex:
           # éteint. N'y lister que des outils sans effet.
           read-only-tools: []
 
+    amis:
+      # AMIS — ARGOS Monitoring Integration Service (docs/ARGOS-SUPERVISION-AMIS.md, v3.0).
+      # Éteint par défaut : n'expose aucune route /api/v1/monitoring/** ni /api/v1/ingestion/**
+      # tant qu'il n'est pas activé explicitement.
+      enabled: ${KEX_AGENT_AMIS_ENABLED:false}
+      max-payload-bytes: 1048576
+      max-alerts-per-payload: 500
+      max-json-depth: 32
+      max-string-length: 65536
+      rate-limit-per-minute: 600
+      hmac-replay-window: 5m
+      secret-rotation-window: 7d
+      max-labels: 64
+      max-label-length: 256
+      clock-skew-tolerance: 5m
+      allow-private-network: false
+      allowed-private-hosts: []
+      # Clé AES-256 (Base64, 32 octets) pour les sources en mode ENCRYPTED_RAW ; vide = refus de
+      # l'enregistrement en mode ENCRYPTED_RAW si aucune clé n'est fournie.
+      encryption-key: ${KEX_AMIS_ENCRYPTION_KEY:}
+
     argos:
       manifests:
         # Réception des manifestes de supervision ARGOS (A2.1) : POST /api/agent/supervision/manifests,

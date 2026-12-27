@@ -170,6 +170,46 @@ class SecurityConfig {
                         // règle est posée sans condition, pour qu'un rôle ALERTS n'atteigne rien d'autre.
                         .requestMatchers(HttpMethod.POST, "/api/agent/investigations/alerts")
                                 .hasAnyRole("ALERTS", "OPERATOR", "ADMIN")
+                        // AMIS — réception webhook authentifiée par secret propre à l'endpoint (double clé
+                        // Bearer/Basic ou HMAC pour WEBHOOK_GENERIC) avec réponse uniforme 401 anti-énumération.
+                        // Chemin exact à un segment ; la route n'existe que si kex.agent.amis.enabled=true.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/ingestion/webhooks/*").permitAll()
+                        // AMIS — lecture brute strictement réservée au rôle dédié RAW_PAYLOAD_READER.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/ingestion/notifications/*/payload")
+                                .hasRole("RAW_PAYLOAD_READER")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/ingestion/notifications",
+                                "/api/v1/ingestion/notifications/*", "/api/v1/ingestion/rejections")
+                                .hasAnyRole("MONITORING_VIEWER", "MONITORING_OPERATOR", "MONITORING_ADMIN", "ADMIN")
+                        // AMIS — gestion des sources et rotation de secrets.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/monitoring/sources",
+                                "/api/v1/monitoring/sources/*/rotate-secret")
+                                .hasAnyRole("MONITORING_ADMIN", "ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/monitoring/sources/*")
+                                .hasAnyRole("MONITORING_ADMIN", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/monitoring/sources/*")
+                                .hasAnyRole("MONITORING_ADMIN", "ADMIN")
+                        // AMIS — opérations (test, query, quarantaine, replay).
+                        .requestMatchers(HttpMethod.POST, "/api/v1/monitoring/sources/*/test",
+                                "/api/v1/monitoring/sources/*/query", "/api/v1/monitoring/parsers/test",
+                                "/api/v1/monitoring/quarantine/*/dismiss", "/api/v1/monitoring/replay-jobs",
+                                "/api/v1/monitoring/replay-jobs/*/cancel")
+                                .hasAnyRole("MONITORING_OPERATOR", "MONITORING_ADMIN", "ADMIN")
+                        // AMIS — création et promotion de parseurs strictement réservées à PARSER_ADMIN.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/monitoring/parsers",
+                                "/api/v1/monitoring/parsers/*/transition",
+                                "/api/v1/monitoring/formats/unknown/*/propose-mapping")
+                                .hasRole("PARSER_ADMIN")
+                        // AMIS — façade ENF multi-Prometheus.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/monitoring/requirements/evaluate")
+                                .hasAnyRole("MONITORING_SERVICE", "ADMIN")
+                        // AMIS — audit chaîné.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/monitoring/audit",
+                                "/api/v1/monitoring/audit/integrity")
+                                .hasAnyRole("AUDITOR", "ADMIN")
+                        // AMIS — consultations lecture seule.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/monitoring/**")
+                                .hasAnyRole("MONITORING_VIEWER", "MONITORING_OPERATOR", "MONITORING_ADMIN",
+                                        "MONITORING_SERVICE", "ADMIN")
                         .requestMatchers("/api/agent/tasks/**", "/api/agent/tasks").hasAnyRole("OPERATOR", "ADMIN")
                         .requestMatchers("/api/agent/**").hasAnyRole("OPERATOR", "ADMIN")
                         .requestMatchers(EndpointRequest.to("prometheus")).hasAnyRole("METRICS", "ADMIN")
