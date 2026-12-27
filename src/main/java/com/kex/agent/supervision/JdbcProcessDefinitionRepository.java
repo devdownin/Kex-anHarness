@@ -41,6 +41,16 @@ class JdbcProcessDefinitionRepository implements ProcessDefinitionRepository {
         }
     }
 
+    @Override
+    public void upsert(MonitoredProcess process) {
+        int updated = jdbc.update("UPDATE kex_supervision_process SET name = ?, description = ?, hint = ?, "
+                + "observation = ? WHERE id = ?",
+                process.name(), process.description(), process.hint(), write(process.observation()), process.id());
+        if (updated == 0) {
+            create(process);
+        }
+    }
+
     private static ProcessObservation read(String value) {
         if (value == null) {
             return null;

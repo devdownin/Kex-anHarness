@@ -54,5 +54,17 @@ class ProcessDefinitionRepositoryTest {
 
         assertThat(second.all()).containsExactly(TYPED, ORDERS);
         assertThatThrownBy(() -> second.create(ORDERS)).isInstanceOf(ProcessDefinitionConflict.class);
+
+        MonitoredProcess updatedTyped = new MonitoredProcess("invoices", "Factures v2", "Mis à jour", null, null,
+                null, null, new ProcessObservation(java.util.List.of("invoices.in", "invoices.out"),
+                        java.util.List.of("billing-v2"), "$.invoiceId", null, null, "billing-service"));
+        first.upsert(updatedTyped);
+        assertThat(second.all()).containsExactly(updatedTyped, ORDERS);
+
+        Path path = directory.resolve("upsert-processes.json");
+        FileProcessDefinitionRepository fileRepo = new FileProcessDefinitionRepository(new ObjectMapper(), path);
+        fileRepo.upsert(TYPED);
+        fileRepo.upsert(updatedTyped);
+        assertThat(new FileProcessDefinitionRepository(new ObjectMapper(), path).all()).containsExactly(updatedTyped);
     }
 }

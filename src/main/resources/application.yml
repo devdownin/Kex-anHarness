@@ -471,6 +471,8 @@ kex:
         timeout: 10s
         interval: 5m
         lock-at-most-for: 10m
+        # Pousse aussi les processus des flow_links vers Argos Supervisor (éteint par défaut).
+        sync-processes: ${KEX_ARGOS_SYNC_PROCESSES:false}
       prometheus:
         # Contrôle des ENF « data_source: prometheus » des contrats approuvés (HTTP, JVM, base,
         # tâches planifiées). Lecture seule, éteinte par défaut ; demande aussi manifests.enabled.

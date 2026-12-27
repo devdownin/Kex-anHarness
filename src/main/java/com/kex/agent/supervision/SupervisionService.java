@@ -190,6 +190,57 @@ public class SupervisionService {
         return process;
     }
 
+    /** Résultat de la réconciliation d'un processus issu d'une proposition ARGOS approuvée. */
+    public enum ProcessReconcileOutcome {
+        CREATED, UPDATED, UNCHANGED, CONFLICT
+    }
+
+    public record ProcessReconcileResult(String processId, ProcessReconcileOutcome outcome, String reason) {
+    }
+
+    /**
+     * Réconcilie un processus déclaré dans un manifeste ARGOS approuvé vers la supervision des
+     * processus. N'écrase jamais un processus statique d'{@code application.yml} ni un processus
+     * saisi manuellement sans le même {@code componentId} (renvoie {@code CONFLICT}).
+     */
+    public synchronized ProcessReconcileResult reconcileProcess(MonitoredProcess desired, String actor) {
+        if (desired == null || desired.id() == null || desired.id().isBlank()
+                || desired.observation() == null || desired.observation().componentId() == null) {
+            throw new IllegalArgumentException("Un processus ARGOS réconcilié doit porter un identifiant et un componentId");
+        }
+        String id = desired.id().trim();
+        String componentId = desired.observation().componentId();
+        if (properties.processes().stream().anyMatch(process -> process.id().equals(id))) {
+            return new ProcessReconcileResult(id, ProcessReconcileOutcome.CONFLICT,
+                    "déclaré statiquement dans application.yml");
+        }
+        MonitoredProcess existing = processDefinitions.all().stream()
+                .filter(process -> process.id().equals(id)).findFirst().orElse(null);
+        if (existing == null) {
+            processDefinitions.create(desired);
+            record(actor, "Processus ARGOS créé : " + desired.name(), id, null, desired.description(),
+                    "Composant " + componentId);
+            return new ProcessReconcileResult(id, ProcessReconcileOutcome.CREATED, null);
+        }
+        String ownerComponent = existing.observation() == null ? null : existing.observation().componentId();
+        if (!componentId.equals(ownerComponent)) {
+            return new ProcessReconcileResult(id, ProcessReconcileOutcome.CONFLICT,
+                    ownerComponent == null
+                            ? "processus existant créé manuellement (sans componentId)"
+                            : "déjà géré par le composant " + ownerComponent);
+        }
+        if (java.util.Objects.equals(existing.name(), desired.name())
+                && java.util.Objects.equals(existing.description(), desired.description())
+                && java.util.Objects.equals(existing.hint(), desired.hint())
+                && java.util.Objects.equals(existing.observation(), desired.observation())) {
+            return new ProcessReconcileResult(id, ProcessReconcileOutcome.UNCHANGED, null);
+        }
+        processDefinitions.upsert(desired);
+        record(actor, "Processus ARGOS mis à jour : " + desired.name(), id, null, desired.description(),
+                "Composant " + componentId);
+        return new ProcessReconcileResult(id, ProcessReconcileOutcome.UPDATED, null);
+    }
+
     public List<ProcessSnapshot> snapshots() {
         Map<String, ProcessSnapshot> current = new HashMap<>();
         snapshots.forEach(snapshot -> current.put(snapshot.processId(), snapshot));

@@ -1868,6 +1868,17 @@ class SupervisionServiceTest {
                 }
                 saved.add(process);
             }
+
+            @Override
+            public void upsert(MonitoredProcess process) {
+                for (int i = 0; i < saved.size(); i++) {
+                    if (saved.get(i).id().equals(process.id())) {
+                        saved.set(i, process);
+                        return;
+                    }
+                }
+                saved.add(process);
+            }
         };
     }
 
