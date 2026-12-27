@@ -443,7 +443,8 @@ bloquante répond `504`.
 | [`docs/AGENT-EVALUATIONS.md`](docs/AGENT-EVALUATIONS.md) | Suites d'évaluation agentique et structurée, seuils `p50`/`p95` et garde-fous anti-régression |
 | [`docs/USER-WORKSPACE.md`](docs/USER-WORKSPACE.md) | L'espace utilisateur `/app` : demandes et missions guidées, approbations, historique et compétences d'équipe |
 | [`docs/EXEMPLES.md`](docs/EXEMPLES.md) | Exemples de prompts par capacité, ce que l'agent refuse, et une démonstration de cinq minutes |
-| [`docs/guide/README.md`](docs/guide/README.md) | Guide pédagogique Word sans prérequis : rôles, cycle de supervision, algorithmes, gains et limites |
+| [`docs/GUIDE-COMPLET-AGENT.md`](docs/GUIDE-COMPLET-AGENT.md) | Synthèse pédagogique et rigoureuse : toutes les caractéristiques, leur usage, ce qu'elles améliorent et leurs limites |
+| [`docs/guide/README.md`](docs/guide/README.md) | Guide pédagogique Word sans prérequis : rôles, cycle de supervision, 26 algorithmes, gains et limites |
 
 ## 🧪 Tests
 

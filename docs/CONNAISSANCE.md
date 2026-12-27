@@ -57,6 +57,80 @@ vient de la fiche et des `audit_window` dernières entrées d'audit. Les documen
 figurent pas : le magasin vectoriel ne s'énumère pas. `GET /api/agent/investigations/memory/incidents/similar`
 (`alert_name`, `label=cle=valeur` répétable, `query`, `limit`) rend les incidents clos proches.
 
+Pour éviter d'empoisonner la mémoire ou de perdre l'historique d'une croyance opérationnelle, quatre
+mécanismes déterministes complètent cette vue (voir aussi [`GUIDE-COMPLET-AGENT.md`](GUIDE-COMPLET-AGENT.md)) :
+
+### 1. Masquage avant persistance (`ToolOutputScrubber`)
+
+Tout texte issu d'un outil ou persisté en mémoire passe par `ToolOutputScrubber`, qui remplace les
+secrets courants et les paramètres sensibles de requête d'URL (`url_query_secret`, ex. `token=`,
+`sig=`, `password=`, `api_key=`, `access_token=`, `X-Amz-Signature=`) **avant** écriture en base
+ou dans le magasin de résultats. C'est un filet de sécurité par motifs réguliers : il ne remplace
+ni le contrôle d'accès ni la minimisation côté serveur MCP.
+
+### 2. Mémoire bi-temporelle (`superseded_at`, `?asOf=`, conflits)
+
+La migration `V22` ajoute `superseded_at` sur les entrées de mémoire : lorsqu'un nouveau fait
+contredit un fait actif sur la même clé métier détectée par `OperationalBeliefExtractor`
+(heuristique clé/valeur, ex. rétention, partitions, facteur de réplication, délai), l'ancien fait
+n'est pas détruit mais **clôturé temporellement** (`superseded_at = now`).
+
+- **Requête courante** : ne renvoie que les faits actifs (`superseded_at IS NULL`).
+- **Voyage temporel (`?asOf=<ISO-8601>`)** : permet d'interroger l'état connu de la mémoire à un
+  instant passé (API et sélecteur d'instant + filtre texte instantané dans les vues **Mémoire** et
+  **Connaissances** de la console).
+- **Signalement de conflits** : chaque conflit détecté incrémente
+  `kex_memory_bitemporal_conflicts_total` ; chaque lecture incrémente
+  `kex_memory_bitemporal_reads_total{mode="current"|"as_of"}`.
+- **Limite honnête** : `OperationalBeliefExtractor` est heuristique ; une contradiction exprimée en
+  prose libre sans motif reconnu n'est pas fusionnée automatiquement et reste lisible comme deux
+  entrées distinctes jusqu'à revue humaine.
+
+![Quatre couches mémoire, masquage pré-persistance et chronologie bi-temporelle](images/memoire-4-couches-bitemporelle.png)
+
+### 3. Rappel hybride à 5 canaux (RRF pondéré)
+
+Au lieu d'un seul score lexical ou vectoriel, `GET /api/agent/investigations/memory/incidents/similar`
+combine jusqu'à **5 canaux** via `QueryIntentRouter` (qui classe l'intention en `< 1 ms`, sans LLM,
+et pondère les canaux) et `HybridRecallFusion` (*Reciprocal Rank Fusion* pondérée, `K = 60`,
+bonus de convergence `α = 0,25` ; la propagation sur arêtes `β = 0,15` est implémentée dans la
+fusion mais appelée aujourd'hui avec `List.of()` dans `EpisodicMemory.searchHybrid`) :
+
+1. **`LEXICAL`** : même nom d'alerte + recouvrement de mots sur symptômes, cause racine et résolution ;
+2. **`VECTOR` (optionnel)** : similarité cosinus via `ObjectProvider<EmbeddingModel>` (cache borné à
+   512 vecteurs) ; sans bean ou en cas de panne, repli gracieux sur les 4 canaux déterministes ;
+3. **`TOPOLOGY`** : périmètre direct + voisinage BFS 1–2 sauts dans `TopologyGraph` ;
+4. **`TEMPORAL`** : décroissance exponentielle selon l'âge de clôture ;
+5. **`GUARDRAIL`** : bonus pour les incidents disposant d'un runbook validé par un humain.
+
+![Rappel hybride RRF à 5 canaux et dégradation gracieuse](images/rappel-hybride-rrf-5-canaux.png)
+
+La console affiche la provenance de chaque rapprochement sous forme de puces inline lisibles
+(ex. `même alerte`, `voisin topologique (1 saut(s))`, `proximité vectorielle`, `runbook validé`).
+Sur le jeu synthétique déterministe de `BenchLociraImprovementsTest` (modèle d'embeddings à 4 axes
+conceptuels), la fusion hybride avec canal `VECTOR` atteint `Recall@1 = 1.0` et `MRR = 1.0` sur des
+requêtes à synonymes où le canal lexical seul échoue. Ce résultat démontre la mécanique de fusion —
+la qualité sémantique réelle doit être mesurée avec votre propre modèle d'embeddings.
+
+### 4. Consolidation mémoire gouvernée (`/api/agent/skills/consolidation`)
+
+`MemoryConsolidationService` (et `MemoryConsolidationController`) exécute à la demande **quatre
+passes déterministes** en lecture seule (aucune écriture ni suppression silencieuse) :
+
+1. **Quasi-doublons de compétences** (`quasi_duplicate`, similarité Jaccard `>= 0,70`) ;
+2. **Ancres d'outils périmées** (`stale_anchor` : compétences référençant un outil `kex_*` / `kafka_*` absent du catalogue) ;
+3. **Grappes d'incidents récurrents** (`incident_cluster`, `>= 3` incidents `CLOSED` sur `>= 2` investigations distinctes) ;
+4. **Conflits de faits bi-temporels** (`fact_conflict`).
+
+![Consolidation gouvernée en 4 passes, ProbeContract et porte SIM à 5 invariants](images/gouvernance-skills-sim-consolidation.png)
+
+La matérialisation d'une grappe d'incidents (`materializeRunbookDraft`) crée uniquement un brouillon
+en statut **`PENDING`** : il doit passer la revue humaine (et, si souhaité, le diagnostic
+`PromotionGate` / `ProbeContract`) avant toute activation. La console expose les actions guidées
+dans **Consolidation mémoire** ainsi qu'un badge des éléments en attente dans **Gouvernance**.
+Métriques : `kex_memory_consolidation_runs_total`, `kex_memory_consolidation_proposals_total{kind}`,
+`kex_memory_consolidation_drafts_total` ([OBSERVABILITE](OBSERVABILITE.md)).
+
 ## Et SpectraLLM ?
 
 [SpectraLLM](MCP.md#spectrallm) peut aussi servir de base documentaire, par ses outils MCP. Les deux

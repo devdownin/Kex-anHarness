@@ -100,7 +100,8 @@ Chacune a coûté un défaut ; la raison est dans [`docs/PIEGES.md`](docs/PIEGES
 | Évolution 3 AIOps/SRE & benchmark `BENCH-SCN-001` | [`docs/EVOLUTION-3-AIOPS-ROADMAP.md`](docs/EVOLUTION-3-AIOPS-ROADMAP.md) |
 | Vues A2UI sous les réponses du chat | [`docs/A2UI-ROADMAP.md`](docs/A2UI-ROADMAP.md) |
 | Métriques, traces, audit | [`docs/OBSERVABILITE.md`](docs/OBSERVABILITE.md) |
-| Présentation sans prérequis | [`docs/guide/README.md`](docs/guide/README.md) |
+| Vue pédagogique complète et rigoureuse | [`docs/GUIDE-COMPLET-AGENT.md`](docs/GUIDE-COMPLET-AGENT.md) |
+| Présentation sans prérequis (Word) | [`docs/guide/README.md`](docs/guide/README.md) |
 
 ## Avant d'ouvrir une PR
 
