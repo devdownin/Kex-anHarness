@@ -73,4 +73,15 @@ public class DocFreshnessService {
     public List<DocFreshnessReading> readings() {
         return latest.get();
     }
+
+    /** Retourne le dernier relevé de fraîcheur connu pour un {@code component_id} explicite. */
+    public Optional<DocFreshnessReading> readingForComponent(String componentId) {
+        if (!StringUtils.hasText(componentId)) {
+            return Optional.empty();
+        }
+        String needle = componentId.trim();
+        return latest.get().stream()
+                .filter(reading -> needle.equals(reading.componentId()))
+                .findFirst();
+    }
 }

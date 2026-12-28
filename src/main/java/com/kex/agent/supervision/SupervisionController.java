@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -42,10 +44,23 @@ class SupervisionController {
 
     private final SupervisionService supervision;
     private final WebhookNotifier notifier;
+    private final RejectionFeedbackService feedback;
 
     SupervisionController(SupervisionService supervision, WebhookNotifier notifier) {
+        this(supervision, notifier, (RejectionFeedbackService) null);
+    }
+
+    @Autowired
+    SupervisionController(SupervisionService supervision, WebhookNotifier notifier,
+                          ObjectProvider<RejectionFeedbackService> feedback) {
+        this(supervision, notifier, feedback == null ? null : feedback.getIfAvailable());
+    }
+
+    SupervisionController(SupervisionService supervision, WebhookNotifier notifier,
+                          RejectionFeedbackService feedback) {
         this.supervision = supervision;
         this.notifier = notifier;
+        this.feedback = feedback;
     }
 
     @GetMapping("/overview")
@@ -166,7 +181,23 @@ class SupervisionController {
     Decision reject(@PathVariable String decision,
                     @RequestBody(required = false) RejectionRequest request,
                     Principal principal) {
-        return supervision.reject(decision, request == null ? null : request.reason(), actor(principal));
+        String actor = actor(principal);
+        String formattedReason = request == null ? null : request.formattedReason();
+        Decision rejected = supervision.reject(decision, formattedReason, actor);
+        if (feedback != null) {
+            feedback.record(rejected, request == null ? null : request.category(),
+                    request == null ? null : request.reason(), actor);
+        }
+        return rejected;
+    }
+
+    /** Synthèse canonique ({@code argos-rejection-feedback/v1}) des motifs de refus opérateur. */
+    @GetMapping("/feedback/summary")
+    RejectionFeedbackService.FeedbackSummary feedbackSummary() {
+        return feedback == null
+                ? new RejectionFeedbackService.FeedbackSummary(
+                        RejectionFeedbackService.SCHEMA, 0, Map.of(), Map.of(), List.of())
+                : feedback.summary();
     }
 
     @GetMapping("/audit")
