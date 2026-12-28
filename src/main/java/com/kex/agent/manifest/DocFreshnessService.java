@@ -56,8 +56,7 @@ public class DocFreshnessService {
                 continue;
             }
             List<String> docTypes = entry.docTypes() == null ? List.of() : List.copyOf(entry.docTypes());
-            boolean fresh = StringUtils.hasText(manifest.commit())
-                    && manifest.commit().equals(entry.latestCommitSha());
+            boolean fresh = commitsMatch(manifest.commit(), entry.latestCommitSha());
             results.add(new DocFreshnessReading(
                     manifest.componentId(), manifest.commit(), entry.latestCommitSha(), docTypes,
                     entry.documentCount(),
@@ -83,5 +82,40 @@ public class DocFreshnessService {
         return latest.get().stream()
                 .filter(reading -> needle.equals(reading.componentId()))
                 .findFirst();
+    }
+
+    /**
+     * Avertissement injecté dans {@code InvestigationRunner} lorsque la documentation indexée
+     * dans Argos RAG pour le composant investigué est {@code STALE} ou {@code MISSING}.
+     */
+    public String investigationHint(String componentId) {
+        return readingForComponent(componentId).map(reading -> switch (reading.status()) {
+            case STALE -> "Attention fraîcheur Argos RAG (STALE) : la documentation indexée pour « "
+                    + reading.componentId() + " » porte le commit " + valueOrUnknown(reading.indexedCommit())
+                    + " alors que le manifeste en vigueur est sur " + valueOrUnknown(reading.expectedCommit())
+                    + " — recoupe chaque procédure avec les observations runtime et `docType=\"PR_IMPACT\"`.";
+            case MISSING -> "Attention fraîcheur Argos RAG (MISSING) : aucun DEX à jour n'est indexé pour « "
+                    + reading.componentId() + " » (" + valueOrUnknown(reading.reason())
+                    + ") — appuie-toi en priorité sur les observations runtime.";
+            case FRESH, UNKNOWN -> "";
+        }).orElse("");
+    }
+
+    static boolean commitsMatch(String manifestCommit, String indexedCommit) {
+        if (!StringUtils.hasText(manifestCommit) || !StringUtils.hasText(indexedCommit)) {
+            return false;
+        }
+        String a = manifestCommit.strip();
+        String b = indexedCommit.strip();
+        if (a.equalsIgnoreCase(b)) {
+            return true;
+        }
+        String shorter = a.length() <= b.length() ? a : b;
+        String longer = a.length() <= b.length() ? b : a;
+        return shorter.length() >= 7 && longer.regionMatches(true, 0, shorter, 0, shorter.length());
+    }
+
+    private static String valueOrUnknown(String value) {
+        return StringUtils.hasText(value) ? value : "(inconnu)";
     }
 }
