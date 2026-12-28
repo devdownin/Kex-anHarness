@@ -29,6 +29,7 @@ public final class SreToolMapping {
             "kafka.verify_consumer_progress", List.of("kex_consumer_progress"),
             "kafka.get_cluster_health", List.of("kex_cluster_health"),
             "kafka.list_recent_changes", List.of("kex_recent_changes"),
+            "deployments.list_recent", List.of("kex_deployment_events"),
             "memory.get_topology", List.of("kex_describe_topic", "kex_consumer_lag")));
 
     private final Map<String, List<String>> tools;
