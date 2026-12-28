@@ -971,16 +971,54 @@ nommé. Hors Docker, la valeur par défaut reste `${user.home}/.kex/memory`.
 
 ## Choisir le fournisseur de modèle
 
-Deux starters sont livrés sur le classpath, Anthropic et OpenAI. `KEX_AGENT_LLM_PROVIDER` désigne
-celui qui s'active ; aucun code applicatif ne référence l'un ou l'autre.
+Deux starters sont livrés sur le classpath, Anthropic et OpenAI. `KEX_AGENT_LLM_PROVIDER` (ou un
+profil Spring dédié) désigne celui qui s'active ; aucun code applicatif ne référence un fournisseur
+en particulier. **Aucune dépendance SDK supplémentaire** n'est requise pour OpenRouter, OpenAI,
+Google Gemini ou Mistral AI : ils parlent tous le protocole OpenAI Chat Completions de Spring AI.
+
+### Tableau récapitulatif des 5 fournisseurs hébergés
+
+| Fournisseur | `KEX_AGENT_LLM_PROVIDER` | Profil Spring | Variable de clé | Modèle (défaut) | Point d'accès | Passerelle tierce |
+|---|---|---|---|---|---|---|
+| **Anthropic** *(défaut)* | `anthropic` | *(défaut)* | `ANTHROPIC_API_KEY` | `ANTHROPIC_MODEL` (`claude-opus-5`) | `https://api.anthropic.com` | Non (direct) |
+| **OpenRouter** | `openrouter` | `openrouter` | `OPENROUTER_API_KEY` | `OPENROUTER_MODEL` (`openai/gpt-oss-120b:free`) | `https://openrouter.ai/api/v1` | Oui |
+| **OpenAI** | `openai` | `openai` | `OPENAI_API_KEY` | `OPENAI_MODEL` (`gpt-4o`) | `https://api.openai.com/v1` | Non (direct) |
+| **Google Gemini** | `gemini` | `gemini` | `GEMINI_API_KEY` | `GEMINI_MODEL` (`gemini-2.5-flash`) | `https://generativelanguage.googleapis.com/v1beta/openai` | Non (direct) |
+| **Mistral AI** | `mistral` | `mistral` | `MISTRAL_API_KEY` | `MISTRAL_MODEL` (`mistral-large-latest`) | `https://api.mistral.ai/v1` | Non (direct) |
+
+> **Vérification rapide après démarrage :** vérifiez la configuration effectivement appliquée
+> (sans jamais exposer la clé) avec `GET /api/agent/llm` :
+>
+> ```bash
+> curl -fsS -H "Authorization: Bearer $KEX_AGENT_API_KEY" http://localhost:8081/api/agent/llm | jq .
+> ```
+>
+> Vérifiez `provider`, `model`, `baseUrl`, `apiKeyConfigured: true` et `gateway` (`false` pour les
+> 4 fournisseurs directs, `true` pour OpenRouter).
 
 ### Anthropic en direct — le défaut
 
+Clé API sur https://console.anthropic.com/ :
+
 ```bash
 export ANTHROPIC_API_KEY=sk-ant-...
+export ANTHROPIC_MODEL=claude-opus-5   # optionnel, défaut `claude-opus-5`
+./mvnw spring-boot:run
+```
+
+En conteneur :
+
+```bash
+docker run --rm -p 8081:8081 \
+  -e ANTHROPIC_API_KEY=sk-ant-... \
+  -e KEX_AGENT_API_KEY=secret \
+  -e KAFKA_EXPLORER_URL=http://host.docker.internal:8080 \
+  compagnonsdudev/kex-agent-ai:latest
 ```
 
 ### OpenRouter
+
+Clé API sur https://openrouter.ai/keys :
 
 ```bash
 export KEX_AGENT_LLM_PROVIDER=openrouter   # `openai` reste accepté par rétrocompatibilité avec OPENROUTER_API_KEY
@@ -988,7 +1026,9 @@ export OPENROUTER_API_KEY=sk-or-v1-...
 export OPENROUTER_MODEL=openai/gpt-oss-120b:free   # optionnel, c'est déjà le défaut
 ```
 
-OpenRouter parle l'API d'OpenAI : c'est le même client Spring AI, une autre base d'URL. Trois
+Ou via le profil Spring dédié : `--spring.profiles.active=openrouter`.
+
+OpenRouter parle l'API d'OpenAI : c'est le même client Spring AI, une autre base d'URL. Quatre
 choses à savoir avant de basculer :
 
 - **C'est une passerelle hébergée.** Les prompts, l'historique de conversation et les résultats
@@ -1010,41 +1050,57 @@ ou un vLLM interne, par exemple.
 
 ### OpenAI en direct
 
+Clé API sur https://platform.openai.com/api-keys :
+
 ```bash
 export KEX_AGENT_LLM_PROVIDER=openai
 export OPENAI_API_KEY=sk-...
-export OPENAI_MODEL=gpt-4o   # optionnel, défaut `gpt-4o`
+export OPENAI_MODEL=gpt-4o   # optionnel, défaut `gpt-4o` (ex. gpt-4.1, gpt-4o-mini)
 ```
 
-Ou via le profil Spring dédié : `--spring.profiles.active=openai`. L'agent appelle directement
-`https://api.openai.com/v1` (sans passerelle intermédiaire) et lit `OPENAI_API_KEY`. En routage
-multi-modèles (`kex.models.enabled=true`), utiliser `provider: OPENAI`.
+Ou via le profil Spring dédié : `--spring.profiles.active=openai` (ou en Docker avec
+`-e KEX_AGENT_LLM_PROVIDER=openai -e OPENAI_API_KEY=sk-...`). L'agent appelle directement
+`https://api.openai.com/v1` (sans passerelle intermédiaire ; `OPENAI_BASE_URL` permet un proxy
+interne) et lit `OPENAI_API_KEY`.
+
+> **Rétrocompatibilité :** si `KEX_AGENT_LLM_PROVIDER=openai` est posé avec uniquement
+> `OPENROUTER_API_KEY` (sans `OPENAI_API_KEY`), l'agent conserve le routage OpenRouter historique.
+> Dès que `OPENAI_API_KEY` (ou `OPENAI_MODEL` / `OPENAI_BASE_URL`) est renseigné, il bascule sur
+> OpenAI en direct. En routage multi-modèles (`kex.models.enabled=true`), utiliser `provider: OPENAI`.
 
 ### Google Gemini en direct
+
+Clé API sur https://aistudio.google.com/apikey :
 
 ```bash
 export KEX_AGENT_LLM_PROVIDER=gemini
 export GEMINI_API_KEY=AIza...
-export GEMINI_MODEL=gemini-2.5-flash   # optionnel, défaut `gemini-2.5-flash`
+export GEMINI_MODEL=gemini-2.5-flash   # optionnel, défaut `gemini-2.5-flash` (ex. gemini-2.5-pro)
 ```
 
-Ou via le profil Spring dédié : `--spring.profiles.active=gemini`. L'agent appelle directement le
-point d'accès compatible OpenAI officiel de Google Gemini
+Ou via le profil Spring dédié : `--spring.profiles.active=gemini` (ou en Docker avec
+`-e KEX_AGENT_LLM_PROVIDER=gemini -e GEMINI_API_KEY=AIza...`). L'agent appelle directement le point
+d'accès compatible OpenAI officiel de Google Gemini
 (`https://generativelanguage.googleapis.com/v1beta/openai`), qui prend en charge l'appel d'outils,
-la sortie structurée et le streaming sans dépendance SDK supplémentaire. En routage multi-modèles
-(`kex.models.enabled=true`), utiliser `provider: GEMINI`.
+la sortie structurée et le streaming sans dépendance SDK supplémentaire. Ne pas ajouter `/v1` à
+`GEMINI_BASE_URL` : Spring AI joint directement `/chat/completions` sur cette base. En routage
+multi-modèles (`kex.models.enabled=true`), utiliser `provider: GEMINI`.
 
 ### Mistral AI en direct
+
+Clé API sur https://console.mistral.ai/api-keys :
 
 ```bash
 export KEX_AGENT_LLM_PROVIDER=mistral
 export MISTRAL_API_KEY=...
-export MISTRAL_MODEL=mistral-large-latest   # optionnel, défaut `mistral-large-latest`
+export MISTRAL_MODEL=mistral-large-latest   # optionnel, défaut `mistral-large-latest` (ex. mistral-small-latest)
 ```
 
-Ou via le profil Spring dédié : `--spring.profiles.active=mistral`. L'agent appelle directement
-`https://api.mistral.ai/v1` (sans passerelle intermédiaire) et lit `MISTRAL_API_KEY`. En routage
-multi-modèles (`kex.models.enabled=true`), utiliser `provider: MISTRAL`.
+Ou via le profil Spring dédié : `--spring.profiles.active=mistral` (ou en Docker avec
+`-e KEX_AGENT_LLM_PROVIDER=mistral -e MISTRAL_API_KEY=...`). L'agent appelle directement
+`https://api.mistral.ai/v1` (sans passerelle intermédiaire ; `MISTRAL_BASE_URL` permet un proxy
+interne) et lit `MISTRAL_API_KEY`. En routage multi-modèles (`kex.models.enabled=true`), utiliser
+`provider: MISTRAL`.
 
 ### Plafonds d'un appel au modèle
 
@@ -1167,6 +1223,28 @@ boucle d'outils au plein tarif. Avant de basculer, rejouer les évals de jugemen
 candidat (voir [Évals de jugement du modèle](#évals-de-jugement-du-modèle)) : un cycle qui manque une
 anomalie coûte plus cher que les jetons économisés.
 
+Les valeurs `provider` acceptées sous `kex.models.endpoints.<id>.provider` sont `ANTHROPIC`,
+`OPENAI`, `OPENROUTER`, `GEMINI`, `MISTRAL` et `OPENAI_COMPATIBLE` (URL par défaut résolue
+automatiquement si `base-url` est omise). Exemple panachant **Mistral Large** pour la conversation,
+**Google Gemini Flash** pour le triage/résumé rapide et **OpenAI** en secours :
+
+```bash
+KEX_MODELS_ENABLED=true
+KEX_MODELS_ENDPOINTS_MISTRAL_PROVIDER=MISTRAL
+KEX_MODELS_ENDPOINTS_MISTRAL_MODEL=mistral-large-latest
+KEX_MODELS_ENDPOINTS_MISTRAL_API_KEY=$MISTRAL_API_KEY
+KEX_MODELS_ENDPOINTS_GEMINI_PROVIDER=GEMINI
+KEX_MODELS_ENDPOINTS_GEMINI_MODEL=gemini-2.5-flash
+KEX_MODELS_ENDPOINTS_GEMINI_API_KEY=$GEMINI_API_KEY
+KEX_MODELS_ENDPOINTS_OPENAI_PROVIDER=OPENAI
+KEX_MODELS_ENDPOINTS_OPENAI_MODEL=gpt-4o
+KEX_MODELS_ENDPOINTS_OPENAI_API_KEY=$OPENAI_API_KEY
+KEX_MODELS_ROUTES_CHAT_0=mistral
+KEX_MODELS_ROUTES_CHAT_1=openai          # bascule automatique sur 429/5xx/timeout
+KEX_MODELS_ROUTES_TRIAGE_0=gemini
+KEX_MODELS_ROUTES_SUMMARIZATION_0=gemini
+```
+
 ### Routage étendu, shadow, canary et assistant SQL (`kex.models.*`, `kex.agent.kafka.*`)
 
 | Propriété | Défaut | Rôle |
@@ -1204,7 +1282,7 @@ L'overlay expérimental [`compose/loopedqwen.yml`](../compose/loopedqwen.yml) mo
 | Fournisseur | Starter | `spring.ai.model.chat` | Propriétés |
 |---|---|---|---|
 | Anthropic | `spring-ai-starter-model-anthropic` | `anthropic` | `spring.ai.anthropic.*` |
-| OpenAI / OpenRouter | `spring-ai-starter-model-openai` | `openai` | `spring.ai.openai.*` |
+| OpenAI / OpenRouter / Google Gemini / Mistral AI | `spring-ai-starter-model-openai` | `openai` | `spring.ai.openai.*` |
 | Ollama (local) | `spring-ai-starter-model-ollama` | `ollama` | `spring.ai.ollama.*` |
 | Bedrock | `spring-ai-starter-model-bedrock-converse` | `bedrock-converse` | `spring.ai.bedrock.*` |
 
@@ -1223,7 +1301,7 @@ satisferait en silence la base de connaissance, qui doit rester un choix explici
 JDK 25 requis.
 
 ```bash
-export ANTHROPIC_API_KEY=sk-ant-...   # ou KEX_AGENT_LLM_PROVIDER=openai + OPENROUTER_API_KEY
+export ANTHROPIC_API_KEY=sk-ant-...   # ou KEX_AGENT_LLM_PROVIDER=openrouter|openai|gemini|mistral + clé associée
 export KEX_AGENT_API_KEY="$(openssl rand -hex 32)"
 
 # Sans serveur MCP : l'agent démarre, le catalogue est simplement vide
