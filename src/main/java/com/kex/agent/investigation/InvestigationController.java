@@ -9,8 +9,11 @@ import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.kex.agent.config.ActorIdentity;
+import com.kex.agent.manifest.DocFreshnessReading;
+import com.kex.agent.manifest.DocFreshnessService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -42,32 +45,53 @@ import org.springframework.web.bind.annotation.RestController;
 class InvestigationController {
 
     private static final Logger log = LoggerFactory.getLogger(InvestigationController.class);
+    private static final List<String> COMPONENT_KEYS = List.of("component_id", "componentId", "component", "service", "app");
 
     private final InvestigationEngine engine;
     private final ObjectProvider<InvestigationRunner> runner;
     private final Executor executor;
+    private final DocFreshnessService docFreshness;
 
     @Autowired
-    InvestigationController(InvestigationEngine engine, ObjectProvider<InvestigationRunner> runner) {
-        this(engine, runner, Executors.newVirtualThreadPerTaskExecutor());
+    InvestigationController(InvestigationEngine engine, ObjectProvider<InvestigationRunner> runner,
+                            ObjectProvider<DocFreshnessService> docFreshness) {
+        this(engine, runner, Executors.newVirtualThreadPerTaskExecutor(),
+                docFreshness == null ? null : docFreshness.getIfAvailable());
     }
 
     InvestigationController(InvestigationEngine engine, ObjectProvider<InvestigationRunner> runner, Executor executor) {
+        this(engine, runner, executor, null);
+    }
+
+    InvestigationController(InvestigationEngine engine, ObjectProvider<InvestigationRunner> runner,
+                            Executor executor, DocFreshnessService docFreshness) {
         this.engine = engine;
         this.runner = runner;
         this.executor = executor;
+        this.docFreshness = docFreshness;
+    }
+
+    /** Indicateur épistémique de fraîcheur Argos RAG pour le composant explicite de l'investigation. */
+    record DocFreshnessHint(@JsonProperty("component_id") String componentId, String status, String reason,
+                            @JsonProperty("checked_at") Instant checkedAt) {
+        static DocFreshnessHint of(DocFreshnessReading reading) {
+            return new DocFreshnessHint(reading.componentId(), reading.status().name(),
+                    reading.reason(), reading.checkedAt());
+        }
     }
 
     /** Ligne de liste : de quoi trier et choisir sans charger les preuves. */
     record Summary(String id, InvestigationState state, @JsonProperty("alert_name") Object alertName, Object source,
                    @JsonProperty("created_at") Instant createdAt, @JsonProperty("updated_at") Instant updatedAt,
                    @JsonProperty("tool_calls") int toolCalls, long tokens, InvestigationBudget budget,
-                   int hypotheses, String diagnosis) {
-        static Summary of(Investigation investigation) {
+                   int hypotheses, String diagnosis,
+                   @JsonInclude(JsonInclude.Include.NON_NULL)
+                   @JsonProperty("doc_freshness") DocFreshnessHint docFreshness) {
+        static Summary of(Investigation investigation, DocFreshnessHint freshness) {
             return new Summary(investigation.id(), investigation.state(), investigation.alert().get("alert_name"),
                     investigation.alert().get("source"), investigation.createdAt(), investigation.updatedAt(),
                     investigation.toolCalls(), investigation.tokens(), investigation.budget(),
-                    investigation.hypotheses().size(), investigation.diagnosis());
+                    investigation.hypotheses().size(), investigation.diagnosis(), freshness);
         }
     }
 
@@ -80,12 +104,78 @@ class InvestigationController {
 
     @GetMapping
     List<Summary> list(Principal principal) {
-        return engine.list(ActorIdentity.tenantOf(principal)).stream().map(Summary::of).toList();
+        return engine.list(ActorIdentity.tenantOf(principal)).stream()
+                .map(inv -> Summary.of(inv, freshnessHint(inv)))
+                .toList();
     }
 
     @GetMapping("/{id}")
     ResponseEntity<Investigation> get(Principal principal, @PathVariable String id) {
         return ResponseEntity.of(engine.resume(ActorIdentity.tenantOf(principal), id));
+    }
+
+    @GetMapping("/{id}/doc-freshness")
+    ResponseEntity<DocFreshnessHint> docFreshness(Principal principal, @PathVariable String id) {
+        return engine.resume(ActorIdentity.tenantOf(principal), id)
+                .map(inv -> {
+                    DocFreshnessHint hint = freshnessHint(inv);
+                    if (hint != null) {
+                        return ResponseEntity.ok(hint);
+                    }
+                    String componentId = explicitComponentId(inv);
+                    return ResponseEntity.ok(new DocFreshnessHint(componentId, DocFreshnessReading.Status.UNKNOWN.name(),
+                            docFreshness == null
+                                    ? "Suivi de fraîcheur documentaire Argos RAG non activé"
+                                    : (componentId == null
+                                            ? "Aucun component_id explicite dans le périmètre de l'investigation"
+                                            : "Aucun relevé de fraîcheur disponible pour ce composant"),
+                            null));
+                })
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    private DocFreshnessHint freshnessHint(Investigation investigation) {
+        if (docFreshness == null) {
+            return null;
+        }
+        String componentId = explicitComponentId(investigation);
+        if (componentId == null) {
+            return null;
+        }
+        return docFreshness.readingForComponent(componentId)
+                .map(DocFreshnessHint::of)
+                .orElse(null);
+    }
+
+    /** Règle Argos A1.2 : ne jamais deviner {@code component_id} depuis le locataire ou le nom d'alerte. */
+    private static String explicitComponentId(Investigation investigation) {
+        if (investigation == null || investigation.alert() == null) {
+            return null;
+        }
+        Object scopeObj = investigation.alert().get("scope");
+        if (scopeObj instanceof Map<?, ?> scope) {
+            for (String key : COMPONENT_KEYS) {
+                String value = text(scope.get(key));
+                if (value != null) {
+                    return value;
+                }
+            }
+        }
+        for (String key : COMPONENT_KEYS) {
+            String value = text(investigation.alert().get(key));
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
+    }
+
+    private static String text(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        String s = String.valueOf(raw).trim();
+        return s.isEmpty() ? null : s;
     }
 
     @PostMapping

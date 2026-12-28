@@ -846,6 +846,17 @@ manifestes actifs).
 | `timeout` | `KEX_ARGOS_DOC_FRESHNESS_TIMEOUT` | `10s` | Délai maximal par requête HTTP |
 | `interval` | `KEX_ARGOS_DOC_FRESHNESS_INTERVAL` | `2m` | Période du contrôle planifié (sous `CycleLock`) |
 
+### `kex.agent.forecasts.pre-investigation.*`
+
+Pré-investigation proactive en lecture seule à partir des dépassements de seuils prédits
+(`visibility=ACTIVE`) d'Argos Explorer. Éteint par défaut ; requiert le moteur d'investigation actif.
+
+| Propriété | Variable d'environnement | Défaut | Rôle |
+|---|---|---|---|
+| `enabled` | `KEX_AGENT_FORECASTS_PRE_INVESTIGATION_ENABLED` | `false` | Active la sonde périodique (sous `CycleLock`) et `POST /api/agent/forecasts/breaches/pre-investigate` |
+| `interval` | `KEX_AGENT_FORECASTS_PRE_INVESTIGATION_INTERVAL` | `5m` | Période entre deux relevés des dépassements prédits |
+| `tenant` | `KEX_AGENT_FORECASTS_PRE_INVESTIGATION_TENANT` | `default` | Locataire cible des pré-investigations ouvertes automatiquement |
+
 ### `kex.mcp.health-check`
 
 | Propriété | Défaut | Rôle |
