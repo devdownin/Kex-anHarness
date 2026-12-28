@@ -1075,6 +1075,10 @@ function commandItems() {
     { label: 'Réinitialiser le contexte global', group: 'Actions', kind: 'Action', action: () => $('#context-reset')?.click(), keywords: 'filtres environnement processus période' },
     { label: 'Ouvrir les notifications', group: 'Actions', kind: 'Action', action: () => $('#notifications').showModal(), keywords: 'activité alertes' },
     { label: 'Activer le mode présentation', group: 'Actions', kind: 'Action', action: togglePresentation, keywords: 'plein écran' },
+    { label: 'Argos Explorer (Kafka & Flink SQL)', group: 'Suite ARGOS', kind: 'EXP', externalHref: 'http://localhost:8080/', keywords: 'argos suite explorer kafka topics sql' },
+    { label: 'Argos Architect Studio (Audit & DAT)', group: 'Suite ARGOS', kind: 'ARC', externalHref: 'http://localhost:8765/', keywords: 'argos suite architect dat manifestes' },
+    { label: 'Argos RAG (Base documentaire)', group: 'Suite ARGOS', kind: 'RAG', externalHref: 'http://localhost:8088/', keywords: 'argos suite rag connaissances modeles' },
+    { label: 'Argos Portal', group: 'Suite ARGOS', kind: 'PTL', externalHref: 'https://devdownin.github.io/Argos/', keywords: 'argos suite portail documentation' },
   ];
   for (const process of snapshot?.processes || []) {
     commands.push({ label: process.name, group: 'Processus', kind: `Processus · ${process.state}`,
@@ -1102,7 +1106,7 @@ function commandItems() {
   }
   const seen = new Set();
   return [...recent, ...commands].filter((item) => {
-    const key = item.href ? `href:${item.href}` : `action:${item.label}`;
+    const key = item.href ? `href:${item.href}` : item.externalHref ? `ext:${item.externalHref}` : `action:${item.label}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -1146,7 +1150,8 @@ function renderCommands() {
     button.addEventListener('click', () => {
       commandDialog.close();
       rememberCommand(item);
-      if (item.href) location.hash = item.href;
+      if (item.externalHref) window.open(item.externalHref, '_blank', 'noopener,noreferrer');
+      else if (item.href) location.hash = item.href;
       else item.action?.();
     });
     nodes.push(button);

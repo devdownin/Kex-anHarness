@@ -305,6 +305,13 @@ function flowPanel(topic, { lag, activity, declared }) {
   wrap.append(producers);
 
   const middle = stage('Topic', null);
+  let explorerBase = 'http://localhost:8080';
+  try { explorerBase = localStorage.getItem('argos.explorer.url') || explorerBase; } catch { /* défaut local */ }
+  const explorerLink = el('a', 'ghost', 'Ouvrir dans Argos Explorer ↗');
+  explorerLink.href = `${explorerBase.replace(/\/+$/, '')}/topic/${encodeURIComponent(topic)}`;
+  explorerLink.target = '_blank';
+  explorerLink.rel = 'noopener noreferrer';
+  middle.append(explorerLink);
   if (topo && !topo.disabled) {
     middle.append(lagRow('Partitions', topo.partitions == null ? measured(null) : el('span', 'mono', topo.partitions)));
   }

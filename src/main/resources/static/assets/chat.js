@@ -1132,4 +1132,20 @@ export function wire(onUnauthorized) {
   });
 
   $('#open-history').addEventListener('click', openHistory);
+
+  // Lien profond depuis Argos Explorer / la suite (#/chat?q=...) : pré-remplit le champ
+  // sans jamais envoyer automatiquement, l'opérateur garde la main sur la requête.
+  const applyPromptFromHash = () => {
+    const raw = location.hash || '';
+    const idx = raw.indexOf('?');
+    if (idx === -1 || !raw.startsWith('#/chat')) return;
+    const q = new URLSearchParams(raw.slice(idx + 1)).get('q');
+    const field = $('#prompt');
+    if (q && field && !field.value.trim()) {
+      field.value = q;
+      resizeComposer(field);
+    }
+  };
+  applyPromptFromHash();
+  addEventListener('hashchange', applyPromptFromHash);
 }
