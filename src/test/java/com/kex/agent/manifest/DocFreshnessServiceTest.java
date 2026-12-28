@@ -149,4 +149,47 @@ class DocFreshnessServiceTest {
         assertThat(controller.readings()).containsExactly(reading);
         assertThat(controller.check()).containsExactly(reading);
     }
+
+    @Test
+    void fournit_un_avertissement_d_investigation_pour_stale_et_missing_et_gere_les_sha_courts() throws Exception {
+        assertThat(DocFreshnessService.commitsMatch("abc1234567890", "abc1234")).isTrue();
+        assertThat(DocFreshnessService.commitsMatch("abc1234", "ABC1234567890")).isTrue();
+        assertThat(DocFreshnessService.commitsMatch("abc123", "abc1234567")).isFalse();
+        assertThat(DocFreshnessService.commitsMatch("", "abc1234")).isFalse();
+
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api/sources/argos-freshness", exchange -> {
+            byte[] payload = """
+                    [
+                      {"componentId":"fresh-svc","collection":"argos_architecture","latestCommitSha":"abc1234","docTypes":["DEX"],"documentCount":1},
+                      {"componentId":"stale-svc","collection":"argos_architecture","latestCommitSha":"old9999","docTypes":["DEX"],"documentCount":1}
+                    ]
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, payload.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(payload);
+            }
+        });
+        server.start();
+        try {
+            String baseUrl = "http://127.0.0.1:" + server.getAddress().getPort();
+            ManifestStore store = mock(ManifestStore.class);
+            when(store.current()).thenReturn(List.of(
+                    manifest("fresh-svc", "abc1234567890"),
+                    manifest("stale-svc", "new1111"),
+                    manifest("missing-svc", "ddd4444")));
+            DocFreshnessProperties props = new DocFreshnessProperties(
+                    true, baseUrl, "", "argos_architecture", Duration.ofSeconds(5), Duration.ofMinutes(2));
+            DocFreshnessService service = new DocFreshnessConfig().docFreshnessService(store, props, MAPPER, CLOCK);
+            service.check();
+
+            assertThat(service.investigationHint("fresh-svc")).isEmpty();
+            assertThat(service.investigationHint("unknown-svc")).isEmpty();
+            assertThat(service.investigationHint("stale-svc")).contains("STALE").contains("old9999").contains("new1111");
+            assertThat(service.investigationHint("missing-svc")).contains("MISSING");
+        } finally {
+            server.stop(0);
+        }
+    }
 }

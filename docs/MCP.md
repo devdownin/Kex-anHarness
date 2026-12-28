@@ -191,7 +191,7 @@ d'Argos Supervisor (`kex.agent.rag-feedback.enabled=true`) sont synchronisés da
   d'explorer l'hypothèse d'une régression de release sur une fenêtre de 2 h, puis recoupe tout
   déploiement détecté avec `spectra_search(componentId=..., docType="PR_IMPACT")` pour identifier
   immédiatement les contrats ou topics modifiés par le commit ;
-- **avertit sur la fraîcheur documentaire (`STALE` / `MISSING`)** : [`DocFreshnessService`](../src/main/java/com/kex/agent/metricsync/DocFreshnessService.java)
+- **avertit sur la fraîcheur documentaire (`STALE` / `MISSING`)** : [`DocFreshnessService`](../src/main/java/com/kex/agent/manifest/DocFreshnessService.java)
   compare en lecture seule le `argos_commit_sha` indexé dans Argos RAG (`GET /api/sources/argos-freshness`)
   au commit du manifeste en vigueur ; si le `DEX` indexé est en retard, un avertissement explicite
   est injecté dans la collecte pour que l'agent recoupe avec les observations runtime plutôt que
