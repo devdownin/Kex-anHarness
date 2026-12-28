@@ -65,7 +65,7 @@ controlled, and every result can be traced.
 - **Built-in Control Center** — observe, understand, decide, act and verify from one interface.
 - **Operational diagnostics** — health history, latency, connection tests and live tool refresh.
 - **Portable configuration** — import and export MCP connections without exposing their secrets.
-- **Multiple model providers & task-based routing** — Anthropic, OpenAI-compatible gateways (OpenRouter, Ollama, vLLM, llama-server) and multi-model routing (`kex.models.*`) across 8 task profiles (`CHAT`, `TRIAGE`, `DIAGNOSTIC`, `REASONING`, `CODING`, `SQL`, `EXTRACTION`, `SUMMARIZATION`), with pre-call capability filtering, per-endpoint circuit breakers, deterministic Canary and asynchronous Shadow Mode A under an isolated budget.
+- **Multiple model providers & task-based routing** — Anthropic, OpenAI, Google Gemini, Mistral AI, OpenRouter, local OpenAI-compatible runtimes (Ollama, vLLM, llama-server) and multi-model routing (`kex.models.*`) across 8 task profiles (`CHAT`, `TRIAGE`, `DIAGNOSTIC`, `REASONING`, `CODING`, `SQL`, `EXTRACTION`, `SUMMARIZATION`), with pre-call capability filtering, per-endpoint circuit breakers, deterministic Canary and asynchronous Shadow Mode A under an isolated budget.
 - **Governed Flink SQL Assistant & two-phase supervision** — read-only Flink SQL generation and bounded MCP validation (`POST /api/agent/kafka/sql/assist`, never auto-executed) in the console, plus optional two-phase supervision splitting MCP tool collection (`DIAGNOSTIC`) from structured JSON synthesis (`REASONING`).
 - **Application monitoring integration (AMIS v3.0, opt-in)** — multi-Prometheus Pull (`PromqlGuard`, per-source circuit breakers & Virtual-Thread ENF batching), Alertmanager/generic Push (opaque endpoints, dual-key rotation, HMAC-SHA256), Push/Pull reconciliation, RE2/J declarative DSL with four-eyes & Shadow mode, sharded Outbox, `AlertIntake` bridge and `DRAFT` mapping proposer.
 - **Kafka ready** — inspect topics, trace business keys, diagnose lag and query live data.
@@ -96,17 +96,25 @@ export KEX_AGENT_API_KEY="$(openssl rand -hex 32)"
 docker compose up -d
 ```
 
-No Anthropic key? Point it at [OpenRouter](https://openrouter.ai) instead — same command, two
-variables swapped:
+Prefer another hosted vendor? Same command — swap `KEX_AGENT_LLM_PROVIDER` and the provider key
+(or activate the matching Spring profile `openrouter`, `openai`, `gemini`, `mistral`):
 
 ```bash
-export KEX_AGENT_LLM_PROVIDER=openai
-export OPENROUTER_API_KEY=sk-or-v1-...
-export OPENROUTER_MODEL=openai/gpt-oss-120b:free   # or any tool-calling model on the gateway
+# OpenRouter (gateway — one key, many models)
+export KEX_AGENT_LLM_PROVIDER=openrouter OPENROUTER_API_KEY=sk-or-v1-...
+
+# OpenAI (direct)
+export KEX_AGENT_LLM_PROVIDER=openai     OPENAI_API_KEY=sk-...
+
+# Google Gemini (direct)
+export KEX_AGENT_LLM_PROVIDER=gemini     GEMINI_API_KEY=AIza...
+
+# Mistral AI (direct)
+export KEX_AGENT_LLM_PROVIDER=mistral    MISTRAL_API_KEY=...
 ```
 
-It is a hosted gateway, so prompts and tool results — including the Kafka records the agent reads —
-travel through a third party. [The trade-offs, in full](docs/CONFIGURATION.md#choisir-le-fournisseur-de-modèle).
+See [Choosing the model provider](docs/CONFIGURATION.md#choisir-le-fournisseur-de-modele) for model
+defaults, multi-provider routing (`kex.models.*`), local runtimes and privacy trade-offs.
 
 Just the agent, against an Explorer you already run:
 
