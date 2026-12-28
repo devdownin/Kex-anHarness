@@ -29,9 +29,9 @@
   --ink: #131a29;
   --ink-2: #4c586b;
   --ink-3: #5f6b7e;
-  --accent: #14776d;
+  --accent: #0f6f68;
   --accent-ink: #ffffff;
-  --accent-soft: #dcf2ee;
+  --accent-soft: #dcf0ed;
   --agent: var(--accent);
   --agent-soft: var(--accent-soft);
   --rail-bg: var(--glass-regular-bg);
@@ -156,9 +156,9 @@
     --ink: #e8ebf1;
     --ink-2: #a9b1c0;
     --ink-3: #8089a0;
-    --accent: #70c9bc;
+    --accent: #6cc9bd;
     --accent-ink: #06231f;
-    --accent-soft: #11312d;
+    --accent-soft: #143532;
     --agent: var(--accent);
     --agent-soft: var(--accent-soft);
     --rail-bg: var(--glass-regular-bg);
@@ -213,9 +213,9 @@
   --ink: #e8ebf1;
   --ink-2: #a9b1c0;
   --ink-3: #8089a0;
-  --accent: #70c9bc;
+  --accent: #6cc9bd;
   --accent-ink: #06231f;
-  --accent-soft: #11312d;
+  --accent-soft: #143532;
   --agent: var(--accent);
   --agent-soft: var(--accent-soft);
   --rail-bg: var(--glass-regular-bg);
@@ -544,6 +544,8 @@ body {
   font-weight: 600;
 }
 .menu-action:hover { background: var(--control-bg-hover); transform: none; }
+.menu-sep { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.menu-heading { padding: 4px 10px 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); }
 
 .status {
   display: inline-flex;

@@ -839,30 +839,62 @@ syncRailButton();
 /* ── Thème ─────────────────────────────────────────────────────────────── */
 
 const themeToggle = $('#theme-toggle');
-try {
-  const stored = localStorage.getItem('kex.agent.theme');
-  if (stored) document.documentElement.dataset.theme = stored;
-} catch {
-  /* sans stockage, on suit la préférence du système */
-}
+const THEME_LABELS = { system: 'Thème : système', light: 'Thème : clair', dark: 'Thème : sombre' };
 
-function syncThemeButton() {
-  const dark = document.documentElement.dataset.theme === 'dark'
-    || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
-  themeToggle.setAttribute('aria-pressed', String(dark));
-  const preference = $('#preference-theme');
-  if (preference) preference.value = document.documentElement.dataset.theme || 'system';
-}
-
-themeToggle.addEventListener('click', () => {
-  const next = themeToggle.getAttribute('aria-pressed') === 'true' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
+function readThemeChoice() {
+  if (window.argosTheme) {
+    const shared = window.argosTheme.get();
+    if (shared && shared !== 'system') return shared;
+  }
   try {
-    localStorage.setItem('kex.agent.theme', next);
+    const stored = localStorage.getItem('kex.agent.theme');
+    if (stored === 'light' || stored === 'dark') return stored;
+  } catch {
+    /* sans stockage, on suit la préférence du système */
+  }
+  return 'system';
+}
+
+function applyThemeChoice(choice) {
+  const mode = choice === 'light' || choice === 'dark' ? choice : 'system';
+  if (window.argosTheme) {
+    window.argosTheme.set(mode);
+  } else if (mode === 'system') {
+    delete document.documentElement.dataset.theme;
+  } else {
+    document.documentElement.dataset.theme = mode;
+  }
+  try {
+    if (mode === 'system') localStorage.removeItem('kex.agent.theme');
+    else localStorage.setItem('kex.agent.theme', mode);
   } catch {
     /* le thème reste valable pour la durée de la page */
   }
   syncThemeButton();
+}
+
+{
+  const initial = readThemeChoice();
+  if (initial !== 'system') {
+    if (window.argosTheme) window.argosTheme.set(initial);
+    else document.documentElement.dataset.theme = initial;
+  }
+}
+
+function syncThemeButton() {
+  const mode = document.documentElement.dataset.theme;
+  const normalized = mode === 'light' || mode === 'dark' ? mode : 'system';
+  const dark = normalized === 'dark'
+    || (normalized === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  themeToggle.setAttribute('aria-pressed', String(dark));
+  themeToggle.textContent = THEME_LABELS[normalized];
+  const preference = $('#preference-theme');
+  if (preference) preference.value = normalized;
+}
+
+themeToggle.addEventListener('click', () => {
+  const next = themeToggle.getAttribute('aria-pressed') === 'true' ? 'light' : 'dark';
+  applyThemeChoice(next);
 });
 
 /* ── Densité ──────────────────────────────────────────────────────────── */
@@ -952,14 +984,7 @@ function applyPreferences() {
 }
 
 $('#preference-theme').addEventListener('change', (event) => {
-  const value = event.target.value;
-  if (value === 'system') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = value;
-  try {
-    if (value === 'system') localStorage.removeItem('kex.agent.theme');
-    else localStorage.setItem('kex.agent.theme', value);
-  } catch { /* le thème reste actif pour la page */ }
-  syncThemeButton();
+  applyThemeChoice(event.target.value);
 });
 
 $('#preference-density').addEventListener('change', (event) => {
