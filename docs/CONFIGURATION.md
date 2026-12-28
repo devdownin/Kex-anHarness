@@ -25,9 +25,13 @@ arrive.
 
 | Variable | Défaut | Rôle |
 |---|---|---|
-| `KEX_AGENT_LLM_PROVIDER` | `anthropic` | Fournisseur du modèle de conversation : `anthropic` ou `openai` (OpenRouter) |
+| `KEX_AGENT_LLM_PROVIDER` | `anthropic` | Fournisseur du modèle de conversation : `anthropic`, `openrouter`, `openai` (direct), `gemini` (Google Gemini) ou `mistral` (Mistral AI) |
+| `ANTHROPIC_MODEL` | `claude-opus-5` | Modèle Anthropic en direct |
 | `OPENROUTER_MODEL` | `openai/gpt-oss-120b:free` | Modèle OpenRouter, au format `fournisseur/modèle` |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | Toute autre passerelle compatible OpenAI se règle ici |
+| `OPENAI_API_KEY` / `OPENAI_MODEL` | *(vide)* / `gpt-4o` | Clé et modèle pour OpenAI en direct (`https://api.openai.com/v1`, `KEX_AGENT_LLM_PROVIDER=openai` ou profil `openai`) |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | *(vide)* / `gemini-2.5-flash` | Clé et modèle pour Google Gemini en direct (`https://generativelanguage.googleapis.com/v1beta/openai`, `KEX_AGENT_LLM_PROVIDER=gemini` ou profil `gemini`) |
+| `MISTRAL_API_KEY` / `MISTRAL_MODEL` | *(vide)* / `mistral-large-latest` | Clé et modèle pour Mistral AI en direct (`https://api.mistral.ai/v1`, `KEX_AGENT_LLM_PROVIDER=mistral` ou profil `mistral`) |
 | `KEX_AGENT_MODEL_TIMEOUT` | `120s` (`600s` sous les profils `ollama` et `vllm`) | Plafond d'**un** appel au modèle, flux compris — voir [Plafonds d'un appel](#plafonds-dun-appel-au-modèle) |
 | `KAFKA_EXPLORER_URL` | `http://localhost:8080` | URL de l'Explorer, côté agent |
 | `KEX_MCP_KAFKA_EXPLORER_PROTOCOL` | `LEGACY` | Époque du protocole MCP vers l'Explorer : `LEGACY` (2025-11-25, avec session) ou `MODERN` (2026-07-28, sans session). `MODERN` exige un Explorer qui sert les deux protocoles ([MCP](MCP.md#connexions-mcp-2026-07-28)) |
@@ -979,7 +983,7 @@ export ANTHROPIC_API_KEY=sk-ant-...
 ### OpenRouter
 
 ```bash
-export KEX_AGENT_LLM_PROVIDER=openai
+export KEX_AGENT_LLM_PROVIDER=openrouter   # `openai` reste accepté par rétrocompatibilité avec OPENROUTER_API_KEY
 export OPENROUTER_API_KEY=sk-or-v1-...
 export OPENROUTER_MODEL=openai/gpt-oss-120b:free   # optionnel, c'est déjà le défaut
 ```
@@ -1003,6 +1007,44 @@ choses à savoir avant de basculer :
 
 `OPENROUTER_BASE_URL` pointe ailleurs pour toute autre passerelle compatible OpenAI — un LiteLLM
 ou un vLLM interne, par exemple.
+
+### OpenAI en direct
+
+```bash
+export KEX_AGENT_LLM_PROVIDER=openai
+export OPENAI_API_KEY=sk-...
+export OPENAI_MODEL=gpt-4o   # optionnel, défaut `gpt-4o`
+```
+
+Ou via le profil Spring dédié : `--spring.profiles.active=openai`. L'agent appelle directement
+`https://api.openai.com/v1` (sans passerelle intermédiaire) et lit `OPENAI_API_KEY`. En routage
+multi-modèles (`kex.models.enabled=true`), utiliser `provider: OPENAI`.
+
+### Google Gemini en direct
+
+```bash
+export KEX_AGENT_LLM_PROVIDER=gemini
+export GEMINI_API_KEY=AIza...
+export GEMINI_MODEL=gemini-2.5-flash   # optionnel, défaut `gemini-2.5-flash`
+```
+
+Ou via le profil Spring dédié : `--spring.profiles.active=gemini`. L'agent appelle directement le
+point d'accès compatible OpenAI officiel de Google Gemini
+(`https://generativelanguage.googleapis.com/v1beta/openai`), qui prend en charge l'appel d'outils,
+la sortie structurée et le streaming sans dépendance SDK supplémentaire. En routage multi-modèles
+(`kex.models.enabled=true`), utiliser `provider: GEMINI`.
+
+### Mistral AI en direct
+
+```bash
+export KEX_AGENT_LLM_PROVIDER=mistral
+export MISTRAL_API_KEY=...
+export MISTRAL_MODEL=mistral-large-latest   # optionnel, défaut `mistral-large-latest`
+```
+
+Ou via le profil Spring dédié : `--spring.profiles.active=mistral`. L'agent appelle directement
+`https://api.mistral.ai/v1` (sans passerelle intermédiaire) et lit `MISTRAL_API_KEY`. En routage
+multi-modèles (`kex.models.enabled=true`), utiliser `provider: MISTRAL`.
 
 ### Plafonds d'un appel au modèle
 

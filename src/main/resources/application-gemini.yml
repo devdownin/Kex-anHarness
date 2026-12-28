@@ -1,0 +1,15 @@
+# Appel direct à Google Gemini via son point d'accès compatible OpenAI.
+spring:
+  ai:
+    model:
+      chat: openai
+      embedding: ${KEX_AGENT_EMBEDDING_PROVIDER:none}
+    openai:
+      base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta/openai}
+      api-key: ${GEMINI_API_KEY:}
+      timeout: ${KEX_AGENT_MODEL_TIMEOUT:120s}
+      chat:
+        options:
+          model: ${GEMINI_MODEL:gemini-2.5-flash}
+          max-tokens: 4096
+          temperature: 0.2

@@ -35,6 +35,41 @@ class EvalProviderConfigTest {
     }
 
     @Test
+    void resout_openrouter_openai_direct_gemini_et_mistral() {
+        EvalProviderConfig openrouter = EvalProviderConfig.fromEnv(Map.of(
+                "KEX_AGENT_LLM_PROVIDER", "openrouter",
+                "KEX_EVAL_MODEL", "openai/gpt-4o-mini",
+                "OPENROUTER_API_KEY", "sk-or-test")::get);
+        assertThat(openrouter.springChatModel()).isEqualTo("openai");
+        assertThat(openrouter.apiKey()).isEqualTo("sk-or-test");
+        assertThat(openrouter.baseUrl()).isEqualTo("https://openrouter.ai/api/v1");
+
+        EvalProviderConfig openaiDirect = EvalProviderConfig.fromEnv(Map.of(
+                "KEX_AGENT_LLM_PROVIDER", "openai",
+                "KEX_EVAL_MODEL", "gpt-4o",
+                "OPENAI_API_KEY", "sk-openai-test")::get);
+        assertThat(openaiDirect.springChatModel()).isEqualTo("openai");
+        assertThat(openaiDirect.apiKey()).isEqualTo("sk-openai-test");
+        assertThat(openaiDirect.baseUrl()).isEqualTo("https://api.openai.com/v1");
+
+        EvalProviderConfig gemini = EvalProviderConfig.fromEnv(Map.of(
+                "KEX_AGENT_LLM_PROVIDER", "gemini",
+                "KEX_EVAL_MODEL", "gemini-2.5-flash",
+                "GEMINI_API_KEY", "AIza-test")::get);
+        assertThat(gemini.springChatModel()).isEqualTo("openai");
+        assertThat(gemini.apiKey()).isEqualTo("AIza-test");
+        assertThat(gemini.baseUrl()).isEqualTo("https://generativelanguage.googleapis.com/v1beta/openai");
+
+        EvalProviderConfig mistral = EvalProviderConfig.fromEnv(Map.of(
+                "KEX_AGENT_LLM_PROVIDER", "mistral",
+                "KEX_EVAL_MODEL", "mistral-large-latest",
+                "MISTRAL_API_KEY", "mistral-test")::get);
+        assertThat(mistral.springChatModel()).isEqualTo("openai");
+        assertThat(mistral.apiKey()).isEqualTo("mistral-test");
+        assertThat(mistral.baseUrl()).isEqualTo("https://api.mistral.ai/v1");
+    }
+
+    @Test
     void resout_local_avec_cle_par_defaut_timeout_long_retries_coupes_et_extra_body() {
         EvalProviderConfig local = EvalProviderConfig.fromEnv(Map.of(
                 "KEX_AGENT_LLM_PROVIDER", "local",

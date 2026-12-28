@@ -1,0 +1,15 @@
+# Appel direct à l'API OpenAI (sans passerelle intermédiaire).
+spring:
+  ai:
+    model:
+      chat: openai
+      embedding: ${KEX_AGENT_EMBEDDING_PROVIDER:none}
+    openai:
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+      api-key: ${OPENAI_API_KEY:}
+      timeout: ${KEX_AGENT_MODEL_TIMEOUT:120s}
+      chat:
+        options:
+          model: ${OPENAI_MODEL:gpt-4o}
+          max-tokens: 4096
+          temperature: 0.2

@@ -41,9 +41,10 @@ spring:
   ai:
     model:
       # Le fournisseur du modèle de conversation. Deux autoconfigurations sont sur le classpath
-      # (Anthropic et OpenAI/OpenRouter) : sans cette propriété elles s'activeraient toutes les
+      # (Anthropic et OpenAI/compatible) : sans cette propriété elles s'activeraient toutes les
       # deux — leur condition vaut matchIfMissing — et le contexte ne saurait plus quel ChatModel
-      # injecter. `anthropic` ou `openai`.
+      # injecter. Valeurs acceptées : `anthropic`, `openrouter`, `openai`, `gemini`, `mistral`
+      # (les quatre derniers passent par le client OpenAI via LlmProviderEnvironmentPostProcessor).
       chat: ${KEX_AGENT_LLM_PROVIDER:anthropic}
       # Le starter OpenAI apporte aussi des modèles d'embeddings, d'images et d'audio, activés par
       # défaut dès qu'il est sur le classpath. Éteints ici : ils exigeraient une clé OpenAI au
@@ -57,12 +58,12 @@ spring:
         speech: none
 
     anthropic:
-      # Vide accepté : une installation qui tourne sur OpenRouter n'a pas de clé Anthropic à
-      # fournir. Le fournisseur retenu sans clé est signalé au démarrage par LlmProviderCheck.
+      # Vide accepté : une installation qui tourne sur OpenRouter, OpenAI, Gemini ou Mistral n'a
+      # pas de clé Anthropic à fournir. Le fournisseur retenu sans clé est signalé au démarrage par LlmProviderCheck.
       api-key: ${ANTHROPIC_API_KEY:}
       chat:
         options:
-          model: claude-opus-5
+          model: ${ANTHROPIC_MODEL:claude-opus-5}
           max-tokens: 4096
           temperature: 0.2
           # Outils, prompt système et historique : une boucle d'outils peut compter vingt tours dans

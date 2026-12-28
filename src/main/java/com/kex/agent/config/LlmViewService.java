@@ -33,6 +33,8 @@ public class LlmViewService implements ModelAvailability {
 
     private static final String OPENROUTER_HOST = "openrouter.ai";
     private static final String OPENAI_HOST = "api.openai.com";
+    private static final String GEMINI_HOST = "generativelanguage.googleapis.com";
+    private static final String MISTRAL_HOST = "api.mistral.ai";
 
     private final Environment environment;
     private final AgentProperties agent;
@@ -69,14 +71,18 @@ public class LlmViewService implements ModelAvailability {
             case OPENAI -> safeUrl(environment.getProperty("spring.ai.openai.base-url"));
             default -> null;
         };
-        String variable = apiKeyVariable(provider);
+        String variable = apiKeyVariable(provider, baseUrl);
         Boolean keyPresent = keyPresent(provider);
-        // Deux faits distincts. `gateway` : un point d'accès compatible OpenAI autre qu'OpenAI, dont la
-        // console lit le catalogue — un llama-server local en a un aussi. `local` : il est sur cette
-        // machine ou ce réseau, et rien n'y transite par un tiers. Confondus, un serveur local était
-        // annoncé comme un tiers par lequel les prompts quittent la machine ; séparés de travers, il
-        // perdait son catalogue. L'avertissement qui ne se trompe pas est celui qu'on continue de lire.
-        boolean gateway = OPENAI.equals(provider) && localProvider() == null && !hostIs(baseUrl, OPENAI_HOST);
+        // Deux faits distincts. `gateway` : un point d'accès compatible OpenAI autre qu'un
+        // fournisseur direct (OpenAI, Google Gemini, Mistral AI), dont la console lit le catalogue
+        // — un llama-server local en a un aussi. `local` : il est sur cette machine ou ce réseau,
+        // et rien n'y transite par un tiers. Confondus, un serveur local était annoncé comme un
+        // tiers par lequel les prompts quittent la machine ; séparés de travers, il perdait son
+        // catalogue. L'avertissement qui ne se trompe pas est celui qu'on continue de lire.
+        boolean directVendor = hostIs(baseUrl, OPENAI_HOST)
+                || hostIs(baseUrl, GEMINI_HOST)
+                || hostIs(baseUrl, MISTRAL_HOST);
+        boolean gateway = OPENAI.equals(provider) && localProvider() == null && !directVendor;
         boolean local = gateway && isPrivateHost(baseUrl);
 
         List<String> warnings = new ArrayList<>();
@@ -123,18 +129,23 @@ public class LlmViewService implements ModelAvailability {
         return environment.getProperty("kex.models.enabled", Boolean.class, false);
     }
 
+    private static boolean isHosted(LlmRoutingProperties.Provider provider) {
+        return provider == LlmRoutingProperties.Provider.OPENAI
+                || provider == LlmRoutingProperties.Provider.ANTHROPIC
+                || provider == LlmRoutingProperties.Provider.OPENROUTER
+                || provider == LlmRoutingProperties.Provider.GEMINI
+                || provider == LlmRoutingProperties.Provider.MISTRAL;
+    }
+
     private LlmView describeRouting() {
         LlmRoutingProperties routing = Binder.get(environment).bind("kex.models", LlmRoutingProperties.class).get();
         List<String> route = routing.route(LlmRoutingProperties.Task.CHAT);
         LlmRoutingProperties.Endpoint endpoint = routing.endpoints().get(route.getFirst());
-        boolean hosted = endpoint.provider() == LlmRoutingProperties.Provider.OPENAI
-                || endpoint.provider() == LlmRoutingProperties.Provider.ANTHROPIC;
+        boolean hosted = isHosted(endpoint.provider());
         List<String> warnings = new ArrayList<>();
         warnings.add("Routage par tâche actif ; route CHAT : " + String.join(" → ", route)
                 + ". Les autres routes sont définies dans kex.models.routes.");
-        if (routing.endpoints().values().stream().anyMatch(value ->
-                value.provider() == LlmRoutingProperties.Provider.OPENAI
-                        || value.provider() == LlmRoutingProperties.Provider.ANTHROPIC)) {
+        if (routing.endpoints().values().stream().anyMatch(value -> isHosted(value.provider()))) {
             warnings.add("Des fournisseurs hébergés sont configurés : une bascule peut leur transmettre les prompts et résultats d'outils.");
         }
         if (agent.logInteractions()) warnings.add("kex.agent.log-interactions est actif : prompts et réponses sont journalisés.");
@@ -193,16 +204,29 @@ public class LlmViewService implements ModelAvailability {
     }
 
     /**
-     * La variable d'environnement qui alimente la clé dans notre {@code application.yml}, pas celle
-     * que le fournisseur documente : sur le fournisseur {@code openai} c'est {@code OPENROUTER_API_KEY}
-     * qui est câblé, y compris pour une autre passerelle. Nommer autre chose enverrait poser une
-     * variable que rien ne lit.
+     * La variable d'environnement qui alimente la clé du fournisseur retenu : OpenAI direct lit
+     * {@code OPENAI_API_KEY}, Google Gemini {@code GEMINI_API_KEY}, Mistral AI
+     * {@code MISTRAL_API_KEY}, OpenRouter (et toute autre passerelle hébergée)
+     * {@code OPENROUTER_API_KEY}. Nommer la mauvaise variable enverrait poser une variable que rien
+     * ne lit.
      */
     String apiKeyVariable(String provider) {
+        return apiKeyVariable(provider,
+                OPENAI.equals(provider) ? safeUrl(environment.getProperty("spring.ai.openai.base-url")) : null);
+    }
+
+    private String apiKeyVariable(String provider, String baseUrl) {
         return switch (provider) {
             case ANTHROPIC -> "ANTHROPIC_API_KEY";
-            case OPENAI -> localProvider() == null ? "OPENROUTER_API_KEY"
-                    : localProvider().toUpperCase(java.util.Locale.ROOT) + "_API_KEY (facultative)";
+            case OPENAI -> {
+                if (localProvider() != null) {
+                    yield localProvider().toUpperCase(java.util.Locale.ROOT) + "_API_KEY (facultative)";
+                }
+                if (hostIs(baseUrl, OPENAI_HOST)) yield "OPENAI_API_KEY";
+                if (hostIs(baseUrl, GEMINI_HOST)) yield "GEMINI_API_KEY";
+                if (hostIs(baseUrl, MISTRAL_HOST)) yield "MISTRAL_API_KEY";
+                yield "OPENROUTER_API_KEY";
+            }
             default -> null;
         };
     }
@@ -247,6 +271,8 @@ public class LlmViewService implements ModelAvailability {
                 if ("vllm".equals(localProvider())) yield "vLLM (API locale)";
                 if (hostIs(baseUrl, OPENROUTER_HOST)) yield "OpenRouter";
                 if (hostIs(baseUrl, OPENAI_HOST)) yield "OpenAI";
+                if (hostIs(baseUrl, GEMINI_HOST)) yield "Google Gemini";
+                if (hostIs(baseUrl, MISTRAL_HOST)) yield "Mistral AI";
                 yield isPrivateHost(baseUrl) ? "API locale compatible OpenAI" : "Passerelle compatible OpenAI";
             }
             default -> provider;
