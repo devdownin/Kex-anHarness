@@ -239,15 +239,16 @@ with the capabilities that are *not* prompts at all.
 
 ## 🧭 The Argos suite
 
-Argos Supervisor is one of the five applications of the [Argos suite](https://devdownin.github.io/Argos/), whose goal is to check that what runs in production is what the architecture said would run. Each application also works on its own. See the [project overview (French)](https://github.com/devdownin/Argos/blob/main/argos.md).
+Argos Supervisor is one of the six applications of the [Argos suite](https://devdownin.github.io/Argos/), whose goal is to check that what runs in production is what the architecture said would run. Each application also works on its own. See the [project overview (French)](https://github.com/devdownin/Argos/blob/main/argos.md).
 
 | Application | Code | Role in the suite | Links |
 |---|---|---|---|
-| Argos Portal | `AS-PTL` | **Entry point.** Presents the suite and starts it as one stack | [website](https://devdownin.github.io/Argos/) · [repository](https://github.com/devdownin/Argos) |
+| Argos Portal | `AS-PTL` | **Entry point.** Presents the suite, hosts shared contracts and starts it as one stack | [website](https://devdownin.github.io/Argos/) · [repository](https://github.com/devdownin/Argos) |
 | Argos Explorer | `AS-EXP` | **Observation.** Explores Kafka, measures flows and serves them to agents, read-only | [website](https://devdownin.github.io/Kafkaexplorer/) · [repository](https://github.com/devdownin/Kafkaexplorer) |
 | **Argos Supervisor** *(this one)* | `AS-SUP` | **Supervision.** Turns the design into the monitoring it needs, and acts under human approval | [website](https://devdownin.github.io/Kex-anHarness/) · [repository](https://github.com/devdownin/Kex-anHarness) |
 | Argos Architect | `AS-ARC` | **Design.** Documents and audits the architecture from the code, and exports the supervision manifest | [website](https://devdownin.github.io/myarchitect/) · [repository](https://github.com/devdownin/myarchitect) |
-| Argos RAG | `AS-RAG` | **Knowledge.** Private local RAG with cited sources, QLoRA/DPO fine-tuning and read-only MCP | [website](https://devdownin.github.io/SpectraLLM/) · [repository](https://github.com/devdownin/SpectraLLM) |
+| Argos RAG | `AS-RAG` | **Knowledge.** Private local RAG with cited sources, QLoRA/DPO fine-tuning, read-only MCP and governed OpenAI gateway | [website](https://devdownin.github.io/SpectraLLM/) · [repository](https://github.com/devdownin/SpectraLLM) |
+| Argos Pocket | `AS-PKT` | **Mobile SRE cockpit.** Native Android 15+ client for Argos Supervisor (REST & A2A v1.0) | [website](https://devdownin.github.io/kex-pocket/) · [repository](https://github.com/devdownin/kex-pocket) |
 
 <!-- ecosystem:start -->
 ## 🧩 Ecosystem

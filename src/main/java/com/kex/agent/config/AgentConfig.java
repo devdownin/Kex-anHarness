@@ -49,7 +49,7 @@ class AgentConfig {
 
     @Bean
     McpBearerTokenCustomizer mcpBearerTokenCustomizer(McpAuthProperties properties) {
-        return new McpBearerTokenCustomizer(properties.bearerTokens());
+        return new McpBearerTokenCustomizer(properties.effectiveTokens());
     }
 
     /** {@code skills/list} sur les connexions 2026-07-28, avec le même jeton que la connexion. */

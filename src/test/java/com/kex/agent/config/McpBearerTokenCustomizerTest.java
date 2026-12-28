@@ -114,6 +114,22 @@ class McpBearerTokenCustomizerTest {
         assertThat(authorizationFor("https://vide.example.com/mcp")).isEmpty();
     }
 
+    @Test
+    void fusionne_les_entrees_nommees_sans_ecraser_les_autres_surcouches() {
+        McpAuthProperties properties = new McpAuthProperties(
+                List.of(new McpAuthProperties.BearerToken("http://explorer:8080", "ancien", null)),
+                java.util.Map.of(
+                        "explorer", new McpAuthProperties.BearerToken("http://explorer:8080", "oidc-token", null),
+                        "spectrallm", new McpAuthProperties.BearerToken("http://spectra-api:8080", "cle-rag", "X-API-Key")));
+
+        McpBearerTokenCustomizer customizer = new McpBearerTokenCustomizer(properties.effectiveTokens());
+
+        assertThat(customizer.headerFor(URI.create("http://explorer:8080/mcp")))
+                .contains(java.util.Map.entry("Authorization", "Bearer oidc-token"));
+        assertThat(customizer.headerFor(URI.create("http://spectra-api:8080/mcp")))
+                .contains(java.util.Map.entry("X-API-Key", "cle-rag"));
+    }
+
     private static Optional<String> authorizationFor(String url) {
         return authorizationFor(url, TOKENS);
     }

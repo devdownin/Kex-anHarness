@@ -1,0 +1,274 @@
+{
+  "schema_version": "1.0.0",
+  "algorithm": "SHA-256(JCS RFC 8785)",
+  "vectors": [
+    {
+      "id": "canonical-example",
+      "description": "Canonical Argos examples/supervision-manifest.json",
+      "manifest": {
+        "schema_version": "1.0.0",
+        "content_hash": "sha256:5f4ac75d2a652467086046f14829b991fe5609af133d24c76b45dc36d56cf8a6",
+        "component": {
+          "component_id": "order-service",
+          "system": "shop",
+          "previous_ids": [
+            "orders"
+          ],
+          "owner": "team-orders",
+          "version": "2.3.0"
+        },
+        "source": {
+          "repository": "https://example.invalid/shop/order-service.git",
+          "commit": "3f2a9c1",
+          "source_file": "catalog-info.yaml"
+        },
+        "kafka": {
+          "produces": [
+            {
+              "logical_topic": "orders.created",
+              "event_type": "OrderCreated",
+              "business_key_path": "$.orderId",
+              "source": "src/main/java/shop/OrderPublisher.java:42"
+            }
+          ],
+          "consumes": [
+            {
+              "logical_topic": "payments.confirmed",
+              "consumer_group": "order-service",
+              "event_type": "PaymentConfirmed",
+              "source": "src/main/java/shop/PaymentListener.java:18-25"
+            }
+          ]
+        },
+        "flow_links": [
+          {
+            "process_id": "order-to-invoice",
+            "step_name": "order-created",
+            "step_order": 1,
+            "output_topic": "orders.created",
+            "business_key_path": "$.orderId"
+          }
+        ],
+        "nfrs": [
+          {
+            "id": "NFR-LAT-01",
+            "type": "kafka",
+            "scope": "component",
+            "metric": "transit_latency",
+            "unit": "ms",
+            "aggregation": "p95",
+            "window": "5m",
+            "data_source": "kafka_explorer",
+            "threshold": {
+              "comparator": "lte",
+              "value": 2000
+            },
+            "criticality": "high",
+            "applies_to": [
+              "prod"
+            ],
+            "min_coverage": {
+              "min_messages": 100,
+              "min_keys": 50
+            }
+          },
+          {
+            "id": "NFR-CPU-01",
+            "type": "infrastructure",
+            "scope": "component",
+            "metric": "cpu_usage",
+            "unit": "ratio",
+            "aggregation": "avg",
+            "window": "15m",
+            "threshold": {
+              "comparator": "lt",
+              "value": 0.8
+            },
+            "criticality": "medium",
+            "applies_to": []
+          },
+          {
+            "id": "NFR-O2I-01",
+            "type": "business",
+            "scope": "process",
+            "process_id": "order-to-invoice",
+            "metric": "order_to_invoice_delay",
+            "unit": "s",
+            "aggregation": "p99",
+            "window": "1h",
+            "data_source": "business_events",
+            "threshold": {
+              "comparator": "lte",
+              "value": 3600
+            },
+            "criticality": "critical",
+            "applies_to": []
+          }
+        ],
+        "environments": {
+          "prod": {
+            "topic_prefix": "prod.",
+            "topics": {
+              "payments.confirmed": "legacy.payments-confirmed"
+            }
+          },
+          "staging": {
+            "topic_prefix": "stg.",
+            "topics": {}
+          }
+        }
+      },
+      "expected_content_hash": "sha256:5f4ac75d2a652467086046f14829b991fe5609af133d24c76b45dc36d56cf8a6"
+    },
+    {
+      "id": "source-and-metadata-excluded",
+      "description": "Natural-key sorting of produces/nfrs, numeric normalization (5000.0 -> 5000), and exclusion of source/owner/version/previous_ids",
+      "manifest": {
+        "schema_version": "1.0.0",
+        "content_hash": "sha256:3e7ea0263765e05dba5bd0f0e2831daff7a89a73204a827f81faa6881cacc4c9",
+        "component": {
+          "component_id": "billing-api",
+          "system": "finance",
+          "previous_ids": [
+            "legacy-billing"
+          ],
+          "owner": "team-other",
+          "version": "9.9.9"
+        },
+        "source": {
+          "repository": "https://other.invalid/r.git",
+          "commit": "deadbeef",
+          "source_file": "catalog-info.yaml"
+        },
+        "kafka": {
+          "produces": [
+            {
+              "logical_topic": "invoices.issued",
+              "event_type": "InvoiceIssued",
+              "schema_ref": null,
+              "business_key_path": null,
+              "source": "FileA.java:10"
+            },
+            {
+              "logical_topic": "alerts.sent",
+              "event_type": "AlertSent",
+              "schema_ref": null,
+              "business_key_path": null,
+              "source": "FileB.java:20"
+            }
+          ],
+          "consumes": [
+            {
+              "logical_topic": "orders.created",
+              "consumer_group": "billing-cg",
+              "event_type": null,
+              "source": "FileC.java:5"
+            }
+          ]
+        },
+        "flow_links": [
+          {
+            "process_id": "order-to-cash",
+            "step_name": "issue-invoice",
+            "step_order": 2,
+            "input_topic": null,
+            "output_topic": null,
+            "business_key_path": null,
+            "source": null
+          }
+        ],
+        "nfrs": [
+          {
+            "id": "NFR-02",
+            "type": "kafka",
+            "scope": "component",
+            "process_id": null,
+            "metric": "consumer_time_lag",
+            "unit": "ms",
+            "method": null,
+            "aggregation": "max",
+            "window": "5m",
+            "data_source": "kafka_explorer",
+            "threshold": {
+              "comparator": "lte",
+              "value": 5000.0
+            },
+            "criticality": "high",
+            "applies_to": [
+              "prod"
+            ],
+            "min_coverage": null,
+            "source": null
+          },
+          {
+            "id": "NFR-01",
+            "type": "application",
+            "scope": "component",
+            "process_id": null,
+            "metric": "http_error_rate",
+            "unit": "ratio",
+            "method": null,
+            "aggregation": "ratio",
+            "window": "5m",
+            "data_source": "prometheus",
+            "threshold": {
+              "comparator": "lt",
+              "value": 0.01
+            },
+            "criticality": "critical",
+            "applies_to": [
+              "prod"
+            ],
+            "min_coverage": null,
+            "source": null
+          }
+        ],
+        "environments": {
+          "prod": {
+            "topic_prefix": "prod.",
+            "topics": {}
+          }
+        }
+      },
+      "expected_content_hash": "sha256:3e7ea0263765e05dba5bd0f0e2831daff7a89a73204a827f81faa6881cacc4c9"
+    },
+    {
+      "id": "unicode-nfc-normalization",
+      "description": "Decomposed NFD Unicode strings normalize to NFC identically to composed strings",
+      "manifest": {
+        "schema_version": "1.0.0",
+        "content_hash": "sha256:3e880f8ab35525f3183cfb89884b6c78137a838773fcc64bf6780868512700eb",
+        "component": {
+          "component_id": "service-cafe",
+          "system": "shop",
+          "previous_ids": [],
+          "owner": null,
+          "version": null
+        },
+        "source": {
+          "repository": "https://example.invalid/cafe.git",
+          "commit": "1234567",
+          "source_file": "catalog-info.yaml"
+        },
+        "kafka": {
+          "produces": [],
+          "consumes": []
+        },
+        "flow_links": [
+          {
+            "process_id": "flux-cafe",
+            "step_name": "étape-café",
+            "step_order": null,
+            "input_topic": null,
+            "output_topic": null,
+            "business_key_path": null,
+            "source": null
+          }
+        ],
+        "nfrs": [],
+        "environments": {}
+      },
+      "expected_content_hash": "sha256:3e880f8ab35525f3183cfb89884b6c78137a838773fcc64bf6780868512700eb"
+    }
+  ]
+}

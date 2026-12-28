@@ -13,7 +13,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 16
 - [Modèle et conversation](#modèle-et-conversation) — 25
-- [Serveurs MCP](#serveurs-mcp) — 22
+- [Serveurs MCP](#serveurs-mcp) — 23
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 25
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
@@ -353,6 +353,13 @@ Connexions, initialisation, outils, disjoncteurs, contrat d'Argos Explorer.
 
 - **Les serveurs MCP s'adressent par clé de connexion**, jamais par le nom qu'ils annoncent :
   celui-ci est inconnu avant le handshake.
+
+- **Une liste positionnelle `kex.mcp.bearer-tokens[]` s'écrase entre surcouches Docker Compose.**
+  Déclarer `KEX_MCP_BEARERTOKENS_0_*` et `_1_*` dans `compose.identity.yml` remplace toute la liste
+  Spring Boot et efface l'entrée `[2]` (`X-API-Key` d'Argos RAG), cassant silencieusement `/mcp`
+  dès qu'on combine `compose.identity.yml` et `compose.rag.yml`. `McpAuthProperties` expose donc
+  une carte nommée `kex.mcp.tokens.<nom>.*` fusionnée en priorité devant la liste historique
+  (`McpBearerTokenCustomizerTest.fusionne_les_entrees_nommees_sans_ecraser_les_autres_surcouches`).
 
 - **Le serveur MCP d'Argos Explorer est en lecture seule.** Aucun de ses outils exposés n'est mutant :
   devant lui l'agent observe et recommande, il n'agit pas.

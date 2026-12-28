@@ -26,6 +26,16 @@ services:
       # installation sans SpectraLLM n'ait pas un serveur injoignable dans sa liste.
       SPRING_AI_MCP_CLIENT_STREAMABLEHTTP_CONNECTIONS_SPECTRALLM_URL: ${SPECTRALLM_URL}
       SPRING_AI_MCP_CLIENT_STREAMABLEHTTP_CONNECTIONS_SPECTRALLM_ENDPOINT: /mcp
+      # Entrée nommée : fusionne avec d'autres surcouches (ex. OIDC) sans écraser kex.mcp.bearer-tokens[].
+      KEX_MCP_TOKENS_SPECTRALLM_URLPREFIX: ${SPECTRALLM_URL}
+      KEX_MCP_TOKENS_SPECTRALLM_TOKEN: ${SPECTRA_API_KEY}
+      KEX_MCP_TOKENS_SPECTRALLM_HEADER: X-API-Key
+      # Optionnel : router des profils LLM (triage, summarization…) vers le modèle GGUF local fine-tuné
+      # exposé par la passerelle OpenAI gouvernée d'Argos RAG (${SPECTRALLM_URL}/v1) :
+      # KEX_MODELS_ENDPOINTS_SPECTRALLM_PROVIDER: OPENAI
+      # KEX_MODELS_ENDPOINTS_SPECTRALLM_BASEURL: ${SPECTRALLM_URL}/v1
+      # KEX_MODELS_ENDPOINTS_SPECTRALLM_APIKEY: ${SPECTRA_API_KEY}
+      # KEX_MODELS_ENDPOINTS_SPECTRALLM_MODEL: default
     # host.docker.internal n'existe pas d'office sous Linux.
     extra_hosts:
       - "host.docker.internal:host-gateway"
