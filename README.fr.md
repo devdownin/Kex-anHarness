@@ -211,8 +211,22 @@ flowchart LR
 **Centre d'opérations (`/`)** — état global de supervision, processus suivis, alertes actives et décisions gouvernées en attente.
 ![Centre d'opérations Argos Supervisor — Vue d'ensemble](site/img/overview.png)
 
-**Flux & intégrations** — vue du cluster Kafka via MCP Argos Explorer, outils découverts et gouvernance en lecture seule.
+**Supervision AMIS v3.0 (`#/monitoring`)** — sources multi-tenant Prometheus Pull & Alertmanager/webhooks Push, bandeau de santé et console diagnostique `PromqlGuard`.
+![Argos Supervisor — Intégration AMIS v3.0](site/img/amis.png)
+
+<details>
+<summary><strong>Autres écrans du Centre d'opérations — Investigations (Évolution 3), Décisions &amp; propositions ARGOS, Flux &amp; intégrations</strong></summary>
+
+**Investigations Évolution 3 (`#/investigations`)** — machine à 14 états avec checkpoints, score de confiance calculé par le harnais et provenance des preuves.
+![Argos Supervisor — Investigations Évolution 3](site/img/investigations.png)
+
+**Décisions &amp; propositions ARGOS (`#/decisions`)** — actions gouvernées en attente de validation et propositions de supervision issues des manifestes RFC 8785.
+![Argos Supervisor — Décisions et propositions ARGOS](site/img/proposals.png)
+
+**Flux &amp; intégrations** — vue du cluster Kafka via MCP Argos Explorer, outils découverts et gouvernance en lecture seule.
 ![Argos Supervisor — Flux et intégrations MCP](site/img/integrations.png)
+
+</details>
 
 <details>
 <summary><strong>Schémas d'architecture et mécanismes internes (docs/images/)</strong></summary>
