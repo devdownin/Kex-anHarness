@@ -92,7 +92,12 @@ class LlmConnectionConfigTest {
     void l_echange_dure_toujours_plus_longtemps_que_l_appel_qu_il_porte() throws IOException {
         // Un appel plus long que l'échange ne pourrait pas finir ; l'échange plus long que la requête
         // asynchrone de Spring MVC se verrait couper par elle avant d'avoir rendu son propre message.
-        for (String[] files : new String[][] {{"application.yml"}, {"application.yml", "application-ollama.yml"},
+        for (String[] files : new String[][] {{"application.yml"},
+                {"application.yml", "application-openai.yml"},
+                {"application.yml", "application-gemini.yml"},
+                {"application.yml", "application-mistral.yml"},
+                {"application.yml", "application-openrouter.yml"},
+                {"application.yml", "application-ollama.yml"},
                 {"application.yml", "application-vllm.yml"}}) {
             Duration call = resolved(files).getTimeout();
             Duration exchange = bound("kex.agent.request-timeout", files);
@@ -101,6 +106,18 @@ class LlmConnectionConfigTest {
             assertThat(exchange).as(String.join("+", files) + " : échange").isGreaterThanOrEqualTo(call);
             assertThat(mvc).as(String.join("+", files) + " : requête asynchrone").isGreaterThan(exchange);
         }
+    }
+
+    @Test
+    void les_profils_openai_gemini_mistral_et_openrouter_pointent_sur_leur_fournisseur() throws IOException {
+        assertThat(resolved("application.yml", "application-openai.yml").getBaseUrl())
+                .isEqualTo("https://api.openai.com/v1");
+        assertThat(resolved("application.yml", "application-gemini.yml").getBaseUrl())
+                .isEqualTo("https://generativelanguage.googleapis.com/v1beta/openai");
+        assertThat(resolved("application.yml", "application-mistral.yml").getBaseUrl())
+                .isEqualTo("https://api.mistral.ai/v1");
+        assertThat(resolved("application.yml", "application-openrouter.yml").getBaseUrl())
+                .isEqualTo("https://openrouter.ai/api/v1");
     }
 
     @Test

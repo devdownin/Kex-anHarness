@@ -1,0 +1,15 @@
+# Appel direct à l'API Mistral AI (API compatible OpenAI).
+spring:
+  ai:
+    model:
+      chat: openai
+      embedding: ${KEX_AGENT_EMBEDDING_PROVIDER:none}
+    openai:
+      base-url: ${MISTRAL_BASE_URL:https://api.mistral.ai/v1}
+      api-key: ${MISTRAL_API_KEY:}
+      timeout: ${KEX_AGENT_MODEL_TIMEOUT:120s}
+      chat:
+        options:
+          model: ${MISTRAL_MODEL:mistral-large-latest}
+          max-tokens: 4096
+          temperature: 0.2

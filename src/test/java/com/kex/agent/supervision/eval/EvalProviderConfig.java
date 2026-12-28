@@ -58,12 +58,57 @@ public record EvalProviderConfig(
                 disableRetries = false;
                 defaultTimeout = "90s";
             }
-            case "openai" -> {
+            case "openrouter" -> {
                 springChatModel = "openai";
                 String explicitKey = env.apply("KEX_EVAL_API_KEY");
                 apiKey = (explicitKey != null && !explicitKey.isBlank())
                         ? explicitKey.strip()
                         : required(env, "OPENROUTER_API_KEY");
+                String rawUrl = env.apply("KEX_EVAL_BASE_URL");
+                baseUrl = (rawUrl != null && !rawUrl.isBlank())
+                        ? validatedHttpUrl(rawUrl)
+                        : "https://openrouter.ai/api/v1";
+                disableRetries = false;
+                defaultTimeout = "90s";
+            }
+            case "gemini" -> {
+                springChatModel = "openai";
+                String explicitKey = env.apply("KEX_EVAL_API_KEY");
+                apiKey = (explicitKey != null && !explicitKey.isBlank())
+                        ? explicitKey.strip()
+                        : required(env, "GEMINI_API_KEY");
+                String rawUrl = env.apply("KEX_EVAL_BASE_URL");
+                baseUrl = (rawUrl != null && !rawUrl.isBlank())
+                        ? validatedHttpUrl(rawUrl)
+                        : "https://generativelanguage.googleapis.com/v1beta/openai";
+                disableRetries = false;
+                defaultTimeout = "90s";
+            }
+            case "mistral" -> {
+                springChatModel = "openai";
+                String explicitKey = env.apply("KEX_EVAL_API_KEY");
+                apiKey = (explicitKey != null && !explicitKey.isBlank())
+                        ? explicitKey.strip()
+                        : required(env, "MISTRAL_API_KEY");
+                String rawUrl = env.apply("KEX_EVAL_BASE_URL");
+                baseUrl = (rawUrl != null && !rawUrl.isBlank())
+                        ? validatedHttpUrl(rawUrl)
+                        : "https://api.mistral.ai/v1";
+                disableRetries = false;
+                defaultTimeout = "90s";
+            }
+            case "openai" -> {
+                springChatModel = "openai";
+                String explicitKey = env.apply("KEX_EVAL_API_KEY");
+                String openAiKey = env.apply("OPENAI_API_KEY");
+                if (explicitKey != null && !explicitKey.isBlank()) {
+                    apiKey = explicitKey.strip();
+                } else if (openAiKey != null && !openAiKey.isBlank()) {
+                    apiKey = openAiKey.strip();
+                    baseUrl = "https://api.openai.com/v1";
+                } else {
+                    apiKey = required(env, "OPENROUTER_API_KEY");
+                }
                 String rawUrl = env.apply("KEX_EVAL_BASE_URL");
                 if (rawUrl != null && !rawUrl.isBlank()) {
                     baseUrl = validatedHttpUrl(rawUrl);
@@ -79,7 +124,8 @@ public record EvalProviderConfig(
                 disableRetries = true;
                 defaultTimeout = "300s";
             }
-            default -> throw new IllegalStateException("Evaluation provider must be anthropic, openai or local");
+            default -> throw new IllegalStateException(
+                    "Evaluation provider must be anthropic, openrouter, openai, gemini, mistral or local");
         }
 
         String rawTimeout = env.apply("KEX_EVAL_TIMEOUT");

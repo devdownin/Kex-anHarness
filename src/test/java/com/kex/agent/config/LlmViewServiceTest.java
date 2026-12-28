@@ -61,6 +61,43 @@ class LlmViewServiceTest {
         assertThat(view.apiKeyVariable()).isEqualTo("OPENROUTER_API_KEY");
     }
 
+    @Test
+    void distingue_openai_direct_et_google_gemini_comme_fournisseurs_directs() {
+        environment.setProperty("spring.ai.model.chat", "openai");
+        environment.setProperty("spring.ai.openai.base-url", "https://api.openai.com/v1");
+        environment.setProperty("spring.ai.openai.api-key", "sk-openai-test");
+        environment.setProperty("spring.ai.openai.chat.options.model", "gpt-4o");
+
+        LlmView openai = service.describe();
+        assertThat(openai.label()).isEqualTo("OpenAI");
+        assertThat(openai.gateway()).isFalse();
+        assertThat(openai.apiKeyVariable()).isEqualTo("OPENAI_API_KEY");
+        assertThat(openai.warnings()).noneMatch(w -> w.contains("Passerelle hébergée"));
+
+        environment.setProperty("spring.ai.openai.base-url", "https://generativelanguage.googleapis.com/v1beta/openai");
+        environment.setProperty("spring.ai.openai.api-key", "");
+        environment.setProperty("spring.ai.openai.chat.options.model", "gemini-2.5-flash");
+
+        LlmView gemini = service.describe();
+        assertThat(gemini.label()).isEqualTo("Google Gemini");
+        assertThat(gemini.gateway()).isFalse();
+        assertThat(gemini.apiKeyPresent()).isFalse();
+        assertThat(gemini.apiKeyVariable()).isEqualTo("GEMINI_API_KEY");
+        assertThat(gemini.warnings()).anyMatch(w -> w.contains("GEMINI_API_KEY"));
+        assertThat(gemini.warnings()).noneMatch(w -> w.contains("Passerelle hébergée"));
+
+        environment.setProperty("spring.ai.openai.base-url", "https://api.mistral.ai/v1");
+        environment.setProperty("spring.ai.openai.api-key", "mistral-test");
+        environment.setProperty("spring.ai.openai.chat.options.model", "mistral-large-latest");
+
+        LlmView mistral = service.describe();
+        assertThat(mistral.label()).isEqualTo("Mistral AI");
+        assertThat(mistral.gateway()).isFalse();
+        assertThat(mistral.apiKeyPresent()).isTrue();
+        assertThat(mistral.apiKeyVariable()).isEqualTo("MISTRAL_API_KEY");
+        assertThat(mistral.warnings()).noneMatch(w -> w.contains("Passerelle hébergée"));
+    }
+
     /**
      * {@code kex.models.local-provider} passe par {@link LocalModelProperties}, pas par une
      * lecture brute de l'{@code Environment} : un nom mal orthographié échouerait ici à la

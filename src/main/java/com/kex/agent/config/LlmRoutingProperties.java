@@ -42,7 +42,7 @@ public record LlmRoutingProperties(
         }
     }
 
-    public enum Provider { OPENAI, ANTHROPIC, OLLAMA, VLLM }
+    public enum Provider { OPENAI, ANTHROPIC, OPENROUTER, GEMINI, MISTRAL, OLLAMA, VLLM }
 
     /**
      * Palier de capacité d'un modèle pour calibrer le contexte injecté (inspiré de Locira
@@ -260,6 +260,9 @@ public record LlmRoutingProperties(
                     case OLLAMA -> "http://localhost:11434/v1";
                     case VLLM -> "http://localhost:8000/v1";
                     case OPENAI -> "https://api.openai.com/v1";
+                    case OPENROUTER -> "https://openrouter.ai/api/v1";
+                    case GEMINI -> "https://generativelanguage.googleapis.com/v1beta/openai";
+                    case MISTRAL -> "https://api.mistral.ai/v1";
                     case ANTHROPIC -> "https://api.anthropic.com";
                 };
             }
