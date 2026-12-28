@@ -331,6 +331,14 @@ function flowPanel(topic, { lag, activity, declared }) {
   }
 
   if (observed.find((item) => item.name === topic)?.deadLetter) wrap.append(deadLetterStage(topic));
+
+  let explorerBase = 'http://localhost:8080';
+  try { explorerBase = localStorage.getItem('argos.explorer.url') || explorerBase; } catch { /* défaut local */ }
+  const explorerLink = el('a', 'ghost', 'Ouvrir dans Argos Explorer ↗');
+  explorerLink.href = `${explorerBase.replace(/\/+$/, '')}/topic/${encodeURIComponent(topic)}`;
+  explorerLink.target = '_blank';
+  explorerLink.rel = 'noopener noreferrer';
+  wrap.append(explorerLink);
   return wrap;
 }
 

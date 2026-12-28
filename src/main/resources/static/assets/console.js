@@ -839,30 +839,62 @@ syncRailButton();
 /* ── Thème ─────────────────────────────────────────────────────────────── */
 
 const themeToggle = $('#theme-toggle');
-try {
-  const stored = localStorage.getItem('kex.agent.theme');
-  if (stored) document.documentElement.dataset.theme = stored;
-} catch {
-  /* sans stockage, on suit la préférence du système */
-}
+const THEME_LABELS = { system: 'Thème : système', light: 'Thème : clair', dark: 'Thème : sombre' };
 
-function syncThemeButton() {
-  const dark = document.documentElement.dataset.theme === 'dark'
-    || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
-  themeToggle.setAttribute('aria-pressed', String(dark));
-  const preference = $('#preference-theme');
-  if (preference) preference.value = document.documentElement.dataset.theme || 'system';
-}
-
-themeToggle.addEventListener('click', () => {
-  const next = themeToggle.getAttribute('aria-pressed') === 'true' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
+function readThemeChoice() {
+  if (window.argosTheme) {
+    const shared = window.argosTheme.get();
+    if (shared && shared !== 'system') return shared;
+  }
   try {
-    localStorage.setItem('kex.agent.theme', next);
+    const stored = localStorage.getItem('kex.agent.theme');
+    if (stored === 'light' || stored === 'dark') return stored;
+  } catch {
+    /* sans stockage, on suit la préférence du système */
+  }
+  return 'system';
+}
+
+function applyThemeChoice(choice) {
+  const mode = choice === 'light' || choice === 'dark' ? choice : 'system';
+  if (window.argosTheme) {
+    window.argosTheme.set(mode);
+  } else if (mode === 'system') {
+    delete document.documentElement.dataset.theme;
+  } else {
+    document.documentElement.dataset.theme = mode;
+  }
+  try {
+    if (mode === 'system') localStorage.removeItem('kex.agent.theme');
+    else localStorage.setItem('kex.agent.theme', mode);
   } catch {
     /* le thème reste valable pour la durée de la page */
   }
   syncThemeButton();
+}
+
+{
+  const initial = readThemeChoice();
+  if (initial !== 'system') {
+    if (window.argosTheme) window.argosTheme.set(initial);
+    else document.documentElement.dataset.theme = initial;
+  }
+}
+
+function syncThemeButton() {
+  const mode = document.documentElement.dataset.theme;
+  const normalized = mode === 'light' || mode === 'dark' ? mode : 'system';
+  const dark = normalized === 'dark'
+    || (normalized === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  themeToggle.setAttribute('aria-pressed', String(dark));
+  themeToggle.textContent = THEME_LABELS[normalized];
+  const preference = $('#preference-theme');
+  if (preference) preference.value = normalized;
+}
+
+themeToggle.addEventListener('click', () => {
+  const next = themeToggle.getAttribute('aria-pressed') === 'true' ? 'light' : 'dark';
+  applyThemeChoice(next);
 });
 
 /* ── Densité ──────────────────────────────────────────────────────────── */
@@ -952,14 +984,7 @@ function applyPreferences() {
 }
 
 $('#preference-theme').addEventListener('change', (event) => {
-  const value = event.target.value;
-  if (value === 'system') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = value;
-  try {
-    if (value === 'system') localStorage.removeItem('kex.agent.theme');
-    else localStorage.setItem('kex.agent.theme', value);
-  } catch { /* le thème reste actif pour la page */ }
-  syncThemeButton();
+  applyThemeChoice(event.target.value);
 });
 
 $('#preference-density').addEventListener('change', (event) => {
@@ -1050,6 +1075,10 @@ function commandItems() {
     { label: 'Réinitialiser le contexte global', group: 'Actions', kind: 'Action', action: () => $('#context-reset')?.click(), keywords: 'filtres environnement processus période' },
     { label: 'Ouvrir les notifications', group: 'Actions', kind: 'Action', action: () => $('#notifications').showModal(), keywords: 'activité alertes' },
     { label: 'Activer le mode présentation', group: 'Actions', kind: 'Action', action: togglePresentation, keywords: 'plein écran' },
+    { label: 'Argos Explorer (Kafka & Flink SQL)', group: 'Suite ARGOS', kind: 'EXP', externalHref: 'http://localhost:8080/', keywords: 'argos suite explorer kafka topics sql' },
+    { label: 'Argos Architect Studio (Audit & DAT)', group: 'Suite ARGOS', kind: 'ARC', externalHref: 'http://localhost:8765/', keywords: 'argos suite architect dat manifestes' },
+    { label: 'Argos RAG (Base documentaire)', group: 'Suite ARGOS', kind: 'RAG', externalHref: 'http://localhost:8088/', keywords: 'argos suite rag connaissances modeles' },
+    { label: 'Argos Portal', group: 'Suite ARGOS', kind: 'PTL', externalHref: 'https://devdownin.github.io/Argos/', keywords: 'argos suite portail documentation' },
   ];
   for (const process of snapshot?.processes || []) {
     commands.push({ label: process.name, group: 'Processus', kind: `Processus · ${process.state}`,
@@ -1077,7 +1106,7 @@ function commandItems() {
   }
   const seen = new Set();
   return [...recent, ...commands].filter((item) => {
-    const key = item.href ? `href:${item.href}` : `action:${item.label}`;
+    const key = item.href ? `href:${item.href}` : item.externalHref ? `ext:${item.externalHref}` : `action:${item.label}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -1121,7 +1150,8 @@ function renderCommands() {
     button.addEventListener('click', () => {
       commandDialog.close();
       rememberCommand(item);
-      if (item.href) location.hash = item.href;
+      if (item.externalHref) window.open(item.externalHref, '_blank', 'noopener,noreferrer');
+      else if (item.href) location.hash = item.href;
       else item.action?.();
     });
     nodes.push(button);

@@ -5,12 +5,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
   <title>Argos Supervisor — Control Center</title>
   <meta name="description" content="Control Center de l'agent Argos Supervisor : état des processus surveillés, décisions, autonomie, validations et audit.">
   <link rel="icon" href="assets/brand/supervisor.svg" type="image/svg+xml">
   <!-- Un second export, pas le même redimensionné à la volée par le système : sur iOS, une icône
        d'écran d'accueil en 128 px remontée à 180 sort floue à côté des autres. -->
   <link rel="apple-touch-icon" href="assets/brand/supervisor-180.png">
+  <script src="assets/argos-ui/dist/theme.js"></script>
   <link rel="stylesheet" href="assets/console.css">
 </head>
 <body>
@@ -164,6 +166,13 @@
           </button>
           <button type="button" class="menu-action" id="presentation-toggle" aria-label="Activer le mode présentation" aria-pressed="false">Mode présentation</button>
           <a class="menu-action" href="swagger-ui.html" target="_blank" rel="noopener" aria-label="Documentation API">Documentation API</a>
+          <hr class="menu-sep" aria-hidden="true">
+          <div class="menu-heading">Suite ARGOS</div>
+          <a class="suite-menu-link" href="https://devdownin.github.io/Argos/" target="_blank" rel="noopener" aria-label="Ouvrir Argos Portal">Argos Portal <span class="muted">PTL</span></a>
+          <a class="suite-menu-link" href="http://localhost:8765/" target="_blank" rel="noopener" aria-label="Ouvrir Argos Architect">Argos Architect <span class="muted">ARC</span></a>
+          <a class="suite-menu-link" href="http://localhost:8080/" target="_blank" rel="noopener" aria-label="Ouvrir Argos Explorer">Argos Explorer <span class="muted">EXP</span></a>
+          <a class="suite-menu-link" href="http://localhost:8088/" target="_blank" rel="noopener" aria-label="Ouvrir Argos RAG">Argos RAG <span class="muted">RAG</span></a>
+          <a class="suite-menu-link" href="https://devdownin.github.io/kex-pocket/" target="_blank" rel="noopener" aria-label="Ouvrir Argos Pocket">Argos Pocket <span class="muted">PKT</span></a>
         </div>
       </details>
     </div>

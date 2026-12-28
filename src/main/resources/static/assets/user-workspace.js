@@ -615,12 +615,21 @@ const THEME_STORAGE = 'kex.agent.theme';
 const THEME_LABELS = { system: 'Thème : système', light: 'Thème : clair', dark: 'Thème : sombre' };
 function applyTheme(next) {
   const mode = next === 'light' || next === 'dark' ? next : 'system';
-  if (mode === 'system') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = mode;
+  if (window.argosTheme) {
+    window.argosTheme.set(mode);
+  } else if (mode === 'system') {
+    delete document.documentElement.dataset.theme;
+  } else {
+    document.documentElement.dataset.theme = mode;
+  }
   const toggle = $('#theme-toggle');
   if (toggle) toggle.textContent = THEME_LABELS[mode];
 }
 function readTheme() {
+  if (window.argosTheme) {
+    const shared = window.argosTheme.get();
+    if (shared && shared !== 'system') return shared;
+  }
   try { return localStorage.getItem(THEME_STORAGE) || 'system'; } catch { return 'system'; }
 }
 $('#theme-toggle')?.addEventListener('click', () => {
