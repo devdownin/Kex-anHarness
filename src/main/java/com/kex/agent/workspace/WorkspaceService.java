@@ -181,6 +181,7 @@ public class WorkspaceService {
                                     }
                                     case AgentEvent.Unavailable missing -> event("unavailable", json(missing.servers()));
                                     case AgentEvent.ToolStart start -> event("tool-start", json(start));
+                                    case AgentEvent.ToolProgress progress -> event("tool-progress", json(progress));
                                     case AgentEvent.ToolCall tool -> {
                                         if (tools.size() >= 200)
                                             throw new IllegalStateException("Trop d’appels dans cette demande");

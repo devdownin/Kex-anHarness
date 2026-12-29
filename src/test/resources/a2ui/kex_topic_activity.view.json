@@ -1,0 +1,316 @@
+{
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "coverage", "topics", "charts", "charts_note" ]
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Activité des topics"
+  }, {
+    "id" : "coverage",
+    "component" : "CoverageBanner",
+    "coverage" : {
+      "@path" : "/coverage"
+    },
+    "warnings" : {
+      "@path" : "/warnings"
+    },
+    "truncated" : {
+      "@path" : "/truncated"
+    }
+  }, {
+    "id" : "topics",
+    "component" : "DataTable",
+    "caption" : "Topics lus",
+    "rows" : {
+      "@path" : "/topics"
+    },
+    "note" : {
+      "@path" : "/topicsNote"
+    },
+    "columns" : [ {
+      "label" : "Topic",
+      "kind" : "link",
+      "hrefKey" : "href",
+      "key" : "topic"
+    }, {
+      "label" : "Messages produits",
+      "kind" : "measured",
+      "key" : "produced"
+    }, {
+      "format" : "timestamp",
+      "label" : "Dernier message",
+      "kind" : "measured",
+      "key" : "lastMessageAt"
+    }, {
+      "label" : "Tranches sans message",
+      "kind" : "number",
+      "key" : "silentBuckets"
+    }, {
+      "label" : "Lecture",
+      "kind" : "text",
+      "key" : "reading"
+    } ]
+  }, {
+    "id" : "charts",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : {
+      "componentId" : "chart_card",
+      "path" : "/charts"
+    }
+  }, {
+    "id" : "chart_card",
+    "component" : "Card",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "child" : "chart"
+  }, {
+    "id" : "chart",
+    "component" : "TimeSeries",
+    "caption" : {
+      "@path" : "title"
+    },
+    "series" : {
+      "@path" : "series"
+    },
+    "mark" : "bar",
+    "unit" : "messages",
+    "note" : {
+      "@path" : "note"
+    },
+    "empty" : {
+      "@path" : "empty"
+    }
+  }, {
+    "id" : "charts_note",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/chartsNote"
+    },
+    "variant" : "caption"
+  } ],
+  "dataModel" : {
+    "coverage" : {
+      "complete" : true,
+      "notReached" : [ ],
+      "topicsRequested" : 3,
+      "topicsScanned" : 3,
+      "topicsNotReached" : [ ],
+      "recordsScanned" : 0,
+      "elapsedMs" : 116,
+      "stopReason" : "EXHAUSTED",
+      "windowStart" : "2026-12-29T12:46:00Z",
+      "windowEnd" : "2026-12-29T13:01:00Z"
+    },
+    "warnings" : [ ],
+    "truncated" : false,
+    "topics" : [ {
+      "topic" : "orders.received",
+      "href" : "https://explorer.example/topic/orders.received",
+      "produced" : {
+        "value" : 571,
+        "measured" : true
+      },
+      "lastMessageAt" : {
+        "value" : 1798549159336,
+        "measured" : true
+      },
+      "silentBuckets" : 1,
+      "reading" : "Complète"
+    }, {
+      "topic" : "orders.validated",
+      "href" : "https://explorer.example/topic/orders.validated",
+      "produced" : {
+        "value" : 429,
+        "measured" : true
+      },
+      "lastMessageAt" : {
+        "value" : 1798549159636,
+        "measured" : true
+      },
+      "silentBuckets" : 1,
+      "reading" : "Complète"
+    }, {
+      "topic" : "orders.dlq",
+      "href" : "https://explorer.example/topic/orders.dlq",
+      "produced" : {
+        "value" : 0,
+        "measured" : true
+      },
+      "lastMessageAt" : {
+        "reason" : "no record timestamp was observed for this topic",
+        "measured" : false
+      },
+      "silentBuckets" : 15,
+      "reading" : "Complète"
+    } ],
+    "topicsNote" : "",
+    "charts" : [ {
+      "title" : "orders.received",
+      "series" : [ {
+        "label" : "Messages produits",
+        "style" : "measured",
+        "points" : [ {
+          "at" : 1798548360000,
+          "value" : 42
+        }, {
+          "at" : 1798548420000,
+          "value" : 43
+        }, {
+          "at" : 1798548480000,
+          "value" : 43
+        }, {
+          "at" : 1798548540000,
+          "value" : 43
+        }, {
+          "at" : 1798548600000,
+          "value" : 43
+        }, {
+          "at" : 1798548660000,
+          "value" : 43
+        }, {
+          "at" : 1798548720000,
+          "value" : 43
+        }, {
+          "at" : 1798548780000,
+          "value" : 42
+        }, {
+          "at" : 1798548840000,
+          "value" : 43
+        }, {
+          "at" : 1798548900000,
+          "value" : 43
+        }, {
+          "at" : 1798548960000,
+          "value" : 43
+        }, {
+          "at" : 1798549020000,
+          "value" : 43
+        }, {
+          "at" : 1798549080000,
+          "value" : 43
+        }, {
+          "at" : 1798549140000,
+          "value" : 14
+        }, {
+          "at" : 1798549200000,
+          "value" : 0
+        } ]
+      } ],
+      "note" : "Une barre par tranche de 1 min.",
+      "empty" : "Activité non mesurée : ce n’est pas une absence de messages."
+    }, {
+      "title" : "orders.validated",
+      "series" : [ {
+        "label" : "Messages produits",
+        "style" : "measured",
+        "points" : [ {
+          "at" : 1798548360000,
+          "value" : 32
+        }, {
+          "at" : 1798548420000,
+          "value" : 32
+        }, {
+          "at" : 1798548480000,
+          "value" : 32
+        }, {
+          "at" : 1798548540000,
+          "value" : 33
+        }, {
+          "at" : 1798548600000,
+          "value" : 32
+        }, {
+          "at" : 1798548660000,
+          "value" : 31
+        }, {
+          "at" : 1798548720000,
+          "value" : 33
+        }, {
+          "at" : 1798548780000,
+          "value" : 32
+        }, {
+          "at" : 1798548840000,
+          "value" : 32
+        }, {
+          "at" : 1798548900000,
+          "value" : 32
+        }, {
+          "at" : 1798548960000,
+          "value" : 33
+        }, {
+          "at" : 1798549020000,
+          "value" : 32
+        }, {
+          "at" : 1798549080000,
+          "value" : 31
+        }, {
+          "at" : 1798549140000,
+          "value" : 12
+        }, {
+          "at" : 1798549200000,
+          "value" : 0
+        } ]
+      } ],
+      "note" : "Une barre par tranche de 1 min.",
+      "empty" : "Activité non mesurée : ce n’est pas une absence de messages."
+    }, {
+      "title" : "orders.dlq",
+      "series" : [ {
+        "label" : "Messages produits",
+        "style" : "measured",
+        "points" : [ {
+          "at" : 1798548360000,
+          "value" : 0
+        }, {
+          "at" : 1798548420000,
+          "value" : 0
+        }, {
+          "at" : 1798548480000,
+          "value" : 0
+        }, {
+          "at" : 1798548540000,
+          "value" : 0
+        }, {
+          "at" : 1798548600000,
+          "value" : 0
+        }, {
+          "at" : 1798548660000,
+          "value" : 0
+        }, {
+          "at" : 1798548720000,
+          "value" : 0
+        }, {
+          "at" : 1798548780000,
+          "value" : 0
+        }, {
+          "at" : 1798548840000,
+          "value" : 0
+        }, {
+          "at" : 1798548900000,
+          "value" : 0
+        }, {
+          "at" : 1798548960000,
+          "value" : 0
+        }, {
+          "at" : 1798549020000,
+          "value" : 0
+        }, {
+          "at" : 1798549080000,
+          "value" : 0
+        }, {
+          "at" : 1798549140000,
+          "value" : 0
+        }, {
+          "at" : 1798549200000,
+          "value" : 0
+        } ]
+      } ],
+      "note" : "Une barre par tranche de 1 min.",
+      "empty" : "Activité non mesurée : ce n’est pas une absence de messages."
+    } ],
+    "chartsNote" : ""
+  }
+}

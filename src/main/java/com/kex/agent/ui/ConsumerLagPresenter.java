@@ -49,6 +49,7 @@ public class ConsumerLagPresenter implements SurfacePresenter {
             "BEHIND", "info",
             "STALLED", "danger",
             "PARTIAL", "warning",
+            "REBALANCING", "warning",
             "AHEAD", "warning",
             "UNKNOWN", "unknown");
 
@@ -226,7 +227,7 @@ public class ConsumerLagPresenter implements SurfacePresenter {
         return text.toString();
     }
 
-    private static String tone(String verdict) {
+    static String tone(String verdict) {
         return verdict == null ? "unknown" : TONES.getOrDefault(verdict, "unknown");
     }
 

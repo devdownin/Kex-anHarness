@@ -31,31 +31,40 @@ import org.springframework.stereotype.Component;
 public class A2uiSurfaceComposer implements SurfaceComposer {
 
     /**
-     * Au-delà, le résultat n'est pas relu : une vue n'a pas à coûter plus cher que la réponse. Un
-     * résultat stocké par le harnais (trop long pour le contexte) n'est de toute façon plus du JSON.
+     * Au-delà, le résultat n'est pas relu : une vue n'a pas à coûter plus cher que la réponse. La
+     * limite du modèle ({@code max-result-characters}) ne joue pas ici : la vue lit le texte complet.
      */
     static final int MAX_RESULT_CHARACTERS = 2_000_000;
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    /** Décimales exactes : lu en double, un montant à vingt chiffres s'afficherait arrondi. */
+    private static final ObjectMapper JSON = new ObjectMapper()
+            .enable(com.fasterxml.jackson.databind.DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
 
     private final Map<String, SurfacePresenter> presenters;
     private final A2uiProperties properties;
     private final ObjectProvider<A2uiActions> actions;
+    private final ExplorerLinks links;
     private final Clock clock;
 
     @Autowired
     public A2uiSurfaceComposer(List<SurfacePresenter> presenters, A2uiProperties properties,
-                               ObjectProvider<A2uiActions> actions) {
-        this(presenters, properties, actions, Clock.systemUTC());
+                               ObjectProvider<A2uiActions> actions, ExplorerLinks links) {
+        this(presenters, properties, actions, links, Clock.systemUTC());
     }
 
     A2uiSurfaceComposer(List<SurfacePresenter> presenters, A2uiProperties properties,
                         ObjectProvider<A2uiActions> actions, Clock clock) {
+        this(presenters, properties, actions, new ExplorerLinks(new ExplorerUiProperties("")), clock);
+    }
+
+    A2uiSurfaceComposer(List<SurfacePresenter> presenters, A2uiProperties properties,
+                        ObjectProvider<A2uiActions> actions, ExplorerLinks links, Clock clock) {
         this.presenters = presenters.stream()
                 .flatMap(presenter -> presenter.tools().stream().map(tool -> Map.entry(tool, presenter)))
                 .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
         this.properties = properties;
         this.actions = actions;
+        this.links = links;
         this.clock = clock;
     }
 
@@ -63,7 +72,7 @@ public class A2uiSurfaceComposer implements SurfaceComposer {
     public Optional<AgentEvent.Surface> compose(ToolOutcome outcome) {
         String tool = outcome == null ? null : outcome.tool();
         String result = outcome == null ? null : outcome.result();
-        SurfacePresenter presenter = tool == null ? null : presenters.get(tool);
+        SurfacePresenter presenter = tool == null ? null : presenters.get(simpleName(tool));
         if (presenter == null || result == null || result.isBlank() || result.length() > MAX_RESULT_CHARACTERS) {
             return Optional.empty();
         }
@@ -81,18 +90,28 @@ public class A2uiSurfaceComposer implements SurfaceComposer {
         String surfaceId = "kex_" + UUID.randomUUID().toString().replace("-", "");
         return presenter.present(root, properties).map(view -> {
             List<SurfaceAction> offered = offered(presenter, outcome, root);
-            SurfacePresenter.Presentation shown = withFooter(view, offered);
+            SurfacePresenter.Presentation shown = withFooter(view, offered,
+                    links.href(simpleName(tool), root, arguments(outcome.input())).orElse(null));
             if (!offered.isEmpty()) actions.getObject().register(surfaceId, tool, outcome.owner(), offered);
             return new AgentEvent.Surface(tool, surfaceId,
                     List.of(A2ui.createSurface(surfaceId, shown.components(), shown.dataModel())));
         });
     }
 
+    /**
+     * Le nom que le serveur a déclaré. Un serveur ajouté dans la console préfixe ses outils du nom de sa
+     * connexion ({@code explorer__kex_consumer_lag}) : sans ce repli, aucun d'eux n'avait de vue.
+     */
+    static String simpleName(String tool) {
+        int separator = tool.indexOf("__");
+        return separator < 0 ? tool : tool.substring(separator + 2);
+    }
+
     private List<SurfaceAction> offered(SurfacePresenter presenter, ToolOutcome outcome, JsonNode result) {
         A2uiActions registry = actions.getIfAvailable();
         if (registry == null || outcome.owner() == null) return List.of();
         return registry.admissible(outcome.tool(), outcome.owner(),
-                presenter.actions(outcome.tool(), result, arguments(outcome.input())));
+                presenter.actions(simpleName(outcome.tool()), result, arguments(outcome.input())));
     }
 
     /**
@@ -118,7 +137,8 @@ public class A2uiSurfaceComposer implements SurfaceComposer {
      * précédente — puis les boutons, du catalogue de base. Ajouté ici plutôt que par chaque
      * présentateur : une vue sans bouton reste exactement celle de son présentateur.
      */
-    private SurfacePresenter.Presentation withFooter(SurfacePresenter.Presentation view, List<SurfaceAction> offered) {
+    private SurfacePresenter.Presentation withFooter(SurfacePresenter.Presentation view, List<SurfaceAction> offered,
+                                                     String explorerHref) {
         List<Map<String, Object>> components = new ArrayList<>();
         for (Map<String, Object> component : view.components()) {
             if ("root".equals(component.get("id")) && component.get("children") instanceof List<?> children) {
@@ -140,6 +160,10 @@ public class A2uiSurfaceComposer implements SurfaceComposer {
             components.add(A2ui.basic(id, "Button", "child", id + "_label", "variant", "borderless",
                     "action", Map.of("event", Map.of("name", action.name(), "context", Map.of()))));
             components.add(A2ui.basic(id + "_label", "Text", "text", action.label()));
+        }
+        if (explorerHref != null) {
+            footer.add("explorer");
+            components.add(A2ui.kex("explorer", "ExternalLink", "text", "Ouvrir dans Explorer", "href", explorerHref));
         }
         components.add(A2ui.basic("footer", "Row", "children", footer, "align", "center"));
         Map<String, Object> model = new LinkedHashMap<>(view.dataModel());

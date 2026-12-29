@@ -1,0 +1,271 @@
+{
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "reason", "coverage", "chart", "facts" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "subject", "verdict" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Prévision d'une métrique"
+  }, {
+    "id" : "subject",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/subject"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "verdict",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/verdict"
+    },
+    "tone" : {
+      "@path" : "/tone"
+    }
+  }, {
+    "id" : "reason",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/reason"
+    }
+  }, {
+    "id" : "coverage",
+    "component" : "CoverageBanner",
+    "coverage" : {
+      "@path" : "/coverage"
+    },
+    "warnings" : {
+      "@path" : "/warnings"
+    },
+    "truncated" : {
+      "@path" : "/truncated"
+    }
+  }, {
+    "id" : "chart",
+    "component" : "TimeSeries",
+    "caption" : {
+      "@path" : "/chart/title"
+    },
+    "series" : {
+      "@path" : "/chart/series"
+    },
+    "band" : {
+      "@path" : "/chart/band"
+    },
+    "unit" : {
+      "@path" : "/chart/unit"
+    },
+    "note" : {
+      "@path" : "/chart/note"
+    },
+    "empty" : "Aucun point mesuré à tracer."
+  }, {
+    "id" : "facts",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/facts"
+    },
+    "variant" : "caption"
+  } ],
+  "dataModel" : {
+    "subject" : "Série 3f3f3f3f3f3f…",
+    "verdict" : "READY",
+    "tone" : "ok",
+    "reason" : "",
+    "coverage" : {
+      "complete" : true,
+      "notReached" : [ ],
+      "topicsRequested" : 1,
+      "topicsScanned" : 1,
+      "topicsNotReached" : [ ],
+      "recordsScanned" : 0,
+      "elapsedMs" : 12,
+      "stopReason" : "EXHAUSTED"
+    },
+    "warnings" : [ ],
+    "truncated" : false,
+    "chart" : {
+      "title" : "Historique et prévision",
+      "series" : [ {
+        "label" : "Mesuré",
+        "style" : "measured",
+        "points" : [ {
+          "at" : 1798545600000,
+          "value" : 0.42
+        }, {
+          "at" : 1798545900000,
+          "value" : 0.45
+        }, {
+          "at" : 1798546200000,
+          "value" : 0.48
+        }, {
+          "at" : 1798546500000,
+          "value" : 0.51
+        }, {
+          "at" : 1798546800000,
+          "value" : 0.54
+        }, {
+          "at" : 1798547100000,
+          "value" : null
+        }, {
+          "at" : 1798547400000,
+          "value" : 0.6
+        }, {
+          "at" : 1798547700000,
+          "value" : 0.42
+        }, {
+          "at" : 1798548000000,
+          "value" : 0.45
+        }, {
+          "at" : 1798548300000,
+          "value" : 0.48
+        }, {
+          "at" : 1798548600000,
+          "value" : 0.51
+        }, {
+          "at" : 1798548900000,
+          "value" : 0.54
+        }, {
+          "at" : 1798549200000,
+          "value" : 0.57
+        }, {
+          "at" : 1798549500000,
+          "value" : 0.6
+        }, {
+          "at" : 1798549800000,
+          "value" : 0.42
+        }, {
+          "at" : 1798550100000,
+          "value" : 0.45
+        }, {
+          "at" : 1798550400000,
+          "value" : 0.48
+        }, {
+          "at" : 1798550700000,
+          "value" : 0.51
+        }, {
+          "at" : 1798551000000,
+          "value" : 0.54
+        }, {
+          "at" : 1798551300000,
+          "value" : 0.57
+        }, {
+          "at" : 1798551600000,
+          "value" : 0.6
+        }, {
+          "at" : 1798551900000,
+          "value" : 0.42
+        }, {
+          "at" : 1798552200000,
+          "value" : 0.45
+        }, {
+          "at" : 1798552500000,
+          "value" : 0.48
+        } ]
+      }, {
+        "label" : "Prévu",
+        "style" : "projected",
+        "points" : [ {
+          "at" : 1798552800000,
+          "value" : 0.5
+        }, {
+          "at" : 1798553100000,
+          "value" : 0.51
+        }, {
+          "at" : 1798553400000,
+          "value" : 0.52
+        }, {
+          "at" : 1798553700000,
+          "value" : 0.53
+        }, {
+          "at" : 1798554000000,
+          "value" : 0.54
+        }, {
+          "at" : 1798554300000,
+          "value" : 0.55
+        }, {
+          "at" : 1798554600000,
+          "value" : 0.56
+        }, {
+          "at" : 1798554900000,
+          "value" : 0.5700000000000001
+        }, {
+          "at" : 1798555200000,
+          "value" : 0.58
+        }, {
+          "at" : 1798555500000,
+          "value" : 0.59
+        }, {
+          "at" : 1798555800000,
+          "value" : 0.6
+        }, {
+          "at" : 1798556100000,
+          "value" : 0.61
+        } ]
+      } ],
+      "band" : [ {
+        "low" : 0.45,
+        "at" : 1798552800000,
+        "high" : 0.6
+      }, {
+        "low" : 0.45,
+        "at" : 1798553100000,
+        "high" : 0.62
+      }, {
+        "low" : 0.45,
+        "at" : 1798553400000,
+        "high" : 0.64
+      }, {
+        "low" : 0.45,
+        "at" : 1798553700000,
+        "high" : 0.6599999999999999
+      }, {
+        "low" : 0.45,
+        "at" : 1798554000000,
+        "high" : 0.6799999999999999
+      }, {
+        "low" : 0.45,
+        "at" : 1798554300000,
+        "high" : 0.7
+      }, {
+        "low" : 0.45,
+        "at" : 1798554600000,
+        "high" : 0.72
+      }, {
+        "low" : 0.45,
+        "at" : 1798554900000,
+        "high" : 0.74
+      }, {
+        "low" : 0.45,
+        "at" : 1798555200000,
+        "high" : 0.76
+      }, {
+        "low" : 0.45,
+        "at" : 1798555500000,
+        "high" : 0.78
+      }, {
+        "low" : 0.45,
+        "at" : 1798555800000,
+        "high" : 0.8
+      }, {
+        "low" : 0.45,
+        "at" : 1798556100000,
+        "high" : 0.82
+      } ],
+      "unit" : "ratio",
+      "note" : "Bande : 80 % des valeurs attendues (q10 à q90). Mode observation : aucune alerte ni action."
+    },
+    "facts" : "22 points observés · 1 point manquant · 1 point estimé"
+  }
+}

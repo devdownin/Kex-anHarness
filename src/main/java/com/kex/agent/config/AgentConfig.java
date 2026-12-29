@@ -137,10 +137,38 @@ class AgentConfig {
      */
     @Bean
     ToolContextToMcpMetaConverter toolContextToMcpMetaConverter() {
-        return context -> context.getContext().entrySet().stream()
-                .filter(entry -> !entry.getKey().startsWith("kex.") && !"exchange".equals(entry.getKey()))
-                .collect(java.util.stream.Collectors.toMap(java.util.Map.Entry::getKey,
-                        java.util.Map.Entry::getValue));
+        return context -> {
+            java.util.Map<String, Object> meta = context.getContext().entrySet().stream()
+                    .filter(entry -> !entry.getKey().startsWith("kex.") && !"exchange".equals(entry.getKey()))
+                    .collect(java.util.stream.Collectors.toMap(java.util.Map.Entry::getKey,
+                            java.util.Map.Entry::getValue, (first, second) -> first, java.util.HashMap::new));
+            // Le jeton d'avancement est celui de cet appel, jamais un autre qu'un contexte porterait.
+            String token = com.kex.agent.mcp.ToolProgress.token(context.getContext());
+            if (token != null) meta.put(com.kex.agent.mcp.ToolProgress.META_KEY, token);
+            else meta.remove(com.kex.agent.mcp.ToolProgress.META_KEY);
+            return meta;
+        };
+    }
+
+    /** L'avancement des outils sur chaque connexion 2025 déclarée : voir {@link com.kex.agent.mcp.ToolProgress}. */
+    @Bean
+    org.springframework.ai.mcp.customizer.McpClientCustomizer<io.modelcontextprotocol.client.McpClient.SyncSpec>
+            mcpProgressCustomizer() {
+        return (name, spec) -> spec.progressConsumer(update -> com.kex.agent.mcp.ToolProgress.publish(
+                update.progressToken(), update.progress(), update.total(), update.message()));
+    }
+
+    /**
+     * Le même sur les connexions 2026-07-28 : le client y tire lui-même le jeton de la requête, et rend
+     * l'avancement à l'appel qui l'a demandé.
+     */
+    @Bean
+    org.springframework.ai.mcp.modern.client.SyncModernMcpToolCallCustomizer mcpModernProgressCustomizer() {
+        return (connection, spec, context) -> {
+            String token = context == null ? null : com.kex.agent.mcp.ToolProgress.token(context.getContext());
+            return token == null ? spec : spec.progress(update -> com.kex.agent.mcp.ToolProgress.publish(token,
+                    update.progress(), update.total(), update.message()));
+        };
     }
 
     @Bean

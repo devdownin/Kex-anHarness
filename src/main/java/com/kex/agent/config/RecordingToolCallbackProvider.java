@@ -126,6 +126,8 @@ class RecordingToolCallbackProvider implements ToolCallbackProvider {
             String name = getToolDefinition().name();
             Map<String, Object> context = toolContext == null ? null : toolContext.getContext();
             java.util.concurrent.atomic.AtomicReference<java.time.Duration> servedAge = new java.util.concurrent.atomic.AtomicReference<>();
+            // La vue A2UI se compose sur le texte complet : coupé pour le modèle, il n'est plus du JSON.
+            java.util.concurrent.atomic.AtomicReference<String> complete = new java.util.concurrent.atomic.AtomicReference<>();
             Supplier<String> invocation = () -> {
                 AgentExecution.ensureActive(toolContext);
                 TaskToolPolicy.check(name, toolContext);
@@ -136,16 +138,29 @@ class RecordingToolCallbackProvider implements ToolCallbackProvider {
                 var cached = cache.lookup(name, toolInput, context);
                 if (cached.isPresent()) {
                     servedAge.set(cached.get().age());
-                    return policy.boundResult(name, cached.get().result(), toolInput, toolContext);
+                    return bounded(cached.get().result(), toolInput, toolContext, complete);
                 }
                 if (!(delegate instanceof com.kex.agent.mcp.BudgetedMcpCallback)) com.kex.agent.agent.TokenBudgetService.chargeTool(toolContext == null ? null : toolContext.getContext(), name);
                 AgentExecution.ensureActive(toolContext);
-                String raw = text(protect(() -> delegate.call(toolInput, toolContext)));
+                String raw;
+                try (var progress = com.kex.agent.mcp.ToolProgress.open(!recordCalls ? null
+                        : ToolCallRecorder.progress(toolContext, name, note -> policy.screenedNote(name, note)))) {
+                    raw = text(protect(() -> delegate.call(toolInput, progress.in(toolContext))));
+                }
                 cache.store(name, toolInput, context, raw);
-                return policy.boundResult(name, raw, toolInput, toolContext);
+                return bounded(raw, toolInput, toolContext, complete);
             };
-            String result = recordCalls ? ToolCallRecorder.timed(toolContext, name, toolInput, invocation) : invocation.get();
+            String result = recordCalls ? ToolCallRecorder.timed(toolContext, name, toolInput, invocation, complete::get)
+                    : invocation.get();
             return servedAge.get() == null ? wrapUntrusted(name, result) : wrapCached(name, result, servedAge.get());
+        }
+
+        private String bounded(String raw, String toolInput, ToolContext toolContext,
+                               java.util.concurrent.atomic.AtomicReference<String> complete) {
+            ToolInvocationPolicy.ScreenedResult result = policy.screenedResult(getToolDefinition().name(), raw,
+                    toolInput, toolContext);
+            complete.set(result.complete());
+            return result.bounded();
         }
 
         /**

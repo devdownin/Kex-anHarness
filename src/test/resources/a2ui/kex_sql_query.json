@@ -1,0 +1,72 @@
+{
+  "data": {
+    "columns": [
+      "id",
+      "amount",
+      "state"
+    ],
+    "rows": [
+      {
+        "id": "o-567",
+        "amount": 35.52,
+        "state": "PAID"
+      },
+      {
+        "id": "o-568",
+        "amount": 64.95,
+        "state": "NEW"
+      },
+      {
+        "id": "o-569",
+        "amount": 5.44,
+        "state": "NEW"
+      },
+      {
+        "id": "o-571",
+        "amount": 74.46,
+        "state": "NEW"
+      },
+      {
+        "id": "o-574",
+        "amount": 46.51,
+        "state": "NEW"
+      },
+      {
+        "id": "o-580",
+        "amount": 82.95,
+        "state": "NEW"
+      },
+      {
+        "id": "o-587",
+        "amount": 42.49,
+        "state": "NEW"
+      },
+      {
+        "id": "o-591",
+        "amount": 70.48,
+        "state": "PAID"
+      }
+    ],
+    "engine": "KAFKA_DIRECT",
+    "changelog": null
+  },
+  "coverage": {
+    "topicsRequested": 1,
+    "topicsScanned": 1,
+    "topicsNotReached": [],
+    "recordsScanned": 8,
+    "elapsedMs": 23162,
+    "stopReason": "EXHAUSTED",
+    "windowStart": null,
+    "windowEnd": null,
+    "resumeToken": null
+  },
+  "warnings": [
+    {
+      "severity": "WARN",
+      "code": "ENGINE",
+      "message": "This query fell back to the direct Kafka reader, which supports neither JOIN nor subqueries. Query timed out after 20000ms. The Kafka topic may have fewer messages than the limit, or the broker is slow. Try adding LIMIT, reducing maxRows, or switching to 'latest-offset' mode."
+    }
+  ],
+  "truncated": false
+}

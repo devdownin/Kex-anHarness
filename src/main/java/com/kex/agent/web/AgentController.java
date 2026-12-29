@@ -125,6 +125,7 @@ class AgentController {
             case AgentEvent.Unavailable missing -> event("unavailable", serialize(missing.servers(), "Serveurs indisponibles non sérialisables"));
             case AgentEvent.Token token -> event("token", token.text());
             case AgentEvent.ToolStart start -> event("tool-start", serialize(start, "Début d'outil non sérialisable"));
+            case AgentEvent.ToolProgress progress -> event("tool-progress", serialize(progress, "Avancement non sérialisable"));
             case AgentEvent.ToolCall call -> event("tool", serialize(call, "Outil non sérialisable"));
             case AgentEvent.Evidence evidence -> event("evidence", serialize(evidence.evidence(), "Constat non sérialisable"));
             case AgentEvent.Metadata metadata -> event("metadata", serialize(metadata, "Métadonnées non sérialisables"));

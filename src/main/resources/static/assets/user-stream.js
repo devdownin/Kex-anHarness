@@ -35,3 +35,20 @@ export async function* events(response) {
     reader.releaseLock();
   }
 }
+
+/**
+ * L'avancement annoncé par un outil (`tool-progress`) : « 3 sur 12 · Analyse des dépendances ». Vide quand
+ * il ne dit rien de lisible ; un total absent ne donne pas de pourcentage inventé.
+ */
+export function progressText(update) {
+  const parts = [];
+  const finite = (value) => typeof value === 'number' && Number.isFinite(value);
+  const count = (value) => value.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+  if (finite(update?.progress) && finite(update.total) && update.total > 0) {
+    // Une fraction de 1 est un pourcentage pour le serveur : « 0,4 sur 1 » ne se lit pas.
+    parts.push(update.total === 1 ? `${Math.round(Math.min(1, Math.max(0, update.progress)) * 100)} %`
+      : `${count(update.progress)} sur ${count(update.total)}`);
+  }
+  if (typeof update?.message === 'string' && update.message.trim()) parts.push(update.message.trim());
+  return parts.join(' · ');
+}

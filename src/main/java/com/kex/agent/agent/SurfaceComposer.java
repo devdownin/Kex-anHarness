@@ -32,7 +32,7 @@ public interface SurfaceComposer {
      *
      * @param tool   le nom de l'outil tel que le modèle l'a appelé
      * @param input  ses arguments, en JSON ; {@code null} quand l'appelant ne les a pas transmis
-     * @param result son résultat, tel que rendu au modèle
+     * @param result son résultat complet, contrôlé et masqué ; le modèle, lui, peut n'en recevoir qu'un extrait
      * @param owner  l'espace de l'appelant ({@code kex.owner}) : seul lui pourra déclencher les
      *               actions de la vue ; {@code null} et la vue n'en a aucune
      */

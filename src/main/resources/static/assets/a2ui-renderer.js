@@ -12,7 +12,8 @@ import { el, sortable, stateTag } from './core.js';
 import { coverageSentence, stopReasonLabel } from './vocabulary.js';
 import {
   actionMessage, apply, createStore, eventAction, formatClock, formatCount, formatDuration, formatTimestamp,
-  externalHref, isSupported, measuredDisplay, NAVIGATIONS, navigationHref, resolveDynamic, resolvePath, toneState,
+  externalHref, formatAxis, formatMagnitude, isSupported, measuredDisplay, NAVIGATIONS, navigationHref, resolveDynamic,
+  resolvePath, timeSeries, toneState,
 } from './a2ui-model.js';
 
 // Un arbre plus profond n'est pas une vue d'exploitation, c'est une boucle ou une erreur.
@@ -147,6 +148,14 @@ const RENDERERS = {
   HopTimeline(component, value) {
     return hopTimeline(value('hops'), text(value('empty')), text(value('note')));
   },
+  TimeSeries(component, value) {
+    return seriesChart(component, value);
+  },
+  ExternalLink(component, value) {
+    const href = externalHref(value('href'));
+    const label = text(value('text'));
+    return href && label ? externalLink(label, href) : null;
+  },
   Freshness(component, value) {
     const clock = formatClock(value('at'));
     return el('p', 'hint a2ui-freshness', clock ? `Relevé à ${clock}` : 'Heure du relevé inconnue');
@@ -261,6 +270,165 @@ function hopTimeline(hops, empty, note) {
   return box;
 }
 
+/** Nouvel onglet sans `opener` : la page ouverte ne pilote pas la console. */
+function externalLink(label, href) {
+  const link = el('a', 'a2ui-external', label);
+  link.href = href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
+const SVG = 'http://www.w3.org/2000/svg';
+const PLOT = { width: 600, height: 120, pad: 4 };
+
+/**
+ * Une courbe ou des barres dans le temps. Le dessin s'étire à la largeur disponible ; ses repères sont
+ * du texte de la page, donc lisibles sur un téléphone. Une valeur absente interrompt la courbe, et le
+ * tableau des valeurs la dit « non mesuré ».
+ */
+function seriesChart(component, value) {
+  const figure = el('figure', 'a2ui-chart');
+  const caption = text(value('caption'));
+  const note = text(value('note'));
+  if (caption) figure.append(el('figcaption', 'a2ui-caption', caption));
+  const bars = component.mark === 'bar';
+  const chart = timeSeries(value('series'), value('band'), component.mark);
+  if (!chart) {
+    figure.append(el('p', 'hint', text(value('empty')) || 'Aucun point mesuré à tracer.'));
+    if (note) figure.append(el('p', 'hint', note));
+    return figure;
+  }
+  const unit = text(value('unit'));
+  const shown = (number) => `${formatMagnitude(number)}${unit ? ` ${unit}` : ''}`;
+  const { min, max, start, end } = chart.domain;
+  const slot = bars ? barSlot(chart.series) : 0;
+  const x = (at) => PLOT.pad + (PLOT.width - 2 * PLOT.pad) * (at - start) / Math.max(1, end + slot - start);
+  const y = (number) => PLOT.height - PLOT.pad - (PLOT.height - 2 * PLOT.pad) * (number - min) / (max - min);
+
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${PLOT.width} ${PLOT.height}`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('role', 'img');
+  const shape = (tag, attributes, title) => {
+    const node = document.createElementNS(SVG, tag);
+    for (const [name, content] of Object.entries(attributes)) node.setAttribute(name, String(content));
+    if (title) {
+      const tip = document.createElementNS(SVG, 'title');
+      tip.textContent = title;
+      node.append(tip);
+    }
+    svg.append(node);
+  };
+  if (chart.band.length > 1) {
+    const edge = [...chart.band.map((point) => `${x(point.at)},${y(point.high)}`),
+      ...[...chart.band].reverse().map((point) => `${x(point.at)},${y(point.low)}`)];
+    shape('polygon', { points: edge.join(' '), class: 'a2ui-band' });
+  }
+  if (min <= 0 && max >= 0) shape('line', { x1: 0, x2: PLOT.width, y1: y(0), y2: y(0), class: 'a2ui-baseline' });
+  for (const series of chart.series) {
+    if (bars) {
+      const width = (PLOT.width - 2 * PLOT.pad) * slot / Math.max(1, end + slot - start);
+      for (const point of series.points) {
+        if (!point.value) continue;
+        shape('rect', { x: x(point.at) + width * .1, width: width * .8, y: Math.min(y(point.value), y(0)),
+          height: Math.abs(y(0) - y(point.value)), class: 'a2ui-bar' });
+      }
+    } else {
+      let path = '';
+      let joined = false;
+      for (const point of series.points) {
+        if (point.value === null) { joined = false; continue; }
+        // Un point isolé entre deux absences n'a pas de ligne : un trait de longueur nulle, à bout
+        // rond, le dessine quand même.
+        path += joined ? `L${x(point.at)} ${y(point.value)}` : `M${x(point.at)} ${y(point.value)}h0`;
+        joined = true;
+      }
+      if (path) shape('path', { d: path, class: series.projected ? 'a2ui-line projected' : 'a2ui-line' });
+    }
+  }
+  // Une cible plus large que le trait : la valeur se lit au survol de sa colonne.
+  const points = chart.series.flatMap((series) => series.points.map((point) => ({ ...point, series })));
+  const ordered = [...points].sort((left, right) => left.at - right.at);
+  ordered.forEach((point, index) => {
+    const left = bars ? x(point.at) : index ? (x(ordered[index - 1].at) + x(point.at)) / 2 : 0;
+    const right = bars ? x(point.at + slot) : index < ordered.length - 1 ? (x(ordered[index + 1].at) + x(point.at)) / 2 : PLOT.width;
+    shape('rect', { x: left, y: 0, width: Math.max(0, right - left), height: PLOT.height, class: 'a2ui-hit' },
+      `${formatAxis(point.at)} · ${point.series.label} : ${point.value === null ? 'non mesuré' : shown(point.value)}`);
+  });
+
+  // Des barres toutes à zéro : le haut de l'axe est un choix de cadrage, pas une valeur à annoncer.
+  const silent = bars && chart.series.every((series) => series.points.every((point) => !point.value));
+  const summary = seriesSummary(chart, shown);
+  svg.setAttribute('aria-label', `${caption || 'Courbe'}. ${summary}`);
+  const plot = el('div', 'a2ui-plot');
+  plot.append(el('span', 'a2ui-scale', silent ? '' : shown(max)), svg, el('span', 'a2ui-scale', shown(min)));
+  const axis = el('div', 'a2ui-axis');
+  axis.append(el('span', null, formatAxis(start)), el('span', null, formatAxis(end + slot)));
+  figure.append(plot, axis);
+  if (chart.series.length > 1) {
+    const legend = el('p', 'a2ui-legend hint');
+    for (const series of chart.series) {
+      const entry = el('span', series.projected ? 'a2ui-key projected' : 'a2ui-key', series.label);
+      legend.append(entry);
+    }
+    figure.append(legend);
+  }
+  figure.append(el('p', 'hint', summary));
+  if (note) figure.append(el('p', 'hint', note));
+  figure.append(seriesTable(chart, shown));
+  return figure;
+}
+
+/** La largeur d'une tranche : le plus petit écart entre deux points, une minute s'il n'y en a qu'un. */
+function barSlot(series) {
+  let slot = Infinity;
+  for (const { points } of series) {
+    for (let index = 1; index < points.length; index++) slot = Math.min(slot, points[index].at - points[index - 1].at || Infinity);
+  }
+  return Number.isFinite(slot) ? slot : 60_000;
+}
+
+function seriesSummary(chart, shown) {
+  const measured = (chart.series.find((series) => !series.projected && series.points.some((point) => point.value !== null))
+    ?? chart.series.find((series) => series.points.some((point) => point.value !== null)));
+  const points = measured.points.filter((point) => point.value !== null);
+  const low = points.reduce((best, point) => (point.value < best.value ? point : best));
+  const high = points.reduce((best, point) => (point.value > best.value ? point : best));
+  const last = points.at(-1);
+  return `${measured.label} : dernière valeur ${shown(last.value)} (${formatAxis(last.at)}), `
+    + `minimum ${shown(low.value)}, maximum ${shown(high.value)}.`;
+}
+
+function seriesTable(chart, shown) {
+  const details = el('details', 'a2ui-values');
+  details.append(el('summary', null, 'Voir les valeurs'));
+  const table = el('table', 'grid');
+  const head = el('tr');
+  ['Instant', ...chart.series.map((series) => series.label)].forEach((label) => head.append(el('th', null, label)));
+  const thead = el('thead');
+  thead.append(head);
+  const body = el('tbody');
+  const instants = [...new Set(chart.series.flatMap((series) => series.points.map((point) => point.at)))]
+    .sort((left, right) => left - right);
+  const columns = chart.series.map((series) => new Map(series.points.map((point) => [point.at, point.value])));
+  for (const at of instants) {
+    const row = el('tr');
+    row.append(el('td', null, formatAxis(at)));
+    for (const column of columns) {
+      const cellValue = column.get(at);
+      row.append(cellValue === undefined ? el('td', null, ABSENT)
+        : el('td', cellValue === null ? 'unmeasured' : 'mono', cellValue === null ? 'non mesuré' : shown(cellValue)));
+    }
+    body.append(row);
+  }
+  table.append(thead, body);
+  const scroll = el('div', 'scroll-x');
+  scroll.append(table);
+  details.append(scroll);
+  return details;
+}
+
 function badge(word, tone) {
   const tag = stateTag(toneState(tone), word);
   tag.classList.add('a2ui-badge');
@@ -348,12 +516,7 @@ function cell(column, row) {
     const label = text(raw) || ABSENT;
     const href = typeof column.hrefKey === 'string' ? externalHref(row[column.hrefKey]) : null;
     if (href) {
-      // Nouvel onglet sans `opener` : le livrable ouvert ne pilote pas la console.
-      const link = el('a', 'a2ui-external', label);
-      link.href = href;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      td.append(link);
+      td.append(externalLink(label, href));
     } else {
       td.textContent = label;
     }

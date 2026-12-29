@@ -105,6 +105,27 @@ class A2uiSurfaceComposerTest {
                 .isEmpty();
     }
 
+    /** Un serveur ajouté dans la console préfixe ses outils : ils n'avaient aucune vue. */
+    @Test
+    void un_outil_prefixe_par_sa_connexion_a_la_meme_vue() throws IOException {
+        assertThat(composer.compose("explorer__kex_consumer_lag", fixture())).isPresent();
+        assertThat(composer.compose("explorer__inconnu", fixture())).isEmpty();
+    }
+
+    @Test
+    void la_vue_ouvre_explorer_quand_son_adresse_est_configuree() throws IOException {
+        var linked = new A2uiSurfaceComposer(List.of(new ConsumerLagPresenter()), PROPERTIES, provider(null),
+                new ExplorerLinks(new ExplorerUiProperties("http://localhost:8080")), Clock.systemUTC());
+
+        var components = components(linked.compose("kex_consumer_lag", fixture()).orElseThrow());
+
+        assertThat(components).anySatisfy(c -> assertThat(c).containsEntry("component", "ExternalLink")
+                .extractingByKey("href").asString().startsWith("http://localhost:8080/topic/"));
+        A2uiConformance.check(components);
+        assertThat(components(composer.compose("kex_consumer_lag", fixture()).orElseThrow()))
+                .noneSatisfy(c -> assertThat(c).containsEntry("component", "ExternalLink"));
+    }
+
     @Test
     void sans_proprietaire_ni_registre_la_vue_n_a_que_l_heure_du_releve() throws IOException {
         var surface = composer.compose(new SurfaceComposer.ToolOutcome("kex_consumer_lag", "{\"topic\":\"t\"}",
@@ -152,8 +173,8 @@ class A2uiSurfaceComposerTest {
     }
 
     @Configuration
-    @EnableConfigurationProperties(A2uiProperties.class)
-    @Import({A2uiSurfaceComposer.class, ConsumerLagPresenter.class, A2uiActions.class})
+    @EnableConfigurationProperties({A2uiProperties.class, ExplorerUiProperties.class})
+    @Import({A2uiSurfaceComposer.class, ExplorerLinks.class, ConsumerLagPresenter.class, A2uiActions.class})
     static class Wiring { }
 
     @Test

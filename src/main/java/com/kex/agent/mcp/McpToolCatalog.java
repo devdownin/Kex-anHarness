@@ -737,7 +737,7 @@ public class McpToolCatalog implements AutoCloseable {
                 .lowCardinalityKeyValue("tool", tool)
                 .observe(() -> {
                     com.kex.agent.agent.TokenBudgetService.chargeTool(budgetContext, connection + ":" + tool);
-                    McpSchema.CallToolResult result = invokeTool(connection, tool, arguments);
+                    McpSchema.CallToolResult result = invokeTool(connection, tool, arguments, ToolProgress.token(budgetContext));
                     List<String> content = textOf(result.content());
                     toolPolicy.checkOutput(tool, String.join("\n", content));
                     if (result.structuredContent() != null) {
@@ -909,10 +909,12 @@ public class McpToolCatalog implements AutoCloseable {
         }
     }
 
-    private McpSchema.CallToolResult invokeTool(String connection, String tool, Map<String, Object> arguments) {
+    private McpSchema.CallToolResult invokeTool(String connection, String tool, Map<String, Object> arguments,
+                                                String progressToken) {
         McpServerRegistration registration = definitions.get(connection);
         McpSchema.CallToolRequest request = new McpSchema.CallToolRequest(tool,
-                arguments == null ? Map.of() : arguments);
+                arguments == null ? Map.of() : arguments,
+                progressToken == null ? null : Map.of(ToolProgress.META_KEY, progressToken));
         if (!isolated(registration)) return client(connection).callTool(request);
         if (!registration.enabled()) throw new UnknownMcpServerException(connection);
         // Discovery is persistent; tool execution always receives a new filesystem and process.
@@ -1010,6 +1012,8 @@ public class McpToolCatalog implements AutoCloseable {
             McpCatalogClient client = McpCatalogClient.legacy(McpClient.sync(transport)
                     .clientInfo(new McpSchema.Implementation("kex-agent - " + registration.connection(), "runtime"))
                     .toolsChangeConsumer(changed -> dynamicTools.remove(registration.connection()))
+                    .progressConsumer(update -> ToolProgress.publish(update.progressToken(), update.progress(),
+                            update.total(), update.message()))
                     .requestTimeout(properties.requestTimeout()).build());
             if (process != null) isolatedProcesses.put(client, process);
             return client;

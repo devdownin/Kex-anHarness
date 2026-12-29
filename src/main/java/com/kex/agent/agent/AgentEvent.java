@@ -65,6 +65,16 @@ public sealed interface AgentEvent {
     }
 
     /**
+     * L'avancement annoncé par le serveur pendant l'appel : « 3 sur 12 » fait la différence entre un audit
+     * de plusieurs minutes et un outil bloqué.
+     *
+     * @param total   {@code null} quand le serveur ne sait pas combien il reste
+     * @param message l'étape en cours, écrite par le serveur ; {@code null} s'il n'en donne pas
+     */
+    record ToolProgress(String tool, double progress, Double total, String message) implements AgentEvent {
+    }
+
+    /**
      * @param stopReason motif d'arrêt déclaré par le résultat ({@code coverage.stopReason}), sinon {@code null}
      * @param measured   {@code false} si une mesure du résultat a échoué, {@code null} s'il n'en déclare aucune
      */

@@ -28,6 +28,9 @@ public final class ToolCallRecorder {
     /** L'espace de la conversation, posé par {@link AgentService} dans le contexte des outils. */
     private static final String OWNER_KEY = "kex.owner";
 
+    static final long PROGRESS_PERIOD_MILLIS = 250;
+    static final int MAX_PROGRESS_MESSAGE = 200;
+
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(ToolCallRecorder.class);
 
     private final List<AgentEvent.ToolCall> calls = new CopyOnWriteArrayList<>();
@@ -62,28 +65,66 @@ public final class ToolCallRecorder {
 
     public void start(String tool) {
         if (sink != null && tool != null && !tool.isBlank()) {
-            sink.tryEmitNext(new AgentEvent.ToolStart(tool));
+            emit(new AgentEvent.ToolStart(tool));
         }
     }
 
-    public void record(String tool, long durationMillis, boolean failed) {
-        record(tool, durationMillis, failed, null, null, null);
+    /**
+     * L'avancement arrive sur le thread du client MCP pendant que l'outil tourne sur le sien : émis
+     * ensemble sans verrou, l'un des deux événements serait refusé par le flux, et ce pourrait être le
+     * résultat de l'outil.
+     */
+    private void emit(AgentEvent event) {
+        synchronized (sink) {
+            sink.tryEmitNext(event);
+        }
     }
 
-    private void record(String tool, long durationMillis, boolean failed, Object result, String input, String owner) {
+    /**
+     * Ce qui relaie l'avancement d'un appel vers le flux, ou {@code null} quand personne ne l'écoute : on
+     * ne demande alors rien au serveur. Un serveur bavard ne relaie qu'une étape par {@link #PROGRESS_PERIOD_MILLIS},
+     * la dernière étape annoncée passant toujours.
+     *
+     * @param screen contrôle et masque le texte du serveur ; {@code null} en retour, et l'étape est tue
+     */
+    public static java.util.function.Consumer<com.kex.agent.mcp.ToolProgress.Update> progress(ToolContext toolContext,
+            String tool, java.util.function.UnaryOperator<String> screen) {
+        ToolCallRecorder recorder = toolContext == null ? null : from(toolContext.getContext().get(CONTEXT_KEY));
+        if (recorder == null || recorder.sink == null) return null;
+        var last = new java.util.concurrent.atomic.AtomicLong(System.nanoTime() - PROGRESS_PERIOD_MILLIS * 1_000_000);
+        return update -> {
+            long now = System.nanoTime();
+            long previous = last.get();
+            boolean finished = update.total() != null && update.progress() >= update.total();
+            if (!finished && now - previous < PROGRESS_PERIOD_MILLIS * 1_000_000) return;
+            if (!last.compareAndSet(previous, now)) return;
+            String message = update.message() == null || update.message().isBlank() ? null : screen.apply(update.message().strip());
+            if (message != null && message.length() > MAX_PROGRESS_MESSAGE) {
+                message = message.substring(0, MAX_PROGRESS_MESSAGE) + "…";
+            }
+            recorder.emit(new AgentEvent.ToolProgress(tool, update.progress(), update.total(), message));
+        };
+    }
+
+    public void record(String tool, long durationMillis, boolean failed) {
+        record(tool, durationMillis, failed, null, null, null, null);
+    }
+
+    private void record(String tool, long durationMillis, boolean failed, Object result, Object complete, String input,
+                        String owner) {
         ToolResultSignals signals = ToolResultSignals.from(result);
         AgentEvent.ToolCall call = new AgentEvent.ToolCall(tool, durationMillis, failed,
                 java.time.Instant.now().toString(), ToolResultEvidence.sanitize(result), signals.stopReason(),
                 signals.measured());
         calls.add(call);
         if (sink != null) {
-            sink.tryEmitNext(call);
+            emit(call);
         }
         if (!failed) {
             // Gardée aussi sans flux : le chemin bloquant (chat, SendMessage A2A) rend ses vues avec la réponse.
-            surface(tool, input, result, owner).ifPresent(view -> {
+            surface(tool, input, complete, owner).ifPresent(view -> {
                 views.add(view);
-                if (sink != null) sink.tryEmitNext(view);
+                if (sink != null) emit(view);
             });
         }
     }
@@ -135,21 +176,35 @@ public final class ToolCallRecorder {
      * proposer de le relancer à l'identique.
      */
     public static <T> T timed(ToolContext toolContext, String tool, String input, Supplier<T> call) {
+        return timed(toolContext, tool, input, call, null);
+    }
+
+    /**
+     * Même chronométrage, pour un résultat que l'appel coupe avant de le rendre au modèle : la vue se
+     * compose sur {@code complete}, déjà contrôlé et masqué. Coupé, le JSON ne se lit plus, et une vue
+     * disparaissait précisément quand le résultat était trop long pour se lire autrement.
+     *
+     * @param complete le texte entier, lu une fois l'appel réussi ; {@code null} et la vue lit le
+     *                 résultat rendu
+     */
+    public static <T> T timed(ToolContext toolContext, String tool, String input, Supplier<T> call,
+                              Supplier<String> complete) {
         AgentExecution execution = toolContext == null
                 || !(toolContext.getContext().get(AgentExecution.CONTEXT_KEY) instanceof AgentExecution active)
                 ? null : active;
         if (execution == null) {
-            return recorded(toolContext, tool, input, call);
+            return recorded(toolContext, tool, input, call, complete);
         }
         execution.toolStarted();
         try {
-            return recorded(toolContext, tool, input, call);
+            return recorded(toolContext, tool, input, call, complete);
         } finally {
             execution.toolFinished();
         }
     }
 
-    private static <T> T recorded(ToolContext toolContext, String tool, String input, Supplier<T> call) {
+    private static <T> T recorded(ToolContext toolContext, String tool, String input, Supplier<T> call,
+                                  Supplier<String> complete) {
         ToolCallRecorder recorder = toolContext == null ? null
                 : from(toolContext.getContext().get(CONTEXT_KEY));
         if (recorder == null) {
@@ -164,7 +219,8 @@ public final class ToolCallRecorder {
             failed = false;
         } finally {
             Object owner = toolContext.getContext().get(OWNER_KEY);
-            recorder.record(tool, (System.nanoTime() - start) / 1_000_000, failed, result, input,
+            recorder.record(tool, (System.nanoTime() - start) / 1_000_000, failed, result,
+                    failed || complete == null ? result : complete.get(), input,
                     owner instanceof String name ? name : null);
         }
         @SuppressWarnings("unchecked")

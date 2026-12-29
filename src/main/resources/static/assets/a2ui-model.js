@@ -17,7 +17,7 @@ export const KEX_CATALOG = 'https://github.com/devdownin/Kex-anHarness/a2ui/cata
 export const SUPPORTED_COMPONENTS = Object.freeze({
   [BASIC_CATALOG]: Object.freeze(['Text', 'Row', 'Column', 'Card', 'Button']),
   [KEX_CATALOG]: Object.freeze(['Title', 'StatusBadge', 'MeasuredValue', 'CoverageBanner', 'DataTable',
-    'HopTimeline', 'Freshness']),
+    'HopTimeline', 'TimeSeries', 'ExternalLink', 'Freshness']),
 });
 
 /**
@@ -204,6 +204,56 @@ export function isSupported(component, surface) {
 }
 
 export const formatCount = (value) => Number(value).toLocaleString('fr-FR');
+
+/**
+ * Une valeur de courbe : trois chiffres significatifs sous 1, sinon l'écriture habituelle. Un taux de
+ * 0,0004 arrondi à trois décimales s'afficherait « 0 », soit une mesure qui n'a pas été faite.
+ */
+export function formatMagnitude(value) {
+  const number = Number(value);
+  return number !== 0 && Math.abs(number) < 1
+    ? number.toLocaleString('fr-FR', { maximumSignificantDigits: 3 }) : formatCount(number);
+}
+
+/** Un instant sur l'axe d'une courbe, à la minute, heure locale. */
+export function formatAxis(millis) {
+  const date = new Date(typeof millis === 'number' ? millis : Number.NaN);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+const finite = (value) => typeof value === 'number' && Number.isFinite(value);
+
+/**
+ * Ce qu'une courbe trace, ou null quand il n'y a aucun point mesuré. Les points sans valeur sont
+ * gardés, à `null` : la ligne s'y interrompt. `domain` cadre l'axe — une série plate reste au milieu, des
+ * barres partent toujours de zéro, faute de quoi leur hauteur ne voudrait rien dire.
+ */
+export function timeSeries(rawSeries, rawBand, mark) {
+  const series = (Array.isArray(rawSeries) ? rawSeries : []).filter((entry) => entry && Array.isArray(entry.points))
+    .map((entry) => ({
+      label: String(entry.label ?? ''), projected: entry.style === 'projected',
+      points: entry.points.filter((point) => finite(point?.at))
+        .map((point) => ({ at: point.at, value: finite(point.value) ? point.value : null }))
+        .sort((left, right) => left.at - right.at),
+    }));
+  const band = (Array.isArray(rawBand) ? rawBand : []).filter((point) =>
+    finite(point?.at) && finite(point.low) && finite(point.high)).sort((left, right) => left.at - right.at);
+  const all = series.flatMap((entry) => entry.points);
+  const measured = all.filter((point) => point.value !== null);
+  if (!measured.length) return null;
+  let min = Infinity; let max = -Infinity; let start = Infinity; let end = -Infinity;
+  for (const value of [...measured.map((point) => point.value), ...band.flatMap((point) => [point.low, point.high])]) {
+    min = Math.min(min, value); max = Math.max(max, value);
+  }
+  for (const at of [...all, ...band].map((point) => point.at)) { start = Math.min(start, at); end = Math.max(end, at); }
+  if (mark === 'bar') { min = Math.min(0, min); max = Math.max(0, max); }
+  if (min === max) {
+    const margin = Math.abs(min) || 1;
+    if (mark === 'bar') max = 1; else { min -= margin; max += margin; }
+  }
+  return { series, band, domain: { min, max, start, end } };
+}
 
 /** Une durée lisible : « 850 ms », « 42 s », « 3 min 12 s », « 2 h 5 min ». */
 export function formatDuration(millis) {

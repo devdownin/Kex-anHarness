@@ -1,0 +1,284 @@
+{
+  "data": {
+    "value": {
+      "key": "k",
+      "generatedAt": 1798552800000,
+      "state": "READY",
+      "strategy": "TIMESFM",
+      "visibility": "SHADOW",
+      "context": {
+        "status": "READY",
+        "reason": null,
+        "seriesId": "3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f",
+        "definitionVersion": "v1",
+        "sourceUnit": "ratio",
+        "outputUnit": "ratio",
+        "fromInclusive": 1798545600000,
+        "toExclusive": 1798552800000,
+        "profile": {},
+        "profileFingerprint": "p",
+        "inputFingerprint": "i",
+        "observedPoints": 22,
+        "missingPoints": 1,
+        "imputedPoints": 1,
+        "points": [
+          {
+            "endAt": 1798545600000,
+            "value": 0.42,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798545900000,
+            "value": 0.45,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798546200000,
+            "value": 0.48,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798546500000,
+            "value": 0.51,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798546800000,
+            "value": 0.54,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798547100000,
+            "value": null,
+            "imputed": false,
+            "samples": 0
+          },
+          {
+            "endAt": 1798547400000,
+            "value": 0.6,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798547700000,
+            "value": 0.42,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798548000000,
+            "value": 0.45,
+            "imputed": true,
+            "samples": 3
+          },
+          {
+            "endAt": 1798548300000,
+            "value": 0.48,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798548600000,
+            "value": 0.51,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798548900000,
+            "value": 0.54,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798549200000,
+            "value": 0.57,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798549500000,
+            "value": 0.6,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798549800000,
+            "value": 0.42,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798550100000,
+            "value": 0.45,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798550400000,
+            "value": 0.48,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798550700000,
+            "value": 0.51,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798551000000,
+            "value": 0.54,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798551300000,
+            "value": 0.57,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798551600000,
+            "value": 0.6,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798551900000,
+            "value": 0.42,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798552200000,
+            "value": 0.45,
+            "imputed": false,
+            "samples": 3
+          },
+          {
+            "endAt": 1798552500000,
+            "value": 0.48,
+            "imputed": false,
+            "samples": 3
+          }
+        ]
+      },
+      "forecast": {
+        "outputUnit": "ratio",
+        "modelId": "timesfm-2.5",
+        "points": [
+          {
+            "at": 1798552800000,
+            "central": 0.5,
+            "q10": 0.45,
+            "q50": 0.5,
+            "q90": 0.6
+          },
+          {
+            "at": 1798553100000,
+            "central": 0.51,
+            "q10": 0.45,
+            "q50": 0.51,
+            "q90": 0.62
+          },
+          {
+            "at": 1798553400000,
+            "central": 0.52,
+            "q10": 0.45,
+            "q50": 0.52,
+            "q90": 0.64
+          },
+          {
+            "at": 1798553700000,
+            "central": 0.53,
+            "q10": 0.45,
+            "q50": 0.53,
+            "q90": 0.6599999999999999
+          },
+          {
+            "at": 1798554000000,
+            "central": 0.54,
+            "q10": 0.45,
+            "q50": 0.54,
+            "q90": 0.6799999999999999
+          },
+          {
+            "at": 1798554300000,
+            "central": 0.55,
+            "q10": 0.45,
+            "q50": 0.55,
+            "q90": 0.7
+          },
+          {
+            "at": 1798554600000,
+            "central": 0.56,
+            "q10": 0.45,
+            "q50": 0.56,
+            "q90": 0.72
+          },
+          {
+            "at": 1798554900000,
+            "central": 0.5700000000000001,
+            "q10": 0.45,
+            "q50": 0.5700000000000001,
+            "q90": 0.74
+          },
+          {
+            "at": 1798555200000,
+            "central": 0.58,
+            "q10": 0.45,
+            "q50": 0.58,
+            "q90": 0.76
+          },
+          {
+            "at": 1798555500000,
+            "central": 0.59,
+            "q10": 0.45,
+            "q50": 0.59,
+            "q90": 0.78
+          },
+          {
+            "at": 1798555800000,
+            "central": 0.6,
+            "q10": 0.45,
+            "q50": 0.6,
+            "q90": 0.8
+          },
+          {
+            "at": 1798556100000,
+            "central": 0.61,
+            "q10": 0.45,
+            "q50": 0.61,
+            "q90": 0.82
+          }
+        ]
+      },
+      "quality": null,
+      "evaluatedPoints": 0,
+      "evaluatedThrough": 0,
+      "baselineMae": {},
+      "reason": null,
+      "qualityWindow": {}
+    },
+    "measured": true,
+    "reason": null
+  },
+  "coverage": {
+    "topicsRequested": 1,
+    "topicsScanned": 1,
+    "topicsNotReached": [],
+    "recordsScanned": 0,
+    "elapsedMs": 12,
+    "stopReason": "EXHAUSTED",
+    "windowStart": null,
+    "windowEnd": null,
+    "resumeToken": null
+  },
+  "warnings": [],
+  "truncated": false
+}

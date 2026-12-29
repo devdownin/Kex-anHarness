@@ -1,0 +1,44 @@
+{
+  "data": {
+    "topic": "orders.validated",
+    "groupId": "billing",
+    "verdict": "STALLED",
+    "diagnosis": "250 record(s) waiting and no member is assigned to this topic. Nothing will drain them until a consumer joins the group.",
+    "state": "EMPTY",
+    "recordLag": {
+      "value": 250,
+      "measured": true,
+      "reason": null
+    },
+    "lagMs": {
+      "value": 946362,
+      "measured": true,
+      "reason": null
+    },
+    "assignedMembers": {
+      "value": 0,
+      "measured": true,
+      "reason": null
+    },
+    "partitionsWithoutCommit": 0
+  },
+  "coverage": {
+    "topicsRequested": 1,
+    "topicsScanned": 1,
+    "topicsNotReached": [],
+    "recordsScanned": 0,
+    "elapsedMs": 547,
+    "stopReason": "EXHAUSTED",
+    "windowStart": null,
+    "windowEnd": null,
+    "resumeToken": null
+  },
+  "warnings": [
+    {
+      "severity": "INFO",
+      "code": "BUDGET_CLAMPED",
+      "message": "maxGroups was clamped from 2147483647 to the server ceiling of 50"
+    }
+  ],
+  "truncated": false
+}

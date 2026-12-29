@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../../main/resources/static/assets/a2ui-model.js', import.meta.url), 'utf8');
 const {
   A2UI_VERSION, ACTIONS, NAVIGATIONS, navigationHref, externalHref, BASIC_CATALOG, KEX_CATALOG, actionMessage, apply, catalogOf, createStore, eventAction,
-  formatClock, formatDuration, formatTimestamp, isSupported, measuredDisplay, parsePointer, replaceSurface,
+  formatClock, formatDuration, formatTimestamp, isSupported, measuredDisplay, parsePointer, replaceSurface, timeSeries, formatMagnitude, formatAxis,
   resolveDynamic, resolvePath, toneState,
 } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 
@@ -175,6 +175,27 @@ assert.match(formatClock('2026-12-08T10:15:30Z'), /^\d{2}:\d{2}:30$/);
 
 // Le catalogue Argos Supervisor du serveur déclare tout ce que la console dessine sous son identifiant.
 const catalog = JSON.parse(await readFile(new URL('../../main/resources/a2ui/catalogs/kex/v1/catalog.json', import.meta.url), 'utf8'));
-for (const name of ['Title', 'StatusBadge', 'MeasuredValue', 'CoverageBanner', 'DataTable', 'HopTimeline', 'Freshness']) {
+for (const name of ['Title', 'StatusBadge', 'MeasuredValue', 'CoverageBanner', 'DataTable', 'HopTimeline', 'TimeSeries', 'ExternalLink', 'Freshness']) {
   assert.ok(catalog.components[name], `${name} déclaré dans le catalogue`);
 }
+
+// ── Courbes ──
+
+// Une absence reste une absence : ni point à zéro, ni repère d'axe faussé.
+const points = [{ at: 2, value: 5 }, { at: 1, value: null }, { at: 3, value: 'x' }, { at: 'y', value: 9 }];
+const curve = timeSeries([{ label: 'Mesuré', points }], [], 'line');
+assert.deepEqual(curve.series[0].points, [{ at: 1, value: null }, { at: 2, value: 5 }, { at: 3, value: null }]);
+assert.deepEqual(curve.domain, { min: 0, max: 10, start: 1, end: 3 }, 'une valeur seule est au milieu de son axe');
+assert.equal(timeSeries([{ points: [{ at: 1, value: null }] }], [], 'line'), null, 'aucun point mesuré, aucune courbe');
+assert.equal(timeSeries(undefined, undefined, 'bar'), null);
+// Des barres partent de zéro ; que des zéros reste une mesure, pas un graphique vide.
+assert.equal(timeSeries([{ points: [{ at: 1, value: 90 }, { at: 2, value: 100 }] }], [], 'bar').domain.min, 0);
+assert.deepEqual(timeSeries([{ points: [{ at: 1, value: 0 }] }], [], 'bar').domain, { min: 0, max: 1, start: 1, end: 1 });
+// La bande compte dans l'échelle, sauf ses points illisibles.
+const banded = timeSeries([{ style: 'projected', points: [{ at: 1, value: 5 }] }],
+  [{ at: 1, low: 1, high: 9 }, { at: 2, low: null, high: 99 }], 'line');
+assert.deepEqual([banded.domain.min, banded.domain.max, banded.band.length, banded.series[0].projected], [1, 9, 1, true]);
+assert.equal(formatMagnitude(0.0004), '0,0004', 'un petit taux ne s’affiche pas 0');
+assert.equal(formatMagnitude(0), '0');
+assert.equal(formatMagnitude(1234.5).replace(/\s/g, ' '), '1 234,5');
+assert.equal(formatAxis('x'), '—');

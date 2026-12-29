@@ -1,0 +1,135 @@
+{
+  "data": {
+    "measurementId": "ae1c96cf-53bb-4919-a1af-3ad3743d1316",
+    "process": "commandes",
+    "status": "ERROR",
+    "explanation": "billing on orders.validated is STALLED: 250 record(s) waiting and no member is assigned to this topic. Nothing will drain them until a consumer joins the group.",
+    "topics": [
+      "orders.received",
+      "orders.validated"
+    ],
+    "activity": [
+      {
+        "topic": "orders.received",
+        "windowStartMs": 1798548300000,
+        "windowEndMs": 1798549200000,
+        "bucketMs": 75000,
+        "counts": [
+          39,
+          54,
+          53,
+          54,
+          54,
+          53,
+          54,
+          53,
+          54,
+          53,
+          54,
+          25
+        ],
+        "offsetsProduced": 600,
+        "lastMessageAt": {
+          "value": 1798549159336,
+          "measured": true,
+          "reason": null
+        },
+        "silentBuckets": 0,
+        "partitionsMeasured": 3,
+        "partitionsTotal": 3,
+        "complete": true,
+        "note": null
+      },
+      {
+        "topic": "orders.validated",
+        "windowStartMs": 1798548300000,
+        "windowEndMs": 1798549200000,
+        "bucketMs": 75000,
+        "counts": [
+          29,
+          40,
+          40,
+          41,
+          39,
+          41,
+          40,
+          40,
+          41,
+          39,
+          41,
+          19
+        ],
+        "offsetsProduced": 450,
+        "lastMessageAt": {
+          "value": 1798549159636,
+          "measured": true,
+          "reason": null
+        },
+        "silentBuckets": 0,
+        "partitionsMeasured": 3,
+        "partitionsTotal": 3,
+        "complete": true,
+        "note": null
+      }
+    ],
+    "consumers": [
+      {
+        "topic": "orders.validated",
+        "groupId": "billing",
+        "verdict": "STALLED",
+        "diagnosis": "250 record(s) waiting and no member is assigned to this topic. Nothing will drain them until a consumer joins the group.",
+        "state": "EMPTY",
+        "recordLag": {
+          "value": 250,
+          "measured": true,
+          "reason": null
+        },
+        "lagMs": {
+          "value": 945796,
+          "measured": true,
+          "reason": null
+        },
+        "assignedMembers": {
+          "value": 0,
+          "measured": true,
+          "reason": null
+        },
+        "partitionsWithoutCommit": 0
+      }
+    ],
+    "lastActivityAt": {
+      "value": 1798549159636,
+      "measured": true,
+      "reason": null
+    },
+    "offsetsProduced": {
+      "value": 1050,
+      "measured": true,
+      "reason": null
+    },
+    "worstRecordLag": {
+      "value": 250,
+      "measured": true,
+      "reason": null
+    }
+  },
+  "coverage": {
+    "topicsRequested": 2,
+    "topicsScanned": 2,
+    "topicsNotReached": [],
+    "recordsScanned": 0,
+    "elapsedMs": 33,
+    "stopReason": "EXHAUSTED",
+    "windowStart": "2026-12-29T12:45:00Z",
+    "windowEnd": "2026-12-29T13:00:00Z",
+    "resumeToken": null
+  },
+  "warnings": [
+    {
+      "severity": "INFO",
+      "code": "BUDGET_CLAMPED",
+      "message": "maxGroups was clamped from 2147483647 to the server ceiling of 50"
+    }
+  ],
+  "truncated": false
+}

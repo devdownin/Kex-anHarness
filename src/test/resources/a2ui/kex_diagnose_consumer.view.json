@@ -1,0 +1,125 @@
+{
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "diagnosis", "measures", "commits", "coverage" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "subject", "verdict" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Diagnostic d'un consommateur"
+  }, {
+    "id" : "subject",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/subject"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "verdict",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/verdict"
+    },
+    "tone" : {
+      "@path" : "/tone"
+    }
+  }, {
+    "id" : "diagnosis",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/diagnosis"
+    }
+  }, {
+    "id" : "measures",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "lag", "age", "members" ]
+  }, {
+    "id" : "lag",
+    "component" : "MeasuredValue",
+    "label" : "Retard",
+    "value" : {
+      "@path" : "/recordLag"
+    },
+    "unit" : "messages"
+  }, {
+    "id" : "age",
+    "component" : "MeasuredValue",
+    "label" : "Âge du plus ancien message en attente",
+    "value" : {
+      "@path" : "/lagMs"
+    },
+    "format" : "duration"
+  }, {
+    "id" : "members",
+    "component" : "MeasuredValue",
+    "label" : "Membres affectés à ce topic",
+    "value" : {
+      "@path" : "/members"
+    }
+  }, {
+    "id" : "commits",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/commits"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "coverage",
+    "component" : "CoverageBanner",
+    "coverage" : {
+      "@path" : "/coverage"
+    },
+    "warnings" : {
+      "@path" : "/warnings"
+    },
+    "truncated" : {
+      "@path" : "/truncated"
+    }
+  } ],
+  "dataModel" : {
+    "subject" : "billing sur orders.validated",
+    "verdict" : "STALLED",
+    "tone" : "danger",
+    "coverage" : {
+      "complete" : true,
+      "notReached" : [ ],
+      "topicsRequested" : 1,
+      "topicsScanned" : 1,
+      "topicsNotReached" : [ ],
+      "recordsScanned" : 0,
+      "elapsedMs" : 547,
+      "stopReason" : "EXHAUSTED"
+    },
+    "warnings" : [ {
+      "severity" : "INFO",
+      "code" : "BUDGET_CLAMPED",
+      "message" : "maxGroups was clamped from 2147483647 to the server ceiling of 50"
+    } ],
+    "truncated" : false,
+    "diagnosis" : "250 record(s) waiting and no member is assigned to this topic. Nothing will drain them until a consumer joins the group.",
+    "recordLag" : {
+      "value" : 250,
+      "measured" : true
+    },
+    "lagMs" : {
+      "value" : 946362,
+      "measured" : true
+    },
+    "members" : {
+      "value" : 0,
+      "measured" : true
+    },
+    "commits" : "État du groupe : EMPTY"
+  }
+}

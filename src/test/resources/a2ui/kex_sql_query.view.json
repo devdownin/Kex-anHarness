@@ -1,0 +1,107 @@
+{
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "summary", "coverage", "rows" ]
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Résultat de la requête"
+  }, {
+    "id" : "summary",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/summary"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "coverage",
+    "component" : "CoverageBanner",
+    "coverage" : {
+      "@path" : "/coverage"
+    },
+    "warnings" : {
+      "@path" : "/warnings"
+    },
+    "truncated" : {
+      "@path" : "/truncated"
+    }
+  }, {
+    "id" : "rows",
+    "component" : "DataTable",
+    "rows" : {
+      "@path" : "/rows"
+    },
+    "note" : {
+      "@path" : "/note"
+    },
+    "columns" : [ {
+      "label" : "id",
+      "kind" : "text",
+      "key" : "c0"
+    }, {
+      "label" : "amount",
+      "kind" : "text",
+      "key" : "c1"
+    }, {
+      "label" : "state",
+      "kind" : "text",
+      "key" : "c2"
+    } ]
+  } ],
+  "dataModel" : {
+    "coverage" : {
+      "complete" : true,
+      "notReached" : [ ],
+      "topicsRequested" : 1,
+      "topicsScanned" : 1,
+      "topicsNotReached" : [ ],
+      "recordsScanned" : 8,
+      "elapsedMs" : 23162,
+      "stopReason" : "EXHAUSTED"
+    },
+    "warnings" : [ {
+      "severity" : "WARN",
+      "code" : "ENGINE",
+      "message" : "This query fell back to the direct Kafka reader, which supports neither JOIN nor subqueries. Query timed out after 20000ms. The Kafka topic may have fewer messages than the limit, or the broker is slow. Try adding LIMIT, reducing maxRows, or switching to 'latest-offset' mode."
+    } ],
+    "truncated" : false,
+    "summary" : "8 lignes rendues · moteur KAFKA_DIRECT",
+    "rows" : [ {
+      "c0" : "o-567",
+      "c1" : "35.52",
+      "c2" : "PAID"
+    }, {
+      "c0" : "o-568",
+      "c1" : "64.95",
+      "c2" : "NEW"
+    }, {
+      "c0" : "o-569",
+      "c1" : "5.44",
+      "c2" : "NEW"
+    }, {
+      "c0" : "o-571",
+      "c1" : "74.46",
+      "c2" : "NEW"
+    }, {
+      "c0" : "o-574",
+      "c1" : "46.51",
+      "c2" : "NEW"
+    }, {
+      "c0" : "o-580",
+      "c1" : "82.95",
+      "c2" : "NEW"
+    }, {
+      "c0" : "o-587",
+      "c1" : "42.49",
+      "c2" : "NEW"
+    }, {
+      "c0" : "o-591",
+      "c1" : "70.48",
+      "c2" : "PAID"
+    } ],
+    "note" : ""
+  }
+}

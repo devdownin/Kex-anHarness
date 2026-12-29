@@ -27,8 +27,13 @@ public final class McpResultText {
      * Les textes joints par un saut de ligne, comme pour un serveur ajouté à chaud. Tout ce qui n'est pas
      * une liste de contenus purement textuels (image, ressource, texte libre) est rendu inchangé : mieux
      * vaut une enveloppe qu'un contenu perdu.
+     *
+     * <p>Une connexion {@code MODERN} (2026-07-28) ajoute à cette liste le contenu structuré :
+     * {@code {"content":[…],"structuredContent":{…}}}. Le texte n'y est retenu que s'il dit la même chose
+     * que lui, ce que la spécification recommande aux serveurs ; sinon l'enveloppe reste entière.
      */
     public static String unwrap(String raw) {
+        if (raw != null && raw.startsWith("{")) return unwrapStructured(raw);
         if (raw == null || !raw.startsWith("[{")) return raw;
         JsonNode root;
         try {
@@ -44,6 +49,36 @@ public final class McpResultText {
             texts.add(content.get("text").textValue());
         }
         return String.join("\n", texts);
+    }
+
+    private static String unwrapStructured(String raw) {
+        if (!raw.contains("\"structuredContent\"")) return raw;
+        try {
+            JsonNode root = JSON.readTree(raw);
+            JsonNode content = root.get("content");
+            JsonNode structured = root.get("structuredContent");
+            if (root.size() != 2 || content == null || !content.isArray() || structured == null) return raw;
+            if (content.isEmpty()) return structured.isObject() ? structured.toString() : raw;
+            String list = content.toString();
+            String text = unwrap(list);
+            return !text.equals(list) && sameContent(text, structured) ? text : raw;
+        }
+        catch (Exception ex) {
+            return raw;
+        }
+    }
+
+    /** Le SDK Python range un texte ou une liste sous une seule clé {@code result}. */
+    private static boolean sameContent(String text, JsonNode structured) {
+        JsonNode single = structured.size() == 1 ? structured.get("result") : null;
+        if (single != null && single.isTextual() && single.textValue().equals(text)) return true;
+        try {
+            JsonNode parsed = JSON.readTree(text);
+            return structured.equals(parsed) || single != null && single.equals(parsed);
+        }
+        catch (Exception ex) {
+            return false;
+        }
     }
 
     private static boolean textOnly(JsonNode content) {

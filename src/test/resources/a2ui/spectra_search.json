@@ -1,0 +1,36 @@
+{
+  "collection": "exploitation",
+  "passages": [
+    {
+      "rank": 1,
+      "sourceFile": "runbook-facturation.md",
+      "text": "Si le groupe billing n'a plus de membre, relancer le service puis vérifier le retard.",
+      "textTruncated": false,
+      "distance": 0.21,
+      "rerankScore": 0.8,
+      "bm25Score": null,
+      "documentId": "d1",
+      "revision": "r1",
+      "chunkIndex": "0",
+      "section": "Reprise",
+      "sourceUrl": "https://docs.example/runbook-facturation"
+    },
+    {
+      "rank": 2,
+      "sourceFile": "architecture.pdf",
+      "text": "Le topic orders.validated alimente la facturation",
+      "textTruncated": true,
+      "distance": 0.21,
+      "rerankScore": 0.8,
+      "bm25Score": null,
+      "documentId": "d2",
+      "revision": "r1",
+      "chunkIndex": "0",
+      "section": "3.2 Flux",
+      "sourceUrl": null
+    }
+  ],
+  "rerankApplied": true,
+  "hybridApplied": true,
+  "note": null
+}

@@ -11,7 +11,7 @@ import { userNotifications } from './user-notifications.js';
 import { userApprovals } from './user-approvals.js';
 import { userMissions } from './user-missions.js';
 import { readAttachments, contextText, skillCategory, summary } from './user-context.js';
-import { events } from './user-stream.js';
+import { events, progressText } from './user-stream.js';
 import { auditProgress, auditStarter, auditStarters } from './user-audit.js';
 import { renderSurfaceEvent } from './a2ui-renderer.js';
 import { activity, parameterFields, parseResponse, responsePrompt, skillSignature } from './user-experience.js';
@@ -254,7 +254,7 @@ function drawDetail() {
   $('#open-expert').disabled = !current.conversationId || !!active;
   const steps = [current.conversationId ? 'Demande reçue par Argos Supervisor' : 'Envoi de la demande'];
   current.tools.slice(-8).forEach(t => steps.push(activity(t)));
-  if (current.status === 'RUNNING' && current.runningTool) steps.push(`Consultation en cours : ${current.runningTool}`);
+  if (current.status === 'RUNNING' && current.runningTool) steps.push(`Consultation en cours : ${current.runningTool}${current.runningProgress ? ` (${current.runningProgress})` : ''}`);
   if (current.status === 'RUNNING') steps.push(current.answerStarted ? 'Rédaction de la réponse en cours' : 'Traitement en cours, en attente des premiers résultats');
   else if (current.status === 'NEEDS_INPUT') steps.push('Choisissez une réponse ou écrivez votre précision, puis envoyez-la.');
   else if (current.status === 'COMPLETE') steps.push('Réponse reçue. La réussite de l’objectif reste à vérifier.');
@@ -491,8 +491,9 @@ async function send(message, request = null, recovery = null) {
       else if (event.name === 'snapshot') canonical = JSON.parse(event.data);
       else if (event.name === 'conversation') request.conversationId = event.data;
       else if (event.name === 'token') { answer.text += event.data; request.answerStarted = true; }
-      else if (event.name === 'tool-start') { request.runningTool = JSON.parse(event.data)?.tool || null; }
-      else if (event.name === 'tool') { const tool = JSON.parse(event.data); if (request.runningTool === tool.tool) request.runningTool = null; request.tools.push(tool); answer.tools.push(tool); }
+      else if (event.name === 'tool-start') { request.runningTool = JSON.parse(event.data)?.tool || null; request.runningProgress = null; }
+      else if (event.name === 'tool-progress') { const update = JSON.parse(event.data); if (update?.tool === request.runningTool) request.runningProgress = progressText(update) || null; }
+      else if (event.name === 'tool') { const tool = JSON.parse(event.data); if (request.runningTool === tool.tool) { request.runningTool = null; request.runningProgress = null; } request.tools.push(tool); answer.tools.push(tool); }
       else if (event.name === 'surface') answer.surfaces = [...(answer.surfaces || []), JSON.parse(event.data)];
       else if (event.name === 'sources') answer.sources = JSON.parse(event.data);
       else if (event.name === 'unavailable') answer.unavailable = JSON.parse(event.data);
@@ -529,7 +530,7 @@ async function send(message, request = null, recovery = null) {
     if (e.status === 401) $('#notice').textContent = 'Votre accès a été refusé. Reconnectez-vous avant de poursuivre.';
   } finally {
     if (ownEpoch === epoch) {
-      request.runningTool = null;
+      request.runningTool = null; request.runningProgress = null;
       notifications.request(request); active = null; save(); $('#send').disabled = !identity; if (current === request) { drawDetail(); approvals.request(request); } drawHistory(); drawAttention();
     }
   }
