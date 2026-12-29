@@ -5,7 +5,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
-## [0.82.0] — 2026-12-29
+## [0.90.0] — 2026-12-29
 
 ### Mise à jour depuis la 0.81.0
 - Base PostgreSQL (profil `shared-memory`) : quatre migrations, V22 à V25, s'appliquent au démarrage. Elles ajoutent une colonne et des tables, sans rien supprimer. Sauvegarder la base avant.
