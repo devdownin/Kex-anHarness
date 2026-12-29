@@ -6,6 +6,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Réponses du chat plus riches (vues A2UI).** Activité d'un topic, métrique et prévision, santé du cluster et des processus, diagnostic d'un consommateur, SQL et passages d'Argos RAG ont leur vue ; un lien ouvre la page d'Explorer (`KEX_UI_A2UI_EXPLORER_BASE_URL`) ; un outil long affiche son avancement. Corrigé : un résultat de plus de 12 000 caractères, un serveur MCP 2026-07-28 ou ajouté en console n'avaient aucune vue.
 - **Supervision applicative AMIS v3.0 (Lots 1 à 5, opt-in `kex.agent.amis.enabled=true`)** :
   - **Lots 1–2 (Ingestion Push, Registre & Cycle de vie)** : sources multi-tenants (`ALERTMANAGER`, `WEBHOOK_GENERIC`, `PROMETHEUS`), endpoints webhook opaques 128 bits, double-clé avec rotation sans coupure et anti-rejeu HMAC-SHA256 (`AmisSecretStore`), garde SSRF + `Redirect.NEVER`, chiffrement AES-256-GCM (`ENCRYPTED_RAW`), détection/quarantaine, `AlertLifecycleService` (séquence `instanceSeq` monotone, garde anti-désordre, `Watchdog`, bascule `STALE`/`UNKNOWN` jamais `RESOLVED`), 6 rôles RBAC dédiés (`MONITORING_*`, `PARSER_ADMIN`, `RAW_PAYLOAD_READER`), audit chaîné SHA-256 et migrations Flyway `V23__amis_core.sql`.
   - **Lot 3 (Pull multi-Prometheus & Réconciliation)** : `PromqlGuard` (AST + `enforced_label_matchers`), `AmisPrometheusClient` (disjoncteur par source `amis-prom-*` et bulkhead `4`), `AlertmanagerApiClient`, `PushPullReconciler` derrière `CycleLock` et façade ENF fermée `AmisRequirementFacade` (`NaN`/vide/tronqué jamais `0` ni `OK`).

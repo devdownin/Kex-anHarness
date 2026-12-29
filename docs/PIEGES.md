@@ -13,7 +13,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 16
 - [Modèle et conversation](#modèle-et-conversation) — 26
-- [Serveurs MCP](#serveurs-mcp) — 27
+- [Serveurs MCP](#serveurs-mcp) — 31
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 28
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
@@ -536,6 +536,24 @@ Connexions, initialisation, outils, disjoncteurs, contrat d'Argos Explorer.
 - **Argos Architect ignore en silence un `--toolsets` qu'il ne connaît pas.** `essential,argos,kafka` sur une
   image 0.8.1, qui n'a pas `essential`, laisse dix outils sans une erreur : `MYARCHITEC_TOOLSETS=all` avec une
   image figée.
+
+- **Une vue se compose sur le résultat entier, pas sur ce que lit le modèle.** Elle venait après la borne
+  de `max-result-chars` : au-delà de 12 000 caractères, le JSON coupé n'était plus lisible et la vue
+  disparaissait sans un mot, surtout sur les gros audits. `ToolInvocationPolicy.screenedResult` rend les
+  deux textes, filtrés pareil (`RecordingToolCallbackProviderTest`).
+
+- **Le protocole MCP 2026-07-28 rend une autre enveloppe que celui de 2025.** `{"content":[…],
+  "structuredContent":…}` au lieu d'une liste : `McpResultText` ne l'ouvrait pas, donc ni vue ni contrôle de
+  couverture. Elle n'est ouverte que si le texte et la structure disent la même chose
+  (`McpResultTextTest`).
+
+- **Un outil d'une connexion ajoutée en console s'appelle `connexion__outil`.** Chercher un présentateur par
+  nom exact le ratait toujours (`A2uiSurfaceComposer.simpleName`, `A2uiSurfaceComposerTest`).
+
+- **Une notification d'avancement arrive sur le fil du transport, pas sur celui de l'outil.** Deux fils
+  émettaient alors dans le même flux SSE, et Reactor refuse l'émission concurrente : `ToolCallRecorder.emit`
+  est synchronisé. Côté faux serveur, une notification non vidée du tampon part avec la réponse, trop
+  tard pour être affichée (`ToolProgressIntegrationTest`).
 
 ## Supervision, décisions et mesures
 

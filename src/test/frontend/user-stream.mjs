@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 // Le dépôt n'a pas de package.json : l'URL data conserve le format module sous Node 18 aussi.
 const source = await readFile(new URL('../../main/resources/static/assets/user-stream.js', import.meta.url), 'utf8');
-const { events } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const { events, progressText } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 const wire = ': heartbeat\r\nevent: conversation\r\ndata: conv-1\r\n\r\nevent: token\r\ndata: vérifié\r\ndata: ligne suivante\r\n\r\nevent: done\r\ndata: response-complete\r\n\r\n';
 const bytes = new TextEncoder().encode(wire);
 for (const size of [1, 2, 7, 17, 500]) {
@@ -32,3 +32,9 @@ const spaced = [];
 for await (const event of events(new Response('event: token\ndata:  monde\n\nevent: token\ndata:collé\n\n'))) spaced.push(event);
 assert.deepEqual(spaced, [{ name: 'token', data: ' monde' }, { name: 'token', data: 'collé' }]);
 console.log('✓ SSE UTF-8, CRLF, multiline data, incomplete events and reader cleanup');
+
+assert.equal(progressText({ progress: 3, total: 12, message: ' Analyse des dépendances ' }), '3 sur 12 · Analyse des dépendances');
+assert.equal(progressText({ progress: 0.4, total: 1 }), '40 %');
+assert.equal(progressText({ progress: 7, total: null, message: 'lecture' }), 'lecture', 'sans total, pas de proportion inventée');
+assert.equal(progressText({ progress: 7 }), '');
+assert.equal(progressText(null), '');

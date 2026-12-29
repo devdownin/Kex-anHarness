@@ -45,6 +45,7 @@ public final class FakeMcpServer implements AutoCloseable {
     private volatile String capabilities = "{\"tools\":{},\"resources\":{}}";
     private volatile String failedMethod;
     private final Map<String, String> catalogResults = new ConcurrentHashMap<>();
+    private final Map<String, String> progress = new ConcurrentHashMap<>();
     private final Map<String, String> toolCallResults = new ConcurrentHashMap<>();
 
     public FakeMcpServer() throws IOException {
@@ -92,6 +93,15 @@ public final class FakeMcpServer implements AutoCloseable {
         return this;
     }
 
+    /**
+     * L'outil annonce son avancement avant de répondre, comme un vrai serveur : par un flux SSE, et
+     * seulement à un appel qui porte un jeton.
+     */
+    public FakeMcpServer withProgress(String toolName, String message) {
+        progress.put(toolName, message);
+        return this;
+    }
+
     private void handle(HttpExchange exchange) throws IOException {
         try (exchange) {
             if (!"POST".equals(exchange.getRequestMethod())) {
@@ -116,6 +126,23 @@ public final class FakeMcpServer implements AutoCloseable {
             if (method.equals(failedMethod)) {
                 respond(exchange, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"error\":{\"code\":-32603,\"message\":\"Unavailable\"}}"
                         .formatted(JSON.writeValueAsString(id)));
+                return;
+            }
+            JsonNode token = request.path("params").path("_meta").get("progressToken");
+            if ("tools/call".equals(method) && token != null && progress.containsKey(toolName(request))) {
+                String notification = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{\"progressToken\":%s,\"progress\":3,\"total\":12,\"message\":%s}}"
+                        .formatted(JSON.writeValueAsString(token), JSON.writeValueAsString(progress.get(toolName(request))));
+                String answer = "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":%s}".formatted(JSON.writeValueAsString(id),
+                        result(method, request).replace("\n", " "));
+                exchange.getResponseHeaders().add("Content-Type", "text/event-stream");
+                exchange.getResponseHeaders().add("Mcp-Session-Id", "test-session");
+                exchange.sendResponseHeaders(200, 0);
+                var body = exchange.getResponseBody();
+                body.write(("event: message\ndata: " + notification + "\n\n").getBytes(StandardCharsets.UTF_8));
+                body.flush();
+                // Un outil long répond après son étape : envoyées d'un bloc, les deux seraient à égalité.
+                java.util.concurrent.locks.LockSupport.parkNanos(200_000_000);
+                body.write(("event: message\ndata: " + answer + "\n\n").getBytes(StandardCharsets.UTF_8));
                 return;
             }
             respond(exchange, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":%s}"

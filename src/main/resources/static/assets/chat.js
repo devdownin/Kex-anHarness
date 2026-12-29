@@ -13,7 +13,7 @@ import { wireProcessWizard } from './process-creation.js';
 // EventSource est inutilisable ici : /chat/stream est un POST porteur d'un bearer. Un seul
 // découpeur SSE pour toute la console : une seconde copie gardait l'espace qui suit `data:`,
 // que la norme retire et que Spring Framework 7.1 émet désormais.
-import { events as serverSentEvents } from './user-stream.js';
+import { events as serverSentEvents, progressText } from './user-stream.js';
 import { copyText, renderMarkdown } from './markdown-view.js';
 import { renderSurfaceEvent } from './a2ui-renderer.js';
 import { replaceSurface } from './a2ui-model.js';
@@ -500,7 +500,7 @@ async function sendContextual(question) {
   }
 }
 
-function renderToolChips(turn, calls, running = []) {
+function renderToolChips(turn, calls, running = [], progress = new Map()) {
   if (!calls.length && !running.length) {
     turn.querySelector('.chips:not(.finish-note):not(.evidence-note):not(.outage-note)')?.remove();
     return;
@@ -518,7 +518,11 @@ function renderToolChips(turn, calls, running = []) {
   const liveChips = running.map((tool) => {
     const chip = el('span', 'chip running');
     chip.setAttribute('role', 'status');
-    chip.append(el('span', null, tool), el('span', null, 'en cours…'));
+    const step = el('span', null, progress.get(tool) || 'en cours…');
+    // Le nom de l'outil s'annonce une fois ; chaque étape relue à voix haute couvrirait la réponse.
+    step.setAttribute('aria-live', 'off');
+    chip.append(el('span', null, tool), step);
+    chip.dataset.tool = tool;
     return chip;
   });
   chips.replaceChildren(...doneChips, ...liveChips);
@@ -778,6 +782,7 @@ async function sendStreaming(message, surface = mainSurface(message)) {
   bubble.classList.add('caret');
   const calls = [];
   const runningTools = [];
+  const progress = new Map();
   // Capturé plutôt que relu sur `conversationId` au moment de persister : reprendre une autre
   // conversation pendant que ce flux tourne encore réassigne la variable partagée, et le flux
   // interrompu ne doit pas écrire son tour incomplet dans la conversation qui vient de le remplacer.
@@ -844,7 +849,16 @@ async function sendStreaming(message, surface = mainSurface(message)) {
         const started = JSON.parse(event.data)?.tool;
         if (started && !runningTools.includes(started)) {
           runningTools.push(started);
-          renderToolChips(turn, calls, runningTools);
+          renderToolChips(turn, calls, runningTools, progress);
+        }
+      } else if (event.name === 'tool-progress') {
+        const update = JSON.parse(event.data);
+        const label = progressText(update);
+        if (label && runningTools.includes(update.tool)) {
+          progress.set(update.tool, label);
+          // Seul le texte change : redessiner la puce la ferait réannoncer à chaque étape.
+          const chip = [...turn.querySelectorAll('.chip.running')].find((node) => node.dataset.tool === update.tool);
+          if (chip) chip.lastElementChild.textContent = label;
         }
       } else if (event.name === 'surface') {
         const view = JSON.parse(event.data);
@@ -854,8 +868,9 @@ async function sendStreaming(message, surface = mainSurface(message)) {
         const call = JSON.parse(event.data);
         const index = runningTools.indexOf(call.tool);
         if (index >= 0) runningTools.splice(index, 1);
+        progress.delete(call.tool);
         calls.push(call);
-        renderToolChips(turn, calls, runningTools);
+        renderToolChips(turn, calls, runningTools, progress);
         surface.toolLog(calls);
       } else if (event.name === 'done') {
         flushRender();
@@ -880,7 +895,7 @@ async function sendStreaming(message, surface = mainSurface(message)) {
     if (pendingFrame) flushRender();
     if (runningTools.length) {
       runningTools.length = 0;
-      renderToolChips(turn, calls, runningTools);
+      renderToolChips(turn, calls, runningTools, progress);
     }
     bubble.classList.remove('caret');
     if (completed && !failed && accumulatedText.trim()) {

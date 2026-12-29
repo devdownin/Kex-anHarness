@@ -94,6 +94,34 @@
       },
       "required": ["component", "hops", "empty"]
     },
+    "TimeSeries": {
+      "type": "object",
+      "description": "Des valeurs dans le temps. series : [{label, style: measured ou projected, points: [{at (ms), value (nombre ou null)}]}]. Une valeur null interrompt la courbe et se lit « non mesuré », jamais 0. band : [{at, low, high}], un intervalle calibré par l'outil, absent sinon.",
+      "properties": {
+        "component": { "const": "TimeSeries" },
+        "caption": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "series": { "$ref": "common_types.json#/$defs/DataBinding" },
+        "band": { "$ref": "common_types.json#/$defs/DataBinding" },
+        "mark": { "type": "string", "enum": ["line", "bar"], "default": "line" },
+        "unit": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "note": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "empty": {
+          "description": "La phrase affichée quand aucun point n'a été mesuré.",
+          "$ref": "common_types.json#/$defs/DynamicString"
+        }
+      },
+      "required": ["component", "series", "empty"]
+    },
+    "ExternalLink": {
+      "type": "object",
+      "description": "Un lien http ou https construit par le serveur depuis sa configuration, ouvert dans un nouvel onglet.",
+      "properties": {
+        "component": { "const": "ExternalLink" },
+        "text": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "href": { "$ref": "common_types.json#/$defs/DynamicString" }
+      },
+      "required": ["component", "text", "href"]
+    },
     "Freshness": {
       "type": "object",
       "description": "L'instant du relevé (ISO 8601), affiché à l'heure locale : une vue rafraîchie se distingue de la précédente.",
@@ -113,6 +141,8 @@
         { "$ref": "#/components/CoverageBanner" },
         { "$ref": "#/components/DataTable" },
         { "$ref": "#/components/HopTimeline" },
+        { "$ref": "#/components/TimeSeries" },
+        { "$ref": "#/components/ExternalLink" },
         { "$ref": "#/components/Freshness" }
       ]
     }

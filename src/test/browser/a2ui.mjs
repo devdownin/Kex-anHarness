@@ -532,6 +532,116 @@ if (SHOTS) {
   await context.close();
 }
 
+// ── Vues d'Explorer et d'Argos RAG : courbes, tableaux, liens ──
+
+const EXPLORER_VIEWS = ['kex_topic_activity', 'kex_forecast_metric', 'kex_metric_history', 'kex_cluster_health',
+  'kex_diagnose_consumer', 'kex_process_health', 'kex_sql_query', 'spectra_search'];
+const explorerSurfaces = await Promise.all(EXPLORER_VIEWS.map(async (tool) => {
+  const frozen = JSON.parse(await readFile(new URL(`../resources/a2ui/${tool}.view.json`, import.meta.url), 'utf8'));
+  return { tool, surfaceId: `kex_${tool}`, messages: [{ version: '1.0',
+    createSurface: { surfaceId: `kex_${tool}`, catalogId: KEX_CATALOG, ...frozen } }] };
+}));
+const explorerStream = [['conversation', 'conv-explorer'], ...explorerSurfaces.map((view) => ['surface', view]),
+  ['token', 'Voici le relevé.'], ['done', 'response-complete']];
+const viewOf = (page, tool) => page.locator(`.a2ui-surface[data-surface-id="kex_${tool}"]`);
+
+for (const [label, viewport] of [['bureau', { width: 1440, height: 900 }], ['téléphone', { width: 390, height: 844 }]]) {
+  await check(`les huit vues d’Explorer et de RAG se dessinent entières (${label})`, async () => {
+    const { context, page, pageErrors } = await chat(viewport, explorerStream);
+    try {
+      await viewOf(page, 'spectra_search').waitFor();
+      assert.equal(await page.locator('.a2ui-surface').count(), EXPLORER_VIEWS.length);
+      assert.doesNotMatch(await page.locator('#transcript').innerText(), /Vue partielle|illisible/);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(overflow <= 0, `la page déborde de ${overflow} px`);
+      if (SHOTS) for (const tool of EXPLORER_VIEWS) await viewOf(page, tool).screenshot({ path: `${SHOTS}/${label}-${tool}.png` });
+      assert.deepEqual(pageErrors, []);
+    } finally { await context.close(); }
+  });
+}
+
+await check('une courbe interrompt ses absences et donne ses valeurs en tableau', async () => {
+  const { context, page } = await chat({ width: 1440, height: 900 }, explorerStream);
+  try {
+    const history = viewOf(page, 'kex_metric_history');
+    await history.locator('svg').waitFor();
+    const path = await history.locator('path.a2ui-line').getAttribute('d');
+    assert.equal((path.match(/M/g) || []).length, 2, 'la valeur absente coupe la courbe en deux');
+    assert.match(await history.locator('svg').getAttribute('aria-label'), /dernière valeur .* minimum .* maximum/);
+    await history.locator('.a2ui-values summary').click();
+    assert.equal(await history.locator('.a2ui-values tbody tr').count(), 24);
+    assert.equal(await history.locator('.a2ui-values td.unmeasured').innerText(), 'non mesuré');
+
+    const forecast = viewOf(page, 'kex_forecast_metric');
+    assert.equal(await forecast.locator('path.a2ui-line.projected').count(), 1);
+    assert.equal(await forecast.locator('polygon.a2ui-band').count(), 1);
+    assert.match(await forecast.innerText(), /Mode observation/);
+
+    // Un topic sans message : une mesure à zéro, donc un axe et aucune barre, pas « non mesuré ».
+    const silent = viewOf(page, 'kex_topic_activity').locator('.a2ui-chart').nth(2);
+    assert.equal(await silent.locator('rect.a2ui-bar').count(), 0);
+    assert.match(await silent.innerText(), /maximum 0 messages/);
+  } finally { await context.close(); }
+});
+
+await check('les liens d’une vue s’ouvrent à part, et seulement en http', async () => {
+  const link = (href) => ({ tool: 'kex_cluster_health', surfaceId: `kex_${href.length}`, messages: [{ version: '1.0',
+    createSurface: { surfaceId: `kex_${href.length}`, catalogId: KEX_CATALOG, dataModel: {},
+      components: [{ id: 'root', component: 'Column', '@catalogId': BASIC_CATALOG, children: ['title', 'explorer'] },
+        { id: 'title', component: 'Title', text: 'Vue' },
+        { id: 'explorer', component: 'ExternalLink', text: 'Ouvrir dans Explorer', href }] } }] });
+  const { context, page } = await chat({ width: 1440, height: 900 }, [['conversation', 'conv-liens'],
+    ['surface', link('https://explorer.example/cluster')], ['surface', link('javascript:alert(1)')],
+    ['surface', explorerSurfaces.at(-1)], ['token', 'Réponse.'], ['done', 'response-complete']]);
+  try {
+    await viewOf(page, 'spectra_search').waitFor();
+    const opened = page.locator('a.a2ui-external', { hasText: 'Ouvrir dans Explorer' });
+    assert.equal(await opened.count(), 1);
+    assert.equal(await opened.getAttribute('target'), '_blank');
+    assert.equal(await opened.getAttribute('rel'), 'noopener noreferrer');
+    const sources = viewOf(page, 'spectra_search').locator('a.a2ui-external');
+    assert.equal(await sources.count(), 1, 'un document sans adresse reste du texte');
+    assert.equal(await sources.getAttribute('href'), 'https://docs.example/runbook-facturation');
+  } finally { await context.close(); }
+});
+
+await check('l’avancement d’un outil long se lit pendant qu’il tourne', async () => {
+  // Un flux qui s'arrête sur l'étape : la pastille garde ce que le serveur a annoncé en dernier.
+  const { context, page } = await chat({ width: 1440, height: 900 }, streamed, async (target) => {
+    await target.addInitScript(() => {
+      const original = window.fetch;
+      window.fetch = (input, init) => {
+        if (!String(input?.url ?? input).includes('/chat/stream')) return original(input, init);
+        const body = new ReadableStream({ start(controller) {
+          const send = (name, data) => controller.enqueue(new TextEncoder().encode(`event:${name}\ndata:${data}\n\n`));
+          send('conversation', 'conv-long');
+          send('tool-start', '{"tool":"run_pre_audit"}');
+          send('tool-progress', '{"tool":"run_pre_audit","progress":3,"total":12,"message":"Analyse des dépendances"}');
+          window.finishTool = () => {
+            send('tool', '{"tool":"run_pre_audit","durationMillis":900,"failed":false}');
+            send('token', 'Terminé.');
+            send('done', 'response-complete');
+            controller.close();
+          };
+        } });
+        return Promise.resolve(new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }));
+      };
+      const wait = setInterval(() => {
+        const chip = document.querySelector('.chip.running');
+        if (!chip) return;
+        clearInterval(wait);
+        window.runningChip = chip.textContent;
+        setTimeout(() => { window.runningChip = chip.textContent; window.finishTool(); }, 200);
+      }, 20);
+    });
+  });
+  try {
+    await page.locator('.chip:not(.running)', { hasText: 'run_pre_audit' }).waitFor();
+    assert.match(await page.evaluate(() => window.runningChip), /run_pre_audit3 sur 12 · Analyse des dépendances/);
+    assert.equal(await page.locator('.chip.running').count(), 0);
+  } finally { await context.close(); }
+});
+
 await browser.close();
 if (failures.length) {
   console.error(`\n${failures.length} échec(s) : ${failures.join(', ')}`);

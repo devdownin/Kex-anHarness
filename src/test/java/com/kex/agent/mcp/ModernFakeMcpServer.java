@@ -122,6 +122,18 @@ final class ModernFakeMcpServer implements AutoCloseable {
                         .addContent(new McpSchema.TextContent(null, "ok", null)).build())));
     }
 
+    /** Un outil long, qui annonce une étape avant de répondre. */
+    void addProgressTool(String name, String step) {
+        repository.add(McpSyncTool.of(McpSchema.Tool.builder(name, Map.of("type", "object"))
+                        .annotations(McpSchema.ToolAnnotations.builder().readOnlyHint(true).destructiveHint(false).build())
+                        .build(),
+                (context, request) -> McpSyncResponse.streaming(notifier -> {
+                    notifier.progress(3, 12d, step);
+                    java.util.concurrent.locks.LockSupport.parkNanos(200_000_000);
+                    return McpSchema.CallToolResult.builder().addContent(new McpSchema.TextContent(null, "ok", null)).build();
+                })));
+    }
+
     @Override
     public void close() {
         try {

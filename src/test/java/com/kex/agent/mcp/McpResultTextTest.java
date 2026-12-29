@@ -30,9 +30,25 @@ class McpResultTextTest {
         assertThat(McpResultText.unwrap("[{\"text\":\"[{\\\"text\\\":\\\"a\\\"}]\"}]")).isEqualTo("[{\"text\":\"a\"}]");
     }
 
+    /** La forme de Spring AI 2.1.1 pour une connexion 2026-07-28 dont l'outil déclare une sortie. */
+    @Test
+    void retire_l_enveloppe_d_une_connexion_moderne() {
+        assertThat(McpResultText.unwrap("{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"lag\\\":2}\"}],"
+                + "\"structuredContent\":{\"lag\":2}}")).isEqualTo("{\"lag\":2}");
+        assertThat(McpResultText.unwrap("{\"content\":[],\"structuredContent\":{\"lag\":2}}")).isEqualTo("{\"lag\":2}");
+        assertThat(McpResultText.unwrap("{\"content\":[{\"text\":\"pong\"}],\"structuredContent\":{\"result\":\"pong\"}}"))
+                .isEqualTo("pong");
+        assertThat(McpResultText.unwrap("{\"content\":[{\"text\":\"[1]\"}],\"structuredContent\":{\"result\":[1]}}"))
+                .isEqualTo("[1]");
+    }
+
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {
+            "{\"content\":[{\"text\":\"deux messages en retard\"}],\"structuredContent\":{\"lag\":2}}",
+            "{\"content\":[{\"data\":\"aGk=\"}],\"structuredContent\":{\"lag\":2}}",
+            "{\"content\":[],\"structuredContent\":[1]}", "{\"content\":[],\"structuredContent\":",
+            "{\"structuredContent\":{\"lag\":2}}",
             "pong", "", "[]", "{\"text\":\"a\"}", "[{\"text\":", "[{\"text\":1}]",
             "[{\"text\":\"a\"},{\"data\":\"aGk=\",\"mimeType\":\"image/png\"}]",
             "[{\"text\":\"a\",\"topic\":\"orders\"}]", "[{\"type\":\"image\",\"text\":\"a\"}]"})

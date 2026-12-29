@@ -127,9 +127,13 @@ public final class ModernCatalogClient implements McpCatalogClient {
 
     @Override
     public McpSchema.CallToolResult callTool(McpSchema.CallToolRequest request) {
-        return convert(translated(() -> client().tool(request.name())
-                .arguments(request.arguments() == null ? Map.of() : request.arguments()).call()),
-                McpSchema.CallToolResult.class);
+        Object token = request.meta() == null ? null : request.meta().get(ToolProgress.META_KEY);
+        return convert(translated(() -> {
+            var call = client().tool(request.name()).arguments(request.arguments() == null ? Map.of() : request.arguments());
+            // Ce client tire lui-même le jeton envoyé au serveur ; le nôtre ne sert qu'à retrouver l'échange.
+            return (token == null ? call : call.progress(update -> ToolProgress.publish(token, update.progress(),
+                    update.total(), update.message()))).call();
+        }), McpSchema.CallToolResult.class);
     }
 
     @Override

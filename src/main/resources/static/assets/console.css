@@ -1895,6 +1895,29 @@ table.grid .sparkline { display: block; width: 90px; height: 18px; overflow: vis
 .a2ui-hop-latency { margin: 0; font-variant-numeric: tabular-nums; }
 .a2ui-hop .hint { margin: 0; overflow-wrap: anywhere; }
 .a2ui-hop-preview { display: block; max-width: 100%; overflow-x: auto; white-space: pre; font-size: 12px; padding: 4px 6px; border-radius: var(--radius-sm); background: var(--surface-2); }
+/* Un nom de topic ou de fichier se coupe s'il le faut, mais pas au bout de huit lettres. */
+.a2ui-external { color: var(--accent); overflow-wrap: anywhere; }
+.a2ui-table td .a2ui-external { display: inline-block; min-width: 16ch; }
+/* Une courbe ou des barres : une seule teinte, la prévision se distingue par ses tirets. */
+.a2ui-chart { margin:0; min-width:0; display:grid; gap:6px }
+.a2ui-chart>.hint { margin:0 }
+.a2ui-chart>.a2ui-caption { font-weight:700; overflow-wrap:anywhere }
+.a2ui-plot { display:grid; gap:2px; min-width:0 }
+.a2ui-plot svg { display:block; width:100%; height:120px }
+.a2ui-scale,.a2ui-axis { font-size:11px; color:var(--ink-3); font-variant-numeric:tabular-nums }
+.a2ui-axis { display:flex; justify-content:space-between; gap:12px; border-top:1px solid var(--line); padding-top:4px }
+.a2ui-line { fill:none; stroke:var(--accent); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke }
+.a2ui-line.projected { stroke-dasharray:6 5 }
+.a2ui-bar { fill:var(--accent) }
+.a2ui-band { fill:var(--accent); opacity:.18 }
+.a2ui-baseline { stroke:var(--line); stroke-width:1; vector-effect:non-scaling-stroke }
+.a2ui-hit { fill:transparent }
+.a2ui-hit:hover { fill:currentColor; fill-opacity:.08 }
+.a2ui-legend { display:flex; flex-wrap:wrap; gap:4px 16px }
+.a2ui-key::before { content:""; display:inline-block; width:20px; margin-right:6px; vertical-align:middle; border-top:2px solid var(--accent) }
+.a2ui-key.projected::before { border-top-style:dashed }
+.a2ui-values summary { cursor:pointer; min-height:28px; align-content:center }
+.a2ui-values .scroll-x { max-height:260px; overflow:auto }
 .a2ui-freshness { margin: 0; }
 /* Cible de 24 px au moins, comme les autres boutons de la console. */
 .a2ui-action { min-height: 28px; }

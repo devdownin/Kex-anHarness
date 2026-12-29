@@ -77,6 +77,42 @@ class RecordingToolCallbackProviderTest {
         assertThat(result).hasSizeLessThan(12500);
     }
 
+    /** Le défaut : au-delà du plafond du modèle, le JSON coupé ne donnait plus aucune vue. */
+    @Test
+    void la_vue_se_compose_sur_le_resultat_complet_et_masque_que_le_modele_recoit_coupe() {
+        var seen = new java.util.concurrent.atomic.AtomicReference<String>();
+        var recorder = new com.kex.agent.agent.ToolCallRecorder(null, null, outcome -> {
+            seen.set(outcome.result());
+            return java.util.Optional.empty();
+        });
+        String json = "{\"rows\":\"" + "x".repeat(15000) + "\"}";
+
+        String forModel = wrap(callback(json, null)).call("{}",
+                new ToolContext(Map.of(com.kex.agent.agent.ToolCallRecorder.CONTEXT_KEY, recorder)));
+
+        assertThat(forModel).contains("TRUNCATED").hasSizeLessThan(12500);
+        assertThat(seen.get()).isEqualTo(json);
+    }
+
+    @Test
+    void un_resultat_interdit_ne_donne_pas_de_vue() {
+        var composed = new AtomicBoolean();
+        var recorder = new com.kex.agent.agent.ToolCallRecorder(null, null, outcome -> {
+            composed.set(true);
+            return java.util.Optional.empty();
+        });
+        var properties = new com.kex.agent.tools.ToolControlProperties(false, 12, 256, 1000, Map.of(),
+                java.util.List.of("SECRET"));
+        var policy = new com.kex.agent.tools.ToolInvocationPolicy(properties, new com.fasterxml.jackson.databind.ObjectMapper());
+        ToolCallback wrapped = new RecordingToolCallbackProvider(ToolCallbackProvider.from(callback("{\"a\":\"SECRET\"}", null)),
+                CircuitBreaker.ofDefaults("mcp-tool"), policy).getToolCallbacks()[0];
+
+        assertThatThrownBy(() -> wrapped.call("{}",
+                new ToolContext(Map.of(com.kex.agent.agent.ToolCallRecorder.CONTEXT_KEY, recorder))))
+                .isInstanceOf(SecurityException.class);
+        assertThat(composed).isFalse();
+    }
+
     private static ToolCallback callback(String result, RuntimeException failure) {
         return new ToolCallback() {
             @Override

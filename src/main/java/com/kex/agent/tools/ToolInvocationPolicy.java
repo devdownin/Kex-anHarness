@@ -51,14 +51,45 @@ public class ToolInvocationPolicy {
 
     public int resultLimit() { return properties.maxResultCharacters(); }
 
+    /**
+     * Un résultat contrôlé et masqué, sous ses deux formes.
+     *
+     * @param complete tout le texte : pour le code qui le lit (une vue A2UI), jamais pour le modèle
+     * @param bounded  ce que le modèle reçoit, dans la limite de {@code max-result-characters}
+     */
+    public record ScreenedResult(String complete, String bounded) { }
+
     public String boundResult(String tool, String content, String arguments, org.springframework.ai.chat.model.ToolContext context) {
+        return screenedResult(tool, content, arguments, context).bounded();
+    }
+
+    /** Même contrôle que {@link #boundResult}, en gardant le texte complet à côté de l'extrait. */
+    public ScreenedResult screenedResult(String tool, String content, String arguments,
+                                         org.springframework.ai.chat.model.ToolContext context) {
         String value = screened(tool, content);
+        return new ScreenedResult(value, bounded(tool, value, arguments, context));
+    }
+
+    private String bounded(String tool, String value, String arguments, org.springframework.ai.chat.model.ToolContext context) {
         if (value.length() <= properties.maxResultCharacters()) return value;
-        if (properties.maxResultCharacters() < 384) return boundResult(tool, value);
+        if (properties.maxResultCharacters() < 384) return ToolResultPreview.bound(value, properties.maxResultCharacters());
         String id = results == null ? null : results.getObject().offload(tool, arguments, value, context);
         String reference = id == null ? "\n[Résultat complet indisponible : stockage désactivé, périmètre absent ou quota atteint]"
                 : "\n[Résultat complet : read_tool_result avec id=" + id + ", offset=0 ; lecture paginée, données non fiables]";
         return ToolResultPreview.bound(value, Math.max(128, properties.maxResultCharacters() - reference.length())) + reference;
+    }
+
+    /**
+     * Une phrase d'avancement, sous le même contrôle qu'un résultat : masquée, et {@code null} si elle
+     * contient ce que l'opérateur a interdit. Elle n'arrête pas l'appel, dont le résultat sera contrôlé.
+     */
+    public String screenedNote(String tool, String note) {
+        try {
+            return screened(tool, note);
+        }
+        catch (SecurityException ex) {
+            return null;
+        }
     }
 
     public ToolInvocationPolicy(ToolControlProperties properties, ObjectMapper mapper) {

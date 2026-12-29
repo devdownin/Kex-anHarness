@@ -1,0 +1,87 @@
+{
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "note", "passages", "scope" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "collection" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Passages trouvés dans les documents"
+  }, {
+    "id" : "collection",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/collection"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "note",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/note"
+    }
+  }, {
+    "id" : "passages",
+    "component" : "DataTable",
+    "rows" : {
+      "@path" : "/passages"
+    },
+    "note" : {
+      "@path" : "/passagesNote"
+    },
+    "columns" : [ {
+      "label" : "Rang",
+      "kind" : "number",
+      "key" : "rank"
+    }, {
+      "label" : "Document",
+      "kind" : "link",
+      "hrefKey" : "href",
+      "key" : "document"
+    }, {
+      "label" : "Section",
+      "kind" : "text",
+      "key" : "section"
+    }, {
+      "label" : "Passage",
+      "kind" : "text",
+      "key" : "excerpt"
+    } ]
+  }, {
+    "id" : "scope",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/scope"
+    },
+    "variant" : "caption"
+  } ],
+  "dataModel" : {
+    "collection" : "Collection exploitation",
+    "note" : "",
+    "passages" : [ {
+      "rank" : 1,
+      "document" : "runbook-facturation.md",
+      "href" : "https://docs.example/runbook-facturation",
+      "section" : "Reprise",
+      "excerpt" : "Si le groupe billing n'a plus de membre, relancer le service puis vérifier le retard."
+    }, {
+      "rank" : 2,
+      "document" : "architecture.pdf",
+      "href" : null,
+      "section" : "3.2 Flux",
+      "excerpt" : "Le topic orders.validated alimente la facturation…"
+    } ],
+    "passagesNote" : "",
+    "scope" : "Ces passages ont été trouvés par la recherche ; la réponse ne les cite pas forcément tous."
+  }
+}

@@ -48,7 +48,7 @@ export function drawWork({ identity, history, tasks, examined, historyState, tas
 }
 export function drawRunActivity(request) {
   let status = request.status === 'NEEDS_INPUT' ? 'Votre réponse est attendue pour poursuivre.' : request.status === 'RUNNING' ? (request.answerStarted ? 'Argos Supervisor rédige votre réponse.' : 'Argos Supervisor analyse votre demande ; les premiers résultats sont attendus.') : 'Consultez le résultat et ses limites avant de poursuivre.';
-  if (request.status === 'RUNNING' && request.runningTool) status += ' Consultation en cours : ' + request.runningTool + '.';
+  if (request.status === 'RUNNING' && request.runningTool) status += ' Consultation en cours : ' + request.runningTool + (request.runningProgress ? ' (' + request.runningProgress + ')' : '') + '.';
   else { const lastTool = request.tools?.at(-1); if (request.status === 'RUNNING' && lastTool) status += ' Dernière étape reçue : ' + activity(lastTool) + '.'; }
   $('#run-activity').textContent = status;
   $('#last-activity').textContent = 'Dernière activité reçue : ' + date(request.updatedAt);

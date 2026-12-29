@@ -295,13 +295,14 @@ boutons d'une vue ne relancent qu'un outil en lecture seule, avec l'appel que le
 | Composition | `A2uiSurfaceComposer` (bean conditionnel, pied de vue : heure du relevé et boutons), `A2uiProperties`, `A2ui` (version, catalogues, forme des messages) ; `SurfaceComposer.ToolOutcome` porte outil, arguments, résultat et espace de l'appel |
 | État pour le chat | `SupervisionStateTool` (`supervision_state`, outil interne en lecture seule offert aux seuls `OPERATOR` / `ADMIN`) : alertes (avec leur responsable), alertes non confirmées et processus dégradés du dernier cycle |
 | Présentateurs | `SurfacePresenter`, `ToolResultFields` (enveloppe d'Explorer), `ConsumerLagPresenter` (`kex_consumer_lag`), `TracePresenter` (`kex_trace_key`, `kex_resume_trace`), `DeadLetterPresenter` (`kex_dlq_diagnosis`), `DecisionPresenter` (`pending_decisions`, outil interne `PendingDecisionsTool` offert aux seuls `OPERATOR` / `ADMIN` ; l'appel exact vient de `PlannedCall`), `TopologyCrosscheckPresenter` (`kafka_topology_crosscheck`, outil interne `TopologyCrosscheckTool` sur `TopologyCrosscheckService`, croisement par service et groupe dans `FlowClusterCrosscheck`, qui rapproche chaque service de son `component_id` déclaré dans `catalog-info.yaml`) |
+| Mesures d'Explorer et d'Argos RAG | `TopicActivityPresenter`, `MetricSeriesPresenter`, `ClusterHealthPresenter`, `ProcessHealthPresenter`, `ConsumerDiagnosisPresenter`, `SqlResultPresenter`, `KnowledgePassagesPresenter` ; `ExplorerViews` (morceaux communs), `ExplorerLinks` et `ExplorerUiProperties` (lien « Ouvrir dans Explorer ») |
 | Argos Architect | `AuditQualityPresenter` (`validate_audit_results`), `AuditComparisonPresenter` (`compare_audits`), `AuditReportPresenter` (`generate_audit_report`), `AuditBootstrapPresenter` (`bootstrap_audit`, `run_pre_audit`), `AuditSummaryPresenter` (`get_audit_summary`), `ReviewQueuePresenter` (`get_review_queue`), `DossierPresenter` (`generate_dex`, `generate_daa`, `generate_dat`, `build_project_dossier`), `LandscapePresenter` (`system_landscape`, `kafka_landscape`), `DossierConsistencyPresenter` (`validate_dossier_consistency`), `DependencyGraphPresenter` (`dependency_graph`), `DebtHotspotsPresenter` (`analyze_debt_hotspots`), `ArchitectureMapPresenter` (`architecture_map`), `KafkaFlowPresenter` (`kafka_flow_graph`, services → topics → services et accès base), `ReviewSheetPresenter` (`export_review_sheet`) ; `AuditFields` (sévérités, points chauds, colonnes communes), `AuditReportLinks` et `AuditReportProperties` (chemin d'Argos Architect → lien relayé ou direct vers sa route `/reports/`), `AuditReportTickets` (ticket signé d'un lien relayé), `AuditReportRelay` et `AuditReportRelayController` (lecture chez Argos Architect avec son jeton) |
 | A2A | `A2uiNegotiation` (capacités annoncées par le message), `A2aServerService` (artefacts `application/a2ui+json`, extension dans la carte), `A2ui.withoutActions` (vues sans boutons pour un pair) |
 | Actions | `SurfaceAction` (liste blanche : `refresh`, `resume`), `A2uiActions` (registre en mémoire, borné, par espace ; lecture seule revérifiée au clic), `A2uiActionController` (`POST /api/agent/ui/actions`, message `action` A2UI 1.0, audité) |
 | Console | `a2ui-model.js` (messages, liaisons, mesures, adresses externes, sans DOM), `a2ui-renderer.js` (rendu), branchés dans `chat.js` et l'espace utilisateur ; `user-audit.js` (encart d'audit et étapes, sans DOM) |
 
 Le catalogue d'Argos Supervisor (composants Title, StatusBadge, MeasuredValue, CoverageBanner, DataTable,
-HopTimeline et Freshness) est
+HopTimeline, Freshness, TimeSeries et ExternalLink) est
 défini dans `src/main/resources/a2ui/catalogs/kex/v1/catalog.json`.
 
 ### 4.18 `manifest` — manifestes de supervision ARGOS
@@ -559,6 +560,7 @@ sequenceDiagram
     CC-->>AC: Flux<AgentEvent>
     AC-->>C: SSE (data: …)
     AS->>AS: AnswerEvidence : les chiffres de la réponse<br/>sont-ils dans les résultats d'outils ?
+    AS-->>C: SSE tool-progress (si le serveur MCP annonce son avancement)
     AS-->>C: SSE surface (après l'outil, si kex.ui.a2ui.enabled et qu'un présentateur le connaît)
     AS-->>C: SSE evidence (seulement s'il y a quelque chose à dire)
     AS->>AS: usage, résumé long-terme UNVERIFIED

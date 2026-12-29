@@ -33,6 +33,7 @@ Conséquences :
 | — | Vues des outils Argos Architect (synthèse, comparaison, livrables, pré-audit, dépendances, dette, cartographie, fiche et file de revue, dossiers, paysages, cohérence), colonne `link` vers sa route `/reports/`, encart « Audit d'architecture » et suivi des étapes dans l'espace utilisateur | **Livrée** |
 | — | Gouvernance : l'appel exact d'une décision (outil, arguments et leur origine, cible et commit d'un outil Argos Architect) sur la carte d'approbation | **Livrée** |
 | — | Topologie déclarée (code, via Argos Architect) contre observée (cluster, via Explorer) : `kafka_topology_crosscheck` | **Livrée** (opt-in) |
+| — | Mesures d'Explorer (activité, métrique et prévision, santé du cluster et des processus, diagnostic d'un consommateur, SQL), passages d'Argos RAG, lien « Ouvrir dans Explorer », avancement des outils longs — [détail](#explorer-argos-rag-et-lavancement-des-outils) | **Livrée** |
 | 4 | Explorer produit lui-même les vues (extension MCP d'A2UI) — seulement si un second client en a besoin | Option |
 
 ## Phase 1, telle que livrée
@@ -261,6 +262,29 @@ code partiel » tant qu'un identifiant de groupe du code reste illisible. Un éc
 dit sous les tableaux par topic, qu'il ne retire pas. Sur Explorer, les deux groupes sont calculés
 (préfixe + usage) : Argos Architect ne les devine pas, et chaque lecture y est « groupe non lu ».
 
+## Explorer, Argos RAG et l'avancement des outils
+
+| Outil | Présentateur | Ce qu'on voit |
+|---|---|---|
+| `kex_topic_activity` | `TopicActivityPresenter` | Un graphique d'arrivées par topic, le dernier message, les tranches sans message |
+| `kex_metric_history`, `kex_forecast_metric` | `MetricSeriesPresenter` | Les relevés, puis la prévision en tirets avec sa bande d'incertitude |
+| `kex_cluster_health` | `ClusterHealthPresenter` | Verdict, brokers en ligne et attendus, contrôles faits par l'outil |
+| `kex_process_health` | `ProcessHealthPresenter` | Verdict, messages produits, plus grand retard, consommateurs, activité |
+| `kex_diagnose_consumer` | `ConsumerDiagnosisPresenter` | Verdict de l'outil, retard, âge du plus ancien message en attente, membres |
+| `kex_sql_query` | `SqlResultPresenter` | Les lignes, le moteur qui a répondu, ses avertissements |
+| `spectra_search`, `spectra_ask` | `KnowledgePassagesPresenter` | Les passages et leur source, sans rien ajouter au texte |
+
+- **La vue lit le résultat entier.** Le modèle reçoit un texte borné (`max-result-chars`) ; la vue se compose
+  sur le résultat complet, filtré par les mêmes contrôles de secrets.
+- **Composants ajoutés au catalogue** : `TimeSeries` (courbe ou barres, trou laissé vide, tableau
+  équivalent dépliable) et `ExternalLink`.
+- **`ExplorerLinks`** construit l'adresse d'une page d'Explorer à partir de `explorer.base-url` et des
+  arguments de l'appel. Vide : aucun lien. L'agent ne vérifie pas que la page répond.
+- **Avancement** — `ToolProgress` pose un `progressToken` sur l'appel et relaie les
+  `notifications/progress` du serveur en événement SSE `tool-progress` (au plus un tous les 250 ms), sous les
+  deux protocoles MCP. Le message affiché vient du serveur : il passe par les mêmes filtres que le résultat.
+  Un serveur qui n'envoie rien ne change rien à l'écran.
+
 ## Limites connues
 
 - Sans `signing-key`, chaque processus tire sa clé : un lien relayé meurt au redémarrage, et une
@@ -273,13 +297,12 @@ dit sous les tableaux par topic, qu'il ne retire pas. Sur Explorer, les deux gro
 
 - Les boutons sont gardés en mémoire : après un redémarrage ou sur une autre instance, ils répondent
   « vue expirée ». Reposer la question donne une vue neuve.
-- Un outil d'un serveur ajouté à chaud depuis la console porte un nom préfixé : aucun présentateur ne le
-  reconnaît encore.
 - Dans l'espace utilisateur, les vues vivent dans l'historique de l'onglet : une demande durable relue
   depuis le serveur (`WorkspaceRequest.Turn`) n'en porte pas.
 - Un pair A2A reçoit les vues sans boutons : les actions A2UI entrantes (`action` en `DataPart`) ne sont
   pas traitées.
-- Un résultat que le harnais a stocké parce qu'il était trop long n'est plus du JSON : il n'a pas de vue.
+- Les fixtures de `kex_metric_history`, `kex_forecast_metric` et `spectra_search` sont écrites d'après les
+  types des serveurs, pas captées sur un serveur vivant.
 - Le catalogue Argos Supervisor n'est pas publié à son identifiant (la spécification ne l'exige pas) : un client A2A
   tiers doit l'embarquer pour l'annoncer, sinon il reçoit le texte seul.
 
@@ -296,6 +319,8 @@ dit sous les tableaux par topic, qu'il ne retire pas. Sur Explorer, les deux gro
 | Topologie de bout en bout : vrai Kafka, Explorer épinglé, Argos Architect, agent, modèle simulé ; verdicts par service, DLQ trouvée, groupe inconnu du code | job `topology-crosscheck` de `ci.yml`, `src/test/e2e/topology-crosscheck/` |
 | File de rejets : part jamais 0 %, tableaux de l'échantillon, tendance de l'outil, plafonds | `DeadLetterPresenterTest` |
 | Trace : latence jamais zéro, trace vide sur relevé partiel, plafond d'occurrences, actions offertes | `TracePresenterTest` |
+| Vues d'Explorer et d'Argos RAG, conformité au catalogue, liens | `ExplorerPresentersTest`, `ExplorerLinksTest`, `a2ui-model.mjs`, `a2ui.mjs` |
+| Vue composée sur le résultat entier, enveloppe moderne, avancement sous les deux protocoles | `RecordingToolCallbackProviderTest`, `McpResultTextTest`, `ToolProgressTest`, `ToolProgressIntegrationTest` |
 | Enveloppe A2UI, pied de vue, boutons admis seulement, bean éteint par défaut | `A2uiSurfaceComposerTest` |
 | Registre : lecture seule à l'offre et au clic, espace, expiration, borne | `A2uiActionsTest` |
 | Message `action`, contexte du client ignoré, audit, erreurs expliquées | `A2uiActionControllerTest` |

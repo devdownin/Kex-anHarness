@@ -239,6 +239,10 @@ kex:
       max-tables: 5
       # Durée de vie des boutons d'une vue (rafraîchir, poursuivre une trace), gardés en mémoire.
       action-ttl: 30m
+      # L'adresse d'Argos Explorer telle que le navigateur la joint : elle donne aux vues un lien
+      # « Ouvrir dans Explorer ». Vide : aucun lien.
+      explorer:
+        base-url: ${KEX_UI_A2UI_EXPLORER_BASE_URL:}
       # Livrables d'un audit Argos Architect : l'adresse de sa route /reports/ (--serve-reports) telle que le
       # navigateur la joint, et le dossier qu'elle publie. Vide : fichiers nommés sans lien.
       audit-reports:

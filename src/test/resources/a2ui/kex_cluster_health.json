@@ -1,0 +1,62 @@
+{
+  "data": {
+    "brokersOnline": {
+      "value": 1,
+      "measured": true,
+      "reason": null
+    },
+    "brokersExpected": {
+      "value": 1,
+      "measured": true,
+      "reason": null
+    },
+    "controllerId": {
+      "value": 0,
+      "measured": true,
+      "reason": null
+    },
+    "underReplicatedPartitions": {
+      "partitions": {
+        "value": 0,
+        "measured": true,
+        "reason": null
+      },
+      "topics": [],
+      "topicsTruncated": false
+    },
+    "offlinePartitions": {
+      "partitions": {
+        "value": 0,
+        "measured": true,
+        "reason": null
+      },
+      "topics": [],
+      "topicsTruncated": false
+    },
+    "partitionsBelowMinIsr": {
+      "partitions": {
+        "value": 0,
+        "measured": true,
+        "reason": null
+      },
+      "topics": [],
+      "topicsTruncated": false
+    },
+    "topicsExamined": 4,
+    "verdict": "HEALTHY",
+    "explanation": "1 broker(s) answering, a controller, and no partition offline, under-replicated or below min ISR in 4 topic(s)"
+  },
+  "coverage": {
+    "topicsRequested": 4,
+    "topicsScanned": 4,
+    "topicsNotReached": [],
+    "recordsScanned": 0,
+    "elapsedMs": 14,
+    "stopReason": "EXHAUSTED",
+    "windowStart": null,
+    "windowEnd": null,
+    "resumeToken": null
+  },
+  "warnings": [],
+  "truncated": false
+}

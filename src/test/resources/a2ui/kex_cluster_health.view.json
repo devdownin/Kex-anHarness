@@ -1,0 +1,152 @@
+{
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "explanation", "brokers", "coverage", "checks" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "subject", "verdict" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Santé du cluster Kafka"
+  }, {
+    "id" : "subject",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/subject"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "verdict",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/verdict"
+    },
+    "tone" : {
+      "@path" : "/tone"
+    }
+  }, {
+    "id" : "explanation",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/explanation"
+    }
+  }, {
+    "id" : "brokers",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "online", "expected", "controller" ]
+  }, {
+    "id" : "online",
+    "component" : "MeasuredValue",
+    "label" : "Brokers en ligne",
+    "value" : {
+      "@path" : "/online"
+    }
+  }, {
+    "id" : "expected",
+    "component" : "MeasuredValue",
+    "label" : "Brokers attendus",
+    "value" : {
+      "@path" : "/expected"
+    }
+  }, {
+    "id" : "controller",
+    "component" : "MeasuredValue",
+    "label" : "Contrôleur (identifiant)",
+    "value" : {
+      "@path" : "/controller"
+    }
+  }, {
+    "id" : "coverage",
+    "component" : "CoverageBanner",
+    "coverage" : {
+      "@path" : "/coverage"
+    },
+    "warnings" : {
+      "@path" : "/warnings"
+    },
+    "truncated" : {
+      "@path" : "/truncated"
+    }
+  }, {
+    "id" : "checks",
+    "component" : "DataTable",
+    "caption" : "Partitions à surveiller",
+    "rows" : {
+      "@path" : "/checks"
+    },
+    "columns" : [ {
+      "label" : "Contrôle",
+      "kind" : "text",
+      "key" : "check"
+    }, {
+      "label" : "Partitions",
+      "kind" : "measured",
+      "key" : "partitions"
+    }, {
+      "label" : "Topics concernés",
+      "kind" : "text",
+      "key" : "topics"
+    } ]
+  } ],
+  "dataModel" : {
+    "subject" : "4 topics examinés",
+    "verdict" : "HEALTHY",
+    "tone" : "ok",
+    "coverage" : {
+      "complete" : true,
+      "notReached" : [ ],
+      "topicsRequested" : 4,
+      "topicsScanned" : 4,
+      "topicsNotReached" : [ ],
+      "recordsScanned" : 0,
+      "elapsedMs" : 14,
+      "stopReason" : "EXHAUSTED"
+    },
+    "warnings" : [ ],
+    "truncated" : false,
+    "explanation" : "1 broker(s) answering, a controller, and no partition offline, under-replicated or below min ISR in 4 topic(s)",
+    "online" : {
+      "value" : 1,
+      "measured" : true
+    },
+    "expected" : {
+      "value" : 1,
+      "measured" : true
+    },
+    "controller" : {
+      "value" : 0,
+      "measured" : true
+    },
+    "checks" : [ {
+      "check" : "Partitions hors ligne",
+      "partitions" : {
+        "value" : 0,
+        "measured" : true
+      },
+      "topics" : null
+    }, {
+      "check" : "Partitions sous le minimum de réplicas synchrones",
+      "partitions" : {
+        "value" : 0,
+        "measured" : true
+      },
+      "topics" : null
+    }, {
+      "check" : "Partitions sous-répliquées",
+      "partitions" : {
+        "value" : 0,
+        "measured" : true
+      },
+      "topics" : null
+    } ]
+  }
+}
