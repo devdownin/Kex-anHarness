@@ -554,7 +554,8 @@ class AgentServiceTest {
             boolean expected = role.equals("OPERATOR") || role.equals("ADMIN");
             assertThat(java.util.Arrays.stream(offered[0]).map(tool -> tool.getToolDefinition().name()).toList())
                     .as("rôle « %s »", role)
-                    .satisfies(names -> assertThat(names.contains("pending_decisions")).isEqualTo(expected));
+                    .satisfies(names -> assertThat(names.contains("pending_decisions")).isEqualTo(expected))
+                    .satisfies(names -> assertThat(names.contains("supervision_state")).isEqualTo(expected));
         }
     }
 

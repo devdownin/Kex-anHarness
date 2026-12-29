@@ -577,7 +577,9 @@ await check('une fonction éteinte n’est pas appelée pour lire son 404', asyn
 
 await check('le chat propose des questions d’exploitation et sélectionne ce qui reste à compléter', async () => {
   const { context, page } = await open(desktop, 'chat');
-  await page.locator('#chat-ops-starters button').first().click();
+  // La question du superviseur vient en premier et part telle quelle ; les suivantes se complètent.
+  assert.equal(await page.locator('#chat-ops-starters button').first().innerText(), 'Point de situation');
+  await page.locator('#chat-ops-starters button', { hasText: 'Lag d’un groupe' }).click();
   const selected = await page.evaluate(() => {
     const field = document.querySelector('#prompt');
     return field.value.slice(field.selectionStart, field.selectionEnd);

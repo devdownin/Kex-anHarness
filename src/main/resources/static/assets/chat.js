@@ -34,6 +34,10 @@ const MAX_TURNS_STORED = 40;
 // création de processus étaient proposées, et elles restaient affichées après le premier échange.
 const OPS_STARTERS = [
   {
+    label: 'Point de situation',
+    prompt: 'Fais le point : quelles alertes sont actives, depuis quand, sur quels processus, et par quoi commencer ? Appuie-toi sur le dernier relevé de supervision et donne son heure.',
+  },
+  {
     label: 'Lag d’un groupe',
     prompt: 'Quel est le lag du consumer group [groupe] ? Dis s’il rattrape ou prend du retard, avec la mesure et l’outil qui la fournit.',
   },
@@ -72,6 +76,7 @@ const PROCESS_STARTERS = [
 
 let conversationId = null;
 let inFlight = null;
+let contextInFlight = null;
 let unauthorized = () => {};
 let contextualPayload = '';
 let contextualTitle = '';
@@ -362,21 +367,24 @@ async function refreshSuggestionsSwitch() {
   holder.hidden = !(await featureEnabled('suggestions'));
 }
 
+const MAIN_COMPOSER = { form: '#composer', field: '#prompt', send: '#send' };
+const CONTEXT_COMPOSER = { form: '#context-chat-form', field: '#context-chat-prompt', send: '#context-chat-send' };
+
 /**
  * Une panne du fournisseur ou un disjoncteur ouvert sont passagers : sans bouton, il fallait
  * recopier le message à la main. Le bouton remet le message dans le champ et le renvoie.
  */
-function offerRetry(turn, message) {
+function offerRetry(turn, message, composer = MAIN_COMPOSER) {
   if (!message || turn.querySelector('.turn-retry')) return;
   const retry = el('button', 'ghost turn-retry', 'Réessayer');
   retry.type = 'button';
   retry.addEventListener('click', () => {
-    const field = $('#prompt');
-    if ($('#send').disabled) return;
+    const field = $(composer.field);
+    if ($(composer.send).disabled) return;
     field.value = message;
     resizeComposer(field);
     retry.remove();
-    $('#composer').requestSubmit();
+    $(composer.form).requestSubmit();
   });
   turn.append(retry);
 }
@@ -440,54 +448,55 @@ function closeContextual() {
   delete document.documentElement.dataset.contextChat;
 }
 
+/**
+ * Même flux que la Conversation. L'appel bloquant d'avant laissait le panneau muet jusqu'à la fin :
+ * ni outil en cours, ni arrêt possible, pendant l'incident où l'attente coûte le plus.
+ */
 async function sendContextual(question) {
   const contextId = activeContextId;
   const context = contextualPayload;
   const title = contextualTitle;
   const ownConversationId = contextualConversationId;
   const message = [context, `Question de l’opérateur : ${question}`].filter(Boolean).join('\n\n');
-  const answer = await api('/api/agent/chat', {
-    method: 'POST', body: { conversationId: ownConversationId, message },
-  });
-  if (activeContextId === contextId) contextualConversationId = answer.conversationId;
-  rememberContextConversation(contextId, answer.conversationId);
-  // Les vues de l'outil, comme dans le chat : gardées dans la transcription, elles se rejouent ici et
-  // dans le chat principal, où la même conversation s'ouvre.
-  const surfaces = Array.isArray(answer.surfaces) ? [...answer.surfaces] : [];
-  const savedQuestion = { role: 'user', text: question, context, contextTitle: title };
-  appendTranscript(answer.conversationId, savedQuestion);
-  touchIndex(answer.conversationId, question.slice(0, 48));
-  appendTranscript(answer.conversationId, {
-    role: 'agent',
-    text: answer.content,
-    tools: answer.tools,
-    sources: answer.sources,
-    surfaces: storableSurfaces(surfaces),
-    evidence: answer.evidence,
-    unavailable: answer.unavailableServers,
-    finishReason: answer.finishReason,
-    usage: answer.usage,
-    routing: answer.routing,
-  });
-
-  if (activeContextId === contextId) {
+  let answered = ownConversationId;
+  let live = null;
+  // Avant le premier octet, le serveur peut encore ouvrir une connexion MCP : l'attente se voit déjà.
+  const waiting = el('li', 'hint context-waiting', 'L’agent prépare sa réponse…');
+  waiting.setAttribute('role', 'status');
+  $('#context-chat-transcript').append(waiting);
+  try {
+    await sendStreaming(message, {
+      conversation: () => ownConversationId,
+      transcript: () => $('#context-chat-transcript'),
+      agentTurn: () => {
+        waiting.remove();
+        const turn = addContextTurn('agent', '');
+        // Une autre fiche ouverte pendant l'attente : la réponse s'enregistre sans s'afficher chez elle.
+        if (activeContextId !== contextId) turn.remove();
+        live = turn;
+        return { turn, bubble: turn.querySelector('.bubble') };
+      },
+      hold: (controller) => { contextInFlight = controller; },
+      started: (id) => {
+        answered = id;
+        if (activeContextId === contextId) contextualConversationId = id;
+        rememberContextConversation(contextId, id);
+        appendTranscript(id, { role: 'user', text: question, context, contextTitle: title });
+        touchIndex(id, question.slice(0, 48));
+      },
+      toolLog: () => {},
+      retry: (turn) => offerRetry(turn, question, CONTEXT_COMPOSER),
+    });
+  } finally {
+    waiting.remove();
+    // Panneau refermé puis rouvert pendant la réponse : le tour en cours a quitté l'écran, on le relit.
+    if (answered && live && !live.isConnected && activeContextId === contextId) replayContext(answered);
     // La conversation complète reste la continuité de ce panneau : en l'ouvrant ensuite, les tours
-    // effectués ici ne disparaissent pas de l'écran ni de la transcription locale. La rejouer évite
-    // aussi de juxtaposer à l'écran les tours de deux contextes dont les conversations sont isolées.
-    setConversation(answer.conversationId);
-    replay(answer.conversationId);
-    const contextualTurn = addContextTurn('agent', answer.content);
-    renderToolChips(contextualTurn, answer.tools || []);
-    const conversation = answer.conversationId;
-    surfaces.forEach((surface) => renderSurface(contextualTurn, surface, { conversationId: () => conversation, surfaces }));
-    renderSources(contextualTurn, answer.sources);
-    renderFinishReason(contextualTurn, answer.finishReason);
-    renderEvidence(contextualTurn, answer.evidence);
-    shownOutage = { conversation: null, key: '' };
-    renderUnavailable(contextualTurn, answer.unavailableServers, conversation);
-    renderUsage(contextualTurn, answer.usage);
-    renderRouting(contextualTurn, answer.routing);
-    renderCopyAction(contextualTurn, answer.content);
+    // effectués ici ne disparaissent pas. Un échange en cours dans la Conversation garde la sienne.
+    if (answered && activeContextId === contextId && !inFlight) {
+      setConversation(answered);
+      replay(answered);
+    }
   }
 }
 
@@ -731,20 +740,41 @@ function renderToolLog(calls) {
   $('#tool-log-empty').hidden = calls.length > 0;
 }
 
-async function sendStreaming(message) {
+/** Ce que le flux touche hors de lui-même, pour la Conversation ; le panneau contextuel fournit le sien. */
+const mainSurface = (message) => ({
+  conversation: () => conversationId,
+  transcript: () => $('#transcript'),
+  agentTurn: () => addTurn('agent', ''),
+  hold: (controller) => { inFlight = controller; },
+  started: (id) => {
+    setConversation(id);
+    appendTranscript(id, { role: 'user', text: message });
+    touchIndex(id, message.slice(0, 48));
+  },
+  toolLog: renderToolLog,
+  retry: (turn) => offerRetry(turn, message),
+});
+
+async function sendStreaming(message, surface = mainSurface(message)) {
   const requestCredential = credentials.get();
   const controller = new AbortController();
-  inFlight = controller;
-  const response = await fetch('/api/agent/chat/stream', {
-    method: 'POST',
-    headers: headers({ 'Content-Type': 'application/json', Accept: 'text/event-stream' }),
-    body: JSON.stringify({ conversationId, message }),
-    signal: controller.signal,
-  });
-  if (response.status === 401) unauthorized();
-  if (!response.ok) throw await failure(response);
+  surface.hold(controller);
+  let response;
+  try {
+    response = await fetch('/api/agent/chat/stream', {
+      method: 'POST',
+      headers: headers({ 'Content-Type': 'application/json', Accept: 'text/event-stream' }),
+      body: JSON.stringify({ conversationId: surface.conversation(), message }),
+      signal: controller.signal,
+    });
+    if (response.status === 401) unauthorized();
+    if (!response.ok) throw await failure(response);
+  } catch (error) {
+    surface.hold(null);
+    throw error;
+  }
 
-  const { turn, bubble } = addTurn('agent', '');
+  const { turn, bubble } = surface.agentTurn();
   bubble.classList.add('caret');
   const calls = [];
   const runningTools = [];
@@ -771,7 +801,7 @@ async function sendStreaming(message) {
       cancelAnimationFrame(pendingFrame);
       pendingFrame = 0;
     }
-    const transcript = $('#transcript');
+    const transcript = surface.transcript();
     const stick = nearBottom(transcript);
     updateBubble(bubble, 'agent', accumulatedText);
     if (stick) transcript.scrollTop = transcript.scrollHeight;
@@ -788,10 +818,8 @@ async function sendStreaming(message) {
     for await (const event of serverSentEvents(response)) {
       if (requestCredential !== credentials.get()) throw new DOMException('Accès modifié', 'AbortError');
       if (event.name === 'conversation') {
-        setConversation(event.data);
         ownConversationId = event.data;
-        appendTranscript(ownConversationId, { role: 'user', text: message });
-        touchIndex(ownConversationId, message.slice(0, 48));
+        surface.started(ownConversationId);
       } else if (event.name === 'token') {
         accumulatedText += event.data;
         scheduleRender();
@@ -819,16 +847,16 @@ async function sendStreaming(message) {
           renderToolChips(turn, calls, runningTools);
         }
       } else if (event.name === 'surface') {
-        const surface = JSON.parse(event.data);
-        surfaces.push(surface);
-        renderSurface(turn, surface, { conversationId: () => ownConversationId, surfaces });
+        const view = JSON.parse(event.data);
+        surfaces.push(view);
+        renderSurface(turn, view, { conversationId: () => ownConversationId, surfaces });
       } else if (event.name === 'tool') {
         const call = JSON.parse(event.data);
         const index = runningTools.indexOf(call.tool);
         if (index >= 0) runningTools.splice(index, 1);
         calls.push(call);
         renderToolChips(turn, calls, runningTools);
-        renderToolLog(calls);
+        surface.toolLog(calls);
       } else if (event.name === 'done') {
         flushRender();
         if (!unavailable.length) renderUnavailable(turn, unavailable, ownConversationId);
@@ -845,7 +873,7 @@ async function sendStreaming(message) {
           accumulatedText = event.data;
           updateBubble(bubble, 'error', accumulatedText);
         }
-        offerRetry(turn, message);
+        surface.retry(turn);
       }
     }
   } finally {
@@ -858,7 +886,7 @@ async function sendStreaming(message) {
     if (completed && !failed && accumulatedText.trim()) {
       renderCopyAction(turn, accumulatedText);
       if (TRUNCATED.has((finishReason || '').toLowerCase())) {
-        offerRetry(turn, message);
+        surface.retry(turn);
       }
     }
     if (ownConversationId) {
@@ -875,7 +903,7 @@ async function sendStreaming(message) {
         routing,
       });
     }
-    inFlight = null;
+    surface.hold(null);
   }
   // Une réponse confirmée de bout en bout et non tronquée : une relance sur une réponse coupée
   // partirait d'un texte que l'agent n'a pas fini d'écrire.
@@ -1091,16 +1119,31 @@ export function wire(onUnauthorized) {
     addContextTurn('user', question);
     field.value = '';
     const send = $('#context-chat-send');
+    const contextId = activeContextId;
     send.disabled = true;
+    $('#context-chat-abort').hidden = false;
     try {
       await sendContextual(question);
     } catch (error) {
-      addContextTurn('error', error.message);
-      report(error);
+      if (activeContextId !== contextId) report(error);
+      else if (error.name === 'AbortError') addContextTurn('error', 'Réponse arrêtée.');
+      else {
+        offerRetry(addContextTurn('error', error.message), question, CONTEXT_COMPOSER);
+        report(error);
+      }
     } finally {
       send.disabled = false;
+      $('#context-chat-abort').hidden = true;
       field.focus();
     }
+  });
+
+  $('#context-chat-abort').addEventListener('click', () => contextInFlight?.abort());
+  $('#context-chat-prompt').addEventListener('keydown', (event) => {
+    // Même geste que dans la Conversation ; isComposing laisse finir une saisie par méthode d'entrée.
+    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    if (!$('#context-chat-send').disabled) $('#context-chat-form').requestSubmit();
   });
 
   $('#composer').addEventListener('submit', async (event) => {

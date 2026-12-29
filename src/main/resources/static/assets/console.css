@@ -1664,8 +1664,10 @@ table.grid .sparkline { display: block; width: 90px; height: 18px; overflow: vis
 .context-payload summary { cursor: pointer; padding: 10px 12px; font-size: 12px; font-weight: 650; }
 .context-payload pre { max-height: 210px; overflow: auto; margin: 0; padding: 0 12px 12px; white-space: pre-wrap; font: 11px/1.5 var(--mono); color: var(--ink-2); }
 .context-transcript { min-height: 180px; }
-.context-composer { border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
-.context-composer > .ghost { align-self: center; }
+/* Deux classes : `.composer`, plus bas dans la feuille, l’emporterait sinon. */
+.composer.context-composer { grid-template-columns: minmax(0, 1fr); margin: 0; padding: 12px 18px 18px; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+.context-composer-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.context-composer-actions > a { margin-right: auto; }
 @media (min-width: 1281px) {
   :root[data-context-chat="open"] main { margin-right: calc(430px + var(--float-gap)); }
 }
