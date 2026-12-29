@@ -180,6 +180,54 @@ class AgentToolRegistryTest {
                 .contains("kex_list_topics");
     }
 
+    /**
+     * Le défaut : le provider de Spring AI ouvrait lui-même les connexions fermées, une par une, et chaque
+     * message du chat attendait deux fois le délai d'initialisation d'un serveur muet.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void une_connexion_absente_n_est_pas_interrogee_et_les_autres_gardent_leurs_outils() {
+        SyncMcpToolCallbackProvider group = mock(SyncMcpToolCallbackProvider.class);
+        ObjectProvider<ToolCallbackProvider> providers = mock(ObjectProvider.class);
+        when(providers.orderedStream()).thenAnswer(ignored -> Stream.of(group));
+        ObjectProvider<MemoryTools> memory = mock(ObjectProvider.class);
+        when(memory.stream()).thenAnswer(ignored -> Stream.empty());
+
+        McpSyncClient mute = mock(McpSyncClient.class);
+        when(mute.getClientInfo()).thenReturn(new McpSchema.Implementation("kex-agent - muet", "1.0"));
+        McpSyncClient healthy = mock(McpSyncClient.class);
+        when(healthy.getClientInfo()).thenReturn(new McpSchema.Implementation("kex-agent - kafka-explorer", "1.0"));
+        when(healthy.getClientCapabilities()).thenReturn(McpSchema.ClientCapabilities.builder().build());
+        McpSchema.Tool topics = McpSchema.Tool.builder().name("kex_list_topics").description("List topics")
+                .inputSchema(Map.of("type", "object")).build();
+        when(healthy.listTools()).thenReturn(new McpSchema.ListToolsResult(List.of(topics), null));
+        ObjectProvider<List<McpSyncClient>> clients = mock(ObjectProvider.class);
+        when(clients.getIfAvailable(any())).thenReturn(List.of(mute, healthy));
+
+        com.kex.agent.mcp.McpToolCatalog catalog = mock(com.kex.agent.mcp.McpToolCatalog.class);
+        when(catalog.isReady("kafka-explorer")).thenReturn(true);
+        ObjectProvider<com.kex.agent.mcp.McpToolCatalog> catalogs = mock(ObjectProvider.class);
+        when(catalogs.getIfAvailable()).thenReturn(catalog);
+
+        AgentToolRegistry registry = new AgentToolRegistry(providers, memory, CircuitBreakerRegistry.ofDefaults(),
+                policy(Map.of()));
+        registry.setMcpSyncFallback(clients, null, null, null);
+        registry.setCatalog(catalogs);
+
+        assertThat(registry.callbacks()).extracting(callback -> callback.getToolDefinition().name())
+                .containsExactly("kex_list_topics");
+        verify(catalog).initializePending();
+        verify(catalog).discoverySucceeded("kafka-explorer");
+        verify(mute, org.mockito.Mockito.never()).listTools();
+        verify(group, org.mockito.Mockito.never()).getToolCallbacks();
+
+        // Un listing refusé sur une connexion ouverte est une panne au même titre, et laisse sa cause.
+        RuntimeException refused = new IllegalStateException("tools/list refusé");
+        when(healthy.listTools()).thenThrow(refused);
+        assertThat(registry.callbacks()).isEmpty();
+        verify(catalog).discoveryFailed("kafka-explorer", refused);
+    }
+
     private ToolInvocationPolicy policy(Map<String, ToolControlProperties.Rule> rules) {
         return new ToolInvocationPolicy(new ToolControlProperties(false, 12, 256, 1000, rules, List.of()), new ObjectMapper());
     }

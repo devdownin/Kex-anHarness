@@ -464,6 +464,7 @@ async function sendContextual(question) {
     sources: answer.sources,
     surfaces: storableSurfaces(surfaces),
     evidence: answer.evidence,
+    unavailable: answer.unavailableServers,
     finishReason: answer.finishReason,
     usage: answer.usage,
     routing: answer.routing,
@@ -482,6 +483,8 @@ async function sendContextual(question) {
     renderSources(contextualTurn, answer.sources);
     renderFinishReason(contextualTurn, answer.finishReason);
     renderEvidence(contextualTurn, answer.evidence);
+    shownOutage = { conversation: null, key: '' };
+    renderUnavailable(contextualTurn, answer.unavailableServers, conversation);
     renderUsage(contextualTurn, answer.usage);
     renderRouting(contextualTurn, answer.routing);
     renderCopyAction(contextualTurn, answer.content);
@@ -490,10 +493,10 @@ async function sendContextual(question) {
 
 function renderToolChips(turn, calls, running = []) {
   if (!calls.length && !running.length) {
-    turn.querySelector('.chips:not(.finish-note):not(.evidence-note)')?.remove();
+    turn.querySelector('.chips:not(.finish-note):not(.evidence-note):not(.outage-note)')?.remove();
     return;
   }
-  let chips = turn.querySelector('.chips:not(.finish-note):not(.evidence-note)');
+  let chips = turn.querySelector('.chips:not(.finish-note):not(.evidence-note):not(.outage-note)');
   if (!chips) {
     chips = el('div', 'chips');
     turn.append(chips);
@@ -617,6 +620,24 @@ function renderEvidence(turn, evidence) {
   turn.append(note);
 }
 
+/** Dernière panne affichée : la redire sous chaque réponse la ferait cesser d'être lue. */
+let shownOutage = { conversation: null, key: '' };
+
+/**
+ * Les serveurs MCP dont les outils manquaient à cette réponse. Dit une fois, puis de nouveau seulement
+ * quand la liste ou la cause change ; une réponse sans panne remet le compteur à zéro.
+ */
+function renderUnavailable(turn, servers, conversation) {
+  const key = (servers || []).map((server) => `${server.connection}|${server.reason}`).join('\n');
+  const known = shownOutage.conversation === conversation && shownOutage.key === key;
+  shownOutage = { conversation, key };
+  if (!key || known) return;
+  const note = el('div', 'chips outage-note');
+  servers.forEach((server) => note.append(el('span', 'chip failed', `${server.connection} indisponible : ${server.reason}`)));
+  note.title = 'Les outils de ce serveur manquaient à cette réponse.';
+  turn.append(note);
+}
+
 // ── Vues A2UI ────────────────────────────────────────────────────────────
 //
 // Une vue arrive par l'événement `surface`, juste après l'outil dont elle met le résultat en forme
@@ -735,6 +756,7 @@ async function sendStreaming(message) {
   let sources = [];
   const surfaces = [];
   let evidence = null;
+  let unavailable = [];
   let finishReason = null;
   let usage = null;
   let routing = null;
@@ -776,6 +798,9 @@ async function sendStreaming(message) {
       } else if (event.name === 'sources') {
         sources = JSON.parse(event.data);
         renderSources(turn, sources);
+      } else if (event.name === 'unavailable') {
+        unavailable = JSON.parse(event.data);
+        renderUnavailable(turn, unavailable, ownConversationId);
       } else if (event.name === 'evidence') {
         evidence = JSON.parse(event.data);
         renderEvidence(turn, evidence);
@@ -806,6 +831,7 @@ async function sendStreaming(message) {
         renderToolLog(calls);
       } else if (event.name === 'done') {
         flushRender();
+        if (!unavailable.length) renderUnavailable(turn, unavailable, ownConversationId);
         completed = true;
       } else if (event.name === 'error') {
         failed = true;
@@ -843,6 +869,7 @@ async function sendStreaming(message) {
         sources,
         surfaces: storableSurfaces(surfaces),
         evidence,
+        unavailable,
         finishReason,
         usage,
         routing,
@@ -871,6 +898,7 @@ async function sendBlocking(message) {
   renderSources(turn, answer.sources);
   renderFinishReason(turn, answer.finishReason);
   renderEvidence(turn, answer.evidence);
+  renderUnavailable(turn, answer.unavailableServers, conversation);
   renderUsage(turn, answer.usage);
   renderRouting(turn, answer.routing);
   renderCopyAction(turn, answer.content);
@@ -882,6 +910,7 @@ async function sendBlocking(message) {
     sources: answer.sources,
     surfaces: storableSurfaces(surfaces),
     evidence: answer.evidence,
+    unavailable: answer.unavailableServers,
     finishReason: answer.finishReason,
     usage: answer.usage,
     routing: answer.routing,
@@ -894,6 +923,7 @@ async function sendBlocking(message) {
 /** Redessine une conversation déjà connue depuis sa transcription locale, sans appel réseau. */
 function replay(id) {
   $('#transcript').replaceChildren();
+  shownOutage = { conversation: null, key: '' };
   let lastTools = [];
   readTranscript(id).forEach((saved) => {
     const { turn } = addTurn(saved.role, saved.text);
@@ -909,6 +939,7 @@ function replay(id) {
       if (saved.sources?.length) renderSources(turn, saved.sources);
       if (saved.finishReason) renderFinishReason(turn, saved.finishReason);
       if (saved.evidence) renderEvidence(turn, saved.evidence);
+      renderUnavailable(turn, saved.unavailable, id);
       if (saved.usage) renderUsage(turn, saved.usage);
       if (saved.routing) renderRouting(turn, saved.routing);
       renderCopyAction(turn, saved.text);

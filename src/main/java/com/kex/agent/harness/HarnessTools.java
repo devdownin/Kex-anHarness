@@ -82,7 +82,9 @@ public final class HarnessTools {
                             if (json(definitions).length() + 512 > policy.resultLimit()) definitions.removeLast();
                             else disclosed.add(definition.name());
                         }
-                        return json(Map.of("tools", definitions, "instruction", "Appeler invoke_discovered_tool avec le nom et les arguments du contrat."));
+                        return json(Map.of("tools", definitions, "instruction", definitions.isEmpty()
+                                ? "Aucun outil autorisé trouvé pour ces mots. Reformuler avec le nom de l'objet ou de l'action, ou dire que l'outil manque."
+                                : "Appeler invoke_discovered_tool avec le nom et les arguments du contrat."));
                     }));
             tools.add(local("invoke_discovered_tool", "Appelle un outil précédemment exposé par discover_tools. Les permissions et budgets sont contrôlés à nouveau.",
                     "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"arguments\":{\"type\":\"object\"}},\"required\":[\"name\",\"arguments\"],\"additionalProperties\":false}",

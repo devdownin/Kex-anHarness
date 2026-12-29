@@ -577,6 +577,51 @@ await check('la carte d’un serveur MCP unique occupe toute la largeur du panne
   await page.unroute('**/api/agent/mcp/servers');
 });
 
+await check('un serveur MCP en panne dit sa cause, dans sa fiche comme sous la réponse du chat', async () => {
+  // Défaut : jeton refusé, serveur éteint et serveur muet se lisaient tous « Jamais joint », et le chat
+  // répondait sans outils Kafka sans que rien ne le dise.
+  const reason = 'accès refusé : le jeton est absent, erroné ou sans droit suffisant';
+  await page.route('**/api/agent/mcp/servers', (route) => route.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify([{ connection: 'kafka-explorer', initialized: false, circuitBreakerState: 'CLOSED', tools: [],
+      outage: { connection: 'kafka-explorer', cause: 'UNAUTHORIZED', message: reason, since: '2026-12-29T08:00:00Z' } }]) }));
+  const stream = (down) => async (route) => route.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream' },
+    body: 'event: conversation\ndata: conv-panne\n\n'
+      + (down ? `event: unavailable\ndata: ${JSON.stringify([{ connection: 'kafka-explorer', reason }])}\n\n` : '')
+      + 'event: token\ndata: Réponse.\n\nevent: done\ndata: ok\n\n' });
+  try {
+    await reopen('integrations?onglet=mcp');
+    await page.waitForSelector('#servers .server');
+    const card = await page.locator('#servers .server').innerText();
+    assert.match(card, /accès refusé/);
+    assert.doesNotMatch(card, /Jamais joint/);
+    await page.locator('#servers button', { hasText: 'Détails' }).click();
+    await page.waitForFunction(() => document.querySelector('#drawer-body').textContent.includes('accès refusé'));
+    assert.doesNotMatch(await page.textContent('#drawer-body'), /ne déclare aucun service/);
+    await page.locator('#drawer-close').click();
+
+    await page.goto(`${BASE}/#/chat`);
+    await page.locator('#stream-mode').check();
+    const ask = async (down) => {
+      await page.unroute('**/api/agent/chat/stream');
+      await page.route('**/api/agent/chat/stream', stream(down));
+      const before = await page.locator('#transcript .turn-copy').count();
+      await page.locator('#prompt').fill('Quels topics ?');
+      await page.locator('#send').click();
+      await page.waitForFunction((count) => document.querySelectorAll('#transcript .turn-copy').length > count, before);
+    };
+    await ask(true);
+    assert.match(await page.locator('#transcript .outage-note').innerText(), /kafka-explorer indisponible : accès refusé/);
+    await ask(true);
+    assert.equal(await page.locator('#transcript .outage-note').count(), 1, 'la même panne ne se redit pas à chaque réponse');
+    await ask(false);
+    await ask(true);
+    assert.equal(await page.locator('#transcript .outage-note').count(), 2, 'une panne revenue se redit');
+  } finally {
+    await page.unroute('**/api/agent/chat/stream');
+    await page.unroute('**/api/agent/mcp/servers');
+  }
+});
+
 await check('le diagnostic MCP distingue ajout, suppression et changement de schéma', async () => {
   const serversUrl = /\/api\/agent\/mcp\/servers$/;
   const runtimeServersUrl = /\/api\/agent\/mcp\/runtime-servers$/;

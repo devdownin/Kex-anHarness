@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const source = await readFile('src/main/resources/static/assets/mcp-services.js', 'utf8');
-const { parameterRows, exampleArguments, toolEffects, discoveryState, servicePrompt } =
+const { parameterRows, exampleArguments, toolEffects, discoveryState, servicePrompt, outageText } =
   await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 const schema = { type: 'object', required: ['topic'], properties: {
   topic: { type: 'string', description: 'Topic à examiner', examples: ['orders'] },
@@ -27,6 +27,11 @@ assert.equal(discoveryState({ tools: [], resources: [{ name: 'orders' }] }, 'rea
 assert.equal(discoveryState({ tools: [], prompts: [{ name: 'triage' }], cached: true }, 'ready').label, 'Dernier catalogue conservé');
 assert.match(discoveryState({ stale: true }, 'ready').label, /actualisation en échec/);
 assert.match(discoveryState({ retrievedAt: '2026-10-04T19:00:00Z' }, 'error').label, /catalogue conservé/);
+// Une panne nommée l'emporte sur l'absence d'outils : « aucun service exposé » accuserait le serveur.
+const down = { connection: 'kafka-explorer', initialized: false, tools: [], outage: { cause: 'UNAUTHORIZED', message: 'accès refusé' } };
+assert.equal(discoveryState(down, 'idle').label, 'Connexion indisponible');
+assert.equal(outageText(down), 'Indisponible : accès refusé.');
+assert.equal(outageText({ connection: 'sain', outage: null }), '');
 const prompt = servicePrompt({ connection: 'my-mcp' }, { name: 'search', description: 'Rechercher les topics', inputSchema: schema });
 assert.match(prompt, /my-mcp/); assert.match(prompt, /search/); assert.match(prompt, /"topic": "orders"/);
 assert.match(prompt, /\[à compléter\]/); assert.match(prompt, /validations Argos Supervisor/);

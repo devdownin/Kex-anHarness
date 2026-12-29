@@ -12,8 +12,8 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 16
-- [Modèle et conversation](#modèle-et-conversation) — 25
-- [Serveurs MCP](#serveurs-mcp) — 23
+- [Modèle et conversation](#modèle-et-conversation) — 26
+- [Serveurs MCP](#serveurs-mcp) — 25
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 25
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
@@ -344,6 +344,14 @@ Appel du fournisseur, flux SSE, mémoire de conversation, cache, métriques de j
   (`RoutingChatModel.MAX_CONCURRENT_SHADOWS`) : au-delà, l'échantillon est sauté et compté
   (`kex.model.shadow{outcome="skipped"}`) plutôt qu'empilé sur une destination facturée.
 
+- **Compléter une sélection d'outils par ordre alphabétique la remplit de bruit.** Avec
+  `selection-enabled`, « Où est passée la commande 4711 ? » ne ressemblait à aucun nom d'outil anglais :
+  douze outils à score nul partaient quand même, `analyze_ast` en tête, sans `kex_trace_key`. Et la
+  procédure Kafka jointe citait des outils que le modèle n'avait pas. Le score nul n'entre plus dans
+  la liste, le vocabulaire français des outils Argos est livré, et les outils d'une procédure partent
+  avec elle. Un nouvel outil Argos se déclare dans `argos-keywords.properties`
+  (`ToolSelectionServiceTest`, sur les noms du vrai catalogue).
+
 ## Serveurs MCP
 
 Connexions, initialisation, outils, disjoncteurs, contrat d'Argos Explorer.
@@ -500,6 +508,23 @@ Connexions, initialisation, outils, disjoncteurs, contrat d'Argos Explorer.
   `spring.ai.tools.resolution.fallback.enabled` est allumé avec un résolveur qui ne sait que refuser
   (`ToolFailureConfig`). Celui de Spring AI, avec la même propriété, exécuterait l'outil retiré au modèle :
   l'un ne va pas sans l'autre (`ToolFailureConfigTest`, sur le contexte réel).
+
+- **Une connexion absente doit se dire, pas seulement manquer.** Jeton Explorer refusé, serveur éteint
+  ou URL fausse donnaient tous une liste d'outils plus courte : le modèle répondait sans ses outils
+  Kafka et sans le savoir, la console affichait « Jamais joint » ou « ne déclare aucun service », et le
+  journal « Client failed to initialize by explicit API call ». La cause se lit dans la chaîne
+  d'exceptions (`McpOutage`), jamais dans le message du SDK, et part vers le modèle, l'appelant et la
+  console. Elle va dans le bloc système de la demande, pas dans le premier : une panne invaliderait le
+  préfixe mis en cache. Côté 2025, un 404 n'existe que dans le message de l'exception
+  (`McpOutageTest`, contre de vrais transports des deux protocoles).
+
+- **Un serveur muet retenait chaque message 40 secondes.** Le provider de Spring AI ouvre lui-même les
+  connexions fermées, une par une, pour le délai d'initialisation entier ; la collecte isolée qui prenait
+  le relais le payait une seconde fois. `McpConnectionWatch` les ouvre avant lui, en parallèle, une
+  poignée de main à la fois par connexion, et n'attend que `kex.mcp.runtime.connect-wait` ; une
+  connexion absente n'est alors plus interrogée (`AgentToolRegistryTest`, `McpOutageTest`). Le provider
+  de Spring AI porte les connexions des deux protocoles : le contourner pour une seule époque retire
+  les outils de l'autre.
 
 ## Supervision, décisions et mesures
 

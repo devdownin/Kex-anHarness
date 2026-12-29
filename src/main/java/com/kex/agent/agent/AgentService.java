@@ -111,6 +111,15 @@ public class AgentService {
     void surfaces(SurfaceComposer composer) {
         surfaces = composer;
     }
+    private com.kex.agent.mcp.McpToolCatalog mcp;
+    /** Le catalogue MCP sait quelle connexion manque, et pourquoi : la sélection n'en voit que l'absence. */
+    @Autowired
+    void mcp(org.springframework.beans.factory.ObjectProvider<com.kex.agent.mcp.McpToolCatalog> provider) {
+        mcp = provider.getIfAvailable();
+    }
+    void mcp(com.kex.agent.mcp.McpToolCatalog catalog) {
+        mcp = catalog;
+    }
     @Autowired
     void knowledge(org.springframework.beans.factory.ObjectProvider<com.kex.agent.knowledge.KnowledgeService> provider) {
         knowledge = provider.getIfAvailable();
@@ -277,7 +286,7 @@ public class AgentService {
         }
         return new AgentAnswer(conversation.id(), content, recorder.calls(), usage, reason,
                 conversation.sources(), AnswerEvidence.check(content, message, recorder.calls(), conversation.sources()),
-                execution.routingDecision().get(), recorder.surfaces());
+                execution.routingDecision().get(), recorder.surfaces(), execution.unavailable().get());
     }
 
     public AgentStructuredAnswer askStructured(String conversationId, String message,
@@ -423,7 +432,8 @@ public class AgentService {
             }
             return Flux.fromIterable(trailing);
         });
-        return new AgentStream(id, Flux.concat(Flux.defer(() -> conversation.sources().isEmpty() ? Flux.empty()
+        return new AgentStream(id, Flux.concat(Flux.defer(() -> execution.unavailable().get().isEmpty() ? Flux.empty()
+                : Flux.just(new AgentEvent.Unavailable(execution.unavailable().get()))), Flux.defer(() -> conversation.sources().isEmpty() ? Flux.empty()
                 : Flux.just(new AgentEvent.Sources(conversation.sources()))), Flux.merge(tools.asFlux(), tokens), tail));
     }
 
@@ -488,6 +498,7 @@ public class AgentService {
         String references = knowledge == null ? ""
                 : deltaLookup == null ? knowledge.contextFrom(matches) : knowledge.contextFrom(matches, deltaLookup);
 
+        String kafkaProcedure = readable ? KafkaOperationalPlaybooks.forRequest(message) : "";
         java.util.List<org.springframework.ai.tool.ToolCallback> tools = new java.util.ArrayList<>();
         if (toolSelection != null) {
             // Les suivis courts bénéficient des deux derniers échanges, sans donner de droits à l'historique.
@@ -496,7 +507,8 @@ public class AgentService {
                     .map(org.springframework.ai.chat.messages.Message::getText)
                     .reduce("", (a, b) -> a + "\n" + b);
             previous = previous.substring(Math.max(0, previous.length() - 4000));
-            var selected = toolSelection.select(previous + "\n" + message, conversation.allowedTools());
+            var selected = toolSelection.select(message, previous, conversation.allowedTools(),
+                    KafkaOperationalPlaybooks.toolsNamedIn(kafkaProcedure));
             tools.addAll(selected);
             // Une seconde garde limite aussi les tours suivants et les appels issus d'une ancienne mémoire.
             context.put(TaskToolPolicy.ALLOWED_TOOLS, selected.stream()
@@ -521,7 +533,11 @@ public class AgentService {
         if (toolSelection != null || !tools.isEmpty()) {
             request = request.toolCallbacks(tools.toArray(org.springframework.ai.tool.ToolCallback[]::new));
         }
-        String kafkaProcedure = readable ? KafkaOperationalPlaybooks.forRequest(message) : "";
+        // Lues après la sélection : c'est elle qui a tenté les connexions fermées.
+        java.util.List<AgentEvent.UnavailableServer> unavailable = mcp == null || !readable ? java.util.List.of()
+                : mcp.outages().stream().map(outage -> new AgentEvent.UnavailableServer(outage.connection(),
+                        outage.message())).toList();
+        execution.unavailable().set(unavailable);
         String autoroutesProcedure = AutoroutesOperationalPlaybook.forTools(tools.stream()
                 .map(tool -> tool.getToolDefinition().name()).toList());
         // Deux blocs système : ce qui ne dépend que de l'installation, puis ce qui dépend de la
@@ -529,7 +545,7 @@ public class AgentService {
         // seul bloc, un playbook ou une compétence déclenchés par le message changeaient le prompt
         // entier, et l'historique qui le suit ne se relisait plus jamais depuis le cache.
         String stable = autoroutesProcedure.isBlank() ? systemPrompt : systemPrompt + "\n\n" + autoroutesProcedure;
-        String perRequest = java.util.stream.Stream.of(kafkaProcedure, durable.text(), references)
+        String perRequest = java.util.stream.Stream.of(unavailableNotice(unavailable), kafkaProcedure, durable.text(), references)
                 .filter(StringUtils::hasText).collect(java.util.stream.Collectors.joining("\n\n"));
         if (!autoroutesProcedure.isBlank() || !perRequest.isEmpty()) {
             // system(...) remplace le prompt du ChatClient ; la gouvernance reste en tête.
@@ -540,6 +556,20 @@ public class AgentService {
         }
         return request.toolContext(context)
                 .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, knowledgeMemoryId(conversation.memoryId(), conversation.knowledgeAccess())));
+    }
+
+    /**
+     * Sans cette note, le modèle voyait seulement des outils en moins : il répondait qu'il n'en avait pas
+     * pour cela, ou de mémoire, à une question que le serveur en panne aurait tranchée.
+     */
+    static String unavailableNotice(java.util.List<AgentEvent.UnavailableServer> servers) {
+        if (servers.isEmpty()) return "";
+        return "Serveurs d'outils indisponibles pour cet échange :\n"
+                + servers.stream().map(server -> "- " + server.connection() + " : " + server.reason())
+                        .collect(java.util.stream.Collectors.joining("\n"))
+                + "\nLeurs outils manquent à ta liste. Si la demande dépend de l'un d'eux, dis-le d'emblée avec la "
+                + "cause : l'état est inconnu, pas normal, ni vide. Ne remplace pas la mesure par une supposition. "
+                + "Si la demande n'en dépend pas, réponds sans en parler.";
     }
 
     /** Un rejeu n'a pas d'usage à mesurer : seule la lecture d'un vrai échange compte. */

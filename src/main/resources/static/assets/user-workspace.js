@@ -302,6 +302,9 @@ function drawDetail() {
     if (t.evidence?.message && (t.evidence.status === 'UNSUPPORTED' || t.evidence.status === 'UNVERIFIABLE')) {
       article.append(el('p', t.evidence.status === 'UNSUPPORTED' ? 'source-missing evidence-note' : 'muted evidence-note', `⚠ ${t.evidence.message}`));
     }
+    if (t.unavailable?.length) {
+      article.append(el('p', 'muted outage-note', `⚠ Consultation impossible pendant cette réponse : ${t.unavailable.map(server => `${server.connection} (${server.reason})`).join(' ; ')}.`));
+    }
     if (t.error) {
       article.append(el('p', 'error', t.error));
       const isLastAgent = t === current.turns.filter(turn => turn.role === 'agent').at(-1);
@@ -492,6 +495,7 @@ async function send(message, request = null, recovery = null) {
       else if (event.name === 'tool') { const tool = JSON.parse(event.data); if (request.runningTool === tool.tool) request.runningTool = null; request.tools.push(tool); answer.tools.push(tool); }
       else if (event.name === 'surface') answer.surfaces = [...(answer.surfaces || []), JSON.parse(event.data)];
       else if (event.name === 'sources') answer.sources = JSON.parse(event.data);
+      else if (event.name === 'unavailable') answer.unavailable = JSON.parse(event.data);
       else if (event.name === 'evidence') answer.evidence = JSON.parse(event.data);
       else if (event.name === 'metadata') {
         const meta = JSON.parse(event.data);

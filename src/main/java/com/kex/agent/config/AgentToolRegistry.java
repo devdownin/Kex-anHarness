@@ -43,6 +43,7 @@ public class AgentToolRegistry {
     private ObjectProvider<List<SyncModernMcpConnection>> modernConnections;
     private ObjectProvider<SyncModernMcpToolCallCustomizer> modernCallCustomizer;
     private ObjectProvider<ToolContextToMcpMetaConverter> metaConverter;
+    private ObjectProvider<McpToolCatalog> catalog;
 
     public AgentToolRegistry(ObjectProvider<ToolCallbackProvider> providers, ObjectProvider<MemoryTools> memory,
                              CircuitBreakerRegistry circuitBreakers, ToolInvocationPolicy policy) {
@@ -80,6 +81,12 @@ public class AgentToolRegistry {
         this.metaConverter = metaConverter;
     }
 
+    /** Le catalogue ouvre les connexions sous un délai borné et retient pourquoi l'une manque. */
+    @Autowired(required = false)
+    void setCatalog(ObjectProvider<McpToolCatalog> catalog) {
+        this.catalog = catalog;
+    }
+
     /**
      * Le disjoncteur de la connexion dont l'outil vient — le même que celui de l'appel direct du
      * catalogue —, ou à défaut le disjoncteur commun : un outil dont la connexion est inconnue ne
@@ -95,6 +102,10 @@ public class AgentToolRegistry {
 
     public ToolCallback[] callbacks() {
         List<ToolCallback> result = new ArrayList<>();
+        // Avant tout listing : le provider de Spring AI ouvrirait lui-même les connexions fermées, une par
+        // une, et attendrait le délai entier de chacune.
+        McpToolCatalog connections = catalog == null ? null : catalog.getIfAvailable();
+        if (connections != null) connections.initializePending();
         providers.orderedStream().forEach(provider -> collectProviderCallbacks(provider, result));
         // Les outils mémoire disposent déjà de leur collecteur interne, d'où recordCalls=false.
         memory.stream().forEach(tools -> result.addAll(List.of(new RecordingToolCallbackProvider(
@@ -109,15 +120,29 @@ public class AgentToolRegistry {
     }
 
     private void collectProviderCallbacks(ToolCallbackProvider provider, List<ToolCallback> target) {
+        // Un seul provider porte les deux époques du protocole : une connexion absente se contourne pour toutes.
+        boolean isolable = provider instanceof SyncMcpToolCallbackProvider
+                && (mcpSyncClients != null || modernConnections != null);
+        if (isolable && anyConnectionMissing()) {
+            collectPerConnection(target);
+            return;
+        }
         try {
-            target.addAll(List.of(
-                    new RecordingToolCallbackProvider(provider, this::breakerFor, policy, true, cache).getToolCallbacks()));
+            List<ToolCallback> listed = List.of(
+                    new RecordingToolCallbackProvider(provider, this::breakerFor, policy, true, cache).getToolCallbacks());
+            target.addAll(listed);
+            // Le provider groupé écarte sans rien dire une connexion 2026 en échec : seules celles dont un
+            // outil est revenu sont tenues pour rétablies.
+            ConnectionTrackingToolNames names = toolNames == null ? null : toolNames.getIfAvailable();
+            if (isolable && names != null) {
+                listed.stream().flatMap(tool -> names.connectionOf(tool.getToolDefinition().name()).stream())
+                        .distinct().forEach(this::discoverySucceeded);
+            }
         }
         catch (RuntimeException ex) {
-            if (provider instanceof SyncMcpToolCallbackProvider
-                    && (mcpSyncClients != null || modernConnections != null)) {
+            if (isolable) {
                 log.warn("Échec groupé du provider MCP ({}) ; bascule en collecte isolée par client", ex.getMessage());
-                collectPerSyncClient(target);
+                collectPerConnection(target);
                 return;
             }
             log.warn("Impossible de lister les outils du provider {} : {}",
@@ -125,12 +150,14 @@ public class AgentToolRegistry {
         }
     }
 
-    private void collectPerSyncClient(List<ToolCallback> target) {
+    private void collectPerConnection(List<ToolCallback> target) {
         ConnectionTrackingToolNames names = toolNames == null ? null : toolNames.getIfAvailable();
         ToolContextToMcpMetaConverter converter = metaConverter == null ? null : metaConverter.getIfAvailable();
 
         List<McpSyncClient> clients = mcpSyncClients == null ? List.of() : mcpSyncClients.getIfAvailable(List::of);
         for (McpSyncClient client : clients) {
+            String connection = McpToolCatalog.connectionName(client.getClientInfo());
+            if (missing(connection)) continue;
             try {
                 var builder = SyncMcpToolCallbackProvider.builder().mcpClients(List.of(client));
                 if (names != null) {
@@ -141,11 +168,10 @@ public class AgentToolRegistry {
                 }
                 target.addAll(List.of(new RecordingToolCallbackProvider(
                         builder.build(), this::breakerFor, policy, true, cache).getToolCallbacks()));
+                discoverySucceeded(connection);
             }
             catch (RuntimeException clientEx) {
-                String clientName = client.getClientInfo() != null ? client.getClientInfo().name() : "inconnu";
-                log.warn("Client MCP « {} » indisponible lors de la découverte des outils : {}",
-                        clientName, clientEx.getMessage());
+                discoveryFailed(connection, clientEx);
             }
         }
 
@@ -154,6 +180,8 @@ public class AgentToolRegistry {
         SyncModernMcpToolCallCustomizer customizer = modernCallCustomizer == null
                 ? null : modernCallCustomizer.getIfAvailable();
         for (SyncModernMcpConnection conn : modern) {
+            String connection = conn.info() != null ? conn.info().name() : "unknown";
+            if (missing(connection)) continue;
             try {
                 var builder = SyncModernMcpToolCallbackProvider.builder().connection(conn);
                 if (names != null) {
@@ -167,12 +195,35 @@ public class AgentToolRegistry {
                 }
                 target.addAll(List.of(new RecordingToolCallbackProvider(
                         builder.build(), this::breakerFor, policy, true, cache).getToolCallbacks()));
+                discoverySucceeded(connection);
             }
             catch (RuntimeException modernEx) {
-                String connName = conn.info() != null ? conn.info().name() : "inconnu";
-                log.warn("Connexion MCP moderne « {} » indisponible lors de la découverte des outils : {}",
-                        connName, modernEx.getMessage());
+                discoveryFailed(connection, modernEx);
             }
         }
+    }
+
+    private boolean missing(String connection) {
+        McpToolCatalog connections = catalog == null ? null : catalog.getIfAvailable();
+        return connections != null && !connections.isReady(connection);
+    }
+
+    private boolean anyConnectionMissing() {
+        List<McpSyncClient> clients = mcpSyncClients == null ? List.of() : mcpSyncClients.getIfAvailable(List::of);
+        List<SyncModernMcpConnection> modern = modernConnections == null
+                ? List.of() : modernConnections.getIfAvailable(List::of);
+        return clients.stream().anyMatch(client -> missing(McpToolCatalog.connectionName(client.getClientInfo())))
+                || modern.stream().anyMatch(conn -> conn.info() != null && missing(conn.info().name()));
+    }
+
+    private void discoverySucceeded(String connection) {
+        McpToolCatalog connections = catalog == null ? null : catalog.getIfAvailable();
+        if (connections != null) connections.discoverySucceeded(connection);
+    }
+
+    private void discoveryFailed(String connection, RuntimeException failure) {
+        log.warn("Connexion MCP « {} » indisponible lors de la découverte des outils : {}", connection, failure.getMessage());
+        McpToolCatalog connections = catalog == null ? null : catalog.getIfAvailable();
+        if (connections != null) connections.discoveryFailed(connection, failure);
     }
 }

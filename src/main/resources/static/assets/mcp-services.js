@@ -48,6 +48,7 @@ export function discoveryState(server, phase) {
   if (phase === 'error') return { state: server.retrievedAt ? 'WARNING' : 'ERROR',
     label: server.retrievedAt ? 'Échec de connexion · catalogue conservé' : 'Échec de connexion' };
   if (server.stale) return { state: 'WARNING', label: 'Catalogue conservé · actualisation en échec' };
+  if (server.outage) return { state: 'ERROR', label: 'Connexion indisponible' };
   if (phase === 'ready' || server.initialized) {
     if (![server.tools, server.resources, server.resourceTemplates, server.prompts].some(rows => rows?.length)) {
       return { state: 'WARNING', label: server.reportedToolCount > 0
@@ -56,6 +57,11 @@ export function discoveryState(server, phase) {
     return { state: 'OK', label: server.cached ? 'Dernier catalogue conservé' : 'Informations récupérées' };
   }
   return { state: 'UNKNOWN', label: 'Informations non récupérées' };
+}
+
+/** Pourquoi la connexion ne sert pas ses outils, en une phrase ; vide quand elle les sert. */
+export function outageText(server) {
+  return server.outage?.message ? `Indisponible : ${server.outage.message}.` : '';
 }
 
 export function servicePrompt(server, tool) {
@@ -72,6 +78,7 @@ export function serviceAvailability(server, managed) {
   if (managed && !managed.enabled) return { state: 'UNKNOWN', label: 'Indisponible : connexion désactivée', detail: 'Vous pouvez préparer une demande ; un opérateur doit activer la connexion avant utilisation.' };
   if (server.stale) return { state: 'WARNING', label: 'Disponibilité à revalider', detail: 'Le catalogue est conservé après un échec d’actualisation. Vérifiez la connexion avant utilisation.' };
   if (server.circuitBreakerState === 'OPEN') return { state: 'ERROR', label: 'Temporairement indisponible', detail: 'La protection de la connexion est ouverte. Consultez le diagnostic avant utilisation.' };
+  if (server.outage) return { state: 'ERROR', label: 'Indisponible', detail: outageText(server) };
   if (!server.initialized) return { state: 'UNKNOWN', label: 'Disponibilité non confirmée', detail: 'Le catalogue décrit le service mais la connexion n’est pas confirmée.' };
   return { state: 'OK', label: 'Disponible à la dernière récupération', detail: 'La disponibilité peut changer. Les permissions et validations sont recontrôlées à l’exécution.' };
 }

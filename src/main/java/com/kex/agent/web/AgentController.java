@@ -121,6 +121,7 @@ class AgentController {
     private static ServerSentEvent<String> event(AgentEvent agentEvent) {
         return switch (agentEvent) {
             case AgentEvent.Sources sources -> event("sources", serialize(sources.sources(), "Sources non sérialisables"));
+            case AgentEvent.Unavailable missing -> event("unavailable", serialize(missing.servers(), "Serveurs indisponibles non sérialisables"));
             case AgentEvent.Token token -> event("token", token.text());
             case AgentEvent.ToolStart start -> event("tool-start", serialize(start, "Début d'outil non sérialisable"));
             case AgentEvent.ToolCall call -> event("tool", serialize(call, "Outil non sérialisable"));

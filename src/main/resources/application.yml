@@ -199,6 +199,9 @@ kex:
       storage-key: ${KEX_MCP_STORAGE_KEY:}
       storage-path: ${KEX_MCP_STORAGE_PATH:.kex/mcp-servers.enc}
       request-timeout: 30s
+      # Ce qu'un message du chat attend, au plus, une connexion encore fermée ; elle s'ouvre ensuite
+      # en arrière-plan. Une connexion déjà en panne n'est attendue qu'une seconde.
+      connect-wait: ${KEX_MCP_CONNECT_WAIT:5s}
       health-history-size: 50
       # Ajouter explicitement les exécutables que l'API ADMIN peut lancer (ex. npx, uvx, docker).
       # Vide par défaut : une clé d'administration compromise ne devient pas un shell distant.

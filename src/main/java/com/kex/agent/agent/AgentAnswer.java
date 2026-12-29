@@ -18,11 +18,19 @@ import java.util.List;
  * @param routing      décision de routage multi-modèles retenue, ou {@code null} hors routeur
  * @param surfaces     les vues A2UI des résultats d'outils, vide quand {@code kex.ui.a2ui.enabled}
  *                     est faux — voir {@link SurfaceComposer}
+ * @param unavailableServers les serveurs MCP dont les outils manquaient à cet échange : sans eux, une
+ *                     réponse donnée sans mesure se lit comme si aucun outil n'avait été utile
  */
 public record AgentAnswer(String conversationId, String content, List<AgentEvent.ToolCall> tools,
                           AgentUsage usage, String finishReason, List<com.kex.agent.knowledge.KnowledgeSource> sources,
                           AnswerEvidence.Evidence evidence, com.kex.agent.config.RoutingDecision routing,
-                          List<AgentEvent.Surface> surfaces) {
+                          List<AgentEvent.Surface> surfaces, List<AgentEvent.UnavailableServer> unavailableServers) {
+    public AgentAnswer(String conversationId, String content, List<AgentEvent.ToolCall> tools,
+            AgentUsage usage, String finishReason, List<com.kex.agent.knowledge.KnowledgeSource> sources,
+            AnswerEvidence.Evidence evidence, com.kex.agent.config.RoutingDecision routing,
+            List<AgentEvent.Surface> surfaces) {
+        this(conversationId, content, tools, usage, finishReason, sources, evidence, routing, surfaces, List.of());
+    }
     public AgentAnswer(String conversationId, String content, List<AgentEvent.ToolCall> tools,
             AgentUsage usage, String finishReason, List<com.kex.agent.knowledge.KnowledgeSource> sources,
             AnswerEvidence.Evidence evidence, com.kex.agent.config.RoutingDecision routing) {
@@ -44,5 +52,6 @@ public record AgentAnswer(String conversationId, String content, List<AgentEvent
     public AgentAnswer {
         sources = List.copyOf(sources);
         surfaces = surfaces == null ? List.of() : List.copyOf(surfaces);
+        unavailableServers = unavailableServers == null ? List.of() : List.copyOf(unavailableServers);
     }
 }

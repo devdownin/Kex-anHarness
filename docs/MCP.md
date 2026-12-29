@@ -453,9 +453,24 @@ curl -H "Authorization: Bearer $KEX_AGENT_API_KEY" \
   "tools":[{"name":"kex_list_topics","description":"…"}]}]
 ```
 
-`initialized: false` avec une liste d'outils vide veut dire que le serveur n'a pas encore répondu —
-les clients sont initialisés paresseusement et chaque appel retente. Un `503` sur un appel d'outil
-confirme qu'il est injoignable.
+Une connexion qui ne sert pas ses outils porte `outage`, avec la cause (`cause`, `message`) et le début
+de la panne (`since`) :
+
+| `cause` | Ce qu'il faut vérifier |
+|---|---|
+| `UNAUTHORIZED` | Le jeton : absent, erroné ou sans droit suffisant (401, 403) |
+| `NOT_FOUND` | Le chemin de l'URL : aucun service MCP n'y répond (404, 405) |
+| `UNREACHABLE` | Le serveur est arrêté, ou son URL est erronée |
+| `NO_RESPONSE` | Le serveur accepte la connexion mais ne répond pas à temps |
+| `SUSPENDED` | Le disjoncteur a coupé les appels après plusieurs échecs de suite |
+| `FAILED` | Autre échec : la ligne « indisponible » des journaux porte l'erreur d'origine |
+
+La même cause est donnée au modèle, qui doit le dire si la demande dépend de ce serveur, et à
+l'appelant : `unavailableServers` dans la réponse de `/api/agent/chat`, événement `unavailable` avant le
+premier jeton du flux. La console l'affiche sous la réponse et dans la fiche du serveur.
+
+Un serveur muet ne retient pas la conversation : le premier message l'attend au plus
+`kex.mcp.runtime.connect-wait` (5 s), les suivants 1 s, et la connexion se termine en arrière-plan.
 
 ## Ce qui se passe au démarrage et à chaque requête
 

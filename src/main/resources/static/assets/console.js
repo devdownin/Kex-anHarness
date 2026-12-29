@@ -372,6 +372,8 @@ async function platformCapabilities() {
         ready: rows.some((row) => row.initialized),
         declared: rows.length,
         unreachable: rows.filter((row) => !row.initialized).map((row) => row.connection),
+        reasons: rows.filter((row) => !row.initialized && row.outage?.message)
+          .map((row) => `${row.connection} (${row.outage.message})`),
       }))
       .catch(() => ({ supported: true, ready: false, declared: 0, unreachable: [] })),
     featureApi('automations', '/api/agent/automations').then((rows) => ({ supported: true, ready: rows.length > 0 }))
@@ -420,7 +422,9 @@ function mcpStep(mcp) {
   }
   const names = mcp.unreachable.join(', ');
   return {
-    detail: `Injoignable : ${names}. Vérifier son URL, son jeton et que le serveur tourne.`,
+    detail: mcp.reasons?.length === mcp.unreachable.length
+      ? `Indisponible : ${mcp.reasons.join(' ; ')}.`
+      : `Injoignable : ${names}. Vérifier son URL, son jeton et que le serveur tourne.`,
     // Un seul serveur en cause : la page s'ouvre filtrée sur sa fiche, pas sur la liste entière.
     href: mcp.unreachable.length === 1
       ? `#/integrations?q=${encodeURIComponent(mcp.unreachable[0])}`
