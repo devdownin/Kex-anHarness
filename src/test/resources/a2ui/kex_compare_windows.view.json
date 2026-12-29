@@ -1,0 +1,253 @@
+{
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "periods", "coverage", "topics", "stages", "explanation" ]
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Avant et après"
+  }, {
+    "id" : "periods",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "from", "middle", "to" ]
+  }, {
+    "id" : "from",
+    "component" : "MeasuredValue",
+    "label" : "Début de la période avant",
+    "value" : {
+      "@path" : "/from"
+    },
+    "format" : "timestamp"
+  }, {
+    "id" : "middle",
+    "component" : "MeasuredValue",
+    "label" : "Bascule",
+    "value" : {
+      "@path" : "/middle"
+    },
+    "format" : "timestamp"
+  }, {
+    "id" : "to",
+    "component" : "MeasuredValue",
+    "label" : "Fin de la période après",
+    "value" : {
+      "@path" : "/to"
+    },
+    "format" : "timestamp"
+  }, {
+    "id" : "coverage",
+    "component" : "CoverageBanner",
+    "coverage" : {
+      "@path" : "/coverage"
+    },
+    "warnings" : {
+      "@path" : "/warnings"
+    },
+    "truncated" : {
+      "@path" : "/truncated"
+    }
+  }, {
+    "id" : "topics",
+    "component" : "DataTable",
+    "caption" : "Activité par topic",
+    "rows" : {
+      "@path" : "/topics"
+    },
+    "note" : {
+      "@path" : "/topicsNote"
+    },
+    "columns" : [ {
+      "label" : "Topic",
+      "kind" : "link",
+      "hrefKey" : "href",
+      "key" : "topic"
+    }, {
+      "label" : "Messages avant",
+      "kind" : "measured",
+      "key" : "previous"
+    }, {
+      "label" : "Messages après",
+      "kind" : "measured",
+      "key" : "recent"
+    }, {
+      "label" : "Variation",
+      "kind" : "measured",
+      "unit" : "%",
+      "key" : "change"
+    }, {
+      "label" : "Tendance",
+      "kind" : "badge",
+      "toneKey" : "tone",
+      "key" : "trend"
+    }, {
+      "label" : "Tranches vides après",
+      "kind" : "measured",
+      "key" : "silent"
+    } ]
+  }, {
+    "id" : "stages",
+    "component" : "DataTable",
+    "caption" : "Écart entre étapes voisines",
+    "rows" : {
+      "@path" : "/stages"
+    },
+    "note" : {
+      "@path" : "/stagesNote"
+    },
+    "columns" : [ {
+      "label" : "Passage",
+      "kind" : "text",
+      "key" : "stage"
+    }, {
+      "label" : "Écart avant",
+      "kind" : "measured",
+      "unit" : "%",
+      "key" : "previous"
+    }, {
+      "label" : "Écart après",
+      "kind" : "measured",
+      "unit" : "%",
+      "key" : "recent"
+    }, {
+      "label" : "Évolution",
+      "kind" : "measured",
+      "unit" : "points",
+      "key" : "change"
+    } ]
+  }, {
+    "id" : "explanation",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/explanation"
+    },
+    "variant" : "caption"
+  } ],
+  "dataModel" : {
+    "coverage" : {
+      "complete" : true,
+      "notReached" : [ ],
+      "topicsRequested" : 3,
+      "topicsScanned" : 3,
+      "topicsNotReached" : [ ],
+      "recordsScanned" : 0,
+      "elapsedMs" : 144,
+      "stopReason" : "EXHAUSTED",
+      "windowStart" : "2026-12-29T14:43:20Z",
+      "windowEnd" : "2026-12-29T15:03:20Z"
+    },
+    "warnings" : [ ],
+    "truncated" : false,
+    "from" : {
+      "value" : 1798555400000,
+      "measured" : true
+    },
+    "middle" : {
+      "value" : 1798556000000,
+      "measured" : true
+    },
+    "to" : {
+      "value" : 1798556600000,
+      "measured" : true
+    },
+    "topics" : [ {
+      "topic" : "orders.received",
+      "href" : "https://explorer.example/topic/orders.received",
+      "previous" : {
+        "value" : 300,
+        "measured" : true
+      },
+      "recent" : {
+        "value" : 300,
+        "measured" : true
+      },
+      "change" : {
+        "value" : 0.0,
+        "measured" : true
+      },
+      "trend" : "Stable",
+      "tone" : "info",
+      "silent" : {
+        "value" : 0,
+        "measured" : true
+      }
+    }, {
+      "topic" : "orders.validated",
+      "href" : "https://explorer.example/topic/orders.validated",
+      "previous" : {
+        "value" : 196,
+        "measured" : true
+      },
+      "recent" : {
+        "value" : 100,
+        "measured" : true
+      },
+      "change" : {
+        "value" : -49.0,
+        "measured" : true
+      },
+      "trend" : "En baisse",
+      "tone" : "info",
+      "silent" : {
+        "value" : 0,
+        "measured" : true
+      }
+    }, {
+      "topic" : "orders.dlq",
+      "href" : "https://explorer.example/topic/orders.dlq",
+      "previous" : {
+        "value" : 14,
+        "measured" : true
+      },
+      "recent" : {
+        "value" : 33,
+        "measured" : true
+      },
+      "change" : {
+        "value" : 135.7,
+        "measured" : true
+      },
+      "trend" : "En hausse",
+      "tone" : "info",
+      "silent" : {
+        "value" : 0,
+        "measured" : true
+      }
+    } ],
+    "topicsNote" : "",
+    "stages" : [ {
+      "stage" : "orders.received → orders.validated",
+      "previous" : {
+        "value" : 34.7,
+        "measured" : true
+      },
+      "recent" : {
+        "value" : 66.7,
+        "measured" : true
+      },
+      "change" : {
+        "value" : 32.0,
+        "measured" : true
+      }
+    }, {
+      "stage" : "orders.validated → orders.dlq",
+      "previous" : {
+        "value" : 92.9,
+        "measured" : true
+      },
+      "recent" : {
+        "value" : 67.0,
+        "measured" : true
+      },
+      "change" : {
+        "value" : -25.9,
+        "measured" : true
+      }
+    } ],
+    "stagesNote" : "",
+    "explanation" : "Produced offsets and adjacent-stage drops are correlated activity, not proof of records lost; lag, latency and application errors require other measurements."
+  }
+}

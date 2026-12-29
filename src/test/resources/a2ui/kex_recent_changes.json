@@ -1,0 +1,47 @@
+{
+  "data": {
+    "since": "2026-12-29T14:34:26Z",
+    "changes": [
+      {
+        "topic": "orders.validated",
+        "kind": "CONFIG_CHANGED",
+        "subject": "retention.ms",
+        "before": "604800000",
+        "after": "3600000",
+        "observedAfter": "2026-12-29T15:04:06.276Z",
+        "observedBy": "2026-12-29T15:04:26.956Z"
+      }
+    ],
+    "observations": [
+      {
+        "topic": "orders.validated",
+        "observedSince": "2026-12-29T15:04:06.276Z",
+        "readings": 2
+      },
+      {
+        "topic": "orders.received",
+        "observedSince": "2026-12-29T15:04:06.276Z",
+        "readings": 2
+      }
+    ]
+  },
+  "coverage": {
+    "topicsRequested": 2,
+    "topicsScanned": 2,
+    "topicsNotReached": [],
+    "recordsScanned": 0,
+    "elapsedMs": 140,
+    "stopReason": "PARTIAL_FAILURE",
+    "windowStart": "2026-12-29T15:04:06.276Z",
+    "windowEnd": "2026-12-29T15:04:26.956Z",
+    "resumeToken": null
+  },
+  "warnings": [
+    {
+      "severity": "WARN",
+      "code": "NOT_OBSERVED_BEFORE",
+      "message": "[orders.validated, orders.received] not watched by this server since the instant asked; a change before their first reading cannot be seen"
+    }
+  ],
+  "truncated": false
+}

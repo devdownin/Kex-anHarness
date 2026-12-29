@@ -1,0 +1,61 @@
+{
+  "data": {
+    "topic": "orders.validated",
+    "groupId": "billing",
+    "groupState": "STABLE",
+    "backlogRecords": {
+      "value": 435,
+      "measured": true,
+      "reason": null
+    },
+    "productionRate": {
+      "value": 4.2701482281338965,
+      "measured": true,
+      "reason": null
+    },
+    "consumptionRate": {
+      "value": 4.2701482281338965,
+      "measured": true,
+      "reason": null
+    },
+    "estimatedCatchUpAt": {
+      "value": null,
+      "measured": false,
+      "reason": "consumption (4.27 msg/s) does not exceed production (4.27 msg/s)"
+    },
+    "estimatedCatchUpSeconds": {
+      "value": null,
+      "measured": false,
+      "reason": "consumption (4.27 msg/s) does not exceed production (4.27 msg/s)"
+    },
+    "verdict": "NOT_CATCHING_UP",
+    "explanation": "consumption (4.27 msg/s) does not exceed production (4.27 msg/s); the backlog of 435 will not shrink at these rates",
+    "windowStart": {
+      "value": "2026-12-29T15:04:06.240Z",
+      "measured": true,
+      "reason": null
+    },
+    "windowEnd": "2026-12-29T15:04:26.614Z",
+    "windowMinutes": 15,
+    "partitionsUnmeasured": []
+  },
+  "coverage": {
+    "topicsRequested": 1,
+    "topicsScanned": 1,
+    "topicsNotReached": [],
+    "recordsScanned": 0,
+    "elapsedMs": 1,
+    "stopReason": "EXHAUSTED",
+    "windowStart": "2026-12-29T15:04:06.240Z",
+    "windowEnd": "2026-12-29T15:04:26.614Z",
+    "resumeToken": null
+  },
+  "warnings": [
+    {
+      "severity": "INFO",
+      "code": "WINDOW_SHORTER",
+      "message": "the rates cover 20 s, less than half the 15 minute(s) asked: no earlier reading was held"
+    }
+  ],
+  "truncated": false
+}

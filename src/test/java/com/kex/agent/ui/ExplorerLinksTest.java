@@ -78,5 +78,9 @@ class ExplorerLinksTest {
         assertThat(links.href("kex_sql_query", null, Map.of("sql", "x".repeat(3000)))).isEmpty();
         assertThat(links.href("kex_cluster_health", null, null)).contains("https://explorer.example/kafka/cluster");
         assertThat(links.href("kex_forecast_metric", null, null)).contains("https://explorer.example/kafka/metrics");
+        assertThat(links.href("kex_list_predicted_threshold_breaches", null, null)).contains("https://explorer.example/kafka/metrics");
+        assertThat(links.href("kex_consumer_lag_trend", null, Map.of("topic", "orders", "groupId", "billing")))
+                .contains("https://explorer.example/kafka/topic/orders");
+        assertThat(links.href("kex_consumer_lag_trend", null, null)).isEmpty();
     }
 }

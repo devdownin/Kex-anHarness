@@ -45,6 +45,21 @@ final class ToolResultFields {
     }
 
     /**
+     * Une date ISO-8601, nue ou dans une mesure, rendue en millisecondes : la console n'affiche une date
+     * qu'à partir d'un nombre. Un texte qui n'est pas une date est non mesuré, jamais recopié.
+     */
+    static Map<String, Object> instant(JsonNode node) {
+        JsonNode value = node != null && node.isObject() && node.path("measured").asBoolean(false) ? node.get("value") : node;
+        if (value == null || !value.isTextual()) return measured(node);
+        try {
+            return Map.of("measured", true, "value", java.time.Instant.parse(value.textValue()).toEpochMilli());
+        }
+        catch (java.time.format.DateTimeParseException e) {
+            return Map.of("measured", false, "reason", "date illisible dans le résultat de l'outil");
+        }
+    }
+
+    /**
      * Les champs d'Explorer recopiés, plus les deux que la console lit ({@code complete},
      * {@code notReached}). Complet se décide comme Explorer le décide ({@code Coverage.complete()},
      * non sérialisé) : sur {@code EXHAUSTED}, et rien d'autre — avec en plus aucune source non lue.

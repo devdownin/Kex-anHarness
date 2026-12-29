@@ -1,0 +1,309 @@
+{
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "explanation", "measures", "coverage", "consumers", "charts", "charts_note" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "subject", "verdict" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Dossier d'incident"
+  }, {
+    "id" : "subject",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/subject"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "verdict",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/verdict"
+    },
+    "tone" : {
+      "@path" : "/tone"
+    }
+  }, {
+    "id" : "explanation",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/explanation"
+    }
+  }, {
+    "id" : "measures",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "produced", "lag", "last" ]
+  }, {
+    "id" : "produced",
+    "component" : "MeasuredValue",
+    "label" : "Messages produits",
+    "value" : {
+      "@path" : "/produced"
+    }
+  }, {
+    "id" : "lag",
+    "component" : "MeasuredValue",
+    "label" : "Plus grand retard",
+    "value" : {
+      "@path" : "/lag"
+    },
+    "unit" : "messages"
+  }, {
+    "id" : "last",
+    "component" : "MeasuredValue",
+    "label" : "Dernière activité",
+    "value" : {
+      "@path" : "/last"
+    },
+    "format" : "timestamp"
+  }, {
+    "id" : "coverage",
+    "component" : "CoverageBanner",
+    "coverage" : {
+      "@path" : "/coverage"
+    },
+    "warnings" : {
+      "@path" : "/warnings"
+    },
+    "truncated" : {
+      "@path" : "/truncated"
+    }
+  }, {
+    "id" : "consumers",
+    "component" : "DataTable",
+    "caption" : "Consommateurs",
+    "rows" : {
+      "@path" : "/consumers"
+    },
+    "note" : {
+      "@path" : "/consumersNote"
+    },
+    "columns" : [ {
+      "label" : "Groupe",
+      "kind" : "text",
+      "key" : "groupId"
+    }, {
+      "label" : "Topic",
+      "kind" : "text",
+      "key" : "topic"
+    }, {
+      "label" : "Verdict",
+      "kind" : "badge",
+      "toneKey" : "tone",
+      "key" : "verdict"
+    }, {
+      "label" : "Retard (messages)",
+      "kind" : "measured",
+      "key" : "recordLag"
+    }, {
+      "format" : "duration",
+      "label" : "Âge",
+      "kind" : "measured",
+      "key" : "lagMs"
+    }, {
+      "label" : "Membres",
+      "kind" : "measured",
+      "key" : "members"
+    }, {
+      "label" : "Explication",
+      "kind" : "text",
+      "key" : "note"
+    } ]
+  }, {
+    "id" : "charts",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : {
+      "componentId" : "chart_card",
+      "path" : "/charts"
+    }
+  }, {
+    "id" : "chart_card",
+    "component" : "Card",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "child" : "chart"
+  }, {
+    "id" : "chart",
+    "component" : "TimeSeries",
+    "caption" : {
+      "@path" : "title"
+    },
+    "series" : {
+      "@path" : "series"
+    },
+    "mark" : "bar",
+    "unit" : "messages",
+    "note" : {
+      "@path" : "note"
+    },
+    "empty" : {
+      "@path" : "empty"
+    }
+  }, {
+    "id" : "charts_note",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/chartsNote"
+    },
+    "variant" : "caption"
+  } ],
+  "dataModel" : {
+    "subject" : "commandes",
+    "verdict" : "WARNING",
+    "tone" : "warning",
+    "coverage" : {
+      "complete" : true,
+      "notReached" : [ ],
+      "topicsRequested" : 2,
+      "topicsScanned" : 2,
+      "topicsNotReached" : [ ],
+      "recordsScanned" : 0,
+      "elapsedMs" : 27,
+      "stopReason" : "EXHAUSTED",
+      "windowStart" : "2026-12-29T14:48:45Z",
+      "windowEnd" : "2026-12-29T15:03:45Z"
+    },
+    "warnings" : [ {
+      "severity" : "INFO",
+      "code" : "BUDGET_CLAMPED",
+      "message" : "maxGroups was clamped from 2147483647 to the server ceiling of 50"
+    } ],
+    "truncated" : false,
+    "explanation" : "a consumer is behind or rebalancing while the process remains observable",
+    "produced" : {
+      "value" : 604,
+      "measured" : true
+    },
+    "lag" : {
+      "value" : 435,
+      "measured" : true
+    },
+    "last" : {
+      "value" : 1798556667631,
+      "measured" : true
+    },
+    "consumers" : [ {
+      "groupId" : "billing",
+      "topic" : "orders.validated",
+      "verdict" : "BEHIND",
+      "tone" : "info",
+      "recordLag" : {
+        "value" : 435,
+        "measured" : true
+      },
+      "lagMs" : {
+        "value" : 1828713,
+        "measured" : true
+      },
+      "members" : {
+        "value" : 1,
+        "measured" : true
+      },
+      "note" : "435 record(s) waiting and members are assigned; ordinary on a live topic — compare the age over two calls to tell draining from stuck"
+    } ],
+    "consumersNote" : "",
+    "charts" : [ {
+      "title" : "orders.received",
+      "series" : [ {
+        "label" : "Messages produits",
+        "style" : "measured",
+        "points" : [ {
+          "at" : 1798555725000,
+          "value" : 38
+        }, {
+          "at" : 1798555800000,
+          "value" : 37
+        }, {
+          "at" : 1798555875000,
+          "value" : 38
+        }, {
+          "at" : 1798555950000,
+          "value" : 37
+        }, {
+          "at" : 1798556025000,
+          "value" : 38
+        }, {
+          "at" : 1798556100000,
+          "value" : 37
+        }, {
+          "at" : 1798556175000,
+          "value" : 38
+        }, {
+          "at" : 1798556250000,
+          "value" : 37
+        }, {
+          "at" : 1798556325000,
+          "value" : 38
+        }, {
+          "at" : 1798556400000,
+          "value" : 37
+        }, {
+          "at" : 1798556475000,
+          "value" : 38
+        }, {
+          "at" : 1798556550000,
+          "value" : 37
+        } ]
+      } ],
+      "note" : "Une barre par tranche de 75 s.",
+      "empty" : "Activité non mesurée : ce n’est pas une absence de messages."
+    }, {
+      "title" : "orders.validated",
+      "series" : [ {
+        "label" : "Messages produits",
+        "style" : "measured",
+        "points" : [ {
+          "at" : 1798555725000,
+          "value" : 17
+        }, {
+          "at" : 1798555800000,
+          "value" : 12
+        }, {
+          "at" : 1798555875000,
+          "value" : 13
+        }, {
+          "at" : 1798555950000,
+          "value" : 12
+        }, {
+          "at" : 1798556025000,
+          "value" : 13
+        }, {
+          "at" : 1798556100000,
+          "value" : 12
+        }, {
+          "at" : 1798556175000,
+          "value" : 13
+        }, {
+          "at" : 1798556250000,
+          "value" : 12
+        }, {
+          "at" : 1798556325000,
+          "value" : 13
+        }, {
+          "at" : 1798556400000,
+          "value" : 12
+        }, {
+          "at" : 1798556475000,
+          "value" : 13
+        }, {
+          "at" : 1798556550000,
+          "value" : 12
+        } ]
+      } ],
+      "note" : "Une barre par tranche de 75 s.",
+      "empty" : "Activité non mesurée : ce n’est pas une absence de messages."
+    } ],
+    "chartsNote" : ""
+  }
+}

@@ -39,14 +39,17 @@ public class ExplorerLinks {
         if (base.isEmpty() || tool == null) return Optional.empty();
         JsonNode data = result == null ? null : result.get("data");
         String href = switch (tool) {
-            case "kex_consumer_lag", "kex_diagnose_consumer" -> topic(text(data, "topic"));
+            case "kex_consumer_lag", "kex_diagnose_consumer", "kex_catch_up_estimate", "kex_consumer_progress",
+                 "kex_pending_business_keys" -> topic(text(data, "topic"));
+            // Son résultat ne nomme que le groupe : le topic est celui de l'appel.
+            case "kex_consumer_lag_trend" -> topic(string(arguments, "topic"));
             case "kex_dlq_diagnosis" -> topic(text(data, "queueTopic"));
             case "kex_topic_activity" -> data != null && data.isArray() && data.size() == 1
                     ? topic(text(data.get(0), "topic")) : null;
             case "kex_trace_key" -> trace(arguments);
             case "kex_sql_query" -> sql(arguments);
             case "kex_cluster_health" -> base + "/cluster";
-            case "kex_metric_history", "kex_forecast_metric" -> base + "/metrics";
+            case "kex_metric_history", "kex_forecast_metric", "kex_list_predicted_threshold_breaches" -> base + "/metrics";
             default -> null;
         };
         return Optional.ofNullable(href).filter(url -> url.length() <= MAX_HREF);

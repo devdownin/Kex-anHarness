@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Component;
@@ -20,13 +21,15 @@ import static com.kex.agent.ui.ToolResultFields.text;
 import static com.kex.agent.ui.ToolResultFields.textOr;
 
 /**
- * La vue de {@code kex_process_health} : le statut d'un processus métier, l'activité de ses topics et
+ * La vue de {@code kex_process_health} et de {@code kex_incident_evidence}, qui rend la même santé dans un
+ * dossier daté : le statut d'un processus métier, l'activité de ses topics et
  * l'état de ses consommateurs. Le statut est celui de l'outil : la vue n'en déduit aucun.
  */
 @Component
 public class ProcessHealthPresenter implements SurfacePresenter {
 
     static final String TOOL = "kex_process_health";
+    static final String EVIDENCE = "kex_incident_evidence";
 
     private static final Map<String, String> TONES = Map.of("OK", "ok", "WARNING", "warning", "ERROR", "danger",
             "UNKNOWN", "unknown");
@@ -37,13 +40,21 @@ public class ProcessHealthPresenter implements SurfacePresenter {
     }
 
     @Override
+    public Set<String> tools() {
+        return Set.of(TOOL, EVIDENCE);
+    }
+
+    @Override
     public List<SurfaceAction> actions(String tool, JsonNode result, Map<String, Object> arguments) {
-        return ExplorerViews.refresh(TOOL, arguments);
+        return ExplorerViews.refresh(tool, arguments);
     }
 
     @Override
     public Optional<Presentation> present(JsonNode result, A2uiProperties limits) {
         JsonNode data = result == null ? null : result.get("data");
+        // Les « facts » du dossier redisent ces mesures en phrases : la vue ne les répète pas.
+        boolean evidence = data != null && data.path("health").isObject();
+        if (evidence) data = data.get("health");
         if (data == null || !data.isObject() || text(data, "process") == null || !data.path("activity").isArray()) {
             return Optional.empty();
         }
@@ -53,7 +64,7 @@ public class ProcessHealthPresenter implements SurfacePresenter {
         Map<String, Object> model = new LinkedHashMap<>();
         List<Map<String, Object>> components = new ArrayList<>();
         List<String> children = new ArrayList<>(List.of("header", "explanation", "measures", "coverage"));
-        ExplorerViews.header(components, model, "Santé d'un processus", text(data, "process"), status,
+        ExplorerViews.header(components, model, evidence ? "Dossier d'incident" : "Santé d'un processus", text(data, "process"), status,
                 status == null ? "unknown" : TONES.getOrDefault(status, "unknown"));
         components.add(basic("explanation", "Text", "text", path("/explanation")));
         components.add(basic("measures", "Row", "children", List.of("produced", "lag", "last")));

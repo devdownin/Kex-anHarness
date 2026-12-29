@@ -23,8 +23,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Les vues d'Argos Explorer et d'Argos RAG. Les résultats {@code kex_topic_activity},
  * {@code kex_cluster_health}, {@code kex_process_health}, {@code kex_diagnose_consumer} et
- * {@code kex_sql_query} ont été relevés sur Argos Explorer 2.33.1 devant un vrai broker ; ceux des
- * métriques et des passages sont écrits d'après les types que ces serveurs sérialisent.
+ * {@code kex_sql_query} ont été relevés sur Argos Explorer 2.33.1 devant un vrai broker, comme ceux de
+ * l'impact d'un consommateur, des changements, des déploiements, des deux périodes et du dossier
+ * d'incident ; ceux des métriques, des seuils prédits et des passages sont écrits d'après les types que ces serveurs sérialisent.
  */
 class ExplorerPresentersTest {
 
@@ -34,7 +35,9 @@ class ExplorerPresentersTest {
     private static final ExplorerLinks LINKS = new ExplorerLinks(new ExplorerUiProperties("https://explorer.example/"));
     private static final List<SurfacePresenter> PRESENTERS = List.of(new TopicActivityPresenter(LINKS),
             new MetricSeriesPresenter(), new ClusterHealthPresenter(), new ConsumerDiagnosisPresenter(),
-            new ProcessHealthPresenter(), new SqlResultPresenter(), new KnowledgePassagesPresenter());
+            new ProcessHealthPresenter(), new SqlResultPresenter(), new KnowledgePassagesPresenter(),
+            new ConsumerImpactPresenter(), new RecentChangesPresenter(LINKS), new DeploymentEventsPresenter(),
+            new WindowsComparisonPresenter(LINKS), new PredictedBreachesPresenter());
 
     private static ObjectNode fixture(String tool) throws IOException {
         try (InputStream in = ExplorerPresentersTest.class.getResourceAsStream("/a2ui/" + tool + ".json")) {
@@ -53,7 +56,10 @@ class ExplorerPresentersTest {
     /** {@code -Da2ui.regenerate=true} réécrit la vue que le test navigateur dessine. */
     @ParameterizedTest
     @ValueSource(strings = {"kex_topic_activity", "kex_metric_history", "kex_forecast_metric", "kex_cluster_health",
-            "kex_diagnose_consumer", "kex_process_health", "kex_sql_query", "spectra_search"})
+            "kex_diagnose_consumer", "kex_process_health", "kex_sql_query",
+            "kex_consumer_lag_trend", "kex_catch_up_estimate", "kex_consumer_progress",
+            "kex_pending_business_keys", "kex_recent_changes", "kex_deployment_events",
+            "kex_compare_windows", "kex_list_predicted_threshold_breaches", "kex_incident_evidence", "spectra_search"})
     void chaque_vue_respecte_le_catalogue_et_reste_celle_que_la_console_dessine(String tool) throws IOException {
         var view = presenter(tool).present(fixture(tool), LIMITS).orElseThrow();
         A2uiConformance.check(view.components());
@@ -68,7 +74,10 @@ class ExplorerPresentersTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"kex_topic_activity", "kex_metric_history", "kex_forecast_metric", "kex_cluster_health",
-            "kex_diagnose_consumer", "kex_process_health", "kex_sql_query"})
+            "kex_diagnose_consumer", "kex_process_health", "kex_sql_query",
+            "kex_consumer_lag_trend", "kex_catch_up_estimate", "kex_consumer_progress",
+            "kex_pending_business_keys", "kex_recent_changes", "kex_deployment_events",
+            "kex_compare_windows", "kex_list_predicted_threshold_breaches", "kex_incident_evidence"})
     void le_bouton_relance_l_outil_appele_avec_ses_arguments_et_n_existe_pas_sans_eux(String tool) {
         assertThat(presenter(tool).actions(tool, null, Map.of("a", 1)))
                 .containsExactly(new SurfaceAction(SurfaceAction.REFRESH, "Rafraîchir", tool, Map.of("a", 1)));
@@ -221,6 +230,151 @@ class ExplorerPresentersTest {
         JsonNode asked = model("spectra_ask", JSON.readTree("{\"answer\":\"a\",\"sources\":[]}"), LIMITS);
         assertThat(asked.get("passagesNote").asText()).isEqualTo("Aucun passage trouvé dans cette collection.");
         assertThat(asked.get("scope").asText()).isEmpty();
+    }
+
+    @Test
+    void la_tendance_du_retard_ne_conclut_pas_sans_deux_releves() throws IOException {
+        ObjectNode result = fixture("kex_consumer_lag_trend");
+        ObjectNode change = (ObjectNode) result.at("/data/lagChange");
+        assertThat(model("kex_consumer_lag_trend", result, LIMITS).get("explanation").asText()).isEqualTo("Le retard est stable.");
+        change.put("value", 12);
+        assertThat(model("kex_consumer_lag_trend", result, LIMITS).get("explanation").asText()).isEqualTo("Le retard augmente.");
+        change.put("value", -12);
+        assertThat(model("kex_consumer_lag_trend", result, LIMITS).get("explanation").asText()).isEqualTo("Le retard diminue.");
+        change.putNull("value").put("measured", false).put("reason", "two complete readings required");
+        JsonNode first = model("kex_consumer_lag_trend", result, LIMITS);
+        assertThat(first.get("explanation").asText()).contains("non mesurée");
+        assertThat(first.at("/change/reason").asText()).isEqualTo("two complete readings required");
+    }
+
+    @Test
+    void un_rattrapage_estime_a_une_date_et_se_dit_une_projection() throws IOException {
+        ObjectNode result = fixture("kex_catch_up_estimate");
+        JsonNode blocked = model("kex_catch_up_estimate", result, LIMITS);
+        assertThat(blocked.get("tone").asText()).isEqualTo("warning");
+        assertThat(blocked.get("verdict").asText()).isEqualTo("NE RATTRAPE PAS");
+        assertThat(blocked.at("/catchUpAt/measured").asBoolean()).isFalse();
+        assertThat(blocked.at("/catchUpAt/reason").asText()).contains("does not exceed production");
+
+        ObjectNode data = (ObjectNode) result.get("data");
+        data.put("verdict", "CATCHING_UP").putArray("partitionsUnmeasured").add(1).add(2);
+        ((ObjectNode) data.get("estimatedCatchUpAt")).put("measured", true).put("value", "2026-12-29T16:00:00Z").putNull("reason");
+        JsonNode model = model("kex_catch_up_estimate", result, LIMITS);
+        assertThat(model.get("tone").asText()).isEqualTo("ok");
+        assertThat(model.at("/catchUpAt/value").asLong()).isEqualTo(1798560000000L);
+        assertThat(model.get("facts").asText()).contains("pas une promesse", "2 partitions non mesurées");
+
+        ((ObjectNode) data.get("estimatedCatchUpAt")).put("value", "bientôt");
+        assertThat(model("kex_catch_up_estimate", result, LIMITS).at("/catchUpAt/reason").asText()).contains("date illisible");
+    }
+
+    @Test
+    void un_groupe_sans_rien_a_lire_n_est_pas_en_panne() throws IOException {
+        ObjectNode result = fixture("kex_consumer_progress");
+        assertThat(model("kex_consumer_progress", result, LIMITS).get("facts").asText())
+                .isEqualTo("2 partitions avancées · 1 partition bloquée");
+        for (Map.Entry<String, String> expected : Map.of("IDLE", "info", "STALLED", "danger", "UNKNOWN", "unknown").entrySet()) {
+            ((ObjectNode) result.get("data")).put("verdict", expected.getKey());
+            assertThat(model("kex_consumer_progress", result, LIMITS).get("tone").asText()).isEqualTo(expected.getValue());
+        }
+    }
+
+    @Test
+    void un_comptage_interrompu_d_objets_metier_se_dit_un_minimum() throws IOException {
+        ObjectNode result = fixture("kex_pending_business_keys");
+        assertThat(model("kex_pending_business_keys", result, LIMITS).get("verdict").asText()).isEqualTo("COMPTAGE COMPLET");
+        ((ObjectNode) result.get("data")).put("exhaustive", false).put("keysUnreadable", 1).putNull("keyField");
+        var view = presenter("kex_pending_business_keys").present(result, LIMITS).orElseThrow();
+        JsonNode model = JSON.valueToTree(view.dataModel());
+        assertThat(model.get("verdict").asText()).isEqualTo("AU MOINS");
+        assertThat(model.get("explanation").asText()).contains("minimum");
+        assertThat(view.components()).anyMatch(component -> "Objets distincts, au moins".equals(component.get("label")));
+        assertThat(model.get("facts").asText()).contains("clé Kafka du message", "1 message sans clé lisible");
+    }
+
+    @Test
+    void sans_changement_releve_la_vue_dit_si_c_est_une_preuve() throws IOException {
+        ObjectNode result = fixture("kex_recent_changes");
+        JsonNode change = model("kex_recent_changes", result, LIMITS).get("changes").get(0);
+        assertThat(change.get("kind").asText()).isEqualTo("Configuration");
+        assertThat(change.get("href").asText()).isEqualTo("https://explorer.example/topic/orders.validated");
+        assertThat(change.at("/observedAfter/value").asLong()).isLessThan(change.at("/observedBy/value").asLong());
+
+        ((ObjectNode) result.get("data")).putArray("changes");
+        assertThat(model("kex_recent_changes", result, LIMITS).get("changesNote").asText()).contains("pas une preuve");
+        ((ObjectNode) result.get("coverage")).put("stopReason", "EXHAUSTED");
+        assertThat(model("kex_recent_changes", result, LIMITS).get("changesNote").asText()).isEqualTo("Aucun changement relevé.");
+    }
+
+    @Test
+    void des_deploiements_sans_source_sont_inconnus_pas_absents() throws IOException {
+        ObjectNode result = fixture("kex_deployment_events");
+        ObjectNode data = (ObjectNode) result.get("data");
+        ((ObjectNode) data.get("events").get(2)).put("timeSource", "RECORD");
+        data.put("recordsUnreadable", 2);
+        JsonNode model = model("kex_deployment_events", result, LIMITS);
+        assertThat(model.get("events").get(0).get("version").asText()).as("le plus récent d'abord").isEqualTo("3.5.0");
+        assertThat(model.get("events").get(0).get("note").asText()).isEqualTo("Daté par sa publication dans Kafka.");
+        assertThat(model.get("events").get(1).get("tone").asText()).isEqualTo("danger");
+        assertThat(model.get("facts").asText()).isEqualTo("2 événements illisibles");
+        assertThat(model("kex_deployment_events", result, TIGHT).get("eventsNote").asText()).startsWith("2 déploiements non affichés");
+
+        data.putArray("events");
+        assertThat(model("kex_deployment_events", result, LIMITS).get("eventsNote").asText()).isEqualTo("Aucun déploiement sur la période.");
+        ((ObjectNode) result.get("coverage")).put("stopReason", "LIMIT");
+        assertThat(model("kex_deployment_events", result, LIMITS).get("eventsNote").asText()).contains("pas une preuve");
+        data.put("status", "NOT_CONFIGURED").putNull("source");
+        JsonNode unknown = model("kex_deployment_events", result, LIMITS);
+        assertThat(unknown.get("eventsNote").asText()).contains("inconnus, pas absents");
+        assertThat(unknown.get("tone").asText()).isEqualTo("unknown");
+    }
+
+    @Test
+    void une_periode_non_mesuree_garde_sa_raison() throws IOException {
+        ObjectNode result = fixture("kex_compare_windows");
+        ObjectNode topic = (ObjectNode) result.at("/data/topics/0");
+        topic.put("activityTrend", "UNKNOWN");
+        ((ObjectNode) topic.get("recent")).putNull("value").put("measured", false).put("reason", "topic was not reached");
+        JsonNode row = model("kex_compare_windows", result, LIMITS).get("topics").get(0);
+        assertThat(row.at("/previous/value").asLong()).isEqualTo(300);
+        assertThat(row.at("/recent/reason").asText()).isEqualTo("topic was not reached");
+        assertThat(row.at("/silent/measured").asBoolean()).isFalse();
+        assertThat(row.get("trend").asText()).isEqualTo("Non mesuré");
+        assertThat(model("kex_compare_windows", result, LIMITS).at("/topics/2/change/value").asDouble()).isEqualTo(135.7);
+        ((ObjectNode) result.get("data")).putArray("stages");
+        assertThat(presenter("kex_compare_windows").present(result, LIMITS).orElseThrow().components())
+                .noneMatch(component -> "stages".equals(component.get("id")));
+    }
+
+    @Test
+    void les_seuils_franchis_passent_devant_et_un_releve_partiel_ne_rassure_pas() throws IOException {
+        ObjectNode result = fixture("kex_list_predicted_threshold_breaches");
+        JsonNode model = model("kex_list_predicted_threshold_breaches", result, LIMITS);
+        assertThat(model.get("verdict").asText()).isEqualTo("1 FRANCHISSEMENT PRÉVU");
+        assertThat(model.get("series").findValuesAsText("outcome"))
+                .containsExactly("Franchissement prévu", "Non évalué", "Pas de franchissement", "Sans seuil");
+        assertThat(model.at("/series/1/bound/reason").asText()).contains("LAST_VALUE");
+
+        ArrayNode series = (ArrayNode) result.get("data");
+        ((ObjectNode) series.get(0).at("/breach/threshold")).put("visibility", "SHADOW");
+        series.remove(1);
+        JsonNode partial = model("kex_list_predicted_threshold_breaches", result, LIMITS);
+        assertThat(partial.get("verdict").asText()).isEqualTo("INCOMPLET");
+        assertThat(partial.at("/series/1/note").asText()).contains("mode observation");
+        ((ObjectNode) result.get("coverage")).put("stopReason", "EXHAUSTED").putArray("topicsNotReached");
+        assertThat(model("kex_list_predicted_threshold_breaches", result, LIMITS).get("verdict").asText()).isEqualTo("AUCUN PRÉVU");
+        series.removeAll();
+        assertThat(model("kex_list_predicted_threshold_breaches", result, LIMITS).get("seriesNote").asText()).isEqualTo("Aucune série à évaluer.");
+    }
+
+    @Test
+    void un_dossier_d_incident_reprend_la_sante_du_processus() throws IOException {
+        var view = presenter("kex_incident_evidence").present(fixture("kex_incident_evidence"), LIMITS).orElseThrow();
+        assertThat(view.components()).anyMatch(component -> "Dossier d'incident".equals(component.get("text")));
+        JsonNode model = JSON.valueToTree(view.dataModel());
+        assertThat(model.get("subject").asText()).isEqualTo("commandes");
+        assertThat(model.get("charts")).hasSize(2);
+        assertThat(model.get("consumers").get(0).get("groupId").asText()).isEqualTo("billing");
     }
 
     @Test

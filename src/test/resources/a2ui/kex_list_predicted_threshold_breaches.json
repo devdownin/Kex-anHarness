@@ -1,0 +1,91 @@
+{
+  "data": [
+    {
+      "seriesId": "a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2",
+      "outcome": "NO_BREACH",
+      "reason": "Conservative bound stays within the threshold",
+      "breach": {
+        "threshold": {
+          "seriesId": "a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2a1b2",
+          "definitionVersion": "1",
+          "breached": false,
+          "threshold": 500,
+          "direction": "ABOVE",
+          "horizonPoints": 12,
+          "confidence": 0.9,
+          "confidenceBound": 312.5,
+          "historyQuality": "COMPLETE",
+          "visibility": "ACTIVE",
+          "forecastStatus": "READY",
+          "basis": "nominal quantile"
+        },
+        "resultKey": "r",
+        "evaluatedAt": 1798556668000,
+        "windowEndAt": 1798560268000,
+        "generatedAt": 1798556640000,
+        "historyEndAt": 1798556600000,
+        "modelId": "timesfm",
+        "modelRevision": "r1",
+        "inputFingerprint": "f",
+        "profileFingerprint": "p"
+      }
+    },
+    {
+      "seriesId": "c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4",
+      "outcome": "BREACH",
+      "reason": "Conservative bound crosses the threshold",
+      "breach": {
+        "threshold": {
+          "seriesId": "c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4c3d4",
+          "definitionVersion": "1",
+          "breached": true,
+          "threshold": 1000,
+          "direction": "ABOVE",
+          "horizonPoints": 12,
+          "confidence": 0.9,
+          "confidenceBound": 1184.2,
+          "historyQuality": "COMPLETE",
+          "visibility": "ACTIVE",
+          "forecastStatus": "READY",
+          "basis": "nominal quantile"
+        },
+        "resultKey": "r",
+        "evaluatedAt": 1798556668000,
+        "windowEndAt": 1798560268000,
+        "generatedAt": 1798556640000,
+        "historyEndAt": 1798556600000,
+        "modelId": "timesfm",
+        "modelRevision": "r1",
+        "inputFingerprint": "f",
+        "profileFingerprint": "p"
+      }
+    },
+    {
+      "seriesId": "e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6",
+      "outcome": "NOT_EVALUATED",
+      "reason": "Latest forecast is a LAST_VALUE fallback without an interval: model unavailable",
+      "breach": null
+    },
+    {
+      "seriesId": "0718071807180718071807180718071807180718071807180718071807180718",
+      "outcome": "NO_POLICY",
+      "reason": "No threshold policy is configured",
+      "breach": null
+    }
+  ],
+  "coverage": {
+    "topicsRequested": 4,
+    "topicsScanned": 3,
+    "topicsNotReached": [
+      "e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6"
+    ],
+    "recordsScanned": 0,
+    "elapsedMs": 12,
+    "stopReason": "PARTIAL_FAILURE",
+    "windowStart": null,
+    "windowEnd": null,
+    "resumeToken": null
+  },
+  "warnings": [],
+  "truncated": false
+}

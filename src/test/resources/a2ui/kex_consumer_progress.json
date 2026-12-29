@@ -1,0 +1,47 @@
+{
+  "data": {
+    "topic": "orders.validated",
+    "groupId": "billing",
+    "groupState": "STABLE",
+    "since": "2026-12-29T15:04:26Z",
+    "baselineAt": {
+      "value": "2026-12-29T15:04:06.240Z",
+      "measured": true,
+      "reason": null
+    },
+    "advanced": {
+      "value": true,
+      "measured": true,
+      "reason": null
+    },
+    "recordsConsumedSince": {
+      "value": 87,
+      "measured": true,
+      "reason": null
+    },
+    "partitionsAdvanced": 2,
+    "partitionsStalled": 1,
+    "partitionsIdle": 0,
+    "partitionsUnmeasured": [],
+    "lagNow": {
+      "value": 435,
+      "measured": true,
+      "reason": null
+    },
+    "verdict": "PROGRESSING",
+    "explanation": "2 partition(s) committed 87 record(s) further since the reference reading"
+  },
+  "coverage": {
+    "topicsRequested": 1,
+    "topicsScanned": 1,
+    "topicsNotReached": [],
+    "recordsScanned": 0,
+    "elapsedMs": 1,
+    "stopReason": "EXHAUSTED",
+    "windowStart": "2026-12-29T15:04:06.240Z",
+    "windowEnd": "2026-12-29T15:04:26.630Z",
+    "resumeToken": null
+  },
+  "warnings": [],
+  "truncated": false
+}
