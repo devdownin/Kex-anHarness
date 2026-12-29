@@ -13,6 +13,7 @@ import { userMissions } from './user-missions.js';
 import { readAttachments, contextText, skillCategory, summary } from './user-context.js';
 import { events, progressText } from './user-stream.js';
 import { auditProgress, auditStarter, auditStarters } from './user-audit.js';
+import { linkFigures } from './answer-figures.js';
 import { foldSurfaces, keepSurfaceOpen, renderSurfaceEvent } from './a2ui-renderer.js';
 import { activity, parameterFields, parseResponse, responsePrompt, skillSignature } from './user-experience.js';
 
@@ -358,6 +359,7 @@ function drawSurfaces(article, turn) {
   });
   foldSurfaces(box);
   if (box.childElementCount) article.append(box);
+  if (turn.completed) article.querySelectorAll('.answer').forEach((answer) => linkFigures(answer, box));
 }
 /** L'encart d'audit : seulement si Argos Architect a publié des compétences qu'un humain a approuvées. */
 function drawAudit() {

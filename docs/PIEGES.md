@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 28
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 63
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 64
 - [Tests](#tests) — 16
 - [CI, image et publication](#ci-image-et-publication) — 12
 - [Protocole A2A](#protocole-a2a) — 19
@@ -1167,6 +1167,10 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   change à chaque départ ; ce qui revient ensuite va dans l'historique, pas à l'écran. Test : `a2ui.mjs`,
   « quitter une conversation pendant la réponse ». Purgée pendant sa réponse, elle se réécrivait même dans le
   navigateur : `purged` l'empêche.
+- **La conclusion de l'agent ne sert pas d'entrée à une investigation.** La carte de l'alerte est donnée au
+  modèle qui enquête : y copier une réponse de conversation lui dicterait son hypothèse. `answer-actions.js`
+  ne transmet que la question. Jointe à une alerte, la réponse est relue par une personne et la note dit
+  qu'elle vient de l'agent. Test : `a2ui.mjs`, « ouvrir une investigation transmet la question ».
 
 ## Tests
 

@@ -18,6 +18,8 @@ import { events as serverSentEvents, progressText } from './user-stream.js';
 import { copyText, renderMarkdown } from './markdown-view.js';
 import { foldSurfaces, keepSurfaceOpen, renderSurfaceEvent } from './a2ui-renderer.js';
 import { replaceSurface } from './a2ui-model.js';
+import { linkFigures } from './answer-figures.js';
+import { offerFollowUp } from './answer-actions.js';
 
 const CONVERSATION_STORAGE = 'kex.agent.conversation';
 
@@ -505,7 +507,7 @@ function replayContext(id) {
       renderEvidence(turn, saved.evidence);
       renderUsage(turn, saved.usage);
       renderRouting(turn, saved.routing);
-      renderCopyAction(turn, saved.text);
+      finishAnswer(turn, saved.text, id);
     }
   });
 }
@@ -675,6 +677,18 @@ function ensureTurnActions(turn) {
   return bar;
 }
 
+/** Ce qu'une réponse complète offre : ses gestes, et ses chiffres reliés aux vues qui les affichent. */
+function finishAnswer(turn, text, id = conversationId) {
+  if (!text?.trim()) return;
+  renderCopyAction(turn, text);
+  linkFigures(turn.querySelector('.bubble'), turn.querySelector('.turn-surfaces'));
+  // Après un échec réessayé, le tour d'avant est l'erreur : la question est le dernier message envoyé.
+  let asked = turn.previousElementSibling;
+  while (asked && !asked.matches('.turn.user')) asked = asked.previousElementSibling;
+  const question = asked?.querySelector('.bubble')?.textContent || 'question non retrouvée';
+  offerFollowUp(ensureTurnActions(turn), question, text, id);
+}
+
 /** Permet de copier ou télécharger la réponse Markdown entière en un clic, sans embarquer les badges d'état. */
 function renderCopyAction(turn, text) {
   if (!text || !text.trim() || turn.querySelector('.turn-copy')) return;
@@ -789,7 +803,10 @@ async function runSurfaceAction(node, surface, message, live) {
   const fresh = surfaceNode(next, live);
   const box = node?.closest('.turn-surfaces');
   if (node && fresh) node.replaceWith(fresh);
-  if (box) foldSurfaces(box);
+  if (box) {
+    foldSurfaces(box);
+    linkFigures(box.closest('.turn')?.querySelector('.bubble'), box);
+  }
   const pending = live.surfaces;
   const index = Array.isArray(pending) ? pending.indexOf(surface) : -1;
   if (index >= 0) pending[index] = next;
@@ -991,7 +1008,7 @@ async function sendStreaming(message, surface = mainSurface(message)) {
     }
     bubble.classList.remove('caret');
     if (completed && !failed && accumulatedText.trim()) {
-      renderCopyAction(turn, accumulatedText);
+      finishAnswer(turn, accumulatedText, ownConversationId);
       if (TRUNCATED.has((finishReason || '').toLowerCase())) {
         surface.retry(turn);
       }
@@ -1042,7 +1059,7 @@ async function sendBlocking(message) {
   renderUnavailable(turn, answer.unavailableServers, conversation);
   renderUsage(turn, answer.usage);
   renderRouting(turn, answer.routing);
-  renderCopyAction(turn, answer.content);
+  finishAnswer(turn, answer.content);
   if (!left) renderToolLog(answer.tools || []);
   keepQuestion();
   appendTranscript(answer.conversationId, {
@@ -1085,7 +1102,7 @@ function replay(id) {
       renderUnavailable(turn, saved.unavailable, id);
       if (saved.usage) renderUsage(turn, saved.usage);
       if (saved.routing) renderRouting(turn, saved.routing);
-      renderCopyAction(turn, saved.text);
+      finishAnswer(turn, saved.text, id);
     }
   });
   renderToolLog(lastTools);
@@ -1298,6 +1315,17 @@ export function wire(onUnauthorized) {
     if (answered) offerSuggestions(answered.turn, message, answered.text);
   });
   wireSuggestionsToggle();
+
+  const options = $('#chat-options');
+  document.addEventListener('pointerdown', (event) => {
+    if (options.open && !options.contains(event.target)) options.open = false;
+  });
+  options.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !options.open) return;
+    event.preventDefault();
+    options.open = false;
+    options.querySelector('summary').focus();
+  });
 
   $('#abort').addEventListener('click', () => inFlight?.abort());
 

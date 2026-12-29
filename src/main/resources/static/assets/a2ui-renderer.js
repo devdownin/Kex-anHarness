@@ -9,6 +9,7 @@
 // l'appelant, qui la consigne. La règle du protocole est la même : jamais de repli deviné.
 
 import { el, sortable, stateTag } from './core.js';
+import { phraseInFrench, verdictInFrench } from './explorer-phrases.js';
 import { coverageSentence, stopReasonLabel } from './vocabulary.js';
 import {
   actionMessage, apply, createStore, eventAction, formatClock, formatCount, formatDuration, formatTimestamp,
@@ -154,13 +155,21 @@ function childNodes(context, children, scope, depth, ancestors) {
   return [];
 }
 
+/** La phrase traduite, l'original au survol ; une phrase inconnue s'affiche telle quelle. */
+function say(node, sentence) {
+  const french = phraseInFrench(sentence);
+  node.textContent = french ?? sentence;
+  if (french) node.title = `Rendu par l’outil : ${sentence}`;
+  return node;
+}
+
 const text = (candidate) => (candidate === undefined || candidate === null ? '' : String(candidate));
 
 const RENDERERS = {
   Text(component, value) {
     const content = text(value('text'));
     if (!content) return null;
-    return el('p', component.variant === 'caption' ? 'a2ui-text hint' : 'a2ui-text', content);
+    return say(el('p', component.variant === 'caption' ? 'a2ui-text hint' : 'a2ui-text'), content);
   },
   Row(component, value, children) {
     const row = el('div', 'a2ui-row');
@@ -194,10 +203,10 @@ const RENDERERS = {
     const box = el('div', 'a2ui-measure');
     box.append(el('span', 'a2ui-measure-label', text(value('label'))));
     const figure = el('span', shown.measured ? 'a2ui-measure-value mono' : 'a2ui-measure-value unmeasured', shown.text);
-    if (shown.reason) figure.title = shown.reason;
+    if (shown.reason) figure.title = phraseInFrench(shown.reason) ?? shown.reason;
     box.append(figure);
     // La raison se lit sans survol : sur un téléphone, une infobulle n'existe pas.
-    if (shown.reason) box.append(el('span', 'a2ui-measure-reason hint', shown.reason));
+    if (shown.reason) box.append(say(el('span', 'a2ui-measure-reason hint'), shown.reason));
     return box;
   },
   CoverageBanner(component, value) {
@@ -491,7 +500,9 @@ function seriesTable(chart, shown) {
 }
 
 function badge(word, tone) {
-  const tag = stateTag(toneState(tone), word);
+  const french = verdictInFrench(word);
+  const tag = stateTag(toneState(tone), french);
+  if (french !== word) tag.title = `Rendu par l’outil : ${word}`;
   tag.classList.add('a2ui-badge');
   return tag;
 }
@@ -511,7 +522,7 @@ function coverageBanner(coverage, warnings, truncated) {
   for (const warning of Array.isArray(warnings) ? warnings : []) {
     if (!warning?.message) continue;
     const severe = warning.severity === 'CRITICAL' || warning.severity === 'WARN';
-    box.append(el('p', severe ? 'banner' : 'hint', String(warning.message)));
+    box.append(say(el('p', severe ? 'banner' : 'hint'), String(warning.message)));
   }
   if (truncated === true) {
     box.append(el('p', 'banner', 'Réponse tronquée par le serveur : la liste n’est pas complète.'));
@@ -563,7 +574,7 @@ function cell(column, row) {
   if (column.kind === 'measured') {
     const shown = measuredDisplay(raw, column.format, column.unit);
     const span = el('span', shown.measured ? 'mono' : 'unmeasured', shown.text);
-    if (shown.reason) span.title = shown.reason;
+    if (shown.reason) span.title = phraseInFrench(shown.reason) ?? shown.reason;
     td.append(span);
     if (shown.sort !== null) td.dataset.sort = shown.sort;
   } else if (column.kind === 'number') {
@@ -586,7 +597,7 @@ function cell(column, row) {
     td.append(badge(text(raw) || 'UNKNOWN', text(row[column.toneKey])));
     td.dataset.sort = text(raw);
   } else {
-    td.textContent = text(raw) || ABSENT;
+    say(td, text(raw) || ABSENT);
     if (td.textContent.length > 40) td.className = 'long';
   }
   return td;

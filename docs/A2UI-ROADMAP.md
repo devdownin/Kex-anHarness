@@ -26,6 +26,13 @@ Plusieurs vues sous une même réponse se replient, dans la console comme dans `
 ouverte, les autres tiennent sur leur ligne de titre avec leur premier chiffre. Une ligne repliée dit aussi
 « relevé avec réserves » et le nombre de lignes en alerte : replier ne doit rien faire passer pour sain.
 
+Un nombre de la réponse devient un lien quand une vue du même tour affiche la même valeur, avec la même
+unité (`answer-figures.js`). Le lien dit « cette valeur figure dans cette vue », pas d'où le modèle l'a
+tirée. Dates, heures, versions, noms et petits entiers sans unité n'en reçoivent pas.
+
+Les phrases rendues en anglais par Explorer sont traduites à l'affichage (`explorer-phrases.js`), en entier
+ou pas du tout, l'original au survol. Le modèle de données de la vue, lui, garde le texte de l'outil.
+
 ## Phases
 
 | Phase | Contenu | État |
