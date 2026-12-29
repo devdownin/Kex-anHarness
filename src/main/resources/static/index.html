@@ -1019,6 +1019,7 @@
             <h1>Conversation</h1>
             <div class="panel-actions">
               <code class="conv-id technical-id" id="conversation-id" title="Identifiant de conversation" hidden></code>
+              <button type="button" class="ghost" id="new-conversation">Nouvelle conversation</button>
               <button type="button" class="ghost" id="open-history">Conversations</button>
               <button type="button" class="ghost danger" id="clear-conversation" disabled>Purger</button>
             </div>
@@ -1054,11 +1055,17 @@
             <pre class="dump" id="process-wizard-config-yaml"></pre>
           </details>
           <form class="composer" id="composer">
+            <button type="button" class="ghost" id="latest-answer" hidden>Aller à la dernière réponse</button>
             <label class="sr-only" for="prompt">Message</label>
             <textarea id="prompt" rows="1" placeholder="Interroger l'agent… (Entrée pour envoyer, Maj+Entrée pour un saut de ligne)" required></textarea>
             <div class="composer-side">
-              <label class="switch" title="La réponse s’affiche au fil de son écriture ; décochée, elle arrive d’un bloc, une fois terminée."><input type="checkbox" id="stream-mode" checked> <span>Réponse en direct</span></label>
-              <label class="switch" id="suggestions-switch" hidden title="Après chaque réponse, jusqu’à trois questions de relance à placer dans le champ de saisie. Un appel au modèle de plus, compté dans le budget."><input type="checkbox" id="suggestions-mode" checked> <span>Suggestions</span></label>
+              <details class="composer-options" id="chat-options">
+                <summary>Options</summary>
+                <div class="composer-options-panel">
+                  <label class="switch" title="La réponse s’affiche au fil de son écriture ; décochée, elle arrive d’un bloc, une fois terminée."><input type="checkbox" id="stream-mode" checked> <span>Réponse en direct</span></label>
+                  <label class="switch" id="suggestions-switch" hidden title="Après chaque réponse, jusqu’à trois questions de relance à placer dans le champ de saisie. Un appel au modèle de plus, compté dans le budget."><input type="checkbox" id="suggestions-mode" checked> <span>Suggestions</span></label>
+                </div>
+              </details>
               <button type="submit" class="primary" id="send">Envoyer</button>
               <button type="button" class="ghost danger" id="abort" hidden>Arrêter</button>
             </div>

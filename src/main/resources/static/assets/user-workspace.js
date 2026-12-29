@@ -13,7 +13,8 @@ import { userMissions } from './user-missions.js';
 import { readAttachments, contextText, skillCategory, summary } from './user-context.js';
 import { events, progressText } from './user-stream.js';
 import { auditProgress, auditStarter, auditStarters } from './user-audit.js';
-import { renderSurfaceEvent } from './a2ui-renderer.js';
+import { linkFigures } from './answer-figures.js';
+import { foldSurfaces, keepSurfaceOpen, renderSurfaceEvent } from './a2ui-renderer.js';
 import { activity, parameterFields, parseResponse, responsePrompt, skillSignature } from './user-experience.js';
 
 const STARTERS = [
@@ -344,6 +345,7 @@ function drawSurfaces(article, turn) {
       try {
         const next = await api('/api/agent/ui/actions', { method: 'POST', body: message });
         turn.surfaces = turn.surfaces.map((s) => (s === surface ? next : s));
+        keepSurfaceOpen(next.surfaceId);
         save(); drawDetail();
       } catch (e) {
         node?.append(el('p', 'error a2ui-action-error', `Action impossible : ${e.message}`));
@@ -355,7 +357,9 @@ function drawSurfaces(article, turn) {
     if (!node && rendered.errors.length) node = el('p', 'muted', `Vue de ${surface?.tool || 'l’outil'} illisible : ${rendered.errors[0].message}.`);
     if (node) box.append(node);
   });
+  foldSurfaces(box);
   if (box.childElementCount) article.append(box);
+  if (turn.completed) article.querySelectorAll('.answer').forEach((answer) => linkFigures(answer, box));
 }
 /** L'encart d'audit : seulement si Argos Architect a publié des compétences qu'un humain a approuvées. */
 function drawAudit() {

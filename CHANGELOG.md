@@ -7,6 +7,19 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 - **Neuf outils d'Explorer de plus en vues A2UI**, ceux d'un incident : tendance et rattrapage du retard, avancement d'un groupe, objets métier en attente, changements récents, déploiements, avant et après, seuils bientôt franchis, dossier d'incident.
+- **« Nouvelle conversation »** repart d'une page blanche sans rien supprimer, et **« Aller à la dernière réponse »** apparaît quand elle est hors de l'écran.
+- **Un chiffre de la réponse ouvre la vue où il figure.** Un chiffre qu'aucune vue n'affiche reste du texte.
+- **« Joindre à une alerte » et « Ouvrir une investigation »** sous chaque réponse, pour un opérateur. La note se relit avant d'être ajoutée ; l'investigation ne reçoit que la question.
+
+### Modifié
+- **Les vues sous une réponse se replient** sur une ligne : titre, verdict, premier chiffre et réserves. Une vue seule reste ouverte ; parmi plusieurs, seule la plus grave l'est.
+- **« Réponse en direct » et « Suggestions »** sont rangés dans un menu « Options ».
+- **Les phrases et verdicts d'Argos Explorer se lisent en français** dans les vues, l'original au survol.
+- **« Purger » et « Supprimer » une conversation demandent confirmation.**
+
+### Corrigé
+- **La réponse à une deuxième question restait sous l'écran** au bureau. La question monte maintenant en haut, avec le début de sa réponse. Au téléphone, la conversation n'a plus qu'une zone qui défile.
+- **Une conversation quittée pendant sa réponse** n'écrit plus dans la suivante. Purgée pendant sa réponse, elle ne revient plus dans l'historique du navigateur.
 
 ## [0.90.0] — 2026-12-29
 

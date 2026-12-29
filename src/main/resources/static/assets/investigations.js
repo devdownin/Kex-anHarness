@@ -7,7 +7,7 @@
 // n'existe que si `kex.agent.investigation.enabled` vaut `true` : un 404 dit « éteinte ».
 
 import {
-  $, ago, api, busy, confirmAction, el, empty, errorState, featureApi, inOperatorPeriod, render, sortable, stamp,
+  $, params, setParams, ago, api, busy, confirmAction, el, empty, errorState, featureApi, inOperatorPeriod, render, sortable, stamp,
   markInactive, stateTag, toast, unavailableFeature,
 } from './core.js';
 import { investigationCounts } from './investigation-summary.js';
@@ -53,6 +53,12 @@ const investigationsOff = () => unavailableFeature('Investigations automatiques 
   INVESTIGATIONS_PROPERTY);
 
 export async function view() {
+  // Ouverte depuis une conversation : l'adresse nomme la fiche, puis la sélection prend le relais.
+  const asked = params().get('investigation');
+  if (asked) {
+    selected = asked;
+    setParams({ investigation: null }, true);
+  }
   await list();
   if (selected) await detail(selected);
 }

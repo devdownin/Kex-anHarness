@@ -9,6 +9,7 @@
 // l'appelant, qui la consigne. La règle du protocole est la même : jamais de repli deviné.
 
 import { el, sortable, stateTag } from './core.js';
+import { phraseInFrench, verdictInFrench } from './explorer-phrases.js';
 import { coverageSentence, stopReasonLabel } from './vocabulary.js';
 import {
   actionMessage, apply, createStore, eventAction, formatClock, formatCount, formatDuration, formatTimestamp,
@@ -43,11 +44,72 @@ export function renderSurfaceEvent(event, options = {}) {
   const section = el('section', 'a2ui-surface');
   section.dataset.surfaceId = surface.id;
   section.setAttribute('aria-label', `Vue du résultat de ${event.tool || 'l’outil'}`);
-  section.append(content);
   const origin = el('p', 'a2ui-origin',
     `Vue tirée du résultat de ${event.tool || 'l’outil'} : aucune valeur n’y est écrite par le modèle.`);
-  section.append(origin);
+  section.append(...foldable(surface.id, content, origin));
   return { node: section, errors };
+}
+
+// ── Vues repliées ────────────────────────────────────────────────────────
+//
+// Quatre outils sous une réponse faisaient trois écrans. Chaque vue se replie sur sa ligne de titre,
+// complétée par son premier chiffre et par ses réserves : replier ne doit jamais cacher qu'un relevé
+// est partiel ou qu'une ligne est en échec. Tout est lu dans la vue déjà dessinée, rien n'est recalculé.
+
+/** Ce que la personne a ouvert ou refermé, gardé quand la vue est redessinée. */
+const chosen = new Map();
+
+export const keepSurfaceOpen = (surfaceId) => { if (surfaceId) chosen.set(surfaceId, true); };
+
+/** Sans titre à montrer une fois repliée, une vue reste ouverte. */
+function foldable(surfaceId, content, origin) {
+  const head = content.firstElementChild;
+  if (!head || !(head.matches('.a2ui-title') || head.querySelector(':scope > .a2ui-title'))) return [content, origin];
+  const fold = el('details', 'a2ui-fold');
+  fold.open = true;
+  // L'espace utilisateur retient l'état des `details` par libellé : ici l'état tient à la vue.
+  fold.dataset.preferenceBound = 'true';
+  const line = el('summary');
+  line.append(head, glance(content, head));
+  line.addEventListener('click', () => chosen.set(surfaceId, !fold.open));
+  const body = el('div', 'a2ui-fold-body');
+  body.append(content, origin);
+  fold.append(line, body);
+  return [fold];
+}
+
+function glance(content, head) {
+  const box = el('span', 'a2ui-glance');
+  const figure = content.querySelector('.a2ui-measure');
+  if (figure) {
+    box.append(el('span', null, `${figure.querySelector('.a2ui-measure-label').textContent} : ${
+      figure.querySelector('.a2ui-measure-value').textContent}`));
+  }
+  const failed = content.querySelectorAll('.state-tag[data-state="ERROR"]').length;
+  if (failed && !head.querySelector('.state-tag[data-state="ERROR"]')) {
+    box.append(el('span', 'a2ui-glance-note', `${failed} en alerte`));
+  }
+  if (content.querySelector('.a2ui-coverage .banner')) box.append(el('span', 'a2ui-glance-note', 'relevé avec réserves'));
+  return box;
+}
+
+const SEVERITY = ['ERROR', 'WARNING', 'UNKNOWN'];
+
+/**
+ * Une vue seule reste ouverte ; parmi plusieurs, seule la plus grave l'est, et aucune quand rien
+ * n'alerte. Ce que la personne a ouvert ou refermé elle-même passe avant.
+ */
+export function foldSurfaces(box) {
+  const folds = [...box.querySelectorAll('.a2ui-fold')];
+  const rank = (fold) => SEVERITY.findIndex((state) => fold.querySelector(`.state-tag[data-state="${state}"]`));
+  let worst = null;
+  for (const fold of folds) {
+    if (rank(fold) >= 0 && (!worst || rank(fold) < rank(worst))) worst = fold;
+  }
+  for (const fold of folds) {
+    const id = fold.closest('.a2ui-surface').dataset.surfaceId;
+    fold.open = chosen.get(id) ?? (box.childElementCount === 1 || fold === worst);
+  }
 }
 
 function render(context, id, scope, depth, ancestors) {
@@ -93,13 +155,21 @@ function childNodes(context, children, scope, depth, ancestors) {
   return [];
 }
 
+/** La phrase traduite, l'original au survol ; une phrase inconnue s'affiche telle quelle. */
+function say(node, sentence) {
+  const french = phraseInFrench(sentence);
+  node.textContent = french ?? sentence;
+  if (french) node.title = `Rendu par l’outil : ${sentence}`;
+  return node;
+}
+
 const text = (candidate) => (candidate === undefined || candidate === null ? '' : String(candidate));
 
 const RENDERERS = {
   Text(component, value) {
     const content = text(value('text'));
     if (!content) return null;
-    return el('p', component.variant === 'caption' ? 'a2ui-text hint' : 'a2ui-text', content);
+    return say(el('p', component.variant === 'caption' ? 'a2ui-text hint' : 'a2ui-text'), content);
   },
   Row(component, value, children) {
     const row = el('div', 'a2ui-row');
@@ -133,10 +203,10 @@ const RENDERERS = {
     const box = el('div', 'a2ui-measure');
     box.append(el('span', 'a2ui-measure-label', text(value('label'))));
     const figure = el('span', shown.measured ? 'a2ui-measure-value mono' : 'a2ui-measure-value unmeasured', shown.text);
-    if (shown.reason) figure.title = shown.reason;
+    if (shown.reason) figure.title = phraseInFrench(shown.reason) ?? shown.reason;
     box.append(figure);
     // La raison se lit sans survol : sur un téléphone, une infobulle n'existe pas.
-    if (shown.reason) box.append(el('span', 'a2ui-measure-reason hint', shown.reason));
+    if (shown.reason) box.append(say(el('span', 'a2ui-measure-reason hint'), shown.reason));
     return box;
   },
   CoverageBanner(component, value) {
@@ -430,7 +500,9 @@ function seriesTable(chart, shown) {
 }
 
 function badge(word, tone) {
-  const tag = stateTag(toneState(tone), word);
+  const french = verdictInFrench(word);
+  const tag = stateTag(toneState(tone), french);
+  if (french !== word) tag.title = `Rendu par l’outil : ${word}`;
   tag.classList.add('a2ui-badge');
   return tag;
 }
@@ -450,7 +522,7 @@ function coverageBanner(coverage, warnings, truncated) {
   for (const warning of Array.isArray(warnings) ? warnings : []) {
     if (!warning?.message) continue;
     const severe = warning.severity === 'CRITICAL' || warning.severity === 'WARN';
-    box.append(el('p', severe ? 'banner' : 'hint', String(warning.message)));
+    box.append(say(el('p', severe ? 'banner' : 'hint'), String(warning.message)));
   }
   if (truncated === true) {
     box.append(el('p', 'banner', 'Réponse tronquée par le serveur : la liste n’est pas complète.'));
@@ -502,7 +574,7 @@ function cell(column, row) {
   if (column.kind === 'measured') {
     const shown = measuredDisplay(raw, column.format, column.unit);
     const span = el('span', shown.measured ? 'mono' : 'unmeasured', shown.text);
-    if (shown.reason) span.title = shown.reason;
+    if (shown.reason) span.title = phraseInFrench(shown.reason) ?? shown.reason;
     td.append(span);
     if (shown.sort !== null) td.dataset.sort = shown.sort;
   } else if (column.kind === 'number') {
@@ -525,7 +597,8 @@ function cell(column, row) {
     td.append(badge(text(raw) || 'UNKNOWN', text(row[column.toneKey])));
     td.dataset.sort = text(raw);
   } else {
-    td.textContent = text(raw) || ABSENT;
+    say(td, text(raw) || ABSENT);
+    if (td.textContent.length > 40) td.className = 'long';
   }
   return td;
 }

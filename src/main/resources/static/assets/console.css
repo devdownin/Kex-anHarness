@@ -1782,6 +1782,7 @@ table.grid .sparkline { display: block; width: 90px; height: 18px; overflow: vis
 
 .transcript { list-style: none; margin: 0; padding: 0; flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
 .turn { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-width: min(78ch, 100%); }
+.turn { scroll-margin-top: 8px; }
 .turn.user { align-self: flex-end; align-items: flex-end; }
 .turn .who { font-size: 11px; color: var(--ink-3); letter-spacing: .06em; text-transform: uppercase; }
 
@@ -1863,6 +1864,19 @@ table.grid .sparkline { display: block; width: 90px; height: 18px; overflow: vis
   padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface);
 }
 .a2ui-column { display: grid; gap: 10px; min-width: 0; }
+/* Repliée, une vue tient sur sa ligne de titre ; ouverte, elle se lit comme avant. */
+.a2ui-fold > summary { position: relative; padding-left: 20px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; min-height: 28px; cursor: pointer; list-style: none; }
+.a2ui-fold > summary::-webkit-details-marker { display: none; }
+.a2ui-fold > summary::before { content: "▸"; position: absolute; left: 0; top: 4px; color: var(--ink-3); transition: transform .15s ease; }
+.a2ui-fold[open] > summary::before { transform: rotate(90deg); }
+.a2ui-fold[open] > summary .a2ui-glance { display: none; }
+.a2ui-fold-body { display: grid; gap: 10px; min-width: 0; padding-top: 10px; }
+.a2ui-glance { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.figure-link { display: inline; min-height: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.figure-link:hover { color: var(--accent); }
+.figure-found { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+.a2ui-glance-note { color: var(--warn); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .a2ui-fold > summary::before { transition: none; } }
 .a2ui-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-start; min-width: 0; }
 .a2ui-row[data-align="center"] { align-items: center; }
 .a2ui-card { padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: var(--radius-sm); background: var(--surface-2); min-width: 0; }
@@ -1886,6 +1900,8 @@ table.grid .sparkline { display: block; width: 90px; height: 18px; overflow: vis
 /* Un nombre, une mesure absente ou un verdict ne se coupent pas : la colonne défile plutôt. */
 .a2ui-table td .mono, .a2ui-table td .unmeasured, .a2ui-table td .state-tag { white-space: nowrap; }
 .a2ui-table .hint { margin: 6px 0 0; }
+/* Une phrase dans une colonne de dix lettres faisait une ligne de tableau haute comme l'écran. */
+.a2ui-table td.long { min-width: 36ch; }
 .a2ui-origin { margin: 0; font-size: 11px; color: var(--ink-3); }
 /* La chronologie d'une trace : un saut par ligne, le plus lent marqué par sa bordure. */
 .a2ui-hops { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line-soft); display: grid; gap: 10px; }
@@ -2019,9 +2035,15 @@ table.grid .sparkline { display: block; width: 90px; height: 18px; overflow: vis
   backdrop-filter: blur(var(--blur-thin)) saturate(var(--saturate-thin));
   -webkit-backdrop-filter: blur(var(--blur-thin)) saturate(var(--saturate-thin));
 }
+/* Posé sur le bord haut de la saisie, hors du flux : il apparaît sans pousser la réponse qu'on lit. */
+#latest-answer { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--surface); box-shadow: var(--shadow); }
 .composer-side { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .switch { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
 
+/* Deux réglages qu'on touche une fois n'ont pas à occuper la ligne de saisie à chaque question. */
+.composer-options { position: relative; }
+.composer-options > summary { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: var(--radius-sm); font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.composer-options-panel { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 3; display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow); }
 .chat-aside { position: sticky; top: 0; }
 .tool-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .tool-log li { display: flex; justify-content: space-between; gap: 8px; font: 12px var(--mono); }
@@ -2272,6 +2294,10 @@ dialog h2 { margin: 0 0 6px; font-size: 15px; }
   .definition { flex-direction: column; gap: 2px; }
   .definition dt { flex: none; }
   .transcript { max-height: 58dvh; }
+  /* Une seule zone qui défile : deux, emboîtées, ne laissaient voir que deux lignes de la réponse. */
+  .chat-main .transcript { max-height: none; }
+  /* La saisie passe au-dessus : le menu s'ouvre depuis le bord gauche, où est son bouton. */
+  .composer-options-panel { right: auto; left: 0; }
   .chat-main { min-height: 0; }
   .local-nav { position: static; max-width: 100%; overflow-x: auto; }
   .onboarding-steps { grid-template-columns: minmax(0, 1fr); }

@@ -76,6 +76,11 @@ async function check(name, body) {
   }
 }
 
+/** Un réglage du chat, rangé dans le menu « Options » : posé sans l'ouvrir. */
+const setSwitch = (page, selector, on) => page.locator(selector).evaluate((input, wanted) => {
+  if (input.checked !== wanted) input.click();
+}, on);
+
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
 const page = await context.newPage();
@@ -606,7 +611,7 @@ await check('un serveur MCP en panne dit sa cause, dans sa fiche comme sous la r
     await page.locator('#drawer-close').click();
 
     await page.goto(`${BASE}/#/chat`);
-    await page.locator('#stream-mode').check();
+    await setSwitch(page, '#stream-mode', true);
     const ask = async (down) => {
       await page.unroute('**/api/agent/chat/stream');
       await page.route('**/api/agent/chat/stream', stream(down));
@@ -1192,7 +1197,7 @@ await check('un échange retrouvé dans l’historique se réaffiche sans rejoue
       }),
     }));
     await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
-    await page.uncheck('#stream-mode');
+    await setSwitch(page, '#stream-mode', false);
     await page.fill('#prompt', 'Question de test pour l’historique');
     await page.click('#send');
     await page.waitForFunction(() => document.querySelector('#conversation-id')?.textContent === 'conv-histoire');
@@ -1951,7 +1956,7 @@ await check('une réponse en Markdown reçue en jetons se rend mise en forme, es
   await page.route('**/api/agent/chat/stream', (route) => route.fulfill({ status: 200,
     headers: { 'Content-Type': 'text/event-stream' }, body }));
   await page.goto(`${BASE}/#/chat`);
-  await page.locator('#stream-mode').check();
+  await setSwitch(page, '#stream-mode', true);
   await page.locator('#prompt').fill('Classe les topics');
   await page.locator('#send').click();
   const table = page.locator('#transcript .chat-table').last();
@@ -1991,7 +1996,7 @@ await check('un tableau large défile sans couper ses mots, et un tableau long g
   await page.setViewportSize({ width: 390, height: 900 });
   try {
     await page.goto(`${BASE}/#/chat`);
-    await page.locator('#stream-mode').check();
+    await setSwitch(page, '#stream-mode', true);
     // La transcription garde les tableaux des cas précédents : attendre celui de cette réponse.
     const before = await page.locator('#transcript .chat-table-wrap').count();
     await page.locator('#prompt').fill('Tableau large');
@@ -2028,7 +2033,7 @@ await check('une vraie réponse en flux garde les espaces entre les mots, du fou
   // relaie passe par le cadrage SSE de Spring puis par le découpeur de la console. Une espace perdue
   // à l'un des trois étages colle les mots (« Bonjour,voici »).
   await page.goto(`${BASE}/#/chat`);
-  await page.locator('#stream-mode').check();
+  await setSwitch(page, '#stream-mode', true);
   const before = await page.locator('#transcript .markdown-body').count();
   await page.locator('#prompt').fill(`Classe les topics ${SPACED_MARKER}`);
   await page.locator('#send').click();
@@ -2055,9 +2060,9 @@ await check('les questions de relance arrivent sous la réponse, se placent dans
   });
   await page.evaluate(() => localStorage.removeItem('kex.agent.chat.suggestions'));
   await page.goto(`${BASE}/#/chat`);
-  await page.locator('#suggestions-switch').waitFor();
+  await page.waitForFunction(() => !document.querySelector('#suggestions-switch').hidden);
   assert.equal(await page.locator('#suggestions-mode').isChecked(), true, 'actives par défaut');
-  await page.locator('#stream-mode').check();
+  await setSwitch(page, '#stream-mode', true);
   await page.locator('#prompt').fill('Quels topics ont le plus de messages ?');
   await page.locator('#send').click();
   const chips = page.locator('#transcript .turn-suggestions .suggestion-chip');
@@ -2074,7 +2079,7 @@ await check('les questions de relance arrivent sous la réponse, se placent dans
   await page.waitForTimeout(300);
   assert.equal(await page.locator('#transcript .turn').count(), turns, 'rien n’est envoyé au clic');
   // Débrayées : les puces disparaissent, et la réponse suivante ne demande plus rien au serveur.
-  await page.locator('#suggestions-mode').uncheck();
+  await setSwitch(page, '#suggestions-mode', false);
   assert.equal(await page.locator('#transcript .turn-suggestions').count(), 0);
   assert.equal(await page.evaluate(() => localStorage.getItem('kex.agent.chat.suggestions')), 'off');
   await page.locator('#send').click();
@@ -2083,7 +2088,7 @@ await check('les questions de relance arrivent sous la réponse, se placent dans
   assert.equal(asked.length, before, 'aucun appel de suggestions une fois débrayées');
   // Retenu par navigateur : la page rechargée garde l'interrupteur éteint.
   await page.reload();
-  await page.locator('#suggestions-switch').waitFor();
+  await page.waitForFunction(() => !document.querySelector('#suggestions-switch').hidden);
   assert.equal(await page.locator('#suggestions-mode').isChecked(), false);
   await page.evaluate(() => localStorage.removeItem('kex.agent.chat.suggestions'));
   await page.unroute('**/api/agent/chat/suggestions');
@@ -2102,10 +2107,10 @@ await check('une suggestion envoyée telle quelle est signalée, une suggestion 
     route.fulfill({ status: 204 });
   });
   await page.goto(`${BASE}/#/chat`);
-  await page.locator('#suggestions-switch').waitFor();
+  await page.waitForFunction(() => !document.querySelector('#suggestions-switch').hidden);
   // Le cas précédent laisse l'interrupteur éteint, et changer d'ancre ne recharge pas la page.
-  await page.locator('#suggestions-mode').check();
-  await page.locator('#stream-mode').check();
+  await setSwitch(page, '#suggestions-mode', true);
+  await setSwitch(page, '#stream-mode', true);
   await page.locator('#prompt').fill('Quels topics ?');
   await page.locator('#send').click();
   const chip = page.locator('#transcript .suggestion-chip').last();
@@ -2138,7 +2143,7 @@ await check('les suggestions éteintes côté serveur cachent l’interrupteur',
   await page.reload();
   await page.locator('#composer').waitFor();
   await page.waitForTimeout(300);
-  assert.equal(await page.locator('#suggestions-switch').isHidden(), true);
+  assert.equal(await page.locator('#suggestions-switch').evaluate((node) => node.hidden), true);
   await page.unroute('**/api/agent/whoami');
 });
 
@@ -2149,7 +2154,7 @@ await check('des chiffres qu’aucun outil ne fonde sont signalés sous la répo
     headers: { 'Content-Type': 'text/event-stream' },
     body: `event: conversation\ndata: conv-evidence\n\nevent: token\ndata: Le retard est de 120 000 messages.\n\nevent: evidence\ndata: ${JSON.stringify(evidence)}\n\nevent: done\ndata: ok\n\n` }));
   await page.goto(`${BASE}/#/chat`);
-  await page.locator('#stream-mode').check();
+  await setSwitch(page, '#stream-mode', true);
   await page.locator('#prompt').fill('Quel est le retard ?');
   await page.locator('#send').click();
   const note = page.locator('#transcript .evidence-note');
@@ -2162,7 +2167,7 @@ await check('des chiffres qu’aucun outil ne fonde sont signalés sous la répo
   await page.route('**/api/agent/chat', (route) => route.fulfill({ status: 200, contentType: 'application/json',
     body: JSON.stringify({ conversationId: 'conv-evidence-2', content: 'Le retard est de 120 000 messages.',
       tools: [], finishReason: 'stop', evidence }) }));
-  await page.locator('#stream-mode').uncheck();
+  await setSwitch(page, '#stream-mode', false);
   await page.locator('#prompt').fill('Et en bloc ?');
   await page.locator('#send').click();
   await page.waitForFunction(() => document.querySelectorAll('#transcript .evidence-note').length >= 1);
@@ -2178,7 +2183,7 @@ await check('des chiffres qu’aucun outil ne fonde sont signalés sous la répo
   await grounded.waitFor();
   assert.equal(await grounded.locator('.evidence-note').count(), 0, 'une réponse fondée ne doit rien signaler');
   await page.unroute('**/api/agent/chat');
-  await page.locator('#stream-mode').check();
+  await setSwitch(page, '#stream-mode', true);
 });
 
 await check('une panne du fournisseur en flux propose de réessayer le même message', async () => {
@@ -2191,7 +2196,7 @@ await check('une panne du fournisseur en flux propose de réessayer le même mes
     return route.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream' }, body });
   });
   await page.goto(`${BASE}/#/chat`);
-  await page.locator('#stream-mode').check();
+  await setSwitch(page, '#stream-mode', true);
   await page.locator('#prompt').fill('Quel est le lag ?');
   await page.locator('#send').click();
   const retry = page.locator('#transcript .turn-retry');

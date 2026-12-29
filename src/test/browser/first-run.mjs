@@ -430,6 +430,7 @@ await check('Conversation vide : pas de tiret orphelin, amorces au centre, case 
   await page.locator('#prompt').waitFor();
   assert.equal(await page.locator('#conversation-id').isVisible(), false);
   const label = page.locator('label.switch', { has: page.locator('#stream-mode') });
+  await page.click('#chat-options > summary');
   assert.equal((await label.innerText()).trim(), 'Réponse en direct');
   assert.match(await label.getAttribute('title'), /au fil de son écriture/);
   const [prompt, body] = await Promise.all([

@@ -45,3 +45,33 @@ console.log('✓ vocabulaire : couverture contradictoire nommée, score jamais a
 const { changeKindLabel } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 assert.equal(changeKindLabel('OFFSETS_MOVED_BACK'), 'offsets reculés (réinitialisation)');
 assert.equal(changeKindLabel('NEW_KIND'), 'NEW_KIND');
+
+// Les phrases d'Explorer : traduites en entier ou pas du tout. Les exemples sont les vues captées.
+const load = async (name) => import('data:text/javascript;base64,'
+  + Buffer.from(await readFile(`src/main/resources/static/assets/${name}`, 'utf8')).toString('base64'));
+const { phraseInFrench, verdictInFrench } = await load('explorer-phrases.js');
+const view = async (tool) => JSON.parse(await readFile(`src/test/resources/a2ui/${tool}.view.json`, 'utf8')).dataModel;
+for (const tool of ['kex_catch_up_estimate', 'kex_consumer_progress', 'kex_cluster_health', 'kex_process_health', 'kex_compare_windows']) {
+  const sentences = JSON.stringify(await view(tool)).match(/"explanation":"((?:[^"\\]|\\.)*)"/);
+  assert.ok(sentences, `${tool} n’a plus d’explication`);
+  assert.ok(phraseInFrench(JSON.parse(`"${sentences[1]}"`)), `${tool} : « ${sentences[1]} » n’est plus reconnue`);
+}
+assert.equal(phraseInFrench('consumption (4.27 msg/s) does not exceed production (4.27 msg/s)'),
+  'La consommation (4,27 msg/s) ne dépasse pas la production (4,27 msg/s).');
+assert.equal(phraseInFrench('no controller; 2 partition(s) under-replicated'), 'aucun contrôleur ; 2 partition(s) sous-répliquées');
+assert.equal(phraseInFrench('no controller; something new'), null, 'jamais à moitié');
+assert.equal(phraseInFrench('PaymentGatewayTimeout: no answer within 3000 ms'), null, 'un message métier n’est pas touché');
+assert.equal(phraseInFrench('billing on orders is STALLED: something new'), null);
+assert.equal(verdictInFrench('STALLED'), 'BLOQUÉ');
+assert.equal(verdictInFrench('constructor'), 'constructor');
+
+// Les nombres d'une réponse : ni dates, ni heures, ni versions, ni morceaux de noms.
+const { figuresIn, shownFigure } = await load('answer-figures.js');
+const values = (text) => figuresIn(text).map((figure) => [figure.value, figure.unit]);
+assert.deepEqual(values('40\u202f000 messages, 2,5 % et 4.27 msg/s'), [[40000, ''], [2.5, '%'], [4.27, 'msg/s']]);
+assert.deepEqual(values('à 14:32, v1.11.4, le 29/12, orders-435, topic_12, 2026-12-29'), []);
+assert.deepEqual(values('Il en reste 435.'), [[435, '']]);
+assert.deepEqual(shownFigure('435 messages'), { value: 435, unit: '' });
+assert.equal(shownFigure('15 min 46 s'), null);
+assert.equal(shownFigure('29/12 15:04:06,020'), null);
+console.log('✓ phrases d’Explorer et chiffres de la réponse');

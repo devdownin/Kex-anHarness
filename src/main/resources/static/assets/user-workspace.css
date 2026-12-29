@@ -170,7 +170,7 @@ dialog::backdrop{background:var(--scrim);backdrop-filter:blur(4px);-webkit-backd
    couleurs de l'espace. Tout est limité à .turn-surfaces pour ne rien changer au reste de la page. */
 .turn-surfaces{display:grid;gap:12px;min-width:0;max-width:100%;margin:16px 0}
 .turn-surfaces .a2ui-surface{display:grid;gap:12px;min-width:0;max-width:100%;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
-.turn-surfaces .a2ui-column{display:grid;gap:12px;min-width:0}
+.turn-surfaces .a2ui-column{display:grid;gap:12px;min-width:0}.turn-surfaces .a2ui-fold>summary{position:relative;padding-left:24px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;min-height:44px;cursor:pointer;list-style:none}.turn-surfaces .a2ui-fold>summary::-webkit-details-marker{display:none}.turn-surfaces .a2ui-fold>summary::before{content:"▸";position:absolute;left:0;top:10px;color:var(--muted)}.turn-surfaces .a2ui-fold[open]>summary::before{content:"▾"}.turn-surfaces .a2ui-fold[open]>summary .a2ui-glance{display:none}.turn-surfaces .a2ui-fold-body{display:grid;gap:12px;min-width:0;padding-top:12px}.figure-link{display:inline;min-height:0;padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-decoration:underline dotted var(--accent);text-decoration-thickness:2px;text-underline-offset:3px}.figure-link:hover{color:var(--accent)}.figure-found{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}.turn-surfaces .a2ui-glance{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;color:var(--muted)}.turn-surfaces .a2ui-glance-note{color:light-dark(#805200,#ffce78);font-weight:600}
 /* Un tableau large défile dans sa boîte : sans min-width:0, la piste de la grille prend sa largeur et la page déborde. */
 .turn-surfaces .a2ui-column>*,.turn-surfaces .a2ui-surface>*,.turn-surfaces .a2ui-table{min-width:0}
 .turn-surfaces .a2ui-row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:flex-start;min-width:0}
@@ -200,7 +200,7 @@ dialog::backdrop{background:var(--scrim);backdrop-filter:blur(4px);-webkit-backd
 .turn-surfaces table.grid th[aria-sort=ascending] button.sort::after{content:" \2191"}
 .turn-surfaces table.grid th[aria-sort=descending] button.sort::after{content:" \2193"}
 .turn-surfaces .a2ui-table td .mono,.turn-surfaces .a2ui-table td .unmeasured,.turn-surfaces .a2ui-table td .state-tag{white-space:nowrap}
-.turn-surfaces .a2ui-hops{list-style:none;margin:0;padding:0 0 0 16px;border-left:2px solid var(--line);display:grid;gap:12px}
+.turn-surfaces .a2ui-table td.long{min-width:36ch}.turn-surfaces .a2ui-hops{list-style:none;margin:0;padding:0 0 0 16px;border-left:2px solid var(--line);display:grid;gap:12px}
 .turn-surfaces .a2ui-hop{position:relative;display:grid;gap:3px;min-width:0}
 .turn-surfaces .a2ui-hop-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;min-width:0}
 .turn-surfaces .a2ui-hop-topic{font-weight:600;overflow-wrap:anywhere}
