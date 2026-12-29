@@ -50,6 +50,10 @@ class McpCatalogControllerTest {
                 .andExpect(jsonPath("$[0].id").value("github-readonly"))
                 .andExpect(jsonPath("$[0].requiresToken").value(true))
                 .andExpect(jsonPath("$[1].requiresToken").value(false))
+                .andExpect(jsonPath("$[2].id").value("argos-explorer"))
+                .andExpect(jsonPath("$[2].requiresToken").value(true))
+                .andExpect(jsonPath("$[3].id").value("argos-architect"))
+                .andExpect(jsonPath("$[4].id").value("argos-rag"))
                 .andExpect(jsonPath("$[0].allowedTools").isNotEmpty());
     }
 
