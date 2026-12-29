@@ -169,4 +169,47 @@ class JdbcSupervisionStateRepositoryTest {
                 "Faible", 0.91, status, result, "policy-v1", "corr-1", null, at, null,
                 at.plusSeconds(1800));
     }
+
+    private static AlertEpisode episode(String id, AlertStatus status, int minute) {
+        Instant at = Instant.parse("2026-09-21T10:00:00Z").plusSeconds(60L * minute);
+        return new AlertEpisode(id, "orders::Retard", "orders", "Commandes", "Retard", ProcessState.ERROR, at, at, 1,
+                status, at, null, List.of(new Observation("lag", "12", "kex_consumer_lag")), null, List.of());
+    }
+
+    @Test
+    void une_alerte_prise_sur_une_replique_ne_se_prend_plus_sur_l_autre() {
+        premiere.storeEpisode(episode("e-1", AlertStatus.ACTIVE, 0));
+        AlertNote taken = new AlertNote(Instant.parse("2026-09-21T10:01:00Z"), "alice", AlertNote.Kind.TAKEN, null, null);
+
+        assertThat(premiere.follow("e-1", null, "alice", taken)).isTrue();
+        assertThat(seconde.follow("e-1", null, "bob", taken)).isFalse();
+
+        // Le cycle réécrit l'épisode qu'il avait lu libre : le responsable et le suivi restent.
+        seconde.storeEpisode(episode("e-1", AlertStatus.UNCONFIRMED, 5));
+        assertThat(premiere.openEpisodes()).singleElement().satisfies(kept -> {
+            assertThat(kept.owner()).isEqualTo("alice");
+            assertThat(kept.notes()).containsExactly(taken);
+            assertThat(kept.status()).isEqualTo(AlertStatus.UNCONFIRMED);
+            assertThat(kept.observations()).extracting(Observation::tool).containsExactly("kex_consumer_lag");
+        });
+        assertThat(seconde.follow("e-1", "alice", null, new AlertNote(Instant.parse("2026-09-21T10:02:00Z"), "alice",
+                AlertNote.Kind.HANDOVER, "bob", "à suivre"))).isTrue();
+        assertThat(premiere.episode("e-1").orElseThrow().handling().pendingHandover().recipient()).isEqualTo("bob");
+    }
+
+    @Test
+    void l_historique_des_alertes_est_borne_sans_toucher_aux_ouvertes() {
+        premiere.storeEpisode(episode("ouverte", AlertStatus.ACTIVE, 0));
+        for (int index = 1; index <= 5; index++) {
+            premiere.storeEpisode(episode("e-" + index, AlertStatus.ACTIVE, index));
+            premiere.follow("e-" + index, null, "alice",
+                    new AlertNote(Instant.parse("2026-09-21T10:01:00Z"), "alice", AlertNote.Kind.TAKEN, null, null));
+            premiere.storeEpisode(episode("e-" + index, AlertStatus.RESOLVED, index));
+        }
+
+        assertThat(seconde.closedEpisodes()).extracting(AlertEpisode::id).containsExactly("e-5", "e-4", "e-3");
+        assertThat(seconde.openEpisodes()).extracting(AlertEpisode::id).containsExactly("ouverte");
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM kex_supervision_alert_note", Integer.class))
+                .isEqualTo(3);
+    }
 }

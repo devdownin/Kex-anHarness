@@ -127,6 +127,9 @@ class SecurityConfig {
                                 .hasAnyRole("CHAT", "OPERATOR", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/agent/supervision/cycles",
                                 "/api/agent/supervision/processes/*/maintenance",
+                                "/api/agent/supervision/alerts/episodes/*/take",
+                                "/api/agent/supervision/alerts/episodes/*/handover",
+                                "/api/agent/supervision/alerts/episodes/*/notes",
                                 "/api/agent/supervision/decisions/*/approve",
                                 "/api/agent/supervision/decisions/*/reject",
                                 "/api/agent/supervision/pause", "/api/agent/supervision/resume",

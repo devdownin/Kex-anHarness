@@ -1475,6 +1475,20 @@ table.grid .sparkline { display: block; width: 90px; height: 18px; overflow: vis
 .alert-text { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
 .alert-text .hint { margin: 0; }
 
+/* ── Suivi des alertes ───────────────────────────────────────────────── */
+
+.follow-up-line { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 2px 0 0; font-size: 13px; }
+.incident-symptom .follow-up-line { grid-column: 2 / -1; }
+.follow-up-line .muted { overflow-wrap: anywhere; }
+.follow-up-owner { font-weight: 600; }
+.follow-up-owner.waiting { color: var(--warn); }
+.follow-up-head { display: flex; align-items: center; gap: 10px; }
+.follow-up-journal { margin: 12px 0 0; padding: 0; list-style: none; }
+.follow-up-journal li { padding: 8px 0; border-top: 1px solid var(--line-soft); }
+.follow-up-journal p { margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.alert-history { margin: 0; padding: 0; list-style: none; }
+.alert-history li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line-soft); }
+
 .autonomy-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; flex-wrap: wrap; }
 .autonomy-row > label:not(.sr-only) { flex: 1; min-width: 140px; font-size: 13px; color: var(--ink); margin: 0; }
 .autonomy-row select { width: auto; min-width: 165px; }
@@ -1613,7 +1627,8 @@ table.grid .sparkline { display: block; width: 90px; height: 18px; overflow: vis
 .incident-symptom, .incident-decision { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 5px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line-soft); }
 .incident-symptom:first-of-type, .incident-decision:first-of-type { border-top: 0; }
 .incident-symptom .muted, .incident-decision .muted { grid-column: 2; font-size: 11px; }
-.incident-symptom button, .incident-decision button { grid-column: 3; grid-row: 1 / span 2; }
+.symptom-actions, .incident-decision button { grid-column: 3; grid-row: 1 / span 2; }
+.symptom-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .recommended-action {
   display: flex;
   flex-direction: column;

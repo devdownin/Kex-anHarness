@@ -101,6 +101,37 @@ class SupervisionController {
         return supervision.alerts();
     }
 
+    /** Ce que la liste active ne montre plus : alertes non confirmées d'abord, puis résolues. */
+    @GetMapping("/alerts/history")
+    List<AlertEpisode> alertHistory() {
+        return supervision.alertHistory();
+    }
+
+    /** L'épisode et tout son suivi. Son identifiant, et non celui de l'alerte, qui porte un titre libre. */
+    @GetMapping("/alerts/episodes/{episode}")
+    AlertEpisode alertEpisode(@PathVariable String episode) {
+        return supervision.alertEpisode(episode);
+    }
+
+    @PostMapping("/alerts/episodes/{episode}/take")
+    AlertEpisode takeAlert(@PathVariable String episode, @Valid @RequestBody(required = false) AlertTakeRequest request,
+                           Principal principal) {
+        return supervision.takeAlert(episode, request == null ? null : request.expectedOwner(),
+                request == null ? null : request.note(), actor(principal));
+    }
+
+    @PostMapping("/alerts/episodes/{episode}/handover")
+    AlertEpisode handOverAlert(@PathVariable String episode, @Valid @RequestBody AlertHandoverRequest request,
+                               Principal principal) {
+        return supervision.handOverAlert(episode, request.recipient(), request.note(), actor(principal));
+    }
+
+    @PostMapping("/alerts/episodes/{episode}/notes")
+    AlertEpisode noteAlert(@PathVariable String episode, @Valid @RequestBody AlertNoteRequest request,
+                           Principal principal) {
+        return supervision.noteAlert(episode, request.note(), actor(principal));
+    }
+
     /** Mesure de l'agent lui-même : sans elle, son autonomie se règle à l'aveugle. */
     @GetMapping("/performance")
     AgentPerformance performance() {
@@ -261,13 +292,19 @@ class SupervisionController {
 
     /** Conflit et non erreur d'appelant : la demande est valide, c'est l'état qui la refuse. */
     @ExceptionHandler({AgentPausedException.class, CycleInProgressException.class,
-            DecisionNotPendingException.class, DecisionInProgressException.class})
+            DecisionNotPendingException.class, DecisionInProgressException.class,
+            AlertFollowUpConflictException.class})
     ProblemDetail conflict(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
     @ExceptionHandler(UnknownDecisionException.class)
     ProblemDetail unknownDecision(UnknownDecisionException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(UnknownAlertException.class)
+    ProblemDetail unknownAlert(UnknownAlertException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 

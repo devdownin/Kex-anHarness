@@ -5,7 +5,11 @@ package com.kex.agent.supervision;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -145,6 +149,124 @@ class JdbcSupervisionStateRepository implements SupervisionStateRepository {
                 SELECT payload FROM kex_supervision_decision
                 ORDER BY decided_at DESC, id DESC LIMIT ?""",
                 (rs, rowNum) -> deserialize(rs.getString("payload")), historySize);
+    }
+
+    /* ── Suivi des alertes ─────────────────────────────────────────────── */
+
+    private static final String EPISODE_COLUMNS = """
+            SELECT id, alert_id, process_id, process_name, title, severity, opened_at, last_seen_at, occurrences,
+              status, status_at, status_reason, observations, owner
+            FROM kex_supervision_alert_episode
+            """;
+
+    @Override
+    public List<AlertEpisode> openEpisodes() {
+        return episodes("WHERE status IN ('ACTIVE', 'UNCONFIRMED') ORDER BY opened_at, id");
+    }
+
+    @Override
+    public List<AlertEpisode> closedEpisodes() {
+        return episodes("WHERE status NOT IN ('ACTIVE', 'UNCONFIRMED') ORDER BY status_at DESC, id DESC LIMIT ?",
+                historySize);
+    }
+
+    @Override
+    public Optional<AlertEpisode> episode(String id) {
+        return episodes("WHERE id = ?", id).stream().findFirst();
+    }
+
+    @Override
+    public void storeEpisode(AlertEpisode episode) {
+        // `owner` n'y figure pas : voir l'interface, le cycle effacerait une prise en charge.
+        String observations = write(episode.observations());
+        upsert("""
+                UPDATE kex_supervision_alert_episode
+                SET process_name = ?, title = ?, severity = ?, last_seen_at = ?, occurrences = ?, status = ?,
+                  status_at = ?, status_reason = ?, observations = ? WHERE id = ?""",
+                """
+                INSERT INTO kex_supervision_alert_episode
+                (id, alert_id, process_id, process_name, title, severity, opened_at, last_seen_at, occurrences,
+                 status, status_at, status_reason, observations) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                new Object[] {episode.processName(), episode.title(), episode.severity().name(),
+                        Timestamp.from(episode.lastSeenAt()), episode.occurrences(), episode.status().name(),
+                        Timestamp.from(episode.statusAt()), episode.statusReason(), observations, episode.id()},
+                new Object[] {episode.id(), episode.alertId(), episode.processId(), episode.processName(),
+                        episode.title(), episode.severity().name(), Timestamp.from(episode.openedAt()),
+                        Timestamp.from(episode.lastSeenAt()), episode.occurrences(), episode.status().name(),
+                        Timestamp.from(episode.statusAt()), episode.statusReason(), observations});
+        if (!episode.status().open()) {
+            // Les notes suivent par `ON DELETE CASCADE`.
+            jdbcTemplate.update("""
+                    DELETE FROM kex_supervision_alert_episode
+                    WHERE status NOT IN ('ACTIVE', 'UNCONFIRMED') AND id NOT IN (
+                      SELECT id FROM kex_supervision_alert_episode
+                      WHERE status NOT IN ('ACTIVE', 'UNCONFIRMED')
+                      ORDER BY status_at DESC, id DESC LIMIT ?)""", historySize);
+        }
+    }
+
+    /** Une seule condition sur le responsable, dans l'ordre qui l'écrit : la base tranche la course. */
+    @Override
+    public boolean follow(String id, String expectedOwner, String nextOwner, AlertNote note) {
+        int changed = expectedOwner == null
+                ? jdbcTemplate.update("UPDATE kex_supervision_alert_episode SET owner = ? WHERE id = ? AND owner IS NULL",
+                        nextOwner, id)
+                : jdbcTemplate.update("UPDATE kex_supervision_alert_episode SET owner = ? WHERE id = ? AND owner = ?",
+                        nextOwner, id, expectedOwner);
+        if (changed == 0) {
+            return false;
+        }
+        jdbcTemplate.update("""
+                INSERT INTO kex_supervision_alert_note (episode_id, noted_at, actor, kind, recipient, note)
+                VALUES (?, ?, ?, ?, ?, ?)""",
+                id, Timestamp.from(note.at()), note.actor(), note.kind().name(), note.recipient(), note.text());
+        return true;
+    }
+
+    private List<AlertEpisode> episodes(String clause, Object... arguments) {
+        List<AlertEpisode> rows = jdbcTemplate.query(EPISODE_COLUMNS + clause, (rs, rowNum) -> new AlertEpisode(
+                rs.getString("id"), rs.getString("alert_id"), rs.getString("process_id"), rs.getString("process_name"),
+                rs.getString("title"), ProcessState.valueOf(rs.getString("severity")),
+                rs.getTimestamp("opened_at").toInstant(), rs.getTimestamp("last_seen_at").toInstant(),
+                rs.getInt("occurrences"), AlertStatus.valueOf(rs.getString("status")),
+                rs.getTimestamp("status_at").toInstant(), rs.getString("status_reason"),
+                read(rs.getString("observations")), rs.getString("owner"), List.of()), arguments);
+        Map<String, List<AlertNote>> notes = notes(rows.stream().map(AlertEpisode::id).toList());
+        return rows.stream().map(row -> row.withNotes(notes.getOrDefault(row.id(), List.of()))).toList();
+    }
+
+    /** En une requête pour toute la liste : la console la relit à chaque sondage. */
+    private Map<String, List<AlertNote>> notes(List<String> episodeIds) {
+        Map<String, List<AlertNote>> notes = new HashMap<>();
+        if (!episodeIds.isEmpty()) {
+            jdbcTemplate.query("SELECT episode_id, noted_at, actor, kind, recipient, note FROM kex_supervision_alert_note"
+                    + " WHERE episode_id IN (" + String.join(", ", Collections.nCopies(episodeIds.size(), "?"))
+                    + ") ORDER BY id", rs -> {
+                        notes.computeIfAbsent(rs.getString("episode_id"), key -> new ArrayList<>()).add(new AlertNote(
+                                rs.getTimestamp("noted_at").toInstant(), rs.getString("actor"),
+                                AlertNote.Kind.valueOf(rs.getString("kind")), rs.getString("recipient"),
+                                rs.getString("note")));
+                    }, episodeIds.toArray());
+        }
+        return notes;
+    }
+
+    private String write(List<Observation> observations) {
+        try {
+            return objectMapper.writeValueAsString(observations);
+        }
+        catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Observations non sérialisables", ex);
+        }
+    }
+
+    private List<Observation> read(String observations) {
+        try {
+            return List.of(objectMapper.readValue(observations, Observation[].class));
+        }
+        catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Observations illisibles en base", ex);
+        }
     }
 
     /* ── Outils ────────────────────────────────────────────────────────── */

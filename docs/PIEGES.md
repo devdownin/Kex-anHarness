@@ -14,7 +14,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 16
 - [Modèle et conversation](#modèle-et-conversation) — 26
 - [Serveurs MCP](#serveurs-mcp) — 27
-- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 26
+- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 28
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 59
@@ -676,6 +676,18 @@ Cycle d'analyse, états, preuves, autonomie, verrous, vérification après actio
   côté d'alertes établies. `supervision_state` rend le dernier relevé, daté, en disant quand l'absence
   d'alerte ne prouve rien (aucun cycle, cycle périmé ou en échec). Mêmes rôles que
   `pending_decisions`. Tests : `SupervisionStateToolTest`, `AgentServiceTest`.
+
+- **Un titre écrit par le modèle n'est pas une identité.** L'alerte s'identifiait par processus et
+  titre : « Retard de 5 400 messages » devenait une nouvelle alerte au cycle suivant, ancienneté et
+  responsable perdus. Le modèle reçoit les alertes ouvertes sous des repères courts (`openAlert`) et
+  désigne celle qu'il reconnaît ; un repère hors liste est ignoré. Jamais de rapprochement par
+  ressemblance : confondre deux symptômes ferait passer le second pour pris en charge. Test :
+  `AlertFollowUpTest`.
+
+- **Une alerte absente du dernier cycle n'est résolue que si ce cycle pouvait la voir.** Processus
+  `UNKNOWN`, relevé incomplet, maintenance, anomalie sans mesure citée, cycle en échec ou sans budget :
+  elle devient `UNCONFIRMED`, avec la raison, et garde son responsable. Elle disparaissait de l'écran
+  sans laisser de trace. Test : `AlertFollowUpTest`.
 
 ## Compétences et mémoire long terme
 
