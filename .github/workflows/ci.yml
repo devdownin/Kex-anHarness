@@ -245,6 +245,8 @@ jobs:
           node src/test/browser/flux.mjs
           node src/test/browser/incidents.mjs
           node src/test/browser/supervisor-triage.mjs
+          node src/test/browser/alert-follow-up.mjs
+          node src/test/browser/exploration.mjs
           node src/test/browser/risk.mjs
           node src/test/browser/lecture-metier.mjs
           node src/test/browser/dense-views.mjs
@@ -265,6 +267,7 @@ jobs:
           node src/test/frontend/overview-summary.mjs
           node src/test/frontend/investigation-summary.mjs
           node src/test/frontend/kafka-reading.mjs
+          node src/test/frontend/kafka-names.mjs
           node src/test/frontend/vocabulary.mjs
           node src/test/frontend/user-messages.mjs
           node src/test/frontend/flow-graph.mjs

@@ -35,7 +35,8 @@ public final class SupervisionStateTool implements ToolCallback {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final ToolDefinition DEFINITION = new DefaultToolDefinition(NAME,
             "Rend l'état de la supervision au dernier cycle : alertes actives (gravité, ancienneté, mesures et "
-                    + "outil qui les fournit), processus qui ne sont pas OK, maintenances en cours. À appeler en "
+                    + "outil qui les fournit, `owner` : qui s'en occupe), alertes que le dernier cycle n'a pas pu "
+                    + "confirmer (`alertsNotConfirmed`, ni actives ni résolues), processus qui ne sont pas OK, maintenances en cours. À appeler en "
                     + "premier pour « qu'est-ce qui ne va pas ? » ou un point de situation. C'est un relevé daté "
                     + "(`lastCycleAt`), pas une mesure en direct : sans cycle, périmé (`staleSince`) ou en échec "
                     + "(`lastCycleFailure`), l'absence d'alerte ne prouve rien, et UNKNOWN n'est pas OK. "
@@ -81,6 +82,9 @@ public final class SupervisionStateTool implements ToolCallback {
         data.put("pendingDecisions", overview.pendingApprovals());
         data.put("alertCount", alerts.size());
         data.put("alerts", alerts.stream().limit(MAX_ROWS).map(SupervisionStateTool::describe).toList());
+        List<AlertEpisode> unconfirmed = supervision.unconfirmedAlerts();
+        data.put("alertsNotConfirmedCount", unconfirmed.size());
+        data.put("alertsNotConfirmed", unconfirmed.stream().limit(MAX_ROWS).map(SupervisionStateTool::describe).toList());
         data.put("processesNotOkCount", abnormal.size());
         data.put("processesNotOk", abnormal.stream().limit(MAX_ROWS).map(SupervisionStateTool::describe).toList());
         data.put("maintenance", overview.maintenance().stream().map(window -> {
@@ -93,7 +97,7 @@ public final class SupervisionStateTool implements ToolCallback {
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("data", data);
-        result.put("truncated", alerts.size() > MAX_ROWS || abnormal.size() > MAX_ROWS);
+        result.put("truncated", alerts.size() > MAX_ROWS || unconfirmed.size() > MAX_ROWS || abnormal.size() > MAX_ROWS);
         try {
             return JSON.writeValueAsString(result);
         }
@@ -134,6 +138,24 @@ public final class SupervisionStateTool implements ToolCallback {
         row.put("observations", observations);
         row.put("hypothesis", alert.probableCause());
         row.put("pendingDecisionId", alert.pendingDecisionId());
+        if (alert.handling() != null) {
+            AlertNote last = alert.handling().lastNote();
+            row.put("owner", alert.handling().owner());
+            row.put("lastNote", last == null ? null : last.text());
+            row.put("lastNoteBy", last == null ? null : last.actor());
+        }
+        return row;
+    }
+
+    private static Map<String, Object> describe(AlertEpisode episode) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("processId", episode.processId());
+        row.put("processName", episode.processName());
+        row.put("title", episode.title());
+        row.put("severity", episode.severity().name());
+        row.put("lastSeenAt", text(episode.lastSeenAt()));
+        row.put("reason", episode.statusReason());
+        row.put("owner", episode.owner());
         return row;
     }
 

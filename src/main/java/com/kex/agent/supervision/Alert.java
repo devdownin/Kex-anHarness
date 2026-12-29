@@ -12,18 +12,20 @@ import java.util.List;
  *
  * @param id               identité stable d'un cycle à l'autre — c'est elle qui permet le
  *                         regroupement, là où l'identifiant d'une anomalie change à chaque relevé
- * @param occurrences      nombre de relevés dans la fenêtre d'historique conservée
+ * @param occurrences      nombre de cycles qui l'ont vue depuis son ouverture
  * @param pendingDecisionId décision en attente de validation rattachée, {@code null} sinon : une
  *                         alerte actionnable doit porter son action, pas obliger à la chercher
  * @param decisionIds       toutes les décisions rattachées aux occurrences de cette alerte ; cette
  *                         association explicite évite de rapprocher deux symptômes distincts d'un
  *                         même processus
+ * @param handling          qui s'en occupe et ce qui a été dit, {@code null} si l'épisode n'est pas suivi
  */
 public record Alert(String id, String processId, String processName, String title,
                     ProcessState severity, int occurrences, Instant firstSeenAt, Instant lastSeenAt,
                     List<Observation> observations, String analysis, String probableCause,
                     double confidence, String recommendation, Capability capability,
-                    String pendingDecisionId, List<String> decisionIds, String knowledgeReference) {
+                    String pendingDecisionId, List<String> decisionIds, String knowledgeReference,
+                    AlertHandling handling) {
 
     /** Sépare deux titres identiques sur des processus différents, sans dépendre d'un compteur. */
     static String identity(String processId, String title) {

@@ -1127,11 +1127,55 @@ function selectCommand(buttons, index) {
   else commandQuery.removeAttribute('aria-activedescendant');
 }
 
-function renderCommands() {
+// Le relevé Kafka ne part qu'à la deuxième lettre : ouvrir la palette pour changer d'écran ne doit rien
+// demander au broker. Au-delà de huit réponses, on invite à préciser plutôt que de noyer les commandes.
+const KAFKA_QUERY_MIN = 2;
+const KAFKA_MATCHES = 8;
+let kafkaNames = null;
+let kafkaReading = null;
+
+function kafkaCommands(query) {
+  if (query.length < KAFKA_QUERY_MIN) return { items: [], status: '' };
+  if (!kafkaNames) return { items: [], status: 'Recherche dans les topics et les groupes…' };
+  const { topics, groups, problem, read, candidates } = kafkaNames;
+  if (problem) return { items: [], status: `Topics et groupes non relevés : ${problem}` };
+  const foundTopics = topics.filter((topic) => topic.name.toLowerCase().includes(query));
+  const foundGroups = groups.filter((row) => row.group.toLowerCase().includes(query));
+  const items = [
+    ...foundTopics.slice(0, KAFKA_MATCHES).map((topic) => ({ label: topic.name, group: 'Topics Kafka',
+      kind: topic.deadLetter ? 'Topic de rebut' : 'Topic', href: kafka.topicHref(topic.name) })),
+    ...foundGroups.slice(0, KAFKA_MATCHES).map((row) => ({ label: row.group, group: 'Groupes consommateurs',
+      kind: `Groupe · ${row.topic}`, href: kafka.topicHref(row.topic, row.group) })),
+  ];
+  const hidden = foundTopics.length + foundGroups.length - items.length;
+  return { items, status: [
+    hidden > 0 && `${hidden} autre(s) topic(s) ou groupe(s) : précisez la recherche.`,
+    read < candidates && `Groupes relevés sur ${read} topic(s) sur ${candidates}.`,
+  ].filter(Boolean).join(' ') };
+}
+
+function readKafkaNames() {
+  const reading = kafka.knownNames();
+  if (reading === kafkaReading) return;
+  kafkaReading = reading;
+  reading.then((names) => {
+    if (reading !== kafkaReading) return;
+    kafkaNames = names;
+    if (commandDialog.open) renderCommands({ keepSelection: true });
+  });
+}
+
+function renderCommands({ keepSelection = false } = {}) {
   const query = commandQuery.value.trim().toLowerCase();
+  const results = $('#command-results');
+  const chosen = keepSelection && results.querySelector('.selected')?.dataset.key;
+  const fromKafka = kafkaCommands(query);
   const matches = commandItems().filter((item) => !query
     || `${item.label} ${item.kind} ${item.group} ${item.keywords || ''}`.toLowerCase().includes(query)).slice(0, 18);
-  const results = $('#command-results');
+  const known = new Set(matches.map((item) => item.href).filter(Boolean));
+  matches.push(...fromKafka.items.filter((item) => !known.has(item.href)));
+  $('#command-status').textContent = fromKafka.status;
+  if (query.length >= KAFKA_QUERY_MIN) readKafkaNames();
   if (!matches.length) {
     results.replaceChildren(el('p', 'command-empty', 'Aucun résultat.'));
     commandQuery.removeAttribute('aria-activedescendant');
@@ -1150,6 +1194,7 @@ function renderCommands() {
     button.setAttribute('role', 'option');
     button.setAttribute('aria-selected', 'false');
     button.dataset.index = String(index);
+    button.dataset.key = item.href || item.externalHref || item.label;
     button.append(el('span', 'strong', item.label), el('span', 'hint', item.kind));
     button.addEventListener('click', () => {
       commandDialog.close();
@@ -1161,7 +1206,9 @@ function renderCommands() {
     nodes.push(button);
   });
   results.replaceChildren(...nodes);
-  selectCommand([...results.querySelectorAll('button')], 0);
+  // Le relevé Kafka arrive pendant qu'on navigue au clavier : il ne déplace pas la ligne choisie.
+  const buttons = [...results.querySelectorAll('button')];
+  selectCommand(buttons, Math.max(0, buttons.findIndex((button) => button.dataset.key === chosen)));
 }
 
 function openCommand() {
@@ -1171,7 +1218,7 @@ function openCommand() {
 }
 
 $('#open-command').addEventListener('click', openCommand);
-commandQuery.addEventListener('input', renderCommands);
+commandQuery.addEventListener('input', () => renderCommands());
 commandQuery.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     event.preventDefault();

@@ -791,6 +791,11 @@
       <section class="panel">
         <div id="alerts-list" data-skeleton="list"></div>
       </section>
+      <section class="panel" aria-labelledby="alerts-history-title">
+        <div class="panel-head"><h2 id="alerts-history-title">Non confirmées et résolues</h2></div>
+        <p class="hint">Une alerte non confirmée n’a pas été revue, mais le dernier relevé ne permettait pas de conclure.</p>
+        <div id="alerts-history" data-skeleton="list"></div>
+      </section>
     </section>
 
     <!-- ══ Audit ══ -->
@@ -1304,10 +1309,11 @@
 <dialog id="command-palette" class="command-palette" aria-label="Recherche globale et commandes">
   <div class="command-search">
     <label class="sr-only" for="command-query">Rechercher dans Argos Supervisor</label>
-    <input type="search" id="command-query" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="command-results" placeholder="Processus, alerte, décision ou action…" autocomplete="off">
+    <input type="search" id="command-query" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="command-results" placeholder="Processus, alerte, topic, groupe ou action…" autocomplete="off">
     <kbd>Esc</kbd>
   </div>
   <div class="command-results" id="command-results" role="listbox" aria-label="Résultats"></div>
+  <p class="command-hint" id="command-status" role="status"></p>
   <p class="command-hint">Entrée pour ouvrir · ↑↓ pour naviguer · Ctrl/Cmd+K ou / pour rappeler</p>
 </dialog>
 

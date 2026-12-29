@@ -1195,7 +1195,7 @@ décisionnel qui diffère produit une action fausse, et personne ne le voit pass
 de processus. Les partager voudrait dire écrire en base à chaque relevé de chaque cycle, pour un
 historique que l'audit double déjà sur tout ce qui engage. Assumé et écrit ici plutôt que masqué.
 
-**Passent en base sous `shared-memory`**, derrière `SupervisionStateRepository` — trois pièces, et
+**Passent en base sous `shared-memory`**, derrière `SupervisionStateRepository` — quatre pièces, et
 chacune corrigeait un comportement faux :
 
 - **Les décisions.** La demande de validation naissait sur la réplique qui avait lancé le cycle et
@@ -1206,6 +1206,9 @@ chacune corrigeait un comportement faux :
   et d'agir depuis les autres.
 - **Les fenêtres de maintenance.** Déclarée sur une réplique, la fenêtre ne taisait les alertes que
   là. Un déploiement connu redevenait un incident — et une décision — vu depuis les autres.
+- **Le suivi des alertes.** Prise en charge sur une réplique, une alerte restait libre sur les
+  autres. Le cycle et l'opérateur écrivent le même épisode : le cycle n'écrit jamais le responsable,
+  et une prise en charge est un `UPDATE` conditionné au responsable que l'opérateur avait sous les yeux.
 
 **L'audit** est la pièce de conformité et bascule pour sa propre raison : il ne supporte pas d'être
 partiel. `AuditRepository` l'abstrait derrière `InMemoryAuditRepository` (défaut, mono-instance) et

@@ -455,6 +455,27 @@ forcément anticipé au démarrage.
 L'état réel du processus reste relevé et affiché normalement : la fenêtre mute l'alerte et la
 décision, jamais l'observation.
 
+### Suivi des alertes
+
+Pas une propriété non plus. Une alerte garde un même épisode de son ouverture à sa résolution, avec
+qui s'en occupe et ce qui a été dit. `{e}` est `handling.episodeId` d'une alerte (`GET …/alerts`).
+
+| Endpoint (`/api/agent/supervision`) | Rôle |
+|---|---|
+| `POST /alerts/episodes/{e}/take` | « Je m'en occupe ». `{"expectedOwner":"alice","note":"..."}` pour reprendre l'alerte d'Alice ; `409` si le responsable n'est plus celui annoncé |
+| `POST /alerts/episodes/{e}/handover` | `{"recipient":"bob","note":"..."}` — réservé au responsable, consigne obligatoire. Libère l'alerte : Bob n'en est chargé qu'en la prenant, et n'est pas prévenu |
+| `POST /alerts/episodes/{e}/notes` | `{"note":"..."}`, y compris sur une alerte résolue |
+| `GET /alerts/episodes/{e}` | L'épisode et son journal |
+| `GET /alerts/history` | Alertes ouvertes que le dernier cycle n'a pas confirmées, puis closes (bornées par `history-size`) |
+
+Une alerte n'est **résolue** que si un cycle a mesuré son processus sans la revoir. Processus
+`UNKNOWN`, relevé incomplet, maintenance ou cycle en échec la laissent **non confirmée**, avec son
+responsable. Résolue puis revenue, elle ouvre un nouvel épisode, sans responsable.
+
+Le responsable est l'acteur authentifié, comme à l'audit : avec le seul `kex.agent.api-key`, tout le
+monde porte le même nom. Des noms distincts demandent `kex.agent.api-keys` ou OIDC. Hors
+`shared-memory`, le suivi vit en mémoire et se perd au redémarrage, comme les décisions.
+
 ### `kex.agent.supervision.schedule.adaptive.*`
 
 Cadence du cycle autonome indexée sur ce que le dernier a vu. Éteinte par défaut — l'intervalle reste
@@ -950,6 +971,7 @@ voir « Le schéma des tables propres à l'agent est versionné » dans ARCHITEC
 | `kex_supervision_decision` | Décisions, avec leur réservation d'exécution | Une décision qui n'existe que sur une réplique rend `404` à l'opérateur qui approuve depuis une autre |
 | `kex_supervision_flag` | La pause de l'agent | En pause sur une réplique, l'agent continuait d'agir depuis les autres |
 | `kex_supervision_maintenance` | Les fenêtres de maintenance | Déclarée sur une réplique, elle ne taisait les alertes que là |
+| `kex_supervision_alert_episode`, `kex_supervision_alert_note` | Les alertes, leur responsable et leur journal (`V25`) | Prise sur une réplique, l'alerte restait libre sur les autres |
 | `kex_supervision_lock` | Le verrou du cycle autonome | Sans lui, chaque réplique lancerait le sien — voir `SupervisionScheduler` |
 | `kex_rate_limit` | Les seaux à jetons | Trois répliques accordaient trois fois le seuil annoncé |
 | `kex_agent_memory`, `kex_agent_learning` | Mémoire long terme, compétences, charte | Voir « Mémoire partagée » ci-dessus |

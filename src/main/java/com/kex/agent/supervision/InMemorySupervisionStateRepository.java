@@ -3,8 +3,11 @@
 package com.kex.agent.supervision;
 
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -20,10 +23,14 @@ class InMemorySupervisionStateRepository implements SupervisionStateRepository {
     private final Map<String, Decision> decisionsById = new ConcurrentHashMap<>();
     private final Map<String, MaintenanceWindow> maintenance = new ConcurrentHashMap<>();
     private final Set<String> claimed = ConcurrentHashMap.newKeySet();
+    /** Du plus ancien au plus récent ; protégé par son propre verrou, suivi et cycle s'y croisent. */
+    private final Map<String, AlertEpisode> episodes = new LinkedHashMap<>();
+    private final int historySize;
     private volatile boolean paused;
 
     InMemorySupervisionStateRepository(int historySize) {
         this.decisions = new History<>(historySize);
+        this.historySize = Math.max(1, historySize);
     }
 
     @Override
@@ -81,5 +88,51 @@ class InMemorySupervisionStateRepository implements SupervisionStateRepository {
     @Override
     public boolean claim(String id) {
         return claimed.add(id);
+    }
+
+    @Override
+    public List<AlertEpisode> openEpisodes() {
+        synchronized (episodes) {
+            return episodes.values().stream().filter(episode -> episode.status().open()).toList();
+        }
+    }
+
+    @Override
+    public List<AlertEpisode> closedEpisodes() {
+        synchronized (episodes) {
+            return episodes.values().stream().filter(episode -> !episode.status().open())
+                    .sorted(Comparator.comparing(AlertEpisode::statusAt).reversed()).toList();
+        }
+    }
+
+    @Override
+    public Optional<AlertEpisode> episode(String id) {
+        synchronized (episodes) {
+            return Optional.ofNullable(episodes.get(id));
+        }
+    }
+
+    @Override
+    public void storeEpisode(AlertEpisode episode) {
+        synchronized (episodes) {
+            episodes.compute(episode.id(), (id, known) -> new AlertEpisode(id, episode.alertId(), episode.processId(),
+                    episode.processName(), episode.title(), episode.severity(), episode.openedAt(),
+                    episode.lastSeenAt(), episode.occurrences(), episode.status(), episode.statusAt(),
+                    episode.statusReason(), episode.observations(), known == null ? null : known.owner(),
+                    known == null ? List.of() : known.notes()));
+            closedEpisodes().stream().skip(historySize).forEach(old -> episodes.remove(old.id()));
+        }
+    }
+
+    @Override
+    public boolean follow(String id, String expectedOwner, String nextOwner, AlertNote note) {
+        synchronized (episodes) {
+            AlertEpisode known = episodes.get(id);
+            if (known == null || !Objects.equals(known.owner(), expectedOwner)) {
+                return false;
+            }
+            episodes.put(id, known.followed(nextOwner, note));
+            return true;
+        }
     }
 }

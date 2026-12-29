@@ -21,6 +21,8 @@ import { auditLane, activityLanes, decisionFlow } from './agent-figures.js';
 import { activityFrieze, decisionSankey } from './agent-graphics.js';
 import { cycleBars, stateShare, stateStrip, stripLegend } from './cycle-graphics.js';
 import { processCells } from './cycle-series.js';
+import { followUpContext, followUpLine, followUpPanel, historyList, isOpen, loadIdentity, statusTag, takeButton } from './alert-follow-up.js';
+import { linkNames } from './kafka-links.js';
 import { heroCycle, heroSummary, lastCycleFailed } from './overview-summary.js';
 
 const BASE = '/api/agent/supervision';
@@ -132,7 +134,7 @@ async function loadRisks() {
 
 export async function refresh() {
   // L'historique éclaire l'instantané, il ne le conditionne pas : illisible, ses dessins manquent, rien d'autre.
-  const [next, series] = await Promise.all([api(`${BASE}/overview`), api(`${BASE}/history`).catch(() => null), loadRisks()]);
+  const [next, series] = await Promise.all([api(`${BASE}/overview`), api(`${BASE}/history`).catch(() => null), loadRisks(), loadIdentity()]);
   history = series?.cycles?.length ? series : null;
   const cycle = next.agent?.lastCycleId || next.agent?.lastCycleAt;
   const oldCycle = snapshot?.agent?.lastCycleId || snapshot?.agent?.lastCycleAt;
@@ -617,11 +619,31 @@ function incidentSymptom(alert) {
   inspect.type = 'button';
   inspect.setAttribute('aria-label', `Examiner : ${alert.title}`);
   inspect.addEventListener('click', () => openAnomaly(alert));
-  item.append(inspect);
+  const actions = el('div', 'symptom-actions');
+  actions.append(inspect);
+  const take = takeAlertButton(alert);
+  if (take) actions.append(take);
+  item.append(actions);
   const business = businessLine(alert.processId);
   if (business) item.append(business);
+  const followed = followUpLine(alert.handling);
+  if (followed) item.append(followed);
   return item;
 }
+
+const takeAlertButton = (alert) => takeButton({ episodeId: alert.handling?.episodeId, title: alert.title,
+  owner: alert.handling?.owner }, redrawAlerts);
+
+/** Un geste de suivi se voit partout où l'alerte est affichée, sans attendre le sondage. */
+async function redrawAlerts() {
+  await refresh();
+  if (!$('#view-incidents').hidden) await incidents();
+  if (!$('#view-alerts').hidden) await alerts();
+  if (!$('#view-attention').hidden) await attentionView();
+}
+
+/** Les noms Kafka des mesures et de l'analyse ouvrent leur flux. */
+const linkEvidence = (host) => linkNames(host.querySelectorAll('.observations > li, .observations .value, .evidence-text'));
 
 function evidenceNode(alert, processes) {
   const process = processes.find((candidate) => candidate.processId === alert.processId);
@@ -652,8 +674,10 @@ function evidenceNode(alert, processes) {
   } else {
     body.append(empty('Aucune mesure structurée.', 'La conclusion ne doit pas être lue comme une preuve mesurée.'));
   }
-  body.append(el('p', null, alert.analysis || 'Aucune analyse fournie.'));
-  if (alert.probableCause) body.append(el('p', 'muted', `Cause probable : ${alert.probableCause}`));
+  body.append(el('p', 'evidence-text', alert.analysis || 'Aucune analyse fournie.'));
+  if (alert.probableCause) body.append(el('p', 'muted evidence-text', `Cause probable : ${alert.probableCause}`));
+  // À l'ouverture seulement : relever le broker pour des preuves repliées ne servirait personne.
+  node.addEventListener('toggle', () => { if (node.open) linkEvidence(body); });
   const raw = el('details', 'evidence-raw technical-id');
   raw.append(el('summary', null, 'Données brutes'), el('pre', 'dump', JSON.stringify({
     id: alert.id, processId: alert.processId, observations: alert.observations,
@@ -830,6 +854,7 @@ const incidentContext = (incident) => [
     alert.analysis && `Analyse actuelle : ${alert.analysis}`,
     alert.probableCause && `Cause probable, non établie : ${alert.probableCause}`,
     measuresLine(alert),
+    followUpContext(alert.handling),
   ].filter(Boolean).join(' ')),
   'Distingue les faits, les hypothèses et les prochaines actions.',
 ].filter(Boolean).join('\n');
@@ -1370,7 +1395,7 @@ function openProcess(row) {
   } else {
     extra.append(empty('Aucune alerte sur ce processus.'));
   }
-  setParams({ processus: row.processId, alerte: null, decision: null }, true);
+  setParams({ processus: row.processId, alerte: null, decision: null, episode: null }, true);
   openDrawer(row.name, frag(body, extra));
 }
 
@@ -1451,6 +1476,8 @@ function alertCard(alert) {
   const business = businessLine(alert.processId);
   if (business) card.append(business);
   card.append(recurrence(alert));
+  const followed = followUpLine(alert.handling);
+  if (followed) card.append(followed);
   card.append(confidenceBar(alert.confidence, alert.observations?.length));
   const open = el('button', 'ghost', 'Examiner');
   open.type = 'button';
@@ -1461,6 +1488,8 @@ function alertCard(alert) {
   const ask = contextChatButton('Demander à l’agent', `Alerte · ${alert.title}`,
     alertContext(alert), `alert:${alert.id}`);
   actions.append(open, ask);
+  const take = takeAlertButton(alert);
+  if (take) actions.append(take);
   card.append(actions);
   return card;
 }
@@ -1503,6 +1532,7 @@ const alertContext = (alert) => [
   alert.probableCause && `Cause probable : ${alert.probableCause}`,
   alert.recommendation && `Recommandation actuelle : ${alert.recommendation}`,
   measuresLine(alert),
+  followUpContext(alert.handling),
   'Explique le diagnostic, les risques et les prochaines étapes prioritaires.',
 ].filter(Boolean).join('\n');
 
@@ -1535,6 +1565,9 @@ function openAnomaly(anomaly) {
     auditQuery: anomaly.processId || anomaly.id,
   }));
   if (anomaly.occurrences) body.append(recurrence(anomaly));
+  if (anomaly.handling) {
+    body.append(el('h3', 'drawer-sub', 'Suivi'), followUpPanel(anomaly.handling.episodeId, redrawAlerts));
+  }
 
   body.append(el('h3', 'drawer-sub', 'Ce que l’agent observe'));
   if (anomaly.observations?.length) {
@@ -1550,9 +1583,9 @@ function openAnomaly(anomaly) {
   }
 
   body.append(el('h3', 'drawer-sub', 'Analyse'));
-  body.append(el('p', null, anomaly.analysis || 'Aucune analyse fournie.'));
+  body.append(el('p', 'evidence-text', anomaly.analysis || 'Aucune analyse fournie.'));
   if (anomaly.probableCause) {
-    body.append(el('p', 'muted', `Cause probable : ${anomaly.probableCause}`));
+    body.append(el('p', 'muted evidence-text', `Cause probable : ${anomaly.probableCause}`));
   }
   if (anomaly.knowledgeReference) {
     // Rapporté tel quel : le modèle cite, rien ici ne vérifie ni ne retrouve la note elle-même.
@@ -1570,8 +1603,38 @@ function openAnomaly(anomaly) {
   const decision = (current()?.pending || []).find((item) => item.id === anomaly.pendingDecisionId);
   if (decision) body.append(approvalCard(decision));
 
-  if (anomaly.id) setParams({ alerte: anomaly.id, processus: null, decision: null }, true);
+  if (anomaly.id) setParams({ alerte: anomaly.id, processus: null, decision: null, episode: null }, true);
   openDrawer(anomaly.title, body);
+  linkEvidence(body);
+}
+
+/** La fiche d'une alerte qui n'est plus active : ses dernières mesures et son suivi. */
+async function openEpisode(id) {
+  setParams({ episode: id, alerte: null, processus: null, decision: null }, true);
+  openDrawer('Alerte', loading());
+  try {
+    const episode = await api(`${BASE}/alerts/episodes/${encodeURIComponent(id)}`);
+    const body = el('div');
+    body.append(statusTag(episode), el('p', 'muted',
+      `${episode.processName} · ouverte ${stamp(episode.openedAt)}, ${episode.occurrences} relevé(s), dernier ${stamp(episode.lastSeenAt)}`));
+    body.append(el('h3', 'drawer-sub', 'Dernières mesures'));
+    if (episode.observations.length) {
+      const list = el('ul', 'observations');
+      episode.observations.forEach((observation) => {
+        const item = el('li');
+        item.append(el('span', 'label', observation.label), el('span', 'value', observation.value));
+        list.append(item);
+      });
+      body.append(list);
+    } else {
+      body.append(empty('Aucune mesure rendue.'));
+    }
+    body.append(el('h3', 'drawer-sub', 'Suivi'), followUpPanel(id, redrawAlerts));
+    openDrawer(episode.title, body);
+    linkEvidence(body);
+  } catch (error) {
+    openDrawer('Alerte', errorState(error, () => openEpisode(id)));
+  }
 }
 
 /** Une jauge ne s'affiche jamais seule : ce qui la fonde l'accompagne toujours. */
@@ -1891,7 +1954,7 @@ async function bulkResolve(approve) {
 }
 
 async function openDecision(id) {
-  setParams({ decision: id, processus: null, alerte: null }, true);
+  setParams({ decision: id, processus: null, alerte: null, episode: null }, true);
   openDrawer('Décision', loading());
   try {
     // Le niveau se lit avec la décision : ouverte par un lien, elle peut précéder le premier relevé.
@@ -1977,6 +2040,7 @@ async function openDecision(id) {
     technical.append(technicalBody);
     body.append(technical);
     openDrawer(decision.action, body);
+    linkEvidence(body);
   } catch (error) {
     openDrawer('Décision', errorState(error, () => openDecision(id)));
   }
@@ -1991,6 +2055,22 @@ function decisionSection(title) {
 /* ── Alertes ───────────────────────────────────────────────────────────── */
 
 export async function alerts() {
+  await loadIdentity();
+  await Promise.all([activeAlerts(), pastAlerts()]);
+}
+
+async function pastAlerts() {
+  const context = operatorContext();
+  await render($('#alerts-history'), () => api(`${BASE}/alerts/history`), (episodes) => {
+    const shown = episodes.filter((item) =>
+      // Une alerte non confirmée attend toujours quelqu'un : son âge ne la retire pas de l'écran.
+      matchesOperatorProcess(item, context) && (isOpen(item) || inOperatorPeriod(item.statusAt, context)));
+    return shown.length ? historyList(shown, openEpisode)
+      : empty(episodes.length ? 'Aucune alerte passée dans ce contexte.' : 'Aucune alerte passée.');
+  });
+}
+
+async function activeAlerts() {
   const context = operatorContext();
   await render($('#alerts-list'), () => withSnapshot(api(`${BASE}/alerts`)), (items) => {
     items = items.filter((item) =>
@@ -2024,6 +2104,8 @@ export async function alerts() {
         text.append(el('strong', null, alert.title));
         text.append(el('span', 'muted', alert.recommendation || alert.analysis || ''));
         text.append(recurrence(alert));
+        const followed = followUpLine(alert.handling);
+        if (followed) text.append(followed);
         // Une alerte prise dans un regroupement du même cycle y renvoie : c'est là qu'elle se lit
         // avec les autres processus touchés en même temps.
         const group = groupOf(alert);
@@ -2038,6 +2120,8 @@ export async function alerts() {
         examine.setAttribute('aria-label', `Examiner : ${alert.title}`);
         examine.addEventListener('click', () => openAnomaly(alert));
         line.append(examine);
+        const take = takeAlertButton(alert);
+        if (take) line.append(take);
         // Une alerte actionnable porte son action : la chercher ailleurs coûte un aller-retour.
         if (alert.pendingDecisionId) {
           const decide = el('button', 'primary', 'Décider');
@@ -2578,6 +2662,7 @@ const shortToIso = (value) => {
 /** Les panneaux de la supervision, retrouvés depuis l'adresse. L'ordre fixe leur priorité. */
 function registerDrawers() {
   registerDrawer('decision', openDecision);
+  registerDrawer('episode', openEpisode);
   registerDrawer('alerte', async (id) => {
     const alert = (await snapshotFor())?.alerts?.find((item) => item.id === id);
     if (alert) openAnomaly(alert);

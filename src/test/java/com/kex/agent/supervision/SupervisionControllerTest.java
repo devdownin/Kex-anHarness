@@ -382,4 +382,32 @@ class SupervisionControllerTest {
         body.extractingPath("$.RESTART_CONSUMER").isEqualTo("N2");
         body.extractingPath("$.NOTIFY").isNull();
     }
+
+    @Test
+    void une_alerte_se_prend_se_passe_et_se_commente_au_nom_de_l_acteur() {
+        AlertEpisode episode = new AlertEpisode("e-1", "orders::Retard", "orders", "Commandes", "Retard",
+                ProcessState.ERROR, NOW, NOW, 1, AlertStatus.ACTIVE, NOW, null, List.of(), "alice", List.of());
+        given(supervision.takeAlert(eq("e-1"), eq("bob"), any(), anyString())).willReturn(episode);
+        given(supervision.takeAlert(eq("e-1"), org.mockito.ArgumentMatchers.isNull(), any(), anyString()))
+                .willThrow(new AlertFollowUpConflictException("bob s'occupe maintenant de cette alerte"));
+        given(supervision.alertHistory()).willReturn(List.of(episode));
+        given(supervision.alertEpisode("absent")).willThrow(new UnknownAlertException("absent"));
+        String path = "/api/agent/supervision/alerts/episodes/e-1/";
+
+        assertThat(mvc.post().uri(path + "take").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedOwner\":\"bob\"}")).hasStatusOk().bodyJson()
+                .extractingPath("$.owner").isEqualTo("alice");
+        assertThat(mvc.post().uri(path + "take")).hasStatus(HttpStatus.CONFLICT);
+        assertThat(mvc.post().uri(path + "handover").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"recipient\":\"bob\",\"note\":\" \"}")).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(mvc.post().uri(path + "handover").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"recipient\":\"bob\",\"note\":\"à suivre\"}")).hasStatusOk();
+        assertThat(mvc.post().uri(path + "notes").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"note\":\"vu\"}")).hasStatusOk();
+        verify(supervision).handOverAlert(eq("e-1"), eq("bob"), eq("à suivre"), anyString());
+        verify(supervision).noteAlert(eq("e-1"), eq("vu"), anyString());
+        assertThat(mvc.get().uri("/api/agent/supervision/alerts/history")).hasStatusOk().bodyJson()
+                .extractingPath("$[0].status").isEqualTo("ACTIVE");
+        assertThat(mvc.get().uri("/api/agent/supervision/alerts/episodes/absent")).hasStatus(HttpStatus.NOT_FOUND);
+    }
 }

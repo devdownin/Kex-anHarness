@@ -229,6 +229,7 @@ n'existe que sous cette propriété.
 |---|---|
 | Orchestration | `SupervisionService` (`runCycle`, `approve`, `reject`, `pause`/`resume`, maintenance, politique, vues), `SupervisionController` |
 | Analyse | `CycleAnalysis` (findings sourcés, snapshots), `Observation`, `Anomaly`, `Coverage`, `StopReason`, `ProcessSnapshot`, `ProcessHistoryPoint`, `CorrelatedIncident`, `Alert` |
+| Suivi des alertes | `AlertTracker` (rattache les anomalies d'un cycle aux alertes ouvertes, conclut ou non à la résolution), `AlertEpisode`, `AlertStatus`, `AlertHandling`, `AlertNote` |
 | Politique | `SupervisionPolicy`, `PolicyUpdate`, `Autonomy`, `ExecutionMode`, `Capability`, `Thresholds`, `ThresholdOverrides` |
 | Décision | `Decision`, `DecisionStatus`, `ActionBinding`, `VerificationBinding`, `ActionVerification`, `RepeatedRefusals` |
 | Planification | `SupervisionScheduler`, `CycleLock` (`LocalCycleLock`, `JdbcCycleLock`), `SupervisionScheduleConsistencyCheck` |
@@ -292,7 +293,7 @@ boutons d'une vue ne relancent qu'un outil en lecture seule, avec l'appel que le
 |---|---|
 | Contrat (paquet `agent`) | `SurfaceComposer`, appelé par `ToolCallRecorder` juste après l'enregistrement d'un appel réussi ; l'événement `AgentEvent.Surface` part dans le flux SSE sous le nom `surface` |
 | Composition | `A2uiSurfaceComposer` (bean conditionnel, pied de vue : heure du relevé et boutons), `A2uiProperties`, `A2ui` (version, catalogues, forme des messages) ; `SurfaceComposer.ToolOutcome` porte outil, arguments, résultat et espace de l'appel |
-| État pour le chat | `SupervisionStateTool` (`supervision_state`, outil interne en lecture seule offert aux seuls `OPERATOR` / `ADMIN`) : alertes et processus dégradés du dernier cycle |
+| État pour le chat | `SupervisionStateTool` (`supervision_state`, outil interne en lecture seule offert aux seuls `OPERATOR` / `ADMIN`) : alertes (avec leur responsable), alertes non confirmées et processus dégradés du dernier cycle |
 | Présentateurs | `SurfacePresenter`, `ToolResultFields` (enveloppe d'Explorer), `ConsumerLagPresenter` (`kex_consumer_lag`), `TracePresenter` (`kex_trace_key`, `kex_resume_trace`), `DeadLetterPresenter` (`kex_dlq_diagnosis`), `DecisionPresenter` (`pending_decisions`, outil interne `PendingDecisionsTool` offert aux seuls `OPERATOR` / `ADMIN` ; l'appel exact vient de `PlannedCall`), `TopologyCrosscheckPresenter` (`kafka_topology_crosscheck`, outil interne `TopologyCrosscheckTool` sur `TopologyCrosscheckService`, croisement par service et groupe dans `FlowClusterCrosscheck`, qui rapproche chaque service de son `component_id` déclaré dans `catalog-info.yaml`) |
 | Argos Architect | `AuditQualityPresenter` (`validate_audit_results`), `AuditComparisonPresenter` (`compare_audits`), `AuditReportPresenter` (`generate_audit_report`), `AuditBootstrapPresenter` (`bootstrap_audit`, `run_pre_audit`), `AuditSummaryPresenter` (`get_audit_summary`), `ReviewQueuePresenter` (`get_review_queue`), `DossierPresenter` (`generate_dex`, `generate_daa`, `generate_dat`, `build_project_dossier`), `LandscapePresenter` (`system_landscape`, `kafka_landscape`), `DossierConsistencyPresenter` (`validate_dossier_consistency`), `DependencyGraphPresenter` (`dependency_graph`), `DebtHotspotsPresenter` (`analyze_debt_hotspots`), `ArchitectureMapPresenter` (`architecture_map`), `KafkaFlowPresenter` (`kafka_flow_graph`, services → topics → services et accès base), `ReviewSheetPresenter` (`export_review_sheet`) ; `AuditFields` (sévérités, points chauds, colonnes communes), `AuditReportLinks` et `AuditReportProperties` (chemin d'Argos Architect → lien relayé ou direct vers sa route `/reports/`), `AuditReportTickets` (ticket signé d'un lien relayé), `AuditReportRelay` et `AuditReportRelayController` (lecture chez Argos Architect avec son jeton) |
 | A2A | `A2uiNegotiation` (capacités annoncées par le message), `A2aServerService` (artefacts `application/a2ui+json`, extension dans la carte), `A2ui.withoutActions` (vues sans boutons pour un pair) |
@@ -425,7 +426,7 @@ Surface exposée sous le préfixe commun `/api/agent` (et `/api/v1/monitoring`, 
 | Contrôleur | Base | Routes |
 |---|---|---|
 | `AgentController` | `/api/agent` | `POST /chat`, `/chat/structured`, `/chat/stream` (SSE) ; `DELETE /conversations/{conversationId}` ; `/mcp/servers` (GET, POST, `test`), `/mcp/runtime-servers`, `/mcp/servers/{connection}` (PUT, DELETE, `enabled`, `secret`, `refresh`, `diagnostics`, `preview`, `resources`, `resource`), `POST /mcp/servers/{connection}/tools/{tool}`, `POST /mcp/servers/{connection}/prompts/{name}` (rend un prompt du serveur, n'exécute rien), `/mcp/configuration` (GET, POST), `/mcp/storage`, `/mcp/metrics` |
-| `SupervisionController` | `/supervision` | `overview`, `status`, `processes` (+ `definitions`, POST), `alerts`, `performance`, `cycles` (GET, POST, `current`), `decisions` (+ `{decision}`, `pending`, `approve`, `reject`), `processes/{process}/maintenance` (POST, DELETE), `processes/{process}/history`, `history` (tous les processus sur les mêmes cycles), `audit` (+ `integrity`), `policy` (GET, PUT), `pause`, `resume`, `notify/test` |
+| `SupervisionController` | `/supervision` | `overview`, `status`, `processes` (+ `definitions`, POST), `alerts` (+ `history`, `episodes/{episode}` et ses POST `take`, `handover`, `notes`), `performance`, `cycles` (GET, POST, `current`), `decisions` (+ `{decision}`, `pending`, `approve`, `reject`), `processes/{process}/maintenance` (POST, DELETE), `processes/{process}/history`, `history` (tous les processus sur les mêmes cycles), `audit` (+ `integrity`), `policy` (GET, PUT), `pause`, `resume`, `notify/test` |
 | `ManifestController` | `/supervision/manifests` | POST (manifeste exporté : `201` neuf, `200` déjà reçu, `400` refusé avec ses raisons, `409` autre contrat pour ce commit), GET (le `PENDING` de chaque composant), `{componentId}` (historique), `POST catch-up` (`503` sans dépôt) — si `kex.agent.argos.manifests.enabled` |
 | `ArchitectureController` | `/supervision/architecture` | `snapshots` (GET, POST : réassemble ; `404` sans manifeste en vigueur), `snapshots/latest`, `snapshots/{id}` — si `kex.agent.argos.manifests.enabled` |
 | `ProposalController` | `/supervision/proposals` | GET (`?state=`), `{id}`, `{id}/approve`, `{id}/reject` (motif obligatoire) : `403` hors ADMIN et représentants du propriétaire, `409` transition hors table — si `kex.agent.argos.manifests.enabled` |
@@ -676,7 +677,7 @@ outil est permis.
 |---|---|---|
 | Mémoire de conversation | `InMemoryMemoryRepository` / `FileMemoryRepository` | `JdbcMemoryRepository` (`kex_agent_memory`) |
 | Apprentissage (compétences, résumés) | `FileLearningRepository` | `JdbcLearningRepository` (`kex_agent_learning`) |
-| État de supervision | `InMemorySupervisionStateRepository` | `JdbcSupervisionStateRepository` (`kex_supervision_decision`, `kex_supervision_maintenance`, `kex_supervision_flag`) |
+| État de supervision | `InMemorySupervisionStateRepository` | `JdbcSupervisionStateRepository` (`kex_supervision_decision`, `kex_supervision_maintenance`, `kex_supervision_flag`, `kex_supervision_alert_episode`, `kex_supervision_alert_note`) |
 | Audit | `InMemoryAuditRepository` | `JdbcAuditRepository` (`kex_supervision_audit`) |
 | Définitions de processus | `FileProcessDefinitionRepository` | `JdbcProcessDefinitionRepository` (`kex_supervision_process`) |
 | Manifestes ARGOS | `InMemoryManifestStore` (rempli par le rattrapage) | `JdbcManifestStore` (`kex_argos_manifest`) |
@@ -715,6 +716,7 @@ outil est permis.
 | `V22__memory_bitemporal` | Horodatage `superseded_at` sur les faits mémoire pour les lectures historiques `asOf` |
 | `V23__amis_core` | Tables cœur AMIS : sources, santé, notifications, rejets, détections, alertes, transitions, événements, quarantaine et audit chaîné |
 | `V24__amis_lot4_dsl_outbox_replay` | Parseurs déclaratifs DSL, résultats `SHADOW`, outbox shardée à baux et jobs de replay bornés |
+| `V25__supervision_alert_follow_up` | Épisodes d'alerte, responsable et journal de suivi |
 
 Flyway n'est actif que sous `shared-memory` ; hors de ce profil, `DataSourceAutoConfiguration`
 et `FlywayAutoConfiguration` sont exclus. Les tests de dépôt JDBC rejouent la vraie migration
@@ -775,6 +777,7 @@ build. Modules ES natifs :
 | `markdown.js`, `markdown-table.js`, `markdown-view.js` | Le Markdown des réponses : l'arbre (sans DOM, testé sous Node), les tableaux, puis le rendu partagé par le chat et l'espace utilisateur |
 | `tools.js`, `mcp-services.js`, `mcp-ux.js`, `mcp-ux-guard.js`, `mcp-server.js` | Serveurs MCP, invocation, Argos Supervisor serveur |
 | `skills.js`, `blind-review.js`, `memory.js`, `summaries.js`, `knowledge.js` | Gouvernance de l'apprentissage |
+| `kafka-names.js`, `kafka-links.js` | Noms de topics et de groupes relevés sur le broker, pour la recherche globale (Ctrl+K) et les liens des preuves : un nom entier seulement, jamais un nom approchant |
 | `tasks.js`, `automations.js`, `channels.js`, `kafka.js`, `kafka-sql-assist.js`, `kafka-sql-assist-view.js`, `forecasts.js`, `llm.js` | Fonctions dédiées |
 | `proposals.js`, `proposal-model.js` | Propositions ARGOS dans Décisions & approbations : trancher, appliquer à Explorer, plan, dérive (A2.8) ; panneau caché quand `whoami.features.proposals` vaut false, application et dérive absentes sans `metricSync` |
 | `user-*.js`, `user-workspace.css` | Espace de travail utilisateur (`CHAT`) |
@@ -832,7 +835,7 @@ Détail : [`OBSERVABILITE.md`](OBSERVABILITE.md).
 
 | Niveau | Contenu |
 |---|---|
-| Unitaires et intégration Java | 317 classes `*Test` (JUnit, Mockito, MockMvc, H2 + vraie migration Flyway `V1`–`V24`, `reactor-test`, contrôle d'acyclicité des paquets) |
+| Unitaires et intégration Java | 329 classes `*Test` (JUnit, Mockito, MockMvc, H2 + vraie migration Flyway `V1`–`V25`, `reactor-test`, contrôle d'acyclicité des paquets) |
 | Fonctions pures de la console | `src/test/frontend/*.mjs` sous Node (dont `amis-model.mjs`, `markdown.mjs`, `contrast.mjs`) |
 | Navigateur | `src/test/browser/*.mjs` sous Playwright, contre un agent réel ; `KEX_CPU_THROTTLE` ralentit le processeur |
 | Surfaces | `src/test/frontend/contrast.mjs` (contraste AA des jetons, clair et sombre) ; `src/test/frontend/user-workspace-tokens.mjs` (les valeurs recopiées par l'espace utilisateur restent celles de la console, et ses textes passent AA) ; `src/test/browser/surfaces.mjs` (verre, opacité des menus, téléphone, mouvement réduit, contraste renforcé, grille), captures en artefact CI `console-surfaces` (Chromium) et `console-surfaces-webkit` (job `browser-webkit`) |

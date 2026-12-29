@@ -17,12 +17,15 @@ import java.util.Map;
  * @param knowledgeReference note de connaissance interne citée par le modèle à l'appui de son
  *                    analyse, {@code null} sinon. Rapportée telle quelle : ni vérifiée ni retrouvée
  *                    mécaniquement, un modèle qui l'invente reste possible — voir ARCHITECTURE.md
+ * @param alertId     au sortir de l'analyse, le repère de l'alerte ouverte que le modèle dit reconnaître,
+ *                    {@code null} s'il n'en désigne aucune ; {@link AlertTracker} le remplace par
+ *                    l'identité de l'alerte avant que l'anomalie ne soit conservée
  */
 public record Anomaly(String id, String cycleId, String processId, String processName, String title,
                       ProcessState severity, List<Observation> observations, String analysis,
                       String probableCause, double confidence, String recommendation,
                       Capability capability, Instant detectedAt, String knowledgeReference,
-                      Map<String, Object> actionArguments) {
+                      Map<String, Object> actionArguments, String alertId) {
 
     public Anomaly {
         actionArguments = actionArguments == null ? Map.of() : Map.copyOf(actionArguments);
@@ -33,6 +36,12 @@ public record Anomaly(String id, String cycleId, String processId, String proces
                    String probableCause, double confidence, String recommendation,
                    Capability capability, Instant detectedAt, String knowledgeReference) {
         this(id, cycleId, processId, processName, title, severity, observations, analysis, probableCause,
-                confidence, recommendation, capability, detectedAt, knowledgeReference, Map.of());
+                confidence, recommendation, capability, detectedAt, knowledgeReference, Map.of(), null);
+    }
+
+    Anomaly withAlertId(String identity) {
+        return new Anomaly(id, cycleId, processId, processName, title, severity, observations, analysis,
+                probableCause, confidence, recommendation, capability, detectedAt, knowledgeReference,
+                actionArguments, identity);
     }
 }

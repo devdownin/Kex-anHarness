@@ -77,6 +77,8 @@ final class CycleAnalysis {
                                 "properties", ordered(
                                         "processId", field("string", "Identifiant exact du processus concerné"),
                                         "title", field("string", "Le symptôme en quelques mots"),
+                                        "openAlert", field("string", "Repère (A1, A2…) de l'alerte déjà ouverte dont "
+                                                + "c'est le même symptôme, omis si aucune ne correspond"),
                                         "severity", enumField(List.of("WARNING", "ERROR"), "Gravité du symptôme"),
                                         "observations", array(Map.of(
                                                 "type", "object",
@@ -174,7 +176,7 @@ final class CycleAnalysis {
                     title, severity(string(row, "severity")), observations(row), string(row, "analysis"),
                     string(row, "probableCause"), confidence(row), string(row, "recommendation"),
                     capability(string(row, "capability")), at, string(row, "knowledgeReference"),
-                    arguments(row.get("actionArguments"))));
+                    arguments(row.get("actionArguments")), string(row, "openAlert")));
         }
         return List.copyOf(anomalies);
     }

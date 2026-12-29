@@ -9,7 +9,7 @@ import java.util.Optional;
 /**
  * L'état de supervision que deux répliques ne peuvent pas se permettre de voir différemment.
  *
- * <p>Trois pièces seulement, et le critère qui les retient est le même : leur divergence n'est pas
+ * <p>Quatre pièces seulement, et le critère qui les retient est le même : leur divergence n'est pas
  * un tableau de bord discordant, c'est une action fausse.
  *
  * <ul>
@@ -23,6 +23,8 @@ import java.util.Optional;
  *   <li><b>Les fenêtres de maintenance</b> : déclarée sur une réplique, elle ne taisait les
  *       alertes que là. Un déploiement connu redevenait un incident — et une décision — depuis
  *       les autres.</li>
+ *   <li><b>Le suivi des alertes</b> : prise en charge sur une réplique, une alerte restait libre sur
+ *       les autres, et deux personnes traitaient le même incident chacune de son côté.</li>
  * </ul>
  *
  * <p>Ce qui reste délibérément en mémoire du processus : cycles, anomalies brutes et relevés de
@@ -71,4 +73,28 @@ interface SupervisionStateRepository {
      * @return {@code false} si elle était déjà réservée
      */
     boolean claim(String id);
+
+    /* ── Suivi des alertes ─────────────────────────────────────────────── */
+
+    /** Épisodes actifs ou non confirmés, avec leur suivi. Jamais purgés : ils attendent quelqu'un. */
+    List<AlertEpisode> openEpisodes();
+
+    /** Épisodes clos, du plus récemment clos au plus ancien, bornés par {@code historySize}. */
+    List<AlertEpisode> closedEpisodes();
+
+    Optional<AlertEpisode> episode(String id);
+
+    /**
+     * Écrit ce que le cycle constate. Le responsable et les notes n'en font pas partie : le cycle a
+     * lu l'épisode avant une analyse de plusieurs minutes, et effacerait une prise en charge tombée
+     * entre-temps. Seul {@link #follow} y touche.
+     */
+    void storeEpisode(AlertEpisode episode);
+
+    /**
+     * Ajoute une ligne au suivi et change le responsable, si c'est encore {@code expectedOwner}.
+     *
+     * @return {@code false} si l'épisode a changé de responsable, sans rien écrire
+     */
+    boolean follow(String id, String expectedOwner, String nextOwner, AlertNote note);
 }

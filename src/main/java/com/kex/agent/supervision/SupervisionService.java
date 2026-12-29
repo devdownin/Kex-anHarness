@@ -104,6 +104,7 @@ public class SupervisionService {
     private final History<Anomaly> anomalies;
     private final History<SnapshotSet> snapshotHistory;
     private final SupervisionStateRepository state;
+    private final AlertTracker alertTracker;
     private final ProcessDefinitionRepository processDefinitions;
 
     private volatile List<ProcessSnapshot> snapshots = List.of();
@@ -137,6 +138,7 @@ public class SupervisionService {
         this.tokenBudget = tokenBudget;
         this.events = events;
         this.state = state;
+        this.alertTracker = new AlertTracker(state);
         this.processDefinitions = processDefinitions;
         this.cycles = new History<>(properties.historySize());
         this.anomalies = new History<>(properties.historySize());
@@ -278,9 +280,10 @@ public class SupervisionService {
         }
         Map<String, List<Anomaly>> grouped = new LinkedHashMap<>();
         for (Anomaly anomaly : rawAnomalies()) {
-            grouped.computeIfAbsent(Alert.identity(anomaly.processId(), anomaly.title()),
-                    key -> new ArrayList<>()).add(anomaly);
+            grouped.computeIfAbsent(anomaly.alertId(), key -> new ArrayList<>()).add(anomaly);
         }
+        Map<String, AlertEpisode> episodes = new HashMap<>();
+        state.openEpisodes().forEach(episode -> episodes.putIfAbsent(episode.alertId(), episode));
 
         List<Decision> allDecisions = decisions();
         List<Decision> waiting = allDecisions.stream()
@@ -288,7 +291,13 @@ public class SupervisionService {
                 .toList();
         List<Alert> alerts = new ArrayList<>();
         for (Map.Entry<String, List<Anomaly>> entry : grouped.entrySet()) {
-            List<Anomaly> occurrences = entry.getValue();
+            AlertEpisode episode = episodes.get(entry.getKey());
+            // Le même symptôme déjà résolu puis revenu : ses anciens relevés appartiennent à un épisode clos.
+            List<Anomaly> occurrences = episode == null ? entry.getValue() : entry.getValue().stream()
+                    .filter(anomaly -> !anomaly.detectedAt().isBefore(episode.openedAt())).toList();
+            if (occurrences.isEmpty()) {
+                continue;
+            }
             // anomalies.list() rend du plus récent au plus ancien : le premier porte l'état courant.
             Anomaly latest = occurrences.getFirst();
             if (!last.id().equals(latest.cycleId())) {
@@ -304,10 +313,12 @@ public class SupervisionService {
                     .map(Decision::id)
                     .toList();
             alerts.add(new Alert(entry.getKey(), latest.processId(), latest.processName(), latest.title(),
-                    worst(occurrences), occurrences.size(), occurrences.getLast().detectedAt(),
+                    episode == null ? worst(occurrences) : episode.severity(),
+                    episode == null ? occurrences.size() : episode.occurrences(),
+                    episode == null ? occurrences.getLast().detectedAt() : episode.openedAt(),
                     latest.detectedAt(), latest.observations(), latest.analysis(), latest.probableCause(),
                     latest.confidence(), latest.recommendation(), latest.capability(), pendingId, decisionIds,
-                    latest.knowledgeReference()));
+                    latest.knowledgeReference(), episode == null ? null : episode.handling()));
         }
 
         // Une erreur passe devant un avertissement ; à gravité égale, le processus déclaré le plus
@@ -321,6 +332,97 @@ public class SupervisionService {
                 .thenComparing(Comparator.comparingInt(Alert::occurrences).reversed())
                 .thenComparing(Comparator.comparing(Alert::lastSeenAt).reversed()));
         return List.copyOf(alerts);
+    }
+
+    /* ── Suivi des alertes ─────────────────────────────────────────────── */
+
+    /**
+     * Ce que la liste active ne montre pas : les alertes ouvertes que le dernier cycle n'a pas
+     * confirmées, puis les closes. Sans les premières, une alerte prise en charge disparaîtrait de
+     * l'écran au premier cycle en échec, sans que rien ne dise qu'elle dure peut-être encore.
+     */
+    public List<AlertEpisode> alertHistory() {
+        List<AlertEpisode> history = new ArrayList<>(unconfirmedAlerts());
+        history.addAll(state.closedEpisodes());
+        return List.copyOf(history);
+    }
+
+    public List<AlertEpisode> unconfirmedAlerts() {
+        List<String> shown = alerts().stream().map(Alert::id).toList();
+        return state.openEpisodes().stream().filter(episode -> !shown.contains(episode.alertId()))
+                // Encore ACTIVE mais absente de l'écran : cette instance n'a pas fini de cycle depuis son démarrage.
+                .map(episode -> episode.status() == AlertStatus.ACTIVE
+                        ? episode.become(AlertStatus.UNCONFIRMED, "Pas encore relue par cette instance",
+                                episode.lastSeenAt())
+                        : episode)
+                .toList();
+    }
+
+    public AlertEpisode alertEpisode(String id) {
+        return state.episode(id).orElseThrow(() -> new UnknownAlertException(id));
+    }
+
+    /**
+     * @param expectedOwner le responsable que l'opérateur avait sous les yeux : reprendre l'alerte de
+     *                      quelqu'un est permis, le faire sans le savoir non
+     */
+    public AlertEpisode takeAlert(String id, String expectedOwner, String note, String actor) {
+        AlertEpisode episode = openAlert(id);
+        if (actor.equals(episode.owner())) {
+            return episode;
+        }
+        String expected = StringUtils.hasText(expectedOwner) ? expectedOwner : null;
+        follow(episode, expected, actor, new AlertNote(clock.instant(), actor, AlertNote.Kind.TAKEN, null, text(note)),
+                expected == null ? "Alerte prise en charge" : "Alerte reprise à " + expected);
+        return alertEpisode(id);
+    }
+
+    /** Libère l'alerte avec une consigne. Nommer quelqu'un propose le relais, sans l'affecter à sa place. */
+    public AlertEpisode handOverAlert(String id, String recipient, String note, String actor) {
+        AlertEpisode episode = openAlert(id);
+        if (!actor.equals(episode.owner())) {
+            throw new AlertFollowUpConflictException(episode.owner() == null
+                    ? "Personne ne s'occupe de cette alerte : il n'y a pas de relais à passer"
+                    : "Seul " + episode.owner() + ", qui s'en occupe, peut passer le relais");
+        }
+        String to = text(recipient);
+        follow(episode, actor, null, new AlertNote(clock.instant(), actor, AlertNote.Kind.HANDOVER, to, text(note)),
+                to == null ? "Relais d'alerte laissé à l'équipe" : "Relais d'alerte proposé à " + to);
+        return alertEpisode(id);
+    }
+
+    /** Permise aussi sur une alerte résolue : la cause se comprend souvent après. */
+    public AlertEpisode noteAlert(String id, String note, String actor) {
+        AlertNote line = new AlertNote(clock.instant(), actor, AlertNote.Kind.NOTE, null, text(note));
+        AlertEpisode episode = alertEpisode(id);
+        // Un changement de responsable au même instant ne doit pas coûter sa note à qui l'écrit.
+        while (!state.follow(id, episode.owner(), episode.owner(), line)) {
+            episode = alertEpisode(id);
+        }
+        record(actor, "Note sur une alerte", episode.processId(), null, line.text(), episode.title());
+        return alertEpisode(id);
+    }
+
+    private AlertEpisode openAlert(String id) {
+        AlertEpisode episode = alertEpisode(id);
+        if (!episode.status().open()) {
+            throw new AlertFollowUpConflictException("Cette alerte est close : elle ne se prend plus en charge");
+        }
+        return episode;
+    }
+
+    private void follow(AlertEpisode episode, String expectedOwner, String nextOwner, AlertNote note, String action) {
+        if (!state.follow(episode.id(), expectedOwner, nextOwner, note)) {
+            String owner = state.episode(episode.id()).map(AlertEpisode::owner).orElse(null);
+            throw new AlertFollowUpConflictException(owner == null
+                    ? "Plus personne ne s'occupe de cette alerte : relisez-la avant de recommencer"
+                    : owner + " s'occupe maintenant de cette alerte : relisez-la avant de recommencer");
+        }
+        record(note.actor(), action, episode.processId(), null, note.text(), episode.title());
+    }
+
+    private static String text(String value) {
+        return StringUtils.hasText(value) ? value.strip() : null;
     }
 
     private static int rank(MonitoredProcess process) {
@@ -598,7 +700,7 @@ public class SupervisionService {
                 byProcess.values().stream().map(Anomaly::processName).toList(), severity,
                 byProcess.values().stream().map(Anomaly::title).toList(),
                 byProcess.values().stream()
-                        .map(anomaly -> Alert.identity(anomaly.processId(), anomaly.title()))
+                        .map(Anomaly::alertId)
                         .toList()));
     }
 
@@ -721,6 +823,7 @@ public class SupervisionService {
             // processus pour remplir l'écran serait pire qu'un écran vide.
             events.add(new CycleEvent(clock.instant(), "Aucun processus déclaré",
                     "kex.agent.supervision.processes est vide"));
+            alertTracker.observe(List.of(), Map.of(), List.of(), Map.of(), clock.instant());
             return finish(cycleId, started, events, 0, 0, List.of(), null);
         }
 
@@ -731,13 +834,15 @@ public class SupervisionService {
             events.add(new CycleEvent(clock.instant(), "Cycle non exécuté",
                     "Budget de jetons journalier épuisé (%d/%d)"
                             .formatted(tokenBudget.consumedToday(), tokenBudget.dailyLimit())));
+            alertTracker.unmeasured("Dernier cycle non exécuté : budget de jetons épuisé", clock.instant());
             return finish(cycleId, started, events, 0, 0, List.of(), null);
         }
 
         events.add(new CycleEvent(clock.instant(), "Interrogation des outils",
                 monitored.size() + " processus à relever"));
 
-        List<ProcessAnalysis> analyses = analyse(cycleId, monitored);
+        Map<String, Map<String, AlertEpisode>> openAlerts = alertTracker.references();
+        List<ProcessAnalysis> analyses = analyse(cycleId, monitored, openAlerts);
         List<ProcessAnalysis> failed = analyses.stream().filter(analysis -> analysis.failure() != null).toList();
         failed.forEach(analysis -> {
             events.add(new CycleEvent(clock.instant(), "Analyse interrompue · " + analysis.process().name(),
@@ -747,6 +852,7 @@ public class SupervisionService {
         // Tous en échec : le cycle n'a rien relevé, comme lorsqu'il ne tenait qu'en un échange.
         // Une partie seulement : les autres processus restent mesurés, et ceux-là passent en UNKNOWN.
         if (failed.size() == analyses.size()) {
+            alertTracker.unmeasured("Dernier cycle interrompu", clock.instant());
             return finish(cycleId, started, events, 0, 0, List.of(), failed.getFirst().failure());
         }
         // Chaque échange ne parle que de son processus : une ligne sur un autre serait relevée deux fois.
@@ -771,7 +877,13 @@ public class SupervisionService {
         // Une fenêtre de maintenance mute l'alerte et la décision, jamais l'observation : le
         // relevé ci-dessus reste honnête, seule la suite (alertes, décisions) se tait.
         List<Anomaly> muted = detected.stream().filter(a -> isUnderMaintenance(a.processId(), at)).toList();
-        List<Anomaly> actionable = detected.stream().filter(a -> !isUnderMaintenance(a.processId(), at)).toList();
+        Map<String, String> quiet = AlertTracker.reasons(
+                findings.unsourced().stream().map(Anomaly::processId).toList(), "Symptôme signalé sans mesure citée");
+        quiet.putAll(AlertTracker.reasons(monitored.stream().map(MonitoredProcess::id)
+                .filter(id -> isUnderMaintenance(id, at)).toList(), "Processus en maintenance"));
+        List<Anomaly> actionable = alertTracker.observe(
+                detected.stream().filter(a -> !isUnderMaintenance(a.processId(), at)).toList(), openAlerts, snapshots,
+                quiet, at);
         actionable.forEach(anomalies::add);
 
         events.add(new CycleEvent(at, monitored.size() + " processus analysés",
@@ -820,9 +932,11 @@ public class SupervisionService {
      * appel au fournisseur, et un tiers gratuit limite les requêtes par minute. Un seul processus,
      * ou un seul à la fois, reste sur le thread du cycle et garde sa trace.
      */
-    private List<ProcessAnalysis> analyse(String cycleId, List<MonitoredProcess> monitored) {
+    private List<ProcessAnalysis> analyse(String cycleId, List<MonitoredProcess> monitored,
+                                          Map<String, Map<String, AlertEpisode>> openAlerts) {
         int parallelism = Math.min(properties.analysisParallelism(), monitored.size());
-        if (parallelism <= 1) return monitored.stream().map(process -> analyse(cycleId, process)).toList();
+        if (parallelism <= 1) return monitored.stream()
+                .map(process -> analyse(cycleId, process, openAlerts.get(process.id()))).toList();
         java.util.concurrent.Semaphore permits = new java.util.concurrent.Semaphore(parallelism);
         var snapshot = io.micrometer.context.ContextSnapshotFactory.builder().build().captureAll();
         try (var executor = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
@@ -830,7 +944,7 @@ public class SupervisionService {
                     .map(process -> executor.submit(snapshot.wrap(() -> {
                         permits.acquire();
                         try {
-                            return analyse(cycleId, process);
+                            return analyse(cycleId, process, openAlerts.get(process.id()));
                         }
                         finally {
                             permits.release();
@@ -853,16 +967,16 @@ public class SupervisionService {
         }
     }
 
-    private ProcessAnalysis analyse(String cycleId, MonitoredProcess process) {
+    private ProcessAnalysis analyse(String cycleId, MonitoredProcess process, Map<String, AlertEpisode> openAlerts) {
         // La conversation est jetable : réutiliser un identifiant ferait grossir la mémoire à
         // chaque exécution jusqu'au plafond, en payant du contexte pour des faits périmés.
         String conversationId = "supervision-" + cycleId + "-" + process.id();
         if (properties.twoPhaseReasoning()) {
-            return analyseTwoPhase(cycleId, conversationId, process);
+            return analyseTwoPhase(cycleId, conversationId, process, openAlerts);
         }
         try {
-            AgentStructuredAnswer answer = agentService.askStructured(conversationId, prompt(List.of(process)),
-                    CycleAnalysis.schema());
+            AgentStructuredAnswer answer = agentService.askStructured(conversationId,
+                    prompt(List.of(process)) + AlertTracker.prompt(openAlerts), CycleAnalysis.schema());
             String routingNote = routeSummary(process.id() + " : ", answer.routing());
             return new ProcessAnalysis(process, answer.content() == null ? Map.of() : answer.content(),
                     answer.tools() == null ? List.of() : answer.tools(), null, routingNote);
@@ -882,7 +996,8 @@ public class SupervisionService {
      * (tâche {@code REASONING} sans aucun outil), afin que les modèles spécialisés en raisonnement
      * ne court-circuitent pas les appels d'outils sous contrainte JSON.
      */
-    private ProcessAnalysis analyseTwoPhase(String cycleId, String conversationId, MonitoredProcess process) {
+    private ProcessAnalysis analyseTwoPhase(String cycleId, String conversationId, MonitoredProcess process,
+                                            Map<String, AlertEpisode> openAlerts) {
         String collectId = conversationId + "-collect";
         String synthId = conversationId + "-reason";
         try {
@@ -892,7 +1007,8 @@ public class SupervisionService {
                     ? List.of() : collected.tools();
             String collectedText = collected == null || collected.content() == null ? "" : collected.content();
             AgentStructuredAnswer structured = agentService.askStructuredReadOnlyForTask(
-                    "kex-internal", synthId, synthesisPrompt(process, collectedText, phase1Tools),
+                    "kex-internal", synthId, synthesisPrompt(process, collectedText, phase1Tools)
+                            + AlertTracker.prompt(openAlerts),
                     CycleAnalysis.schema(), "REASONING", Set.of());
             String routingNote = twoPhaseRoutingNote(process, phase1Tools.size(),
                     collected == null ? null : collected.routing(),

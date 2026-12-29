@@ -296,6 +296,7 @@ gouvernance, les permissions ou les approbations.
 |---|---|
 | Cycle de supervision | `POST /api/agent/supervision/cycles`, ou « Exécuter maintenant » dans la console |
 | Validation d'une décision | Écran **Décisions** ou `POST /api/agent/supervision/decisions/{id}/approve` — l'agent n'a aucun outil pour lire ou trancher ses propres décisions, délibérément |
+| Suivi d'une alerte | « Je m'en occupe », note et relais dans **Incidents & anomalies**, ou `POST /api/agent/supervision/alerts/episodes/{id}/take` |
 | Fenêtre de maintenance | `POST /api/agent/supervision/processes/{id}/maintenance` — mute l'alerte et la décision, jamais l'observation |
 | Découverte de serveurs MCP | Écran **Technique** → « Interroger les sources », avec la note de confiance sur 100 et les critères éliminatoires |
 | Base de connaissance | `POST /api/agent/knowledge` (`ADMIN`) — voir [`CONNAISSANCE.md`](CONNAISSANCE.md) |
