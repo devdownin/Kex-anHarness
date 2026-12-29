@@ -367,9 +367,9 @@ await check('le chat contextuel dessine les vues et les rejoue à la réouvertur
   page.on('pageerror', (error) => pageErrors.push(error.message));
   try {
     await page.addInitScript((token) => sessionStorage.setItem('kex.agent.api-key', token), TOKEN);
-    await page.route('**/api/agent/chat', (route) => route.fulfill({ status: 200, contentType: 'application/json',
-      body: JSON.stringify({ conversationId: 'conv-a2ui-contexte', content: 'Réponse contextuelle.', tools: [],
-        sources: [], surfaces: [dlqSurface('kex_dlq_ctx')] }) }));
+    await page.route('**/api/agent/chat/stream', (route) => route.fulfill({ status: 200,
+      headers: { 'Content-Type': 'text/event-stream' }, body: sse([['conversation', 'conv-a2ui-contexte'],
+        ['surface', dlqSurface('kex_dlq_ctx')], ['token', 'Réponse contextuelle.'], ['done', '']]) }));
     await page.goto(`${BASE}/#/chat`, { waitUntil: 'domcontentloaded' });
     await page.locator('#credentials').evaluate((dialog) => { if (dialog.open) dialog.close(); });
     const open = () => page.evaluate(() => dispatchEvent(new CustomEvent('kex:context-chat', { detail: {

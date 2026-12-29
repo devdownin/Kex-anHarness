@@ -7,7 +7,7 @@
 
 import {
   $, DEFAULT_PERIOD, abortViewRequests, ago, api, featureApi, featureEnabled, confirmAction, credentials, drawerOpen, duration, el, onCredentialChange, onUnauthorized, operatorContext,
-  params, refreshFreshnessTag, report, restoreDrawerFromUrl, setCycleGate, setOperatorContext, setParams, stamp, toast,
+  params, refreshAge, refreshFreshnessTag, report, restoreDrawerFromUrl, setCycleGate, setOperatorContext, setParams, stamp, toast,
   viewName,
 } from './core.js';
 import * as a2a from './a2a.js';
@@ -1254,7 +1254,9 @@ const SELF_REFRESHING = new Set([
  * quelqu'un qui lit une décision avant de l'approuver est hostile.
  */
 function paused() {
-  return document.hidden || drawerOpen() || !$('#context-chat').hidden
+  // L'assistant contextuel n'en fait pas partie : il est non modal, à côté d'une vue qu'on continue
+  // de lire — la figer pendant l'échange ferait raisonner sur un état passé.
+  return document.hidden || drawerOpen()
     || document.querySelector('dialog[open]') !== null
     // Une ligne ne se déplace pas sous le pointeur ni sous le focus clavier de qui la lit.
     || document.querySelector('main table:hover, main table:focus-within') !== null
@@ -1274,6 +1276,7 @@ async function backgroundRefresh() {
 function tick() {
   if (document.hidden) return;
   if (status) renderStatus(status);
+  document.querySelectorAll('.age[data-age]').forEach(refreshAge);
   document.querySelectorAll('.data-freshness[data-at]').forEach((node) => refreshFreshnessTag(node));
 }
 

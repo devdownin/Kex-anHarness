@@ -375,16 +375,16 @@ await check('le cockpit relie incident, preuves et chat contextuel sans changer 
       { ...decisionStub('decision-unrelated'), action: 'Décision étrangère au symptôme' },
     ]),
   }));
-  await page.route('**/api/agent/chat', async (route) => {
+  await page.route('**/api/agent/chat/stream', async (route) => {
     const body = route.request().postDataJSON();
     chatRequests.push(body);
     const other = body.message.includes('Contexte B');
     await route.fulfill({
-      status: 200, contentType: 'application/json', body: JSON.stringify({
-        conversationId: other ? 'conv-context-b' : 'conv-incident',
-        content: other ? 'Réponse B' : `Réponse incident ${chatRequests.length}`,
-        tools: [], finishReason: 'end_turn',
-      }),
+      status: 200, headers: { 'Content-Type': 'text/event-stream' }, body: [
+        `event: conversation\ndata: ${other ? 'conv-context-b' : 'conv-incident'}\n\n`,
+        `event: token\ndata: ${other ? 'Réponse B' : `Réponse incident ${chatRequests.length}`}\n\n`,
+        'event: metadata\ndata: {"finishReason":"end_turn"}\n\n', 'event: done\ndata: \n\n',
+      ].join(''),
     });
   });
 
@@ -450,7 +450,7 @@ await check('le cockpit relie incident, preuves et chat contextuel sans changer 
 
   await page.unroute('**/api/agent/supervision/overview');
   await page.unroute('**/api/agent/supervision/decisions');
-  await page.unroute('**/api/agent/chat');
+  await page.unroute('**/api/agent/chat/stream');
 });
 
 await check('le bandeau hors ligne apparaît puis disparaît', async () => {

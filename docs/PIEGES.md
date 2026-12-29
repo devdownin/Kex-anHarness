@@ -14,11 +14,11 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 16
 - [Modèle et conversation](#modèle-et-conversation) — 26
 - [Serveurs MCP](#serveurs-mcp) — 27
-- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 25
+- [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 26
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 56
-- [Tests](#tests) — 15
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 59
+- [Tests](#tests) — 16
 - [CI, image et publication](#ci-image-et-publication) — 12
 - [Protocole A2A](#protocole-a2a) — 19
 
@@ -671,6 +671,12 @@ Cycle d'analyse, états, preuves, autonomie, verrous, vérification après actio
   2 dernières. `AmisRequirementFacade.evaluate` borne chaque lot par un `Semaphore(4)` aligné sur le
   bulkhead. Test : `AmisLot5AndPerformanceTest.d4_facade_enf_evalue_en_parallele_et_preserve_ordre_entree`.
 
+- **L'agent du chat doit lire le constat que la console affiche déjà.** Il ne recevait que
+  `pending_decisions` : « qu'est-ce qui ne va pas ? » lui faisait refaire l'enquête outil par outil, à
+  côté d'alertes établies. `supervision_state` rend le dernier relevé, daté, en disant quand l'absence
+  d'alerte ne prouve rien (aucun cycle, cycle périmé ou en échec). Mêmes rôles que
+  `pending_decisions`. Tests : `SupervisionStateToolTest`, `AgentServiceTest`.
+
 ## Compétences et mémoire long terme
 
 Revue, classement, rejeu, règles tirées des refus, charte.
@@ -1096,6 +1102,22 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   AMIS* se place en entrée secondaire masquée hors `whoami.features.amis` et se charge à la demande
   (`import('./amis.js')`). Tests : `src/test/browser/shell.mjs`, `ConsoleTest`.
 
+- **Une liste tronquée se trie par gravité avant de l'être.** La synthèse gardait huit processus dans
+  l'ordre déclaré, favoris en tête : un processus en erreur déclaré neuvième n'y figurait pas. Test :
+  `src/test/browser/supervisor-triage.mjs`.
+
+- **Un sondage qui n'apporte rien ne redessine rien.** Toutes les 15 s, la fiche d'incident était
+  reconstruite : la preuve ouverte se refermait et les changements Kafka lus disparaissaient. La fiche
+  inchangée garde son nœud (`render` accepte un nœud déjà en place) ; redessinée, elle rouvre les
+  mêmes preuves. Un âge relatif y passe par `ageText`, sinon il se figerait. L'assistant contextuel ne
+  suspend plus le sondage : il est non modal, à côté d'une vue qu'on lit. Test :
+  `src/test/browser/supervisor-triage.mjs`.
+
+- **L'assistant ouvert depuis un incident passe par le flux, comme la Conversation.** L'appel bloquant
+  le laissait muet jusqu'à la fin, sans arrêt possible, et le contexte transmis taisait depuis quand
+  l'incident durait et quel outil portait chaque mesure. Un seul lecteur de flux (`sendStreaming`) sert
+  les deux. Test : `src/test/browser/supervisor-triage.mjs`.
+
 ## Tests
 
 Mockito, Playwright, scripts navigateur et leur indépendance.
@@ -1194,6 +1216,13 @@ Mockito, Playwright, scripts navigateur et leur indépendance.
   par `supervision`, et le cycle est passé inaperçu faute de règle. `RiskLevel` vit désormais dans
   `supervision`, et `PackageCycleTest` échoue dès qu'un nouveau cycle entre paquets de premier
   niveau apparaît — les onze antérieurs y sont listés, à retirer à mesure qu'ils se rompent.
+
+- **Ce que l'écran affiche ne prouve pas que le serveur l'a déjà vu.** `supervisor-triage.mjs` lisait
+  le compteur de connexions fermées dès que « Réponse arrêtée » s'affichait : sous charge, la
+  fermeture arrive quelques millisecondes plus tard et le cas échouait en CI. Un fait observé dans un
+  autre processus s'attend, avec une limite. Même règle pour un bloc chargé par une seconde requête :
+  `lecture-metier.mjs` lisait l'« Appel exact » dès l'ouverture du tiroir, et `allInnerTexts()`
+  n'attend pas, il rend `[]`.
 
 ## CI, image et publication
 

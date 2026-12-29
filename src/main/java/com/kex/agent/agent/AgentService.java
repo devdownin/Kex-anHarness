@@ -520,9 +520,8 @@ public class AgentService {
         if (!omittedContext.isEmpty()) {
             tools.add(new ContextDeltaReaderTool(omittedContext));
         }
-        com.kex.agent.supervision.PendingDecisionsTool decisions = decisionsTool(conversation);
-        if (decisions != null && readable) {
-            tools.add(decisions);
+        if (readable) {
+            tools.addAll(supervisionTools(conversation));
         }
         if (topology != null && topology.enabled() && readable && conversation.allowedTools() == null) {
             tools.add(new com.kex.agent.kafka.TopologyCrosscheckTool(topology));
@@ -661,17 +660,20 @@ public class AgentService {
     }
 
     /**
-     * {@code pending_decisions}, pour une conversation libre d'un appelant qui lit déjà les décisions
+     * {@code supervision_state} et {@code pending_decisions}, pour une conversation libre d'un appelant
+     * qui lit déjà la supervision
      * ({@code OPERATOR}, {@code ADMIN}). Les rôles sont ceux capturés à la frontière authentifiée ;
-     * sans authentification (cycle interne, flux détaché), l'outil n'est pas offert. Une tâche à
-     * allowlist ne le reçoit pas : sa liste d'outils est celle que le serveur a configurée.
+     * sans authentification (cycle interne, flux détaché), ils ne sont pas offerts. Une tâche à
+     * allowlist ne les reçoit pas : sa liste d'outils est celle que le serveur a configurée.
      */
-    private com.kex.agent.supervision.PendingDecisionsTool decisionsTool(Conversation conversation) {
-        if (supervision == null || conversation.allowedTools() != null) return null;
+    private java.util.List<org.springframework.ai.tool.ToolCallback> supervisionTools(Conversation conversation) {
+        if (supervision == null || conversation.allowedTools() != null) return java.util.List.of();
         Set<String> roles = conversation.knowledgeAccess().roles();
-        if (!roles.contains("OPERATOR") && !roles.contains("ADMIN")) return null;
+        if (!roles.contains("OPERATOR") && !roles.contains("ADMIN")) return java.util.List.of();
         com.kex.agent.supervision.SupervisionService service = supervision.getIfAvailable();
-        return service == null ? null : new com.kex.agent.supervision.PendingDecisionsTool(service);
+        return service == null ? java.util.List.of() : java.util.List.of(
+                new com.kex.agent.supervision.SupervisionStateTool(service),
+                new com.kex.agent.supervision.PendingDecisionsTool(service));
     }
 
     private static Conversation conversation(String owner, String conversationId) {

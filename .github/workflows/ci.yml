@@ -244,6 +244,7 @@ jobs:
           node src/test/browser/shell.mjs
           node src/test/browser/flux.mjs
           node src/test/browser/incidents.mjs
+          node src/test/browser/supervisor-triage.mjs
           node src/test/browser/risk.mjs
           node src/test/browser/lecture-metier.mjs
           node src/test/browser/dense-views.mjs

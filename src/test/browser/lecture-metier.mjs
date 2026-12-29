@@ -111,6 +111,8 @@ await check('une décision se tranche sans JSON, avec sa cible exacte et sa cons
   // L'appel exact, tel que l'exécution le construira : l'argument fixé par la liaison apparaît avec
   // son origine, et pas seulement ce que le modèle a proposé.
   const parameters = drawer.locator('.planned-call[data-state="ready"] .action-parameters');
+  // Il se lit par une seconde requête, après le tiroir : `allInnerTexts` n'attend pas, il rendrait [].
+  await parameters.waitFor();
   assert.deepEqual(await parameters.locator('dt').allInnerTexts(), ['consumerGroup', 'dryRun']);
   assert.match(await parameters.locator('dd').first().innerText(), /^order-processor-group · proposé par le modèle$/);
   assert.match(await parameters.locator('dd').nth(1).innerText(), /fixé par la liaison/);

@@ -8,7 +8,7 @@ import { timeline as correlatedTimeline } from './timeline.js';
 import { declaredOwners, deploymentLane } from './incident-sources.js';
 import * as topology from './topology.js';
 import {
-  $, ago, api, busy, circuitBreakersValue, clockTime, confirmAction, cycleAction, definition, dismissDrawer,
+  $, ageText, ago, api, busy, circuitBreakersValue, clockTime, confirmAction, cycleAction, definition, dismissDrawer,
   downloadCsv, drawerOpen, duration, el, empty, errorState, frag, freshnessTag, inOperatorPeriod, loading,
   openDrawer, operatorContext, params, percent, registerDrawer, render, report, setOperatorContext, setParams, skeleton, sortable, sparkline, stamp, stateMark,
   riskTag, stateTag, toast,
@@ -400,8 +400,27 @@ export async function incidents() {
     const history = (await api(`${BASE}/decisions`).catch(() => data.pending || []))
       .filter((item) => matchesOperatorProcess(item, context) && inOperatorPeriod(operatorTimestamp(item), context));
     return { data, history };
-  }, ({ data, history }) => incidentWorkspace(data, history));
+  }, ({ data, history }) => {
+    const host = $('#incident-workspace');
+    // Le sondage relit toutes les 15 s, un cycle passe toutes les cinq minutes : redessiner à
+    // l'identique refermait les preuves en cours de lecture et effaçait les changements Kafka lus.
+    const kept = drawnIncident?.node.parentNode === host && drawnIncident.signature === incidentSignature(data, history);
+    if (kept) return drawnIncident.node;
+    const open = openEvidence(host);
+    const node = incidentWorkspace(data, history);
+    open.forEach((id) => { const proof = evidenceById(node, id); if (proof) proof.open = true; });
+    drawnIncident = { node, signature: incidentSignature(data, history) };
+    return node;
+  });
 }
+
+let drawnIncident = null;
+
+/** Tout ce que la fiche affiche ; l'heure du relevé en fait partie, les âges relatifs vieillissent seuls. */
+const incidentSignature = (data, history) => JSON.stringify([params().get('incident'), data.agent?.lastCycleAt,
+  data.lastCycle?.id, data.processes, data.alerts, data.incidents, data.business, history]);
+const openEvidence = (host) => [...host.querySelectorAll('.evidence-node[open]')].map((node) => node.dataset.alert);
+const evidenceById = (root, id) => [...root.querySelectorAll('.evidence-node')].find((node) => node.dataset.alert === id);
 
 function incidentWorkspace(data, decisionHistory) {
   const candidates = incidentCandidates(data);
@@ -428,14 +447,16 @@ function incidentWorkspace(data, decisionHistory) {
     button.type = 'button';
     button.setAttribute('aria-pressed', String(candidate.id === selected.id));
     button.append(stateTag(candidate.severity), el('span', 'incident-kind', candidate.kind), el('strong', null, candidate.title),
-      el('span', 'muted', `${candidate.alerts.length} symptôme(s) · ${ago(candidate.detectedAt) || 'à l’instant'}`));
+      ageText('muted', candidate.detectedAt, `${candidate.alerts.length} symptôme(s) · `));
     const evidenceCount = candidate.alerts.reduce((count, alert) => count + (alert.observations?.length || 0), 0);
     button.append(el('span', 'incident-choice-evidence',
       `${evidenceCount} observation(s) · ${candidate.severity === 'ERROR' ? 'État en erreur' : 'À examiner'}`));
     button.dataset.state = candidate.severity;
     button.addEventListener('click', () => {
       setParams({ incident: candidate.id });
-      $('#incident-workspace').replaceChildren(incidentWorkspace(data, decisionHistory));
+      const node = incidentWorkspace(data, decisionHistory);
+      drawnIncident = { node, signature: incidentSignature(data, decisionHistory) };
+      $('#incident-workspace').replaceChildren(node);
     });
     queue.append(button);
   });
@@ -490,7 +511,7 @@ function incidentDetail(incident, data, decisionHistory) {
   const copy = el('div');
   copy.append(el('span', 'panel-kicker', incident.cycleId ? `${incident.kind} · cycle ${incident.cycleId}` : incident.kind));
   copy.append(el('h2', null, incident.title));
-  copy.append(el('p', 'muted', `${incident.processNames.join(', ')} · détecté ${ago(incident.detectedAt) || 'à l’instant'}`));
+  copy.append(ageText('muted', incident.detectedAt, `${incident.processNames.join(', ')} · détecté `, '', 'p'));
   head.append(copy, contextChatButton('Interroger l’agent', `Incident · ${incident.title}`,
     incidentContext(incident), incident.id, 'primary'));
   detail.append(head, el('p', 'incident-hypothesis', incident.hypothesis));
@@ -605,6 +626,7 @@ function incidentSymptom(alert) {
 function evidenceNode(alert, processes) {
   const process = processes.find((candidate) => candidate.processId === alert.processId);
   const node = el('details', 'evidence-node');
+  node.dataset.alert = alert.id;
   const summary = el('summary');
   summary.append(stateTag(alert.severity), el('strong', null, alert.title),
     el('span', 'muted', `${alert.observations?.length || 0} observation(s)`));
@@ -613,7 +635,7 @@ function evidenceNode(alert, processes) {
   const provenance = el('div', 'evidence-provenance');
   provenance.append(
     definition('Source', el('span', null, `Supervision · ${alert.processName}`)),
-    definition('Fraîcheur', el('span', null, `${ago(alert.lastSeenAt) || 'à l’instant'} (${stamp(alert.lastSeenAt)})`)),
+    definition('Fraîcheur', ageText(null, alert.lastSeenAt, '', ` (${stamp(alert.lastSeenAt)})`)),
     definition('Couverture', process?.coverage ? coverageTag(process.coverage) : el('span', 'muted', 'Non renseignée')),
     definition('Nature', el('span', null, alert.observations?.length ? 'Faits observés + analyse' : 'Analyse sans mesure structurée')),
   );
@@ -790,14 +812,24 @@ function ownersView({ owners, note }, topic) {
   return box;
 }
 
+/** L'heure absolue et le fuseau : « il y a 42 min » ne veut plus rien dire dans une conversation reprise. */
+const seenLine = (alert) => alert.firstSeenAt
+  && `Vu depuis ${alert.firstSeenAt}, dernier relevé ${alert.lastSeenAt || alert.firstSeenAt}, ${alert.occurrences || 1} relevé(s).`;
+
+/** L'outil suit la mesure : c'est lui que l'agent doit rappeler pour la vérifier. */
+const measuresLine = (alert) => alert.observations?.length && `Observations : ${alert.observations
+  .map((item) => `${item.label}=${item.value}${item.tool ? ` [${item.tool}]` : ''}`).join(', ')}.`;
+
 const incidentContext = (incident) => [
   `Analyse l’incident « ${incident.title} ».`,
   `Gravité : ${incident.severity}. Processus : ${incident.processNames.join(', ')}.`,
   incident.cycleId && `Cycle : ${incident.cycleId}.`,
   ...incident.alerts.map((alert) => [
-    `Symptôme : ${alert.title} sur ${alert.processName}.`,
+    `Symptôme : ${alert.title} sur ${alert.processName} (${alert.processId}).`,
+    seenLine(alert),
     alert.analysis && `Analyse actuelle : ${alert.analysis}`,
-    alert.observations?.length && `Observations : ${alert.observations.map((item) => `${item.label}=${item.value}`).join(', ')}.`,
+    alert.probableCause && `Cause probable, non établie : ${alert.probableCause}`,
+    measuresLine(alert),
   ].filter(Boolean).join(' ')),
   'Distingue les faits, les hypothèses et les prochaines actions.',
 ].filter(Boolean).join('\n');
@@ -1073,7 +1105,7 @@ function filtered(rows) {
     const matchesQuery = !query || row.name.toLowerCase().includes(query)
       || row.processId?.toLowerCase().includes(query);
     return matchesState && matchesQuery;
-  }).sort(favoriteFirst);
+  }).sort((left, right) => favoriteFirst(left, right) || severityFirst(left, right));
 }
 
 function favoriteFirst(left, right) {
@@ -1081,7 +1113,14 @@ function favoriteFirst(left, right) {
   return Number(favorites.has(right.processId)) - Number(favorites.has(left.processId));
 }
 
-const prioritized = (rows) => [...(rows || [])].sort(favoriteFirst);
+const SEVERITY = { ERROR: 0, WARNING: 1, UNKNOWN: 2, OK: 3 };
+
+/** Le plus grave d'abord, puis le plus critique déclaré. Le tri est stable : à égalité, l'ordre déclaré reste. */
+const severityFirst = (left, right) => (SEVERITY[left.state] ?? 2) - (SEVERITY[right.state] ?? 2)
+  || criticalityRank(businessOf(left.processId)) - criticalityRank(businessOf(right.processId));
+
+// La synthèse n'affiche que huit lignes : triée par les seuls favoris, elle pouvait taire un processus en erreur.
+const prioritized = (rows) => [...(rows || [])].sort((left, right) => severityFirst(left, right) || favoriteFirst(left, right));
 
 export function processShortcuts() {
   const views = stored(SAVED_VIEWS_STORAGE, []).map((view, index) => ({
@@ -1457,12 +1496,13 @@ function contextChatButton(label, title, context, contextId, className = 'ghost'
   return ask;
 }
 const alertContext = (alert) => [
-  `Analyse l’alerte « ${alert.title} » sur ${alert.processName}.`,
+  `Analyse l’alerte « ${alert.title} » sur ${alert.processName} (${alert.processId}).`,
+  seenLine(alert),
   `Gravité : ${alert.severity}. Confiance : ${percent(alert.confidence)}. Occurrences : ${alert.occurrences || 1}.`,
   alert.analysis && `Analyse actuelle : ${alert.analysis}`,
   alert.probableCause && `Cause probable : ${alert.probableCause}`,
   alert.recommendation && `Recommandation actuelle : ${alert.recommendation}`,
-  alert.observations?.length && `Observations : ${alert.observations.map((item) => `${item.label}=${item.value}`).join(', ')}.`,
+  measuresLine(alert),
   'Explique le diagnostic, les risques et les prochaines étapes prioritaires.',
 ].filter(Boolean).join('\n');
 
@@ -2602,7 +2642,8 @@ export function wire() {
 
   $('#refresh-decisions').addEventListener('click', decisions);
   $('#refresh-attention').addEventListener('click', attentionView);
-  $('#refresh-incidents').addEventListener('click', incidents);
+  // Un geste explicite relit tout, déploiements compris ; seul le sondage garde la fiche en place.
+  $('#refresh-incidents').addEventListener('click', () => { drawnIncident = null; return incidents(); });
   $('#refresh-performance').addEventListener('click', performance);
   $('#refresh-audit').addEventListener('click', audit);
 

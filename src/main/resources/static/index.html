@@ -1263,9 +1263,12 @@
     </div>
     <form class="composer context-composer" id="context-chat-form">
       <label class="sr-only" for="context-chat-prompt">Question</label>
-      <textarea id="context-chat-prompt" rows="2" placeholder="Posez une question sur cet incident…" required></textarea>
-      <button type="submit" class="primary" id="context-chat-send">Envoyer</button>
-      <a class="ghost" href="#/chat" id="context-chat-full" aria-label="Ouvrir la conversation">Ouvrir la conversation</a>
+      <textarea id="context-chat-prompt" rows="2" placeholder="Posez une question… (Entrée pour envoyer)" required></textarea>
+      <div class="context-composer-actions">
+        <a class="ghost compact" href="#/chat" id="context-chat-full" aria-label="Ouvrir la conversation">Ouvrir la conversation</a>
+        <button type="button" class="ghost" id="context-chat-abort" hidden>Arrêter</button>
+        <button type="submit" class="primary" id="context-chat-send">Envoyer</button>
+      </div>
     </form>
   </aside>
 </div>

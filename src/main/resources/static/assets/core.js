@@ -368,6 +368,8 @@ export async function render(host, load, draw) {
     const data = await load();
     if (!current()) return;
     const drawn = draw(data);
+    // Une vue inchangée rend son propre nœud : le reposer lui ferait perdre focus et défilement.
+    if (drawn && drawn.parentNode === host) return;
     host.replaceChildren(drawn ?? empty('Rien à afficher.'));
   } catch (error) {
     if (current()) host.replaceChildren(errorState(error, () => render(host, load, draw)));
@@ -375,6 +377,21 @@ export async function render(host, load, draw) {
 }
 
 /* ── Formats ───────────────────────────────────────────────────────────── */
+
+/** Un âge qui vieillit seul : une vue gardée en place ne doit pas figer « il y a 3 minutes ». */
+export function ageText(className, iso, before = '', after = '', tag = 'span') {
+  const node = el(tag, className);
+  const age = el('span', 'age');
+  if (iso) age.dataset.age = iso;
+  refreshAge(age);
+  node.append(before, age, after);
+  return node;
+}
+
+export function refreshAge(node) {
+  const text = ago(node.dataset.age) || 'à l’instant';
+  if (node.textContent !== text) node.textContent = text;
+}
 
 const RELATIVE = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' });
 const CLOCK = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
