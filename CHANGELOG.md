@@ -5,6 +5,13 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.90.0] — 2026-12-29
+
+### Mise à jour depuis la 0.81.0
+- Base PostgreSQL (profil `shared-memory`) : quatre migrations, V22 à V25, s'appliquent au démarrage. Elles ajoutent une colonne et des tables, sans rien supprimer. Sauvegarder la base avant.
+- Profil `ollama` : télécharger `qwen3.5:4b` avant de redémarrer, ou garder l'ancien avec `OLLAMA_MODEL=qwen3:8b`.
+- Les liens « Ouvrir dans Explorer » demandent `KEX_UI_A2UI_EXPLORER_BASE_URL`, et les vues `KEX_UI_A2UI_ENABLED=true`.
+
 ### Ajouté
 - **Réponses du chat plus riches (vues A2UI).** Activité d'un topic, métrique et prévision, santé du cluster et des processus, diagnostic d'un consommateur, SQL et passages d'Argos RAG ont leur vue ; un lien ouvre la page d'Explorer (`KEX_UI_A2UI_EXPLORER_BASE_URL`) ; un outil long affiche son avancement. Corrigé : un résultat de plus de 12 000 caractères, un serveur MCP 2026-07-28 ou ajouté en console n'avaient aucune vue.
 - **Supervision applicative AMIS v3.0 (Lots 1 à 5, opt-in `kex.agent.amis.enabled=true`)** :
@@ -20,6 +27,44 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 - **Doc : quel modèle local pour l'agent** (`docs/CONFIGURATION.md`) : Qwen3.5-4B sur CPU par défaut, Qwen3.5-9B en option sur un GPU de 8 Go, la commande de lancement, et ce qui reste à mesurer.
 - **Alerte et investigation sur une exigence non tenue.** Quand une exigence mesurée dans Prometheus est rompue trois contrôles de suite, Kex ouvre une investigation et prévient l'équipe, puis prévient à nouveau quand elle est tenue. Éteint par défaut (`kex.agent.argos.prometheus.alert.enabled`) ; la boucle d'investigation ne part seule que si `auto-run` est allumé.
 - **Exigences ARGOS mesurées dans Prometheus.** Kex confronte à Prometheus les ENF `data_source: prometheus` des contrats approuvés : disponibilité, erreurs et temps de réponse HTTP, appels sortants, tâches planifiées, base, mémoire, processeur, journaux. Chaque verdict se lit dans la console, sous *Décisions & approbations*, avec sa requête ; une exigence sans mesure n'est jamais dite tenue. Éteint par défaut (`kex.agent.argos.prometheus.enabled`). Voir `docs/CONFIGURATION.md`.
+- **Une alerte se suit de son ouverture à sa résolution.** Elle garde la même identité d'un cycle à l'autre, se prend en charge, s'annote et se passe à un collègue. Une alerte dont le processus n'a pas été mesuré devient « non confirmée », jamais résolue. `Ctrl+K` cherche aussi les topics et les groupes relevés sur le broker (#409).
+- **Le chat lit la supervision** (`supervision_state`) : alertes et processus dégradés du dernier cycle. L'assistant ouvert depuis un incident répond en flux, avec ses outils visibles et un arrêt (#408).
+- **Connexions MCP déclarées consultables comme celles de la console** : aperçu, diagnostic, rafraîchissement et prompts (#407).
+- **OpenAI, Google Gemini et Mistral AI en direct** (`KEX_AGENT_LLM_PROVIDER=openai`, `gemini` ou `mistral`), en plus d'Anthropic et d'OpenRouter (#393).
+- **Échanges avec Argos RAG**, éteints par défaut : export des incidents clos et des runbooks approuvés (`kex.agent.rag-feedback.*`), contrôle de la fraîcheur documentaire, recherches ciblées par composant (#387, #388, #390, #391, #394).
+- **Pré-investigation d'un dépassement prédit** (`kex.agent.forecasts.pre-investigation.*`, éteinte par défaut) et motif structuré au refus d'une décision (#392).
+- **Processus des propositions approuvées poussés dans la supervision** (`KEX_ARGOS_SYNC_PROCESSES`, éteint par défaut) (#389).
+- **Mémoire et compétences** : lecture de la mémoire à une date passée, conflits signalés, consolidation des quasi-doublons sous contrôle humain, contrat de rejeu d'une compétence, déduplication des résultats dans une session (`kex.agent.harness.delta`, éteinte par défaut) (#372 à #377).
+
+### Modifié
+- **La documentation situe Argos Supervisor dans la suite Argos** : section dédiée dans les README, rappel en tête des guides, de la page Docker Hub et du site, avec les liens vers les trois autres applications.
+- **Kex s'appelle désormais Argos Supervisor**, dans la console, l'espace utilisateur, les notifications et la documentation. Explorer et MyArchitec deviennent Argos Explorer et Argos Architect. Le dépôt, les images, les artefacts Maven, les clés `kex.*` / `KEX_*`, les outils `kex_*`, le nom annoncé par le serveur MCP et l'objet des commandes par e-mail (« to Kex from … ») ne changent pas. Le nom par défaut de la carte A2A devient « Argos Supervisor ».
+- **Console : chronologie en tête d'un incident, onglets dans Flux & intégrations.**
+  - *Incidents* : la chronologie (symptômes, cycle, décisions, déploiements, changements Kafka) ouvre la fiche, avant l'action recommandée.
+  - *Flux & intégrations* : trois onglets, « Flux Kafka », « Connexions MCP » et « Agents A2A », gardés dans l'adresse (`#/integrations?onglet=mcp`). Les liens avec recherche (`?q=`) ouvrent les connexions MCP.
+- **Console plus dense et plus graphique : Centre d'opérations, Activité, Décisions, Performances, Prévisions.**
+  - *Centre d'opérations* : à 1440 × 900, l'état, les indicateurs, les processus, la file à traiter, la carte des flux et la courbe du prochain risque tiennent sur un écran. La file est en lignes ; « Décider » ouvre la fiche, où l'appel exact et le niveau de risque précèdent l'approbation.
+  - *Activité* : frise par heure (par jour au-delà de deux jours) et par type au-dessus du fil. *Décisions* : une ligne chacune, diagnostic et impact dans le panneau. *Performances* : devenir des décisions, de la proposition à l'issue. *Prévisions* : la courbe d'abord, et l'erreur de TimesFM comparée à celle des méthodes simples.
+  - Corrigé : un échec de l'agent s'affichait « OK » dans l'Activité ; les flèches de « Personnaliser » ne déplaçaient aucun bloc.
+- **Profil `ollama` : `qwen3.5:4b` remplace `qwen3:8b` par défaut**, le modèle recommandé sur CPU. À télécharger avant de mettre à jour (`ollama pull qwen3.5:4b`) ; `OLLAMA_MODEL=qwen3:8b` garde l'ancien.
+- **Thème et sélecteur de la suite ARGOS UI 1.1** : le choix clair ou sombre est partagé avec les autres applications (#403).
+- **`docker-compose.yml` : Argos Explorer 2.33.1, et les seuls outils courants d'Argos Architect.** `MYARCHITEC_TOOLSETS=all` rend les autres ; avec une image 0.8.1 ou antérieure, qui ne connaît pas `essential`, c'est la valeur à garder. Les résultats longs y restent relisibles par pages (`KEX_AGENT_HARNESS_RESULTS_ENABLED`).
+
+### Corrigé
+- Une alerte qui se termine n'annule plus l'investigation à laquelle d'autres alertes se sont rattachées, et une alerte corrélée renvoyée par Alertmanager n'y ajoute plus le même signal à chaque envoi.
+- **Pré-audit MyArchitec avec PDF : le PDF n'était pas proposé sous la réponse.** Il y est, et le dossier de projet le nomme « Document PDF ».
+- **Une panne MCP se dit au lieu de raccourcir la liste d'outils** : jeton refusé, serveur éteint ou URL fausse sont nommés au modèle, à l'appelant et à la console. Un serveur muet ne retient plus chaque message 40 secondes (`KEX_MCP_CONNECT_WAIT`, 5 s) (#406).
+- **Sélection des outils** (`selection-enabled`) : une question en français trouve les outils Argos, la liste n'est plus complétée par ordre alphabétique (#406).
+
+### Sécurité
+- **Secrets et données personnelles masqués sur toutes les écritures en mémoire** (#372).
+
+## [0.50.0 à 0.81.0] — décembre 2026
+
+Regroupées ici : ces versions ont été publiées sans section à leur nom. Le détail par version est dans
+les [releases GitHub](https://github.com/devdownin/Kex-anHarness/releases).
+
+### Ajouté
 - **MyArchitec : dix outils de plus mis en vue** (19 au total) : pré-audit complet, synthèse, file de revue, DAA, DAT, DEX, dossier de projet, paysages système et Kafka, cohérence des livrables. Un score non statuable reste « non mesuré », un contrôle non fait n'est pas compté réussi.
 - **Espace utilisateur : trois demandes d'audit guidées** : cartographier plusieurs dépôts, produire les dossiers d'un projet, voir où en est un audit.
 - **Docker Compose : `KEX_UI_A2UI_*` transmis à l'agent.** Les vues ne pouvaient pas y être activées. Elles restent éteintes par défaut, sauf avec `compose/myarchitec.yml`.
@@ -33,16 +78,6 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 - **Lot 6 : impact métier.** Par processus, `kex.agent.supervision.processes[].business` déclare une criticité (`CRITICAL` → `LOW`), une échéance du jour (`deadline`, `zone`) et un impact en une phrase. Les alertes, les symptômes d'un incident et la carte d'approbation l'affichent comme déclaré (« il reste 42 min », « passée depuis 1 h 15 », « Impact déclaré : … ») ; à gravité égale, le processus le plus critique passe devant, côté serveur pour les alertes comme côté console pour les incidents. Le modèle ne le reçoit pas. Servi dans `business` de la vue d'ensemble.
 
 ### Modifié
-- **La documentation situe Argos Supervisor dans la suite Argos** : section dédiée dans les README, rappel en tête des guides, de la page Docker Hub et du site, avec les liens vers les trois autres applications.
-- **Kex s'appelle désormais Argos Supervisor**, dans la console, l'espace utilisateur, les notifications et la documentation. Explorer et MyArchitec deviennent Argos Explorer et Argos Architect. Le dépôt, les images, les artefacts Maven, les clés `kex.*` / `KEX_*`, les outils `kex_*`, le nom annoncé par le serveur MCP et l'objet des commandes par e-mail (« to Kex from … ») ne changent pas. Le nom par défaut de la carte A2A devient « Argos Supervisor ».
-- **Console : chronologie en tête d'un incident, onglets dans Flux & intégrations.**
-  - *Incidents* : la chronologie (symptômes, cycle, décisions, déploiements, changements Kafka) ouvre la fiche, avant l'action recommandée.
-  - *Flux & intégrations* : trois onglets, « Flux Kafka », « Connexions MCP » et « Agents A2A », gardés dans l'adresse (`#/integrations?onglet=mcp`). Les liens avec recherche (`?q=`) ouvrent les connexions MCP.
-- **Console plus dense et plus graphique : Centre d'opérations, Activité, Décisions, Performances, Prévisions.**
-  - *Centre d'opérations* : à 1440 × 900, l'état, les indicateurs, les processus, la file à traiter, la carte des flux et la courbe du prochain risque tiennent sur un écran. La file est en lignes ; « Décider » ouvre la fiche, où l'appel exact et le niveau de risque précèdent l'approbation.
-  - *Activité* : frise par heure (par jour au-delà de deux jours) et par type au-dessus du fil. *Décisions* : une ligne chacune, diagnostic et impact dans le panneau. *Performances* : devenir des décisions, de la proposition à l'issue. *Prévisions* : la courbe d'abord, et l'erreur de TimesFM comparée à celle des méthodes simples.
-  - Corrigé : un échec de l'agent s'affichait « OK » dans l'Activité ; les flèches de « Personnaliser » ne déplaçaient aucun bloc.
-- **Profil `ollama` : `qwen3.5:4b` remplace `qwen3:8b` par défaut**, le modèle recommandé sur CPU. À télécharger avant de mettre à jour (`ollama pull qwen3.5:4b`) ; `OLLAMA_MODEL=qwen3:8b` garde l'ancien.
 - **À lire avant de mettre à jour** (audit d'architecture) :
   - `POSTGRES_PASSWORD` (Compose) et `SPRING_DATASOURCE_PASSWORD` sont obligatoires avec `shared-memory`. Une base existante a gardé `kex` : voir « Mémoire partagée » dans `docs/CONFIGURATION.md`.
   - Un outil MCP que son serveur déclare destructeur est retiré au modèle tant qu'aucune règle `kex.agent.tools.rules` ne le classe. `denied: false` le lui rend.
@@ -58,8 +93,6 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 - **Documentation de la refonte** : site GitHub Pages (écrans renommés, cartes « One risk scale, N0–N3 », « Correlated, not concluded », « Written for the supervisor »), page Docker Hub (section *The Control Center, supervision first*, annoncée pour les images publiées après 0.60.0, échelle N0–N3), guide pédagogique régénéré (vocabulaire N0–N3 et regroupement corrélé, cinquième règle de l'arbre de décision, `actions.<CAPACITÉ>.risk`, noms de vues).
 
 ### Corrigé
-- Une alerte qui se termine n'annule plus l'investigation à laquelle d'autres alertes se sont rattachées, et une alerte corrélée renvoyée par Alertmanager n'y ajoute plus le même signal à chaque envoi.
-- **Pré-audit MyArchitec avec PDF : le PDF n'était pas proposé sous la réponse.** Il y est, et le dossier de projet le nomme « Document PDF ».
 - **Les résultats des connexions MCP déclarées arrivaient enveloppés et échappés** (`[{"text":"{\"a\":…}"}]`), trouvé en branchant un vrai MyArchitec : aucune vue A2UI ne s'affichait dans le chat, `coverage` et `measured` n'étaient pas lus, et un secret rendu en JSON (`"password":"…"`) échappait au masquage. Le texte de l'outil est désormais lu tel quel, et les guillemets ne sont plus échappés dans le corps de `<tool_result>` : moins de jetons à chaque tour.
 - **Image Docker : l'espace utilisateur (`/app`) répondait 500 à toute demande.** Son dossier, comme ceux des investigations, tombait hors de `/var/lib/kex`, dans un emplacement non inscriptible. Avec une image antérieure, poser `KEX_AGENT_WORKSPACE_STORAGE_DIRECTORY=/var/lib/kex/workspace`.
 - **Un outil inconnu ou réservé aux humains, nommé par le modèle, interrompait la conversation.** Il reçoit un refus lisible et la conversation continue.
