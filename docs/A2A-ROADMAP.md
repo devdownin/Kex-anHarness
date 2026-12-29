@@ -1,6 +1,6 @@
 # Argos Supervisor — Évolution vers A2A
 
-> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect) · [Argos RAG](https://github.com/devdownin/SpectraLLM)
+> Guide d'[Argos Supervisor](../README.fr.md), de la [suite ARGOS](https://devdownin.github.io/Argos/).
 
 > Document de cadrage architectural, matrice de conformité et feuille de route  
 > Version : 1.3 (**Phases P0, P1 & P2 livrées** — PRs #260 à #266 ; **audit et mise en conformité** — PRs #289 à #293)

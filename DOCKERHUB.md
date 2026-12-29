@@ -1,6 +1,6 @@
 # Argos Supervisor
 
-> Part of the [Argos suite](https://devdownin.github.io/Argos/): [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect) · [Argos RAG](https://github.com/devdownin/SpectraLLM)
+> Works with any MCP server; part of the [ARGOS suite](https://devdownin.github.io/Argos/).
 
 **Governed AI agent with MCP tools, AMIS v3.0 multi-Prometheus & Alertmanager monitoring, task-based multi-model routing, A2A v1.0.1 multi-agent orchestration, supervision and human approvals.** It watches your integration
 processes — Kafka out of the box, plus Prometheus and Alertmanager when AMIS is enabled — explains what it sees, and asks a named human before it acts,

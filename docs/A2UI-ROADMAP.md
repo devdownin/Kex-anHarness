@@ -1,6 +1,6 @@
 # A2UI — des vues sous les réponses de l'agent
 
-> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect) · [Argos RAG](https://github.com/devdownin/SpectraLLM)
+> Guide d'[Argos Supervisor](../README.fr.md), de la [suite ARGOS](https://devdownin.github.io/Argos/).
 
 [A2UI](https://a2ui.org/specification/v1.0-a2ui/) 1.0 est le format déclaratif de Google pour qu'un agent
 décrive une interface que le client dessine avec ses propres composants : pas de code exécuté, un

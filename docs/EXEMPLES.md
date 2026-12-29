@@ -1,6 +1,6 @@
 # Exemples de prompts
 
-> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect) · [Argos RAG](https://github.com/devdownin/SpectraLLM)
+> Guide d'[Argos Supervisor](../README.fr.md), de la [suite ARGOS](https://devdownin.github.io/Argos/).
 
 Ce que l'agent sait faire, formulé comme on le lui demande vraiment. Chaque exemple cite l'outil ou
 le geste réel qu'il déclenche : rien ici ne suppose une capacité qui n'existe pas.

@@ -1,6 +1,6 @@
 # ARGOS — Spécification technique de la supervision applicative (AMIS)
 
-> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect) · [Argos RAG](https://github.com/devdownin/SpectraLLM)
+> Guide d'[Argos Supervisor](../README.fr.md), de la [suite ARGOS](https://devdownin.github.io/Argos/).
 
 **Fichier :** `docs/ARGOS-SUPERVISION-AMIS.md`
 **Version :** 3.0 *(révision critique et enrichissement de la v2.0)*
