@@ -1,6 +1,6 @@
 # Contexte, résultats paginés et spécialistes
 
-> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect) · [Argos RAG](https://github.com/devdownin/SpectraLLM)
+> Guide d'[Argos Supervisor](../README.fr.md), de la [suite ARGOS](https://devdownin.github.io/Argos/).
 
 Ces capacités reprennent quatre principes de Deep Agents dans la pile Spring AI existante :
 résultats consultables, compaction du contexte, diagnostics isolés et découverte progressive.

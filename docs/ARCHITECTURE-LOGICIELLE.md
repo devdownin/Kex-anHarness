@@ -1,6 +1,6 @@
 # Architecture logicielle
 
-> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect) · [Argos RAG](https://github.com/devdownin/SpectraLLM)
+> Guide d'[Argos Supervisor](../README.fr.md), de la [suite ARGOS](https://devdownin.github.io/Argos/).
 
 Document de référence : ce que le code **est** aujourd'hui, composant par composant. Les raisons
 de chaque choix — et l'historique des défauts qui les ont imposés — vivent dans le journal de

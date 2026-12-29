@@ -1,6 +1,6 @@
 # Contrôles des outils et contexte sélectif
 
-> Fait partie de la [suite Argos](https://devdownin.github.io/Argos/) : [Argos Portal](https://github.com/devdownin/Argos) · [Argos Explorer](https://github.com/devdownin/Kafkaexplorer) · **Argos Supervisor** · [Argos Architect](https://github.com/devdownin/myarchitect) · [Argos RAG](https://github.com/devdownin/SpectraLLM)
+> Guide d'[Argos Supervisor](../README.fr.md), de la [suite ARGOS](https://devdownin.github.io/Argos/).
 
 Les permissions MCP par connexion et la liste d'outils autorisés d'une tâche restent les premières
 bornes. Des règles administrateur contrôlent ensuite les valeurs exactes d'arguments et les
