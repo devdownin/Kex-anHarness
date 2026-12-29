@@ -72,6 +72,27 @@ class McpStreamableHttpIntegrationTest {
         assertThat(SERVER.methods()).contains("initialize", "tools/list");
     }
 
+    /** Une connexion du YAML répondait 404 à l'aperçu, au diagnostic et au rafraîchissement. */
+    @Test
+    void une_connexion_declaree_se_consulte_comme_les_autres_mais_ne_se_modifie_pas() {
+        McpServerInfo preview = catalog.inspect("faux");
+        assertThat(preview.tools()).extracting(McpToolInfo::name).containsExactly("echo");
+        assertThat(preview.resources()).extracting(McpResourceInfo::uri).containsExactly("test://ressource");
+        assertThat(preview.retrievedAt()).isNotNull();
+
+        McpServerDiagnostics refreshed = catalog.refresh("faux");
+        assertThat(refreshed.connected()).isTrue();
+        assertThat(refreshed.toolCount()).isEqualTo(1);
+        assertThat(refreshed.toolDiff().hasChanges()).as("le premier relevé sert de référence").isFalse();
+        assertThat(catalog.diagnostics("faux").healthHistory()).first().satisfies(sample -> assertThat(sample.healthy()).isTrue());
+        // Le client partagé avec l'agent est resté ouvert.
+        assertThat(catalog.call("faux", "echo", Map.of("texte", "ping")).content()).containsExactly("pong");
+
+        assertThatThrownBy(() -> catalog.setEnabled("faux", false)).isInstanceOf(DeclaredMcpServerException.class);
+        assertThatThrownBy(() -> catalog.unregister("faux")).isInstanceOf(DeclaredMcpServerException.class);
+        assertThatThrownBy(() -> catalog.inspect("absente")).isInstanceOf(UnknownMcpServerException.class);
+    }
+
     @Test
     void appelle_un_outil_et_lit_une_ressource() {
         assertThat(catalog.call("faux", "echo", Map.of("texte", "ping")).content()).containsExactly("pong");

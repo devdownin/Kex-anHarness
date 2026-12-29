@@ -13,7 +13,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 16
 - [Modèle et conversation](#modèle-et-conversation) — 26
-- [Serveurs MCP](#serveurs-mcp) — 25
+- [Serveurs MCP](#serveurs-mcp) — 27
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 25
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
@@ -525,6 +525,17 @@ Connexions, initialisation, outils, disjoncteurs, contrat d'Argos Explorer.
   connexion absente n'est alors plus interrogée (`AgentToolRegistryTest`, `McpOutageTest`). Le provider
   de Spring AI porte les connexions des deux protocoles : le contourner pour une seule époque retire
   les outils de l'autre.
+
+- **Les connexions livrées en savaient moins que celles ajoutées à la main.** Aperçu, diagnostic et
+  rafraîchissement ne regardaient que les connexions de la console : Argos Explorer et Argos Architect
+  répondaient « inconnu », et leurs prompts n'apparaissaient nulle part. Leur client est partagé avec
+  l'agent : le relire sans le fermer. Les rafraîchir ne suffit pas à l'écran, le modèle lit le cache de
+  Spring AI : sans `McpToolsChangedEvent`, il garde les anciens outils
+  (`McpStreamableHttpIntegrationTest`, `McpDeclaredRefreshIntegrationTest`).
+
+- **Argos Architect ignore en silence un `--toolsets` qu'il ne connaît pas.** `essential,argos,kafka` sur une
+  image 0.8.1, qui n'a pas `essential`, laisse dix outils sans une erreur : `MYARCHITEC_TOOLSETS=all` avec une
+  image figée.
 
 ## Supervision, décisions et mesures
 

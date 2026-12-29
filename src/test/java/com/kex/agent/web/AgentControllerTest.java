@@ -319,6 +319,14 @@ class AgentControllerTest {
     }
 
     @Test
+    void retourne_409_si_la_connexion_a_modifier_vient_de_la_configuration() {
+        willThrow(new com.kex.agent.mcp.DeclaredMcpServerException("kafka-explorer"))
+                .given(toolCatalog).unregister("kafka-explorer");
+
+        assertThat(mvc.delete().uri("/api/agent/mcp/servers/kafka-explorer")).hasStatus(409);
+    }
+
+    @Test
     void retourne_503_si_le_rafraichissement_mcp_echoue() {
         willThrow(new McpServerUnavailableException("kafka-explorer", new IllegalStateException("refused")))
                 .given(toolCatalog).refresh("kafka-explorer");

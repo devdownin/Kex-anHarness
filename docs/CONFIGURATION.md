@@ -1134,7 +1134,8 @@ Sur un modèle local sur CPU (ex. `gemma-4-e4b-it` derrière `llama-server`), de
 fortement la latence :
 
 - côté Argos Supervisor : activer `KEX_AGENT_TOOLS_SELECTION_ENABLED=true` (ex. `KEX_AGENT_TOOLS_MAX_SELECTED_TOOLS=8`)
-  pour éviter de pré-remplir les 21 schémas MCP (~8 000 jetons) à chaque appel (~2 800 jetons avec sélection) ;
+  pour éviter de pré-remplir tous les schémas à chaque appel. Relevé d'alors, avec 21 outils : ~2 800 jetons au
+  lieu de ~8 000. La pile en offre près de 90 au 29 décembre 2026 (85 Ko de contrats) : l'écart a grandi d'autant ;
 - côté `llama-server` : passer `--chat-template-kwargs {"enable_thinking":false}` plutôt que
   `--reasoning-budget 0` seul, afin de désactiver la réflexion sans laisser fuiter de texte de
   raisonnement dans `content`.

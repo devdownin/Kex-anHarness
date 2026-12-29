@@ -64,6 +64,7 @@ public class McpToolCatalog implements AutoCloseable {
     public static String circuitBreakerName(String connection) {
         return CIRCUIT_BREAKER_PREFIX + connection;
     }
+    private static final String STALE_CATALOG = "Actualisation impossible. Le dernier catalogue est conservé.";
     private static final Set<String> FORBIDDEN_HEADERS = Set.of("host", "content-length", "connection");
 
     private final List<McpCatalogClient> clients;
@@ -92,6 +93,12 @@ public class McpToolCatalog implements AutoCloseable {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void hints(com.kex.agent.tools.DeclaredToolHints hints) {
         this.hints = hints;
+    }
+    private org.springframework.context.ApplicationEventPublisher events;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void events(org.springframework.context.ApplicationEventPublisher events) {
+        this.events = events;
     }
     private final EncryptedMcpServerStore store;
     private final Map<McpCatalogClient, IsolatedStdioCommand> isolatedProcesses = new ConcurrentHashMap<>();
@@ -390,11 +397,38 @@ public class McpToolCatalog implements AutoCloseable {
     }
 
     /** Inspection ponctuelle : une connexion désactivée reste indisponible pour l'agent. */
-    public synchronized McpServerInfo inspect(String connection) {
+    public McpServerInfo inspect(String connection) {
         return inspect(connection, false);
     }
 
-    public synchronized McpServerInfo inspect(String connection, boolean refresh) {
+    public McpServerInfo inspect(String connection, boolean refresh) {
+        return isDeclared(connection) ? inspectDeclared(connection) : inspectManaged(connection, refresh);
+    }
+
+    /** Vrai pour une connexion écrite dans la configuration : elle se consulte ici, elle se modifie là-bas. */
+    private boolean isDeclared(String connection) {
+        return staticConnections.contains(connection) && !definitions.containsKey(connection);
+    }
+
+    /**
+     * Le client d'une connexion déclarée est ouvert et partagé avec l'agent : il se relit à chaque
+     * fois, sans en créer un second ni le fermer. Hors du verrou des modifications : un serveur lent
+     * ne doit pas bloquer l'administration des autres.
+     */
+    private McpServerInfo inspectDeclared(String connection) {
+        try {
+            McpServerInfo snapshot = snapshotOf(connection, client(connection));
+            catalogSnapshots.put(connection, snapshot);
+            return visibleSnapshot(connection, snapshot, false, false, null);
+        }
+        catch (RuntimeException ex) {
+            McpServerInfo previous = catalogSnapshots.get(connection);
+            if (previous != null) return visibleSnapshot(connection, previous, true, true, STALE_CATALOG);
+            throw ex instanceof McpServerUnavailableException ? ex : new McpServerUnavailableException(connection, ex);
+        }
+    }
+
+    private synchronized McpServerInfo inspectManaged(String connection, boolean refresh) {
         McpServerRegistration definition = requireDynamic(connection);
         McpServerInfo previous = catalogSnapshots.get(connection);
         if (!refresh && previous != null) return visibleSnapshot(connection, previous, true, previous.stale(), previous.refreshError());
@@ -402,39 +436,14 @@ public class McpToolCatalog implements AutoCloseable {
         try {
             candidate = createClient(definition);
             candidate.initialize();
-            McpSchema.Implementation info = candidate.getServerInfo();
-            McpSchema.InitializeResult initialization = candidate.getCurrentInitializationResult();
-            var capabilities = candidate.getServerCapabilities();
-            List<String> supported = new ArrayList<>();
-            List<McpToolInfo> tools = List.of();
-            List<McpResourceInfo> resources = List.of();
-            List<McpResourceTemplateInfo> templates = List.of();
-            List<McpPromptInfo> prompts = List.of();
-            if (capabilities != null && capabilities.tools() != null) {
-                supported.add("tools");
-                tools = listToolsStrict(candidate);
-            }
-            if (capabilities != null && capabilities.resources() != null) {
-                supported.add("resources");
-                resources = inspectResources(candidate);
-                templates = inspectResourceTemplates(candidate);
-            }
-            if (capabilities != null && capabilities.prompts() != null) {
-                supported.add("prompts");
-                prompts = inspectPrompts(candidate);
-            }
-            McpServerInfo snapshot = new McpServerInfo(connection, info == null ? null : info.name(),
-                    info == null ? null : info.version(),
-                    initialization == null ? null : initialization.protocolVersion(),
-                    candidate.isInitialized(), null, tools, tools.size(), resources, templates, prompts,
-                    List.copyOf(supported), Instant.now(), false, false, null);
+            McpServerInfo snapshot = snapshotOf(connection, candidate);
             catalogSnapshots.put(connection, snapshot);
             return visibleSnapshot(connection, snapshot, false, false, null);
         }
         catch (RuntimeException ex) {
             if (previous != null) {
                 McpServerInfo stale = visibleSnapshot(connection, previous, true, true,
-                        "Actualisation impossible. Le dernier catalogue est conservé.");
+                        STALE_CATALOG);
                 // Conserver aussi l'échec : rouvrir le panneau ne doit pas annoncer des données fraîches.
                 catalogSnapshots.put(connection, new McpServerInfo(previous.connection(), previous.serverName(),
                         previous.version(), previous.protocolVersion(), previous.initialized(), previous.circuitBreakerState(),
@@ -449,13 +458,45 @@ public class McpToolCatalog implements AutoCloseable {
         }
     }
 
+    /** Outils, ressources, modèles et prompts annoncés, sans lire aucun contenu ni rien exécuter. */
+    private McpServerInfo snapshotOf(String connection, McpCatalogClient client) {
+        McpSchema.Implementation info = client.getServerInfo();
+        McpSchema.InitializeResult initialization = client.getCurrentInitializationResult();
+        var capabilities = client.getServerCapabilities();
+        List<String> supported = new ArrayList<>();
+        List<McpToolInfo> tools = List.of();
+        List<McpResourceInfo> resources = List.of();
+        List<McpResourceTemplateInfo> templates = List.of();
+        List<McpPromptInfo> prompts = List.of();
+        if (capabilities != null && capabilities.tools() != null) {
+            supported.add("tools");
+            tools = listToolsStrict(client);
+        }
+        if (capabilities != null && capabilities.resources() != null) {
+            supported.add("resources");
+            resources = inspectResources(client);
+            templates = inspectResourceTemplates(client);
+        }
+        if (capabilities != null && capabilities.prompts() != null) {
+            supported.add("prompts");
+            prompts = inspectPrompts(client);
+        }
+        return new McpServerInfo(connection, info == null ? null : info.name(),
+                info == null ? null : info.version(),
+                initialization == null ? null : initialization.protocolVersion(),
+                client.isInitialized(), null, tools, tools.size(), resources, templates, prompts,
+                List.copyOf(supported), Instant.now(), false, false, null);
+    }
+
     private McpServerInfo visibleSnapshot(String connection, McpServerInfo snapshot,
                                           boolean cached, boolean stale, String error) {
+        CircuitBreaker breaker = circuitBreakers.get(connection);
         return new McpServerInfo(connection, snapshot.serverName(), snapshot.version(), snapshot.protocolVersion(),
-                snapshot.initialized(), snapshot.circuitBreakerState(),
+                snapshot.initialized(), breaker == null ? null : breaker.getState().name(),
                 snapshot.tools().stream().filter(tool -> isToolAllowed(connection, tool.name())).toList(),
                 snapshot.reportedToolCount(), snapshot.resources(), snapshot.resourceTemplates(), snapshot.prompts(),
-                snapshot.supportedCapabilities(), snapshot.retrievedAt(), cached, stale, error);
+                snapshot.supportedCapabilities(), snapshot.retrievedAt(), cached, stale, error)
+                .withOutage(outageOf(connection).orElse(null));
     }
 
     private static List<McpResourceInfo> inspectResources(McpCatalogClient client) {
@@ -529,7 +570,40 @@ public class McpToolCatalog implements AutoCloseable {
         return tools;
     }
 
-    public synchronized McpServerDiagnostics refresh(String connection) {
+    public McpServerDiagnostics refresh(String connection) {
+        return isDeclared(connection) ? refreshDeclared(connection) : refreshManaged(connection);
+    }
+
+    private McpServerDiagnostics refreshDeclared(String connection) {
+        long started = System.nanoTime();
+        try {
+            List<McpToolInfo> tools = listToolsStrict(client(connection));
+            compareWithSnapshot(connection, tools, Instant.now());
+            watch.recovered(connection);
+            recordHealth(connection, true, elapsed(started), "Catalogue d'outils rafraîchi");
+            // Le chemin du modèle lit le cache de Spring AI, pas ce catalogue : sans cet avis, la console
+            // montrerait les nouveaux outils pendant que l'agent garderait les anciens. En 2026, la fraîcheur
+            // est celle que le serveur annonce avec sa liste : Spring AI ne laisse pas l'écourter d'ici.
+            if (events != null) events.publishEvent(new org.springframework.ai.mcp.McpToolsChangedEvent(connection, List.of()));
+        }
+        catch (RuntimeException ex) {
+            // Un handshake refusé a déjà sa cause dans la veille ; un listing refusé, pas encore.
+            if (isReady(connection)) watch.failed(connection, ex);
+            recordHealth(connection, false, elapsed(started), outageOf(connection)
+                    .map(outage -> outage.cause().label()).orElseGet(() -> diagnosticMessage(ex)));
+            throw ex instanceof McpServerUnavailableException ? ex : new McpServerUnavailableException(connection, ex);
+        }
+        return diagnostics(connection);
+    }
+
+    /** Le premier relevé sert de référence : le comparer à rien annoncerait tous les outils comme ajoutés. */
+    private void compareWithSnapshot(String connection, List<McpToolInfo> tools, Instant comparedAt) {
+        Map<String, McpToolInfo> current = indexTools(tools);
+        Map<String, McpToolInfo> previous = toolSnapshots.put(connection, current);
+        toolDiffs.put(connection, compareTools(previous == null ? current : previous, current, comparedAt));
+    }
+
+    private synchronized McpServerDiagnostics refreshManaged(String connection) {
         McpServerRegistration definition = requireDynamic(connection);
         long started = System.nanoTime();
         if (!definition.enabled()) {
@@ -543,10 +617,7 @@ public class McpToolCatalog implements AutoCloseable {
         try {
             List<McpToolInfo> tools = listToolsStrict(client);
             Instant comparedAt = Instant.now();
-            Map<String, McpToolInfo> previous = toolSnapshots.getOrDefault(connection, Map.of());
-            Map<String, McpToolInfo> current = indexTools(tools);
-            toolDiffs.put(connection, compareTools(previous, current, comparedAt));
-            toolSnapshots.put(connection, current);
+            compareWithSnapshot(connection, tools, comparedAt);
             if (!tools.isEmpty()) dynamicTools.put(connection, new CachedTools(client, comparedAt, tools));
             else dynamicTools.remove(connection);
             recordHealth(connection, true, elapsed(started), "Catalogue d'outils rafraîchi");
@@ -559,6 +630,13 @@ public class McpToolCatalog implements AutoCloseable {
     }
 
     public McpServerDiagnostics diagnostics(String connection) {
+        if (isDeclared(connection)) {
+            McpCatalogClient shared = find(connection).orElseThrow(() -> new UnknownMcpServerException(connection));
+            // Ni transport ni capacités : ils sont dans la configuration, que ce catalogue ne relit pas.
+            return new McpServerDiagnostics(connection, null, true, shared.isInitialized() && outageOf(connection).isEmpty(),
+                    listTools(shared).size(), toolDiffs.getOrDefault(connection, McpToolDiff.empty(Instant.now())),
+                    conflictsFor(connection), Map.of(), history(connection));
+        }
         McpServerRegistration definition = requireDynamic(connection);
         McpCatalogClient client = dynamicClients.get(connection);
         int toolCount = client == null ? 0 : listTools(client).size();
@@ -1059,6 +1137,8 @@ public class McpToolCatalog implements AutoCloseable {
 
     private McpServerRegistration requireDynamic(String connection) {
         McpServerRegistration definition = definitions.get(connection);
+        // « Inconnue » serait faux pour une connexion que la console affiche.
+        if (definition == null && staticConnections.contains(connection)) throw new DeclaredMcpServerException(connection);
         if (definition == null) throw new UnknownMcpServerException(connection);
         return definition;
     }
@@ -1080,10 +1160,11 @@ public class McpToolCatalog implements AutoCloseable {
 
     private List<String> conflictsFor(String connection) {
         List<String> conflicts = new ArrayList<>();
-        McpCatalogClient target = dynamicClients.get(connection);
+        McpCatalogClient target = find(connection).orElse(null);
         Set<String> targetTools = target == null ? Set.of() : listTools(target).stream()
                 .map(McpToolInfo::name).collect(Collectors.toSet());
-        dynamicClients.forEach((otherConnection, otherClient) -> {
+        clients.forEach(otherClient -> {
+            String otherConnection = connectionName(otherClient);
             if (!connection.equals(otherConnection)) {
                 listTools(otherClient).stream().map(McpToolInfo::name).filter(targetTools::contains)
                         .forEach(tool -> conflicts.add("Outil '" + tool + "' aussi exposé par " + otherConnection));
@@ -1093,6 +1174,7 @@ public class McpToolCatalog implements AutoCloseable {
             }
         });
         McpServerRegistration definition = definitions.get(connection);
+        if (definition == null) return conflicts.stream().distinct().sorted().toList();
         definition.allowedTools().stream().filter(tool -> !targetTools.contains(tool))
                 .forEach(tool -> conflicts.add("Permission vers un outil absent : " + tool));
         definition.capabilityMappings().keySet().stream().filter(tool -> !targetTools.contains(tool))
@@ -1161,6 +1243,7 @@ public class McpToolCatalog implements AutoCloseable {
         try {
             List<McpToolInfo> tools = listToolsStrict(client);
             watch.recovered(connection);
+            if (!tools.isEmpty()) toolSnapshots.putIfAbsent(connection, indexTools(tools));
             return describeCandidate(connection, client, tools);
         }
         catch (RuntimeException ex) {

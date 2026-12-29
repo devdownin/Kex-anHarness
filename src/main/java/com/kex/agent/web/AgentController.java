@@ -19,6 +19,7 @@ import com.kex.agent.agent.InvalidJsonSchemaException;
 import com.kex.agent.agent.ModelErrorMessages;
 import com.kex.agent.agent.StructuredOutputException;
 import com.kex.agent.config.ActorIdentity;
+import com.kex.agent.mcp.DeclaredMcpServerException;
 import com.kex.agent.mcp.McpConfigurationBundle;
 import com.kex.agent.mcp.McpConnectionTestResult;
 import com.kex.agent.mcp.McpPromptRendering;
@@ -365,6 +366,11 @@ class AgentController {
     @ExceptionHandler(UnknownMcpServerException.class)
     ProblemDetail unknownServer(UnknownMcpServerException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(DeclaredMcpServerException.class)
+    ProblemDetail declaredServer(DeclaredMcpServerException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
     @ExceptionHandler(UnsupportedMcpCapabilityException.class)

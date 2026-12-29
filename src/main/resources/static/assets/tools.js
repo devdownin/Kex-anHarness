@@ -206,6 +206,10 @@ function card(server) {
     const mappings = Object.keys(managed.capabilityMappings || {}).length;
     if (mappings) flags.append(el('span', 'badge', `${mappings} capacité(s)`));
     node.append(flags);
+  } else {
+    const flags = el('div', 'server-flags');
+    flags.append(el('span', 'badge', 'Déclarée dans la configuration'));
+    node.append(flags);
   }
 
   const tools = server.tools || [];
@@ -246,6 +250,26 @@ function card(server) {
   resources.setAttribute('aria-label', `Ressources de ${server.connection}`);
   resources.addEventListener('click', () => listResources(node, server.connection));
   actions.append(resources);
+  // Lire et diagnostiquer valent pour toute connexion ; seules celles de la console s'y modifient.
+  const refresh = el('button', 'ghost', 'Actualiser les outils');
+  refresh.type = 'button';
+  refresh.addEventListener('click', () => busy(refresh, async () => {
+    try {
+      const diagnostics = await api(`/api/agent/mcp/servers/${encodeURIComponent(server.connection)}/refresh`,
+        { method: 'POST' });
+      showDiagnostics(node, diagnostics);
+      toast(`Catalogue « ${server.connection} » rafraîchi.`);
+      await servers();
+    } catch (error) { report(error); }
+  }));
+  const diagnostic = el('button', 'ghost', 'Diagnostic');
+  diagnostic.type = 'button';
+  diagnostic.addEventListener('click', async () => {
+    try {
+      showDiagnostics(node, await api(`/api/agent/mcp/servers/${encodeURIComponent(server.connection)}/diagnostics`));
+    } catch (error) { report(error); }
+  });
+  actions.append(refresh, diagnostic);
   if (managed) {
     const toggle = el('button', 'ghost', managed.enabled ? 'Désactiver' : 'Activer');
     toggle.type = 'button';
@@ -260,28 +284,10 @@ function card(server) {
     const edit = el('button', 'ghost', 'Modifier');
     edit.type = 'button';
     edit.addEventListener('click', () => openEditor(managed));
-    const refresh = el('button', 'ghost', 'Actualiser les outils');
-    refresh.type = 'button';
-    refresh.addEventListener('click', () => busy(refresh, async () => {
-      try {
-        const diagnostics = await api(`/api/agent/mcp/servers/${encodeURIComponent(server.connection)}/refresh`,
-          { method: 'POST' });
-        showDiagnostics(node, diagnostics);
-        toast(`Catalogue « ${server.connection} » rafraîchi.`);
-        await servers();
-      } catch (error) { report(error); }
-    }));
-    const diagnostic = el('button', 'ghost', 'Diagnostic');
-    diagnostic.type = 'button';
-    diagnostic.addEventListener('click', async () => {
-      try {
-        showDiagnostics(node, await api(`/api/agent/mcp/servers/${encodeURIComponent(server.connection)}/diagnostics`));
-      } catch (error) { report(error); }
-    });
     const rotate = el('button', 'ghost', 'Secret');
     rotate.type = 'button';
     rotate.addEventListener('click', () => openSecretRotation(server.connection));
-    actions.append(toggle, edit, refresh, diagnostic, rotate);
+    actions.append(toggle, edit, rotate);
     const remove = el('button', 'ghost danger', 'Retirer');
     remove.type = 'button';
     remove.setAttribute('aria-label', `Retirer le serveur ${server.connection}`);
@@ -610,7 +616,7 @@ function openServerDrawer(server, updateUrl = true, inspected = false, refresh =
   const state = managed && !managed.enabled ? 'UNKNOWN' : (server.initialized ? 'OK' : 'UNKNOWN');
   const body = el('div', 'stack');
   const discovery = el('div', 'mcp-discovery-state');
-  const phase = managed && !inspected ? 'loading' : inspected ? 'ready' : 'idle';
+  const phase = inspected ? 'ready' : 'loading';
   const status = discoveryState(server, phase);
   discovery.append(stateTag(status.state, status.label));
   body.append(discovery);
@@ -624,13 +630,11 @@ function openServerDrawer(server, updateUrl = true, inspected = false, refresh =
     body.append(el('p', 'mcp-outage', outage));
     if (server.outage.since) body.append(definition('En panne depuis', el('span', null, stamp(server.outage.since))));
   }
-  if (managed) {
-    const update = el('button', 'ghost', 'Actualiser le catalogue'); update.type = 'button';
-    update.dataset.catalogRefresh = '';
-    update.disabled = !inspected;
-    update.addEventListener('click', () => openServerDrawer(server, false, false, true));
-    body.append(update);
-  }
+  const update = el('button', 'ghost', 'Actualiser le catalogue'); update.type = 'button';
+  update.dataset.catalogRefresh = '';
+  update.disabled = !inspected;
+  update.addEventListener('click', () => openServerDrawer(server, false, false, true));
+  body.append(update);
   const context = [
     `Connexion MCP : ${server.connection}`,
     `Serveur : ${server.serverName || 'Non annoncé'}`,
@@ -658,11 +662,11 @@ function openServerDrawer(server, updateUrl = true, inspected = false, refresh =
   body.append(el('h3', 'drawer-sub', 'Outils exposés'));
   if (!tools.length) {
     // Une connexion en panne n'a rien pu déclarer : dire « aucun outil exposé » accuserait le serveur.
-    const placeholder = outage && !(managed && !inspected)
+    const placeholder = outage && inspected
       ? empty('Outils inconnus', 'La liste se remplira dès que la connexion sera rétablie.')
-      : empty(managed && !inspected ? 'Récupération des services…'
+      : empty(!inspected ? 'Récupération des services…'
       : server.reportedToolCount > 0 ? 'Aucun outil autorisé' : 'Aucun outil exposé',
-      managed && !inspected ? 'Chargement des services du serveur…'
+      !inspected ? 'Chargement des services du serveur…'
         : server.reportedToolCount > 0 ? 'Les permissions Argos Supervisor excluent les services déclarés par ce serveur.'
           : 'Ce serveur ne déclare aucun service dans son catalogue d’outils.');
     placeholder.dataset.mcpPreviewPlaceholder = '';
@@ -680,30 +684,35 @@ function openServerDrawer(server, updateUrl = true, inspected = false, refresh =
     appendCatalogSection(body, 'Prompts du serveur', server.prompts, server.supportedCapabilities?.includes('prompts'), 'prompts', server.connection);
   }
 
+  const actions = el('div', 'row-end');
+  const diagnostic = el('button', 'ghost', 'Diagnostic');
+  diagnostic.type = 'button';
+  diagnostic.addEventListener('click', async () => {
+    try {
+      const diagnostics = await api(`/api/agent/mcp/servers/${encodeURIComponent(server.connection)}/diagnostics`);
+      const panel = el('div', 'stack');
+      panel.append(el('p', 'muted',
+        `${diagnostics.connected ? 'Connecté' : 'Hors ligne'} · ${diagnostics.toolCount} outil(s)`));
+      if (server.outage) panel.append(el('p', 'mcp-outage', outageText(server)));
+      if (diagnostics.toolDiff) panel.append(renderToolDiff(diagnostics.toolDiff));
+      openDrawer(`Diagnostic · ${server.connection}`, panel);
+    } catch (error) { report(error); }
+  });
   if (managed) {
-    const actions = el('div', 'row-end');
     const edit = el('button', 'ghost', 'Modifier');
     edit.type = 'button';
     edit.addEventListener('click', () => openEditor(managed));
-    const diagnostic = el('button', 'ghost', 'Diagnostic');
-    diagnostic.type = 'button';
-    diagnostic.addEventListener('click', async () => {
-      try {
-        const diagnostics = await api(`/api/agent/mcp/servers/${encodeURIComponent(server.connection)}/diagnostics`);
-        const panel = el('div', 'stack');
-        panel.append(el('p', 'muted',
-          `${diagnostics.connected ? 'Connecté' : 'Hors ligne'} · ${diagnostics.toolCount} outil(s)`));
-        if (diagnostics.toolDiff) panel.append(renderToolDiff(diagnostics.toolDiff));
-        openDrawer(`Diagnostic · ${server.connection}`, panel);
-      } catch (error) { report(error); }
-    });
-    actions.append(edit, diagnostic);
-    body.append(actions);
+    actions.append(edit);
+  } else {
+    body.append(el('p', 'hint',
+      'Connexion déclarée dans la configuration de l’agent : son adresse, son jeton et ses permissions se modifient là.'));
   }
+  actions.append(diagnostic);
+  body.append(actions);
   openDrawer(`Serveur MCP · ${server.connection}`, body);
   // La liste ne contient aucun client actif pour les connexions installées désactivées.
   // Inspecter à la sélection, sans les activer ni contacter tous les serveurs au sondage.
-  if (managed && !inspected) {
+  if (!inspected) {
     api(`/api/agent/mcp/servers/${encodeURIComponent(server.connection)}/preview${refresh ? '?refresh=true' : ''}`)
       .then((details) => {
         if (body.isConnected && !$('#drawer').hidden) openServerDrawer(details, false, true);
@@ -946,7 +955,7 @@ function showDiagnostics(host, diagnostics) {
   host.querySelector('.mcp-diagnostics')?.remove();
   const panel = el('section', 'mcp-diagnostics');
   const head = el('header');
-  head.append(el('h4', null, `Diagnostic · ${diagnostics.transport}`), closeButton(panel));
+  head.append(el('h4', null, `Diagnostic · ${diagnostics.transport || 'connexion déclarée'}`), closeButton(panel));
   panel.append(head);
   const summary = el('p', 'muted', `${diagnostics.connected ? 'Connecté' : 'Hors ligne'} · ${diagnostics.toolCount} outil(s)`);
   panel.append(summary);

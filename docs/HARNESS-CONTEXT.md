@@ -4,7 +4,8 @@
 
 Ces capacités reprennent quatre principes de Deep Agents dans la pile Spring AI existante :
 résultats consultables, compaction du contexte, diagnostics isolés et découverte progressive.
-Les quatre fonctions sont indépendantes et **désactivées par défaut**. Elles ne remplacent
+Les quatre fonctions sont indépendantes et **désactivées par défaut** ; `docker-compose.yml` et la pile
+d'Argos allument la première (`KEX_AGENT_HARNESS_RESULTS_ENABLED`). Elles ne remplacent
 ni les plans durables, ni les approbations, ni la vérification des postconditions.
 
 ## Configuration de départ
