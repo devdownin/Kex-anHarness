@@ -14,6 +14,8 @@ public final class AgentExecution {
     private final AtomicBoolean cancelled = new AtomicBoolean();
     private final java.util.concurrent.atomic.AtomicInteger toolsRunning = new java.util.concurrent.atomic.AtomicInteger();
     private final AtomicReference<com.kex.agent.config.RoutingDecision> routingDecision = new AtomicReference<>();
+    private final AtomicReference<java.util.List<AgentEvent.UnavailableServer>> unavailable =
+            new AtomicReference<>(java.util.List.of());
     private final AgentExecution parent;
     private final long deadline;
 
@@ -23,6 +25,10 @@ public final class AgentExecution {
     }
     public AtomicReference<com.kex.agent.config.RoutingDecision> routingDecision() {
         return routingDecision;
+    }
+    /** Les serveurs MCP absents quand la demande a été composée. */
+    AtomicReference<java.util.List<AgentEvent.UnavailableServer>> unavailable() {
+        return unavailable;
     }
     public AgentExecution child(java.time.Duration timeout) {
         return new AgentExecution(this, System.nanoTime() + timeout.toNanos());

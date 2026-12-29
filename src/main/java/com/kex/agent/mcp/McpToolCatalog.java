@@ -86,6 +86,7 @@ public class McpToolCatalog implements AutoCloseable {
     private final ObjectMapper objectMapper;
     private final McpRuntimeProperties properties;
     private final ToolInvocationPolicy toolPolicy;
+    private final McpConnectionWatch watch;
     private com.kex.agent.tools.DeclaredToolHints hints;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -142,6 +143,7 @@ public class McpToolCatalog implements AutoCloseable {
         this.retry = retryRegistry.retry("mcp-tool");
         this.objectMapper = objectMapper;
         this.properties = properties;
+        this.watch = new McpConnectionWatch(properties.connectWait());
         this.store = new EncryptedMcpServerStore(objectMapper, properties);
         this.circuitBreakers = new ConcurrentHashMap<>();
 
@@ -152,6 +154,42 @@ public class McpToolCatalog implements AutoCloseable {
     public List<McpServerInfo> servers() {
         initializePending();
         return clients.stream().map(this::describe).toList();
+    }
+
+    /**
+     * Les connexions déclarées qui ne servent pas leurs outils en ce moment, avec la cause. Sans cette
+     * liste, le modèle voyait seulement des outils en moins et répondait comme s'ils n'existaient pas.
+     */
+    public List<McpOutage> outages() {
+        List<McpOutage> outages = new ArrayList<>();
+        clients.forEach(client -> outageOf(connectionName(client)).ifPresent(outages::add));
+        // Une connexion ajoutée à chaud dont la reprise a échoué n'a pas de client : sa définition reste.
+        definitions.values().stream()
+                .filter(definition -> definition.enabled() && !dynamicClients.containsKey(definition.connection()))
+                .forEach(definition -> outageOf(definition.connection()).ifPresent(outages::add));
+        return List.copyOf(outages);
+    }
+
+    private Optional<McpOutage> outageOf(String connection) {
+        Optional<McpOutage> recorded = watch.outage(connection);
+        if (recorded.isPresent()) return recorded;
+        CircuitBreaker breaker = circuitBreakers.get(connection);
+        return breaker != null && breaker.getState() == CircuitBreaker.State.OPEN
+                ? Optional.of(McpOutage.of(connection, McpOutage.Cause.SUSPENDED, null)) : Optional.empty();
+    }
+
+    /** Vrai si la poignée de main de cette connexion a abouti ; lister ses outils ne l'attendra pas. */
+    public boolean isReady(String connection) {
+        return find(connection).map(McpCatalogClient::isInitialized).orElse(false);
+    }
+
+    /** Un listing d'outils refusé alors que la connexion est ouverte : ses outils manquent tout autant. */
+    public void discoveryFailed(String connection, RuntimeException failure) {
+        watch.failed(connection, failure);
+    }
+
+    public void discoverySucceeded(String connection) {
+        watch.recovered(connection);
     }
 
     /** Une erreur de découverte ne doit pas être interprétée comme un outil absent. */
@@ -339,6 +377,7 @@ public class McpToolCatalog implements AutoCloseable {
             throw ex;
         }
         deactivate(connection);
+        watch.recovered(connection);
         healthHistory.remove(connection);
         toolSnapshots.remove(connection);
         toolDiffs.remove(connection);
@@ -744,6 +783,7 @@ public class McpToolCatalog implements AutoCloseable {
                 }
                 catch (RuntimeException ex) {
                     recordHealth(registration.connection(), false, null, diagnosticMessage(ex));
+                    watch.failed(registration.connection(), ex);
                     log.warn("Serveur MCP persisté '{}' indisponible au démarrage", registration.connection());
                 }
             }
@@ -779,6 +819,7 @@ public class McpToolCatalog implements AutoCloseable {
         toolSnapshots.putIfAbsent(connection, indexTools(listTools(client)));
         toolDiffs.putIfAbsent(connection, McpToolDiff.empty(Instant.now()));
         registerInfrastructure(connection, client, false);
+        watch.recovered(connection);
     }
 
     private void deactivate(String connection) {
@@ -1098,14 +1139,7 @@ public class McpToolCatalog implements AutoCloseable {
 
     private McpCatalogClient client(String connection) {
         McpCatalogClient client = find(connection).orElseThrow(() -> new UnknownMcpServerException(connection));
-        if (!client.isInitialized()) {
-            try {
-                client.initialize();
-            }
-            catch (RuntimeException ex) {
-                throw new McpServerUnavailableException(connection, ex);
-            }
-        }
+        if (!client.isInitialized()) watch.open(connection, client);
         return client;
     }
 
@@ -1113,19 +1147,27 @@ public class McpToolCatalog implements AutoCloseable {
         return clients.stream().filter(candidate -> connection.equals(connectionName(candidate))).findFirst();
     }
 
-    void initializePending() {
-        clients.stream().filter(client -> !client.isInitialized()).forEach(client -> {
-            try {
-                client.initialize();
-            }
-            catch (RuntimeException ex) {
-                log.warn("Serveur MCP '{}' injoignable : {}", connectionName(client), ex.getMessage());
-            }
-        });
+    /** Retente les connexions encore fermées, en parallèle, sans dépasser {@code connect-wait}. */
+    public void initializePending() {
+        Map<String, McpCatalogClient> pending = new LinkedHashMap<>();
+        clients.stream().filter(client -> !client.isInitialized())
+                .forEach(client -> pending.put(connectionName(client), client));
+        if (!pending.isEmpty()) watch.openAll(pending);
     }
 
     private McpServerInfo describe(McpCatalogClient client) {
-        return describeCandidate(connectionName(client), client);
+        String connection = connectionName(client);
+        if (!client.isInitialized()) return describeCandidate(connection, client, List.of());
+        try {
+            List<McpToolInfo> tools = listToolsStrict(client);
+            watch.recovered(connection);
+            return describeCandidate(connection, client, tools);
+        }
+        catch (RuntimeException ex) {
+            // Une liste vide se lirait « ce serveur n'expose rien » ; la cause part avec elle.
+            watch.failed(connection, ex);
+            return describeCandidate(connection, client, List.of());
+        }
     }
 
     private McpServerInfo describeCandidate(String connection, McpCatalogClient client) {
@@ -1140,11 +1182,16 @@ public class McpToolCatalog implements AutoCloseable {
                 info != null ? info.version() : null,
                 initialization != null ? initialization.protocolVersion() : null,
                 client.isInitialized(), breaker == null ? null : breaker.getState().name(),
-                tools.stream().filter(tool -> isToolAllowed(connection, tool.name())).toList(), tools.size());
+                tools.stream().filter(tool -> isToolAllowed(connection, tool.name())).toList(), tools.size())
+                .withOutage(outageOf(connection).orElse(null));
     }
 
     private static String connectionName(McpCatalogClient client) {
-        McpSchema.Implementation clientInfo = client.getClientInfo();
+        return connectionName(client.getClientInfo());
+    }
+
+    /** La clé de connexion qu'un client Spring AI porte dans son nom ({@code <client> - <connexion>}). */
+    public static String connectionName(McpSchema.Implementation clientInfo) {
         if (clientInfo == null || clientInfo.name() == null) return "unknown";
         int separator = clientInfo.name().lastIndexOf(CLIENT_NAME_SEPARATOR);
         return separator < 0 ? clientInfo.name() : clientInfo.name().substring(separator + CLIENT_NAME_SEPARATOR.length());
@@ -1264,7 +1311,8 @@ public class McpToolCatalog implements AutoCloseable {
     }
 
     private static String diagnosticMessage(RuntimeException ex) {
-        return "Échec " + ex.getClass().getSimpleName();
+        McpOutage.Cause cause = McpOutage.Cause.of(ex);
+        return cause == McpOutage.Cause.FAILED ? "Échec " + ex.getClass().getSimpleName() : cause.label();
     }
 
     private static String tagOrUnknown(Timer timer, String tag) {

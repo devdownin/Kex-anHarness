@@ -23,6 +23,18 @@ public sealed interface AgentEvent {
         public Surface { messages = java.util.List.copyOf(messages); }
     }
 
+    /**
+     * Les serveurs MCP dont les outils manquaient à cet échange, émis avant le premier jeton : la réponse
+     * se lit en sachant ce qui n'a pas pu être consulté, que le modèle l'ait dit ou non.
+     */
+    record Unavailable(java.util.List<UnavailableServer> servers) implements AgentEvent {
+        public Unavailable { servers = java.util.List.copyOf(servers); }
+    }
+
+    /** @param reason la cause en clair, sans adresse ni message du SDK */
+    record UnavailableServer(String connection, String reason) {
+    }
+
     record Token(String text) implements AgentEvent {
     }
 

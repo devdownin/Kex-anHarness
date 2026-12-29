@@ -81,6 +81,43 @@ class AgentToolSelectionIntegrationTest {
                 .containsExactly("GOUVERNANCE à conserver", "Donnée de référence durable");
     }
 
+    /** Le défaut : un jeton Explorer refusé laissait le modèle sans outils Kafka, et sans le savoir. */
+    @Test
+    void un_serveur_mcp_en_panne_est_dit_au_modele_et_a_l_appelant() {
+        ChatModel model = mock(ChatModel.class);
+        when(model.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
+        when(model.call(any(Prompt.class))).thenReturn(new ChatResponse(List.of(new Generation(new AssistantMessage("ok")))));
+        when(model.stream(any(Prompt.class))).thenReturn(reactor.core.publisher.Flux.just(
+                new ChatResponse(List.of(new Generation(new AssistantMessage("ok"))))));
+        @SuppressWarnings("unchecked")
+        ObjectProvider<LongTermMemoryService> memory = mock(ObjectProvider.class);
+        AgentService service = new AgentService(ChatClient.create(model), mock(ChatMemory.class),
+                new AgentProperties("GOUVERNANCE", 40, 4000, false, "", Map.of(), Map.of(), Map.of(), Duration.ofSeconds(10)),
+                CircuitBreakerRegistry.ofDefaults(), mock(TokenBudgetService.class), memory,
+                new ToolSelectionService(ToolControlProperties.defaults(), () -> new ToolCallback[] { tool("read_lag") }));
+        var catalog = mock(com.kex.agent.mcp.McpToolCatalog.class);
+        String reason = com.kex.agent.mcp.McpOutage.Cause.UNAUTHORIZED.label();
+        when(catalog.outages()).thenReturn(List.of(new com.kex.agent.mcp.McpOutage("kafka-explorer",
+                com.kex.agent.mcp.McpOutage.Cause.UNAUTHORIZED, reason, java.time.Instant.now())));
+        service.mcp(catalog);
+        var expected = new AgentEvent.UnavailableServer("kafka-explorer", reason);
+
+        assertThat(service.ask("owner", "conversation", "quels topics ?").unavailableServers()).containsExactly(expected);
+        ArgumentCaptor<Prompt> prompt = ArgumentCaptor.forClass(Prompt.class);
+        verify(model).call(prompt.capture());
+        // Dans le bloc de la demande : une panne ne doit pas invalider le préfixe que le fournisseur met en cache.
+        assertThat(systemBlocks(prompt.getValue())).hasSize(2).first().isEqualTo("GOUVERNANCE");
+        assertThat(systemBlocks(prompt.getValue()).get(1)).contains("kafka-explorer : " + reason);
+
+        assertThat(service.stream("owner", "conversation", "quels topics ?").events().collectList().block().getFirst())
+                .isEqualTo(new AgentEvent.Unavailable(List.of(expected)));
+
+        // Une demande à qui aucun outil n'est permis ne manque de rien.
+        assertThat(service.askReadOnly("owner", "conversation", "quels topics ?", Set.of()).unavailableServers()).isEmpty();
+        when(catalog.outages()).thenReturn(List.of());
+        assertThat(service.ask("owner", "conversation", "quels topics ?").unavailableServers()).isEmpty();
+    }
+
     /**
      * Le bloc mis en cache ne doit pas dépendre du message : en un seul bloc, une compétence
      * déclenchée par la demande changeait tout le prompt système, et l'historique qui le suit

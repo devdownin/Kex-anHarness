@@ -19,7 +19,7 @@ import { redact } from './user-results.js';
 // d'abord : il enveloppe `replaceWith` avant que les enrichissements ne s'en servent.
 import './mcp-ux-guard.js';
 import './mcp-ux.js';
-import { serviceAvailability, expectedResult, discoveryFailure, discoveryState, exampleArguments, parameterRows, servicePrompt, toolEffects } from './mcp-services.js';
+import { serviceAvailability, expectedResult, discoveryFailure, discoveryState, exampleArguments, parameterRows, servicePrompt, toolEffects, outageText } from './mcp-services.js';
 
 // Cache du dernier relevé : la recherche filtre dessus plutôt que de refaire un appel réseau par
 // caractère saisi — l'endpoint n'a pas de paramètre de recherche et n'a pas à en gagner un pour ça.
@@ -82,6 +82,7 @@ function connectionState(server) {
   if (server.circuitBreakerState === 'OPEN' || server.circuitBreakerState === 'FORCED_OPEN') {
     return { state: 'ERROR', label: 'Indisponible' };
   }
+  if (server.outage) return { state: 'ERROR', label: 'Indisponible' };
   if (!server.initialized || server.circuitBreakerState === 'HALF_OPEN') {
     return { state: 'WARNING', label: server.initialized ? 'Dégradée' : 'Non initialisée' };
   }
@@ -181,8 +182,10 @@ function card(server) {
   const head = el('header');
   // Le serveur s'adresse par clé de connexion : le nom qu'il annonce n'existe qu'après le handshake.
   head.append(el('h3', null, server.connection));
-  head.append(stateTag(managed && !managed.enabled ? 'UNKNOWN' : (server.initialized ? 'OK' : 'UNKNOWN'),
-    managed && !managed.enabled ? 'Désactivé' : (server.initialized ? 'Connecté' : 'Jamais joint')));
+  // Une panne dont la cause est connue n'est pas un état inconnu : la fiche la dit au lieu de « Jamais joint ».
+  const outage = managed && !managed.enabled ? '' : outageText(server);
+  head.append(stateTag(managed && !managed.enabled ? 'UNKNOWN' : (outage ? 'ERROR' : (server.initialized ? 'OK' : 'UNKNOWN')),
+    managed && !managed.enabled ? 'Désactivé' : (outage ? 'Indisponible' : (server.initialized ? 'Connecté' : 'Jamais joint'))));
   // Propre à cette connexion pour l'appel direct ; le chemin piloté par le modèle reste sur un
   // disjoncteur partagé entre serveurs, voir McpServerInfo.circuitBreakerState.
   if (server.circuitBreakerState) {
@@ -191,7 +194,8 @@ function card(server) {
   node.append(head);
 
   const meta = [server.serverName, server.version, server.protocolVersion].filter(Boolean).join(' · ');
-  node.append(el('p', 'muted', meta || 'Aucun handshake abouti pour l’instant'));
+  if (outage) node.append(el('p', 'mcp-outage', outage));
+  if (meta || !outage) node.append(el('p', 'muted', meta || 'Aucun handshake abouti pour l’instant'));
 
   if (managed) {
     const flags = el('div', 'server-flags');
@@ -615,6 +619,11 @@ function openServerDrawer(server, updateUrl = true, inspected = false, refresh =
     body.append(definition('Catalogue récupéré le', retrieved));
   }
   if (server.refreshError) body.append(el('p', 'hint', server.refreshError));
+  const outage = managed && !managed.enabled ? '' : outageText(server);
+  if (outage) {
+    body.append(el('p', 'mcp-outage', outage));
+    if (server.outage.since) body.append(definition('En panne depuis', el('span', null, stamp(server.outage.since))));
+  }
   if (managed) {
     const update = el('button', 'ghost', 'Actualiser le catalogue'); update.type = 'button';
     update.dataset.catalogRefresh = '';
@@ -648,7 +657,10 @@ function openServerDrawer(server, updateUrl = true, inspected = false, refresh =
   const tools = server.tools || [];
   body.append(el('h3', 'drawer-sub', 'Outils exposés'));
   if (!tools.length) {
-    const placeholder = empty(managed && !inspected ? 'Récupération des services…'
+    // Une connexion en panne n'a rien pu déclarer : dire « aucun outil exposé » accuserait le serveur.
+    const placeholder = outage && !(managed && !inspected)
+      ? empty('Outils inconnus', 'La liste se remplira dès que la connexion sera rétablie.')
+      : empty(managed && !inspected ? 'Récupération des services…'
       : server.reportedToolCount > 0 ? 'Aucun outil autorisé' : 'Aucun outil exposé',
       managed && !inspected ? 'Chargement des services du serveur…'
         : server.reportedToolCount > 0 ? 'Les permissions Argos Supervisor excluent les services déclarés par ce serveur.'

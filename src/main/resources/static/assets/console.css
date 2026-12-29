@@ -1680,6 +1680,7 @@ table.grid .sparkline { display: block; width: 90px; height: 18px; overflow: vis
 .server header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
 .server h3 { margin: 0; font: 600 14px var(--mono); }
 .server.disabled { border-style: dashed; opacity: .82; }
+.mcp-outage { margin: 6px 0; color: var(--danger); font-size: 13px; overflow-wrap: anywhere; }
 .server .server-flags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .server .server-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 12px; }
 .server .server-actions button { padding: 6px 9px; font-size: 11px; }

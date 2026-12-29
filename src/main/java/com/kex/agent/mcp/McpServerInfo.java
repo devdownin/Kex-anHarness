@@ -15,13 +15,31 @@ import java.util.List;
  *                            chemin piloté par le modèle reste sur le disjoncteur partagé
  *                            {@code mcp-tool}, {@link io.modelcontextprotocol.client.McpSyncClient}
  *                            n'exposant pas sa connexion à ce niveau-là
+ * @param outage pourquoi la connexion ne sert pas ses outils, {@code null} quand elle les sert
  */
 public record McpServerInfo(String connection, String serverName, String version, String protocolVersion,
                             boolean initialized, String circuitBreakerState, List<McpToolInfo> tools,
                             int reportedToolCount, List<McpResourceInfo> resources,
                             List<McpResourceTemplateInfo> resourceTemplates, List<McpPromptInfo> prompts,
                             List<String> supportedCapabilities, Instant retrievedAt,
-                            boolean cached, boolean stale, String refreshError) {
+                            boolean cached, boolean stale, String refreshError, McpOutage outage) {
+    public McpServerInfo(String connection, String serverName, String version, String protocolVersion,
+                          boolean initialized, String circuitBreakerState, List<McpToolInfo> tools,
+                          int reportedToolCount, List<McpResourceInfo> resources,
+                          List<McpResourceTemplateInfo> resourceTemplates, List<McpPromptInfo> prompts,
+                          List<String> supportedCapabilities, Instant retrievedAt,
+                          boolean cached, boolean stale, String refreshError) {
+        this(connection, serverName, version, protocolVersion, initialized, circuitBreakerState, tools,
+                reportedToolCount, resources, resourceTemplates, prompts, supportedCapabilities, retrievedAt,
+                cached, stale, refreshError, null);
+    }
+
+    McpServerInfo withOutage(McpOutage current) {
+        return new McpServerInfo(connection, serverName, version, protocolVersion, initialized, circuitBreakerState,
+                tools, reportedToolCount, resources, resourceTemplates, prompts, supportedCapabilities, retrievedAt,
+                cached, stale, refreshError, current);
+    }
+
     public McpServerInfo(String connection, String serverName, String version, String protocolVersion,
                           boolean initialized, String circuitBreakerState, List<McpToolInfo> tools,
                           int reportedToolCount) {

@@ -351,6 +351,22 @@ class AgentControllerTest {
     }
 
     @Test
+    void le_flux_annonce_les_serveurs_mcp_absents_avant_la_reponse() throws Exception {
+        given(agentService.stream("Anonyme", null, "Topics ?")).willReturn(new AgentStream("conv-11", Flux.just(
+                new AgentEvent.Unavailable(List.of(new AgentEvent.UnavailableServer("kafka-explorer", "jeton refuse"))),
+                new AgentEvent.Token("Etat inconnu."))));
+
+        var response = mvc.post().uri("/api/agent/chat/stream").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"message":"Topics ?"}""").exchange();
+
+        assertThat(sseEvents(response.getResponse().getContentAsString())).containsSubsequence(
+                "conversation=conv-11",
+                "unavailable=[{\"connection\":\"kafka-explorer\",\"reason\":\"jeton refuse\"}]",
+                "token=Etat inconnu.");
+    }
+
+    @Test
     void le_flux_signale_apres_le_dernier_jeton_des_chiffres_qu_aucun_outil_ne_fonde() throws Exception {
         var verdict = com.kex.agent.agent.AnswerEvidence.check("Le retard est de 120 000 messages.", "Retard ?", List.of());
         given(agentService.stream("Anonyme", null, "Retard ?")).willReturn(new AgentStream("conv-10",

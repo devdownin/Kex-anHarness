@@ -853,6 +853,17 @@ prochaine ouverture de la vue technique, ou le prochain outil que le modèle cho
 Chaque réplique retente ses propres clients, sans verrou : contrairement au cycle de supervision, ce
 n'est pas une action partagée qui partirait en double.
 
+### `kex.mcp.runtime.connect-wait`
+
+| Propriété | Variable d'environnement | Défaut | Rôle |
+|---|---|---|---|
+| `connect-wait` | `KEX_MCP_CONNECT_WAIT` | `5s` | Attente maximale d'une connexion MCP encore fermée avant de répondre sans elle |
+
+Toutes les connexions fermées sont tentées en parallèle : le délai vaut pour l'ensemble, pas pour
+chacune. Une connexion déjà constatée en panne n'est plus attendue qu'une seconde. Passé le délai, la
+tentative continue en arrière-plan. À augmenter pour un serveur distant lent à se réveiller, dont les
+outils manqueraient au premier message.
+
 ### `kex.ui.a2ui.*` — vues A2UI sous une réponse
 
 | Propriété | Défaut | Rôle |
