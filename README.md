@@ -78,7 +78,8 @@ Approve from the console, from Slack with signed callbacks, or from a phone with
 ## When it helps
 
 - **An incident with too many alerts.** Get one grouped picture, the likely causes ranked, and the evidence to challenge them.
-- **A question about the cluster, in plain words.** *"Is the lag on this group growing?"* The answer cites the tool that measured it.
+- **A question about the cluster, in plain words.** *"Is the lag on this group growing?"* The answer cites the tool that measured it, and can show the figures as a table or a chart below the text (`KEX_UI_A2UI_ENABLED=true`).
+- **An alert that changes hands.** Take it, leave a note, pass it on. It keeps the same identity until it is resolved, and it is never called resolved while its process went unmeasured.
 - **Letting an agent act, within limits.** Open one capability at a time, watch the audit trail, widen it when you trust it.
 - **Several Prometheus and Alertmanager servers.** Bring them into one intake, whatever the shape of their messages.
 - **Several agents on one mission.** Combine MCP servers and A2A agents, each one approved by an administrator before use.
@@ -165,7 +166,7 @@ Everything that acts alone or opens a door is **disabled by default**. All setti
 
 | Status | Capability |
 |---|---|
-| **Implemented** | Supervision and approvals, investigations (single agent), AMIS core, MCP, A2A, model routing |
+| **Implemented** | Supervision and approvals, alert follow-up, investigations (single agent), AMIS core, MCP, A2A, model routing |
 | **In Progress** | Evaluating investigations with real models, and measuring the time to a diagnosis |
 | **Planned** | Specialised investigation agents, low-risk remediation with delayed checks, object storage and load tests for AMIS |
 | **Under Consideration** | Approving an action from the chat, enriching the topology with OpenTelemetry traces |
