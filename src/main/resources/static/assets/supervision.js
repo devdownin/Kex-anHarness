@@ -3,7 +3,7 @@
 
 // Les vues de supervision : observer → comprendre → décider → agir → vérifier.
 
-import { changeKindLabel, coverageSentence, stopReasonLabel } from './vocabulary.js';
+import { CAPABILITIES, changeKindLabel, coverageSentence, stopReasonLabel } from './vocabulary.js';
 import { timeline as correlatedTimeline } from './timeline.js';
 import { declaredOwners, deploymentLane } from './incident-sources.js';
 import * as topology from './topology.js';
@@ -46,17 +46,6 @@ function remember(key, value) {
     /* Le filtrage reste utilisable sans stockage persistant. */
   }
 }
-
-const CAPABILITIES = {
-  NOTIFY: 'Notifier',
-  CREATE_INCIDENT: 'Créer un incident',
-  // « consumer » est le mot de Kafka ; le superviseur lit ce que l'action rétablit.
-  RESTART_CONSUMER: 'Relancer la consommation',
-  REPLAY_MESSAGES: 'Rejouer des messages',
-  MODIFY_CONFIGURATION: 'Modifier une configuration',
-  DECLARE_ANOMALY: 'Déclarer une anomalie',
-  CLEAR_ANOMALY: 'Lever une anomalie',
-};
 
 const MODES = {
   AUTOMATIC: 'Automatique',

@@ -122,3 +122,15 @@ export const CHANGE_KINDS = {
 export function changeKindLabel(kind) {
   return CHANGE_KINDS[kind] || kind || 'changement';
 }
+
+/** Ce que l'agent peut faire, partagé par les décisions et la conversation. */
+export const CAPABILITIES = {
+  NOTIFY: 'Notifier',
+  CREATE_INCIDENT: 'Créer un incident',
+  // « consumer » est le mot de Kafka ; le superviseur lit ce que l'action rétablit.
+  RESTART_CONSUMER: 'Relancer la consommation',
+  REPLAY_MESSAGES: 'Rejouer des messages',
+  MODIFY_CONFIGURATION: 'Modifier une configuration',
+  DECLARE_ANOMALY: 'Déclarer une anomalie',
+  CLEAR_ANOMALY: 'Lever une anomalie',
+};

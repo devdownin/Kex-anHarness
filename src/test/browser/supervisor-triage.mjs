@@ -127,7 +127,7 @@ await check('l’assistant d’incident montre l’outil en cours, s’arrête, 
     await page.fill('#context-chat-prompt', 'Quelle est la cause ?');
     await page.press('#context-chat-prompt', 'Enter');
     await page.waitForSelector('#context-chat-transcript .chip.running');
-    assert.match(await page.innerText('#context-chat-transcript'), /kex_consumer_lag/);
+    assert.match(await page.innerText('#context-chat-transcript'), /Retard des consommateurs/);
     const sent = await page.evaluate(() => JSON.parse(window.sentBody).message);
     assert.ok(sent.includes(`Vu depuis ${seen}`), 'le début de l’incident est transmis');
     assert.match(sent, /Retard=5 400 \[kex_consumer_lag\]/);

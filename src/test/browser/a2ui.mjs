@@ -659,8 +659,8 @@ await check('l’avancement d’un outil long se lit pendant qu’il tourne', as
     });
   });
   try {
-    await page.locator('.chip:not(.running)', { hasText: 'run_pre_audit' }).waitFor();
-    assert.match(await page.evaluate(() => window.runningChip), /run_pre_audit3 sur 12 · Analyse des dépendances/);
+    await page.locator('.chip:not(.running)', { hasText: 'Pré-audit d’architecture' }).waitFor();
+    assert.match(await page.evaluate(() => window.runningChip), /Pré-audit d’architecture3 sur 12 · Analyse des dépendances/);
     assert.equal(await page.locator('.chip.running').count(), 0);
   } finally { await context.close(); }
 });
@@ -939,7 +939,161 @@ await check('sans le rôle d’opérateur, aucun des deux gestes n’est propos�
   try {
     await page.locator('.turn-copy').waitFor();
     await page.waitForTimeout(200);
-    assert.deepEqual(await page.locator('.turn-actions button').allInnerTexts(), ['Copier la réponse', 'Exporter (.md)']);
+    assert.deepEqual(await page.locator('.turn-actions button').allInnerTexts(), ['Copier la réponse', 'Exporter (.md)', 'Utile', 'Pas utile']);
+  } finally { await context.close(); }
+});
+
+// ── Réponses plus claires, à garder et à partager ──
+
+const waitAnswer = (page) => page.locator('.turn-copy').first().waitFor();
+
+await check('les outils se lisent en mots simples, le technique est replié', async () => {
+  const { context, page } = await chat({ width: 1440, height: 900 }, [['conversation', 'conv-outils'],
+    ['tool', { tool: 'kex_consumer_lag', durationMillis: 412, failed: false }],
+    ['tool', { tool: 'explorer__kex_consumer_lag', durationMillis: 88, failed: false }],
+    ['tool', { tool: 'kex_topic_activity', durationMillis: 9, failed: true }],
+    ['tool', { tool: 'outil_maison', durationMillis: 5, failed: false }],
+    ['token', answer], ['metadata', { finishReason: 'stop', usage: { inputTokens: 900, outputTokens: 40 },
+      routing: { resolvedTask: 'CHAT', endpoint: 'local', model: 'modele-x' } }], ['done', 'response-complete']]);
+  try {
+    await waitAnswer(page);
+    const turn = page.locator('#transcript .turn.agent');
+    assert.deepEqual(await turn.locator('.tool-chips .chip').allInnerTexts(),
+      ['Retard des consommateurs × 2', 'Activité du topic : échec', 'outil_maison']);
+    assert.doesNotMatch(await turn.innerText(), /412 ms|jetons|modele-x/);
+    await turn.locator('.turn-tech > summary').click();
+    assert.match(await turn.locator('.turn-tech').innerText(), /explorer__kex_consumer_lag[\s\S]*88 ms[\s\S]*40 sortie jetons[\s\S]*modele-x/);
+  } finally { await context.close(); }
+});
+
+await check('corriger sa dernière question la renvoie sans effacer l’échange, ni un message commencé', async () => {
+  const { context, page } = await chat({ width: 1440, height: 900 }, streamed);
+  try {
+    await waitAnswer(page);
+    const edit = page.getByRole('button', { name: 'Modifier la question' });
+    await page.fill('#prompt', 'Un autre message');
+    await edit.click();
+    assert.equal(await page.inputValue('#prompt'), 'Un autre message');
+    await page.fill('#prompt', '');
+    await edit.click();
+    assert.equal(await page.inputValue('#prompt'), 'Pourquoi billing-consumer prend-il du retard ?');
+    await page.fill('#prompt', 'Pourquoi orders prend-il du retard ?');
+    await page.press('#prompt', 'Enter');
+    await page.waitForFunction(() => document.querySelectorAll('.turn-copy').length === 2);
+    assert.equal(await page.locator('#transcript .turn').count(), 4);
+    // Seule la dernière question se corrige.
+    assert.equal(await page.locator('#transcript .turn.user').last().locator('.turn-edit').count(), 1);
+    assert.equal(await edit.count(), 1);
+  } finally { await context.close(); }
+});
+
+await check('une décision qui attend sur le processus cité donne son lien, sans bouton d’approbation', async () => {
+  let reads = 0;
+  const decision = (id, processName) => ({ id, processId: id, processName, capability: 'RESTART_CONSUMER', status: 'PENDING_APPROVAL' });
+  const { context, page } = await chat({ width: 1440, height: 900 }, [['conversation', 'conv-decision'],
+    ['token', 'Le processus « Facturation » attend. Rien sur les commandes.'], ['done', 'response-complete']], async (target) => {
+    await operator(target);
+    await target.route('**/api/agent/supervision/decisions/pending', (route) => {
+      reads += 1;
+      return route.fulfill({ json: [decision('dec-1', 'facturation'), decision('dec-2', 'Commande')] });
+    });
+  });
+  try {
+    const box = page.locator('#transcript .turn-decisions');
+    await box.waitFor();
+    assert.equal(await box.innerText(), 'Décision en attente sur facturation : Relancer la consommation. Examiner la décision');
+    assert.equal(await box.locator('a').getAttribute('href'), '#/decisions?decision=dec-1');
+    assert.equal(await box.locator('button').count(), 0);
+    await page.fill('#prompt', 'Et maintenant ?');
+    await page.press('#prompt', 'Enter');
+    await page.waitForFunction(() => document.querySelectorAll('.turn-copy').length === 2);
+    await page.locator('#transcript .turn').last().locator('.turn-decisions').waitFor();
+    assert.equal(await box.count(), 1, 'seule la dernière réponse le dit');
+    // Rejouer la conversation ne lit les décisions qu'une fois.
+    const before = reads;
+    await page.click('#open-history');
+    await page.locator('#drawer').getByRole('button', { name: /^Reprendre/ }).first().click();
+    await box.waitFor();
+    await page.waitForTimeout(200);
+    assert.equal(await box.count(), 1);
+    assert.ok(reads - before <= 2, `${reads - before} lectures`);
+  } finally { await context.close(); }
+});
+
+await check('une conversation se retrouve par son contenu et se renomme', async () => {
+  const { context, page } = await chat({ width: 390, height: 844 }, streamed);
+  try {
+    await waitAnswer(page);
+    await page.evaluate(() => {
+      const list = JSON.parse(localStorage.getItem('kex.agent.conversations'));
+      list.push({ id: 'autre', label: 'Rejets du matin', updatedAt: new Date().toISOString() });
+      localStorage.setItem('kex.agent.conversations', JSON.stringify(list));
+      localStorage.setItem('kex.agent.conversation.autre', JSON.stringify([{ role: 'user', text: 'Pourquoi tant de rejets sur <orders> ?' }]));
+    });
+    await page.click('#open-history');
+    const shown = page.locator('#drawer .card:not([hidden]) h3');
+    assert.equal(await shown.count(), 2);
+    await page.fill('#conversation-search', 'arret assigne');
+    assert.deepEqual(await shown.allInnerTexts(), ['Pourquoi billing-consumer prend-il du retard ?']);
+    await page.fill('#conversation-search', 'introuvable');
+    assert.match(await page.locator('#drawer').innerText(), /Aucune conversation ne contient ces mots/);
+    await page.fill('#conversation-search', '<orders>');
+    await page.getByRole('button', { name: 'Renommer : Rejets du matin' }).click();
+    await page.keyboard.type('<b>Rejets</b> de lundi');
+    await page.keyboard.press('Enter');
+    await page.getByRole('heading', { name: '<b>Rejets</b> de lundi' }).waitFor();
+    assert.equal(await shown.count(), 2);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    // Un message de plus dans une conversation renommée ne lui rend pas son ancien nom.
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('kex.agent.conversations'))
+      .find((row) => row.id === 'autre').label), '<b>Rejets</b> de lundi');
+  } finally { await context.close(); }
+});
+
+await check('le fichier exporté emporte la question, les vues et les raisons d’absence', async () => {
+  const { context, page } = await chat({ width: 1440, height: 900 },
+    [...streamed.slice(0, -1), ['surface', lagTrend()], ['done', 'response-complete']]);
+  try {
+    await waitAnswer(page);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.click('.turn-export')]);
+    const file = await readFile(await download.path(), 'utf8');
+    assert.match(file, /^# Pourquoi billing-consumer prend-il du retard \?\n\nLe groupe \*\*billing-consumer\*\*/);
+    assert.match(file, /### Retard des consommateurs/);
+    assert.match(file, /\| billing-consumer \|.*\| 40\s000 \| non mesuré \([^)]*r[eé]tention[^)]*\)/i);
+    assert.match(file, /\| billing-consumer \| BLOQUÉ \|/);
+    assert.match(file, /\nExporté le \d+ \S+ \d{4} à \d\d:\d\d\n$/);
+    assert.match(file, /- Retard actuel : 435 messages/);
+    assert.match(file, /Outils consultés : `kex_consumer_lag`/);
+    assert.doesNotMatch(file, /undefined|\[object|Rafraîchir/);
+    // Un tableau est un tableau : autant de colonnes à chaque ligne.
+    for (const block of file.split('\n\n').filter((part) => part.startsWith('| '))) {
+      const widths = new Set(block.split('\n').map((line) => line.split(/(?<!\\)\|/).length));
+      assert.equal(widths.size, 1, block);
+    }
+    if (process.env.KEX_EXPORT_SAMPLE) console.log(file);
+  } finally { await context.close(); }
+});
+
+await check('un avis part une fois, sans la question ni la réponse, et se retient', async () => {
+  const sent = [];
+  const { context, page } = await chat({ width: 390, height: 844 }, [['conversation', 'conv-avis'], ['token', answer],
+    ['metadata', { finishReason: 'stop', routing: { resolvedTask: 'CHAT', endpoint: 'local', model: 'm' } }],
+    ['done', 'response-complete']], (target) => target.route('**/api/agent/chat/feedback', (route) => {
+    sent.push(route.request().postDataJSON());
+    return route.fulfill({ status: 204 });
+  }));
+  try {
+    await waitAnswer(page);
+    await page.getByRole('button', { name: 'Pas utile' }).click();
+    assert.deepEqual(sent, [], 'le motif d’abord');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByRole('button', { name: 'Chiffres faux' }).click();
+    await page.getByText('Avis enregistré').waitFor();
+    assert.deepEqual(sent, [{ rating: 'UNHELPFUL', reason: 'WRONG_FIGURES', endpoint: 'local' }]);
+    await page.click('#open-history');
+    await page.locator('#drawer').getByRole('button', { name: /^Reprendre/ }).first().click();
+    await page.getByText('Avis enregistré').waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Utile', exact: true }).count(), 0);
   } finally { await context.close(); }
 });
 

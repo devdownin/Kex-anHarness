@@ -104,6 +104,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/agent/ui/audit-reports/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/agent/chat", "/api/agent/chat/structured",
                                 "/api/agent/chat/stream", "/api/agent/chat/suggestions", "/api/agent/chat/suggestions/used",
+                                "/api/agent/chat/feedback",
                                 "/api/agent/kafka/sql/assist").hasAnyRole("CHAT", "OPERATOR", "ADMIN")
                         // Les boutons des vues A2UI : la vue est montrée au chat, et l'action ne relance qu'un
                         // outil en lecture seule, pour l'espace qui l'a reçue (A2uiActions).

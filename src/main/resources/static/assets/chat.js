@@ -7,7 +7,7 @@
 import {
   confirmAction,
   $, ago, api, busy, credentials, dismissDrawer, el, empty, failure, featureApi, featureEnabled, headers, onCredentialChange,
-  openDrawer, registerDrawer, report,
+  openDrawer, registerDrawer, report, toast,
   params, setDrawerParam, setParams,
 } from './core.js';
 import { wireProcessWizard } from './process-creation.js';
@@ -20,6 +20,10 @@ import { foldSurfaces, keepSurfaceOpen, renderSurfaceEvent } from './a2ui-render
 import { replaceSurface } from './a2ui-model.js';
 import { linkFigures } from './answer-figures.js';
 import { offerFollowUp } from './answer-actions.js';
+import { answerWithViews, exportedAnswer } from './answer-export.js';
+import { offerFeedback } from './answer-feedback.js';
+import { offerPendingDecisions } from './answer-decisions.js';
+import { groupedCalls, toolPhrase } from './tool-phrases.js';
 
 const CONVERSATION_STORAGE = 'kex.agent.conversation';
 
@@ -265,8 +269,34 @@ function addTurn(role, text) {
   updateBubble(bubble, role, text);
   turn.append(bubble);
   $('#transcript').append(turn);
+  if (role === 'user') offerEdit(turn, text);
   keepQuestion();
   return { turn, bubble };
+}
+
+/**
+ * Reprendre sa dernière question pour la corriger. Elle repart comme un nouveau message : l'échange
+ * d'avant reste à l'écran et dans la mémoire de l'agent, qui sait ainsi ce qui a été corrigé.
+ */
+function offerEdit(turn, text) {
+  $('#transcript').querySelectorAll('.turn-edit').forEach((node) => node.remove());
+  const edit = el('button', 'ghost compact turn-edit', 'Modifier la question');
+  edit.type = 'button';
+  edit.title = 'La remet dans le champ de saisie ; l’échange déjà fait est conservé';
+  edit.addEventListener('click', () => {
+    const field = $('#prompt');
+    // Un message commencé ne se remplace pas en silence.
+    if (field.value.trim() && field.value.trim() !== text.trim()) {
+      toast('Envoyez ou effacez d’abord le message en cours de saisie', 'error');
+      field.focus();
+      return;
+    }
+    field.value = text;
+    resizeComposer(field);
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+  });
+  turn.append(edit);
 }
 
 // ── Où regarde la page ───────────────────────────────────────────────────
@@ -507,7 +537,7 @@ function replayContext(id) {
       renderEvidence(turn, saved.evidence);
       renderUsage(turn, saved.usage);
       renderRouting(turn, saved.routing);
-      finishAnswer(turn, saved.text, id);
+      finishAnswer(turn, saved.text, id, saved);
     }
   });
 }
@@ -585,17 +615,17 @@ async function sendContextual(question) {
 
 function renderToolChips(turn, calls, running = [], progress = new Map()) {
   if (!calls.length && !running.length) {
-    turn.querySelector('.chips:not(.finish-note):not(.evidence-note):not(.outage-note)')?.remove();
+    turn.querySelector('.tool-chips')?.remove();
     return;
   }
-  let chips = turn.querySelector('.chips:not(.finish-note):not(.evidence-note):not(.outage-note)');
+  let chips = turn.querySelector('.tool-chips');
   if (!chips) {
-    chips = el('div', 'chips');
+    chips = el('div', 'chips tool-chips');
     turn.append(chips);
   }
-  const doneChips = calls.map((call) => {
-    const chip = el('span', call.failed ? 'chip failed' : 'chip');
-    chip.append(el('span', null, call.tool), el('span', null, `${call.durationMillis} ms`));
+  const doneChips = groupedCalls(calls).map(({ label, failed, count }) => {
+    const chip = el('span', failed ? 'chip failed' : 'chip');
+    chip.append(el('span', null, `${label}${count > 1 ? ` × ${count}` : ''}${failed ? ' : échec' : ''}`));
     return chip;
   });
   const liveChips = running.map((tool) => {
@@ -604,11 +634,34 @@ function renderToolChips(turn, calls, running = [], progress = new Map()) {
     const step = el('span', null, progress.get(tool) || 'en cours…');
     // Le nom de l'outil s'annonce une fois ; chaque étape relue à voix haute couvrirait la réponse.
     step.setAttribute('aria-live', 'off');
-    chip.append(el('span', null, tool), step);
+    chip.append(el('span', null, toolPhrase(tool)), step);
     chip.dataset.tool = tool;
     return chip;
   });
   chips.replaceChildren(...doneChips, ...liveChips);
+  if (!calls.length) return;
+  const details = technicalDetails(turn);
+  const list = el('ul', 'tool-log tool-calls');
+  list.append(...calls.map(toolLine));
+  details.querySelector('.tool-calls')?.remove();
+  details.querySelector('summary').after(list);
+}
+
+function toolLine(call) {
+  const line = el('li');
+  line.append(el('span', call.failed ? 'ko' : null, call.tool), el('span', 'dur', `${call.durationMillis} ms`));
+  return line;
+}
+
+/** Noms d'outils, durées, jetons et modèle : utiles à qui dépanne l'agent, pas à qui lit la réponse. */
+function technicalDetails(turn) {
+  let details = turn.querySelector('.turn-tech');
+  if (!details) {
+    details = el('details', 'turn-tech');
+    details.append(el('summary', null, 'Détails techniques'));
+    turn.append(details);
+  }
+  return details;
 }
 
 /**
@@ -650,22 +703,20 @@ function renderUsage(turn, usage) {
   if (usage.inputTokens != null) parts.push(`${usage.inputTokens.toLocaleString('fr-FR')} entrée`);
   if (usage.outputTokens != null) parts.push(`${usage.outputTokens.toLocaleString('fr-FR')} sortie`);
   if (!parts.length) return;
-  const bar = ensureTurnActions(turn);
   const chip = el('span', 'chip usage-chip', `${parts.join(' · ')} jetons`);
   chip.title = 'Jetons déclarés par le fournisseur pour cet échange';
-  bar.prepend(chip);
+  technicalDetails(turn).append(chip);
 }
 
 /** Affiche discrètement le profil, l'endpoint et le modèle retenus par le routeur pour ce tour. */
 function renderRouting(turn, routing) {
   if (!routing || !routing.endpoint) return;
   turn.querySelector('.routing-chip')?.remove();
-  const bar = ensureTurnActions(turn);
   const label = [routing.resolvedTask, routing.endpoint, routing.model].filter(Boolean).join(' · ')
     + (routing.fallbackUsed ? ' (bascule)' : '');
   const chip = el('span', 'chip routing-chip', label);
   chip.title = routing.reason || `Profil ${routing.resolvedTask || ''}`;
-  bar.prepend(chip);
+  technicalDetails(turn).append(chip);
 }
 
 function ensureTurnActions(turn) {
@@ -677,36 +728,59 @@ function ensureTurnActions(turn) {
   return bar;
 }
 
-/** Ce qu'une réponse complète offre : ses gestes, et ses chiffres reliés aux vues qui les affichent. */
-function finishAnswer(turn, text, id = conversationId) {
+/**
+ * Ce qu'une réponse complète offre : ses gestes, et ses chiffres reliés aux vues qui les affichent.
+ *
+ * @param {object} saved le tour tel qu'il est (ou sera) dans la transcription : `answerId`, `tools`,
+ *        `routing`, `voted`
+ */
+function finishAnswer(turn, text, id = conversationId, saved = {}) {
   if (!text?.trim()) return;
-  renderCopyAction(turn, text);
   linkFigures(turn.querySelector('.bubble'), turn.querySelector('.turn-surfaces'));
   // Après un échec réessayé, le tour d'avant est l'erreur : la question est le dernier message envoyé.
   let asked = turn.previousElementSibling;
   while (asked && !asked.matches('.turn.user')) asked = asked.previousElementSibling;
   const question = asked?.querySelector('.bubble')?.textContent || 'question non retrouvée';
-  offerFollowUp(ensureTurnActions(turn), question, text, id);
+  const bar = ensureTurnActions(turn);
+  turn.querySelector('.turn-tech')?.after(bar);
+  renderCopyAction(turn, bar, question, text, (saved.tools || []).map((call) => call.tool));
+  // Une réponse d'avant cette version n'a pas d'identifiant : son avis ne pourrait pas être retenu.
+  if (saved.answerId) {
+    offerFeedback(bar, { voted: saved.voted, endpoint: saved.routing?.endpoint ?? null,
+      onVoted: () => markVoted(id, saved.answerId) });
+  }
+  offerFollowUp(bar, question, text, id);
+  checkDecisions(turn, `${question}\n${text}`);
 }
 
-/** Permet de copier ou télécharger la réponse Markdown entière en un clic, sans embarquer les badges d'état. */
-function renderCopyAction(turn, text) {
-  if (!text || !text.trim() || turn.querySelector('.turn-copy')) return;
-  const bar = ensureTurnActions(turn);
+let lastFinished = null;
+
+/** Rejouer vingt tours ne lit les décisions qu'une fois, pour le dernier. */
+async function checkDecisions(turn, exchange) {
+  lastFinished = turn;
+  await Promise.resolve();
+  if (lastFinished === turn) offerPendingDecisions(turn, exchange);
+}
+
+/** Copie et fichier emportent la réponse et ses vues, lues au moment du clic : une vue a pu être rafraîchie. */
+function renderCopyAction(turn, bar, question, text, tools) {
+  if (turn.querySelector('.turn-copy')) return;
+  const views = () => turn.querySelector('.turn-surfaces');
   const button = el('button', 'ghost compact turn-copy', 'Copier la réponse');
   button.type = 'button';
   button.addEventListener('click', async () => {
-    const ok = await copyText(text);
+    const ok = await copyText(answerWithViews(text, views()));
     button.textContent = ok ? 'Copié' : 'Copie impossible';
     setTimeout(() => { button.textContent = 'Copier la réponse'; }, 1600);
   });
   const download = el('button', 'ghost compact turn-export', 'Exporter (.md)');
   download.type = 'button';
   download.addEventListener('click', () => {
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+    const url = URL.createObjectURL(new Blob([exportedAnswer(question, text, views(), tools)],
+      { type: 'text/markdown;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'reponse-kex.md';
+    link.download = 'reponse-argos.md';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
@@ -817,7 +891,17 @@ function replaceStoredSurface(id, previousId, next) {
   if (!id || JSON.stringify(next).length > MAX_STORED_SURFACE_CHARACTERS) return;
   if (isolatedConversationIds.has(id) && workspaceTransfer?.conversationId !== id) return;
   const updated = replaceSurface(readTranscript(id), previousId, next);
-  if (!updated) return;
+  if (updated) rewriteTranscript(id, updated);
+}
+
+/** L'avis se retient avec la réponse : rejouée, elle ne le redemande pas. */
+function markVoted(id, answerId) {
+  const turns = readTranscript(id);
+  if (!id || !turns.some((turn) => turn.answerId === answerId)) return;
+  rewriteTranscript(id, turns.map((turn) => (turn.answerId === answerId ? { ...turn, voted: true } : turn)));
+}
+
+function rewriteTranscript(id, updated) {
   if (workspaceTransfer?.conversationId === id) {
     workspaceRequest((row) => {
       row.turns = updated;
@@ -828,7 +912,7 @@ function replaceStoredSurface(id, previousId, next) {
   try {
     localStorage.setItem(TRANSCRIPT_PREFIX + id, JSON.stringify(updated));
   } catch {
-    /* quota : la vue rafraîchie reste à l'écran, l'ancienne sera rejouée */
+    /* quota : l'écran est à jour, la version d'avant sera rejouée */
   }
 }
 
@@ -838,11 +922,7 @@ function storableSurfaces(surfaces) {
 }
 
 function renderToolLog(calls) {
-  $('#tool-log').replaceChildren(...calls.map((call) => {
-    const line = el('li');
-    line.append(el('span', call.failed ? 'ko' : null, call.tool), el('span', 'dur', `${call.durationMillis} ms`));
-    return line;
-  }));
+  $('#tool-log').replaceChildren(...calls.map(toolLine));
   $('#tool-log-empty').hidden = calls.length > 0;
 }
 
@@ -860,6 +940,9 @@ const mainSurface = (message) => ({
   toolLog: renderToolLog,
   retry: (turn) => offerRetry(turn, message),
 });
+
+// `crypto.randomUUID` n'existe pas en HTTP hors de localhost ; l'identifiant ne sert qu'à ce navigateur.
+const newAnswerId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
 async function sendStreaming(message, surface = mainSurface(message)) {
   const requestCredential = credentials.get();
@@ -897,6 +980,7 @@ async function sendStreaming(message, surface = mainSurface(message)) {
   let finishReason = null;
   let usage = null;
   let routing = null;
+  const answerId = newAnswerId();
   let completed = false;
   let failed = false;
   let pendingFrame = 0;
@@ -1008,7 +1092,7 @@ async function sendStreaming(message, surface = mainSurface(message)) {
     }
     bubble.classList.remove('caret');
     if (completed && !failed && accumulatedText.trim()) {
-      finishAnswer(turn, accumulatedText, ownConversationId);
+      finishAnswer(turn, accumulatedText, ownConversationId, { answerId, tools: calls, routing });
       if (TRUNCATED.has((finishReason || '').toLowerCase())) {
         surface.retry(turn);
       }
@@ -1017,6 +1101,7 @@ async function sendStreaming(message, surface = mainSurface(message)) {
     if (ownConversationId) {
       appendTranscript(ownConversationId, {
         role: 'agent',
+        answerId,
         text: accumulatedText,
         tools: calls,
         sources,
@@ -1059,11 +1144,13 @@ async function sendBlocking(message) {
   renderUnavailable(turn, answer.unavailableServers, conversation);
   renderUsage(turn, answer.usage);
   renderRouting(turn, answer.routing);
-  finishAnswer(turn, answer.content);
+  const answerId = newAnswerId();
+  finishAnswer(turn, answer.content, conversation, { answerId, tools: answer.tools, routing: answer.routing });
   if (!left) renderToolLog(answer.tools || []);
   keepQuestion();
   appendTranscript(answer.conversationId, {
     role: 'agent',
+    answerId,
     text: answer.content,
     tools: answer.tools,
     sources: answer.sources,
@@ -1102,7 +1189,7 @@ function replay(id) {
       renderUnavailable(turn, saved.unavailable, id);
       if (saved.usage) renderUsage(turn, saved.usage);
       if (saved.routing) renderRouting(turn, saved.routing);
-      finishAnswer(turn, saved.text, id);
+      finishAnswer(turn, saved.text, id, saved);
     }
   });
   renderToolLog(lastTools);
@@ -1116,6 +1203,7 @@ function historyRow(entry) {
   const head = el('header');
   head.append(el('h3', null, entry.label || 'Conversation'));
   if (entry.id === conversationId) head.append(el('span', 'muted', 'en cours'));
+  card.dataset.conversation = entry.id;
   card.append(head);
   card.append(el('p', 'muted', `${ago(entry.updatedAt) || '—'} · ${entry.id}`));
 
@@ -1145,9 +1233,72 @@ function historyRow(entry) {
     replay(entry.id);
     dismissDrawer();
   });
-  actions.append(remove, resume);
+  const rename = el('button', 'ghost', 'Renommer');
+  rename.type = 'button';
+  rename.setAttribute('aria-label', `Renommer : ${entry.label}`);
+  rename.addEventListener('click', () => {
+    head.replaceWith(renameForm(entry));
+    rename.disabled = true;
+    card.querySelector('input').select();
+  });
+  actions.append(remove, rename, resume);
   card.append(actions);
   return card;
+}
+
+/** Le nom reste dans ce navigateur, comme la liste : le serveur ne connaît pas les conversations. */
+function renameForm(entry) {
+  const form = el('form', 'conversation-rename');
+  const field = el('input');
+  field.type = 'text';
+  field.maxLength = 80;
+  field.required = true;
+  field.value = entry.label || '';
+  field.setAttribute('aria-label', 'Nouveau nom de la conversation');
+  const save = el('button', 'primary', 'Enregistrer');
+  save.type = 'submit';
+  form.append(field, save);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const label = field.value.trim();
+    if (!label) return;
+    // Relue ici : une réponse arrivée entre-temps a pu réécrire la liste.
+    writeIndex(readIndex().map((row) => (row.id === entry.id ? { ...row, label } : row)));
+    openHistory();
+  });
+  field.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    openHistory();
+  });
+  return form;
+}
+
+/** Accents et casse ignorés ; le texte des échanges compte autant que le nom. */
+function historySearch(list, cards) {
+  const fold = (text) => String(text ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const texts = new Map(list.map((entry) =>
+    [entry.id, fold([entry.label, ...readTranscript(entry.id).map((turn) => turn.text)].join('\n'))]));
+  const field = el('input');
+  field.type = 'search';
+  field.id = 'conversation-search';
+  field.placeholder = 'Rechercher dans les conversations';
+  field.setAttribute('aria-label', field.placeholder);
+  const count = el('p', 'hint');
+  count.setAttribute('role', 'status');
+  field.addEventListener('input', () => {
+    const words = fold(field.value).split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const card of cards.children) {
+      const found = words.every((word) => texts.get(card.dataset.conversation).includes(word));
+      card.hidden = !found;
+      if (found) shown += 1;
+    }
+    count.textContent = !words.length ? '' : shown ? `${shown} conversation${shown > 1 ? 's' : ''} sur ${list.length}`
+      : 'Aucune conversation ne contient ces mots.';
+  });
+  return [field, count];
 }
 
 function openHistory() {
@@ -1159,7 +1310,7 @@ function openHistory() {
   } else {
     const cards = el('div', 'cards wide');
     list.forEach((entry) => cards.append(historyRow(entry)));
-    body.append(cards);
+    body.append(...historySearch(list, cards), cards);
   }
   openDrawer('Conversations récentes', body);
 }

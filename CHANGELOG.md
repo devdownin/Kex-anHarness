@@ -5,6 +5,16 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- **« Modifier la question »** remet la dernière question dans le champ de saisie. L'échange déjà fait est conservé.
+- **Décision en attente** : quand une réponse cite un processus dont une décision attend, un lien ouvre sa fiche. On n'approuve pas depuis la conversation.
+- **Rechercher et renommer une conversation**, dans la liste « Conversations ». Tout reste dans le navigateur.
+- **Avis « Utile / Pas utile »** sous chaque réponse, avec un motif. Compteur `kex_agent_answers_feedback_total`, par motif et par modèle routé ; ni la question, ni la réponse, ni l'auteur ne sont gardés.
+
+### Modifié
+- **Les outils d'une réponse se lisent en mots simples** : « Retard des consommateurs » au lieu de `kex_consumer_lag`. Noms, durées, jetons et modèle sont sous « Détails techniques ».
+- **« Copier » et « Exporter (.md) » emportent les vues** : tableaux, mesures, heure du relevé et raisons d'absence. Le fichier s'appelle maintenant `reponse-argos.md` et commence par la question.
+
 ## [0.91.0] — 2026-12-29
 
 ### Mise à jour depuis la 0.90.0

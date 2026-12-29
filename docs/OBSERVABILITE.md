@@ -88,6 +88,22 @@ Les [réservations persistées](VERIFIED-LEARNING-BUDGETS.md) couvrent tous les 
 Chaque suggestion coûte un appel au modèle. `used / offered` dit si cet appel en vaut la peine : une
 question retouchée avant l'envoi devient celle de la personne et n'est pas comptée.
 
+### Avis sur les réponses
+
+| Métrique | Étiquettes | Sens |
+|---|---|---|
+| `kex_agent_answers_feedback_total` | `rating` (`helpful`, `unhelpful`), `reason` (`none`, `wrong_figures`, `incomplete`, `off_topic`, `too_long`, `other`), `endpoint` | Un avis donné sous une réponse de la conversation (`POST /api/agent/chat/feedback`) |
+
+`endpoint` est la destination du routeur de modèles, `default` sans routeur, `unknown` si le nom reçu
+n'est pas déclaré. Part des réponses jugées utiles, par modèle, sur sept jours :
+
+```promql
+sum by (endpoint) (increase(kex_agent_answers_feedback_total{rating="helpful"}[7d]))
+  / sum by (endpoint) (increase(kex_agent_answers_feedback_total[7d]))
+```
+
+Seules les réponses notées comptent : une réponse sans avis n'est ni bonne ni mauvaise.
+
 ### Outils
 
 | Métrique | Couvre | Étiquettes |
