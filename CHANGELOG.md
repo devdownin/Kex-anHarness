@@ -5,6 +5,12 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+## [0.91.0] — 2026-12-29
+
+### Mise à jour depuis la 0.90.0
+- Ni migration de base, ni propriété nouvelle ou modifiée : changer l'image suffit.
+- Les vues demandent toujours `KEX_UI_A2UI_ENABLED=true`, et « Ouvrir une investigation » n'apparaît que si les investigations sont activées.
+
 ### Ajouté
 - **Neuf outils d'Explorer de plus en vues A2UI**, ceux d'un incident : tendance et rattrapage du retard, avancement d'un groupe, objets métier en attente, changements récents, déploiements, avant et après, seuils bientôt franchis, dossier d'incident.
 - **« Nouvelle conversation »** repart d'une page blanche sans rien supprimer, et **« Aller à la dernière réponse »** apparaît quand elle est hors de l'écran.
