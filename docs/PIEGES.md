@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 28
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 59
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 60
 - [Tests](#tests) — 16
 - [CI, image et publication](#ci-image-et-publication) — 12
 - [Protocole A2A](#protocole-a2a) — 19
@@ -971,6 +971,12 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   vers `#/integrations` a fait disparaître « Connexions MCP », qui pointait au même endroit et venait
   après : le dédoublonnage par `href` s'applique avant le filtre de recherche. Une vue renommée
   enrichit les mots-clés de l'entrée existante plutôt que d'en ajouter une seconde.
+
+- **Un panneau ouvert n'est pas forcément le bon panneau.** `restoreDrawerFromUrl` ne faisait rien dès
+  qu'un panneau était ouvert : passer d'une fiche d'alerte au topic qu'elle cite, puis Retour, laissait
+  le topic affiché sous l'adresse de l'alerte. Le panneau retient désormais l'adresse pour laquelle il a
+  été ouvert et se rouvre quand elle change ; une lecture arrivée après la fermeture ne le rouvre plus
+  (`exploration.mjs`).
 
 - **Le titre d'une vue appartient à `index.html`.** `mcp-ux.js` réécrivait après chargement le titre
   de `#view-integrations` en « MCP & intégrations » : la navigation, la barre et l'onglet disaient

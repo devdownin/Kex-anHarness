@@ -5,18 +5,19 @@
 // niveau délibérément — le tableau de bord métier n'a pas à en être saturé.
 
 import { clusterVerdict, coverageSentence, measured as measuredValue } from './vocabulary.js';
-import { $, ago, api, el, empty, errorState, freshnessTag, openDrawer, registerDrawer, render, setDrawerParam, sortable, stateTag } from './core.js';
+import { $, ago, api, el, drawerOpen, empty, errorState, freshnessTag, openDrawer, params, registerDrawer, render, setDrawerParam, sortable, stateTag } from './core.js';
 import * as sqlAssist from './kafka-sql-assist.js';
 import { readingFacts, topicMissing } from './kafka-reading.js';
 import * as topology from './topology.js';
 import { buildFlowGraph } from './flow-graph.js';
 import { flowMap } from './flow-map.js';
+import { groupRows } from './kafka-names.js';
 import { catchUpPanel } from './catch-up.js';
 
 export const sqlPanel = sqlAssist.panel;
 
 const BASE = '/api/agent/kafka';
-registerDrawer('topic', openTopic);
+registerDrawer('topic', (topic) => openTopic(topic, false, params().get('groupe')), ['groupe']);
 
 // Rebuts et topics observés, retenus du dernier relevé : la DLQ se diagnostique contre une source
 // choisie parmi eux, jamais devinée d'après son nom.
@@ -215,8 +216,9 @@ function readTopics({ fresh = false } = {}) {
   return promise;
 }
 
-async function loadFlowGraph() {
-  const settle = (promise) => promise.then((value) => ({ value }), (error) => ({ error }));
+const settle = (promise) => promise.then((value) => ({ value }), (error) => ({ error }));
+
+async function readFlows() {
   const [topo, listed] = await Promise.all([settle(topology.load()), settle(readTopics())]);
   const declared = topo.value && !topo.value.disabled ? topo.value : null;
   const topics = listed.value && !listed.value.unavailable ? listed.value.topics : null;
@@ -229,10 +231,44 @@ async function loadFlowGraph() {
   const read = topics ? candidates.slice(0, MAX_LAG_READS) : [];
   const lags = Object.fromEntries(await Promise.all(read.map(async (topic) => [topic, await cachedLag(topic)])));
   return {
-    graph: buildFlowGraph({ topology: declared, observed: topics, lags }),
-    declared: Boolean(declared), topologyError: topo.error, topicsError: listed.error,
+    topology: declared, topics, lags, topologyError: topo.error, topicsError: listed.error,
     topicsUnavailable: listed.value?.unavailable, read: read.length, candidates: candidates.length,
   };
+}
+
+async function loadFlowGraph() {
+  const { topology: declared, topics, lags, ...rest } = await readFlows();
+  return { ...rest, declared: Boolean(declared), graph: buildFlowGraph({ topology: declared, observed: topics, lags }) };
+}
+
+const NAMES_TTL_MS = 5 * 60_000;
+const NAMES_RETRY_MS = 15_000;
+let names = null;
+
+/**
+ * Les topics et les groupes connus du broker, pour la recherche globale et les liens des preuves. Un
+ * nom change rarement : le relevé vaut cinq minutes. Un échec ne vaut que quinze secondes, et se dit
+ * dans {@code problem} au lieu de passer pour un cluster vide.
+ */
+export function knownNames() {
+  if (names && Date.now() - names.at < (names.failed ? NAMES_RETRY_MS : NAMES_TTL_MS)) return names.promise;
+  const entry = { at: Date.now(), failed: false };
+  entry.promise = readFlows().then((data) => {
+    const problem = data.topicsUnavailable || data.topicsError?.message || null;
+    const unread = Object.values(data.lags).filter((lag) => !lag || lag.unavailable).length;
+    entry.failed = Boolean(problem) || (data.read > 0 && unread === data.read);
+    return { topics: data.topics || [], groups: groupRows(data.lags), problem,
+      read: data.read - unread, candidates: data.candidates };
+  }).catch((error) => {
+    entry.failed = true;
+    return { topics: [], groups: [], problem: error.message, read: 0, candidates: 0 };
+  });
+  names = entry;
+  return entry.promise;
+}
+
+export function topicHref(topic, group = null) {
+  return `#/integrations?topic=${encodeURIComponent(topic)}${group ? `&groupe=${encodeURIComponent(group)}` : ''}`;
 }
 
 /** La carte des flux dans l'hôte donné ; {@code compact} pour le Centre d'opérations. */
@@ -267,17 +303,20 @@ export async function flowMapView(selector, { compact = false } = {}) {
  * et avec quel retard, puis ce qui dépend de ces lecteurs. Quatre lectures indépendantes : l'échec
  * de l'une se dit à sa place sans emporter les autres.
  */
-export async function openTopic(topic, updateUrl = false) {
+export async function openTopic(topic, updateUrl = false, group = null) {
   // L'adresse porte le topic ouvert : un lien partagé rouvre la même chaîne.
-  if (updateUrl) setDrawerParam('topic', topic);
+  if (updateUrl) setDrawerParam('topic', topic, { groupe: group });
   openDrawer(topic, el('p', 'state loading', 'Relevé du flux…'));
-  const settle = (promise) => promise.then((value) => ({ value }), (error) => ({ error }));
   const [lag, activity, declared] = await Promise.all([
     settle(api(`${BASE}/topics/${encodeURIComponent(topic)}/lag`)),
     settle(api(`${BASE}/topics/${encodeURIComponent(topic)}/activity`)),
     settle(topology.load(`/topics/${encodeURIComponent(topic)}`)),
   ]);
-  openDrawer(topic, flowPanel(topic, { lag, activity, declared }));
+  // Refermé ou quitté par Retour pendant la lecture : la réponse ne reprend pas l'écran.
+  if (!drawerOpen() || params().get('topic') !== topic || (params().get('groupe') || null) !== (group || null)) return;
+  const panel = flowPanel(topic, { lag, activity, declared }, group);
+  openDrawer(topic, panel);
+  if (group) panel.querySelector('[data-focused]')?.scrollIntoView({ block: 'center' });
 }
 
 function stage(title, hint) {
@@ -292,9 +331,9 @@ function settled(result, retry, body) {
   return body(result.value);
 }
 
-function flowPanel(topic, { lag, activity, declared }) {
+function flowPanel(topic, { lag, activity, declared }, focusedGroup = null) {
   const wrap = el('div', 'flow-chain');
-  const retry = () => openTopic(topic);
+  const retry = () => openTopic(topic, false, focusedGroup);
   const topo = declared.error ? null : declared.value;
 
   const producers = stage('Producteurs', 'Kafka ne tient pas de registre de producteurs : seuls les déclarés sont connus.');
@@ -312,7 +351,7 @@ function flowPanel(topic, { lag, activity, declared }) {
   wrap.append(middle);
 
   const groups = stage('Groupes consommateurs', 'Verdicts rendus par l’outil, repris sans recalcul.');
-  groups.append(settled(lag, retry, (data) => lagPanel(data, topo && !topo.disabled ? topo.consumers : null)));
+  groups.append(settled(lag, retry, (data) => lagPanel(data, topo && !topo.disabled ? topo.consumers : null, focusedGroup)));
   wrap.append(groups);
 
   const downstream = stage('Services aval', 'Ce qui dépend des consommateurs, tel que déclaré.');
@@ -435,7 +474,7 @@ function deadLetterStage(topic) {
   return section;
 }
 
-function lagPanel(data, declaredConsumers = null) {
+function lagPanel(data, declaredConsumers = null, focusedGroup = null) {
   if (data.unavailable) return unavailable(data.unavailable);
 
   const wrap = el('div');
@@ -462,8 +501,12 @@ function lagPanel(data, declaredConsumers = null) {
     return wrap;
   }
 
+  if (focusedGroup && !data.groups.some((group) => group.groupId === focusedGroup)) {
+    wrap.append(el('p', 'banner', `Le groupe ${focusedGroup} n’apparaît pas dans ce relevé.`));
+  }
   for (const group of data.groups) {
     const card = el('article', 'card');
+    if (group.groupId === focusedGroup) card.dataset.focused = 'true';
     const mark = verdict(group.verdict);
     card.dataset.state = mark.state;
     const head = el('header');

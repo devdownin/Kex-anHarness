@@ -777,6 +777,7 @@ build. Modules ES natifs :
 | `markdown.js`, `markdown-table.js`, `markdown-view.js` | Le Markdown des réponses : l'arbre (sans DOM, testé sous Node), les tableaux, puis le rendu partagé par le chat et l'espace utilisateur |
 | `tools.js`, `mcp-services.js`, `mcp-ux.js`, `mcp-ux-guard.js`, `mcp-server.js` | Serveurs MCP, invocation, Argos Supervisor serveur |
 | `skills.js`, `blind-review.js`, `memory.js`, `summaries.js`, `knowledge.js` | Gouvernance de l'apprentissage |
+| `kafka-names.js`, `kafka-links.js` | Noms de topics et de groupes relevés sur le broker, pour la recherche globale (Ctrl+K) et les liens des preuves : un nom entier seulement, jamais un nom approchant |
 | `tasks.js`, `automations.js`, `channels.js`, `kafka.js`, `kafka-sql-assist.js`, `kafka-sql-assist-view.js`, `forecasts.js`, `llm.js` | Fonctions dédiées |
 | `proposals.js`, `proposal-model.js` | Propositions ARGOS dans Décisions & approbations : trancher, appliquer à Explorer, plan, dérive (A2.8) ; panneau caché quand `whoami.features.proposals` vaut false, application et dérive absentes sans `metricSync` |
 | `user-*.js`, `user-workspace.css` | Espace de travail utilisateur (`CHAT`) |

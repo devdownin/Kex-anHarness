@@ -739,10 +739,14 @@ const SHELL = ['.rail', '.topbar', 'main'];
 
 let lastFocused = null;
 
+// L'adresse pour laquelle le panneau affiché a été ouvert : c'est elle qui dit s'il est encore le bon.
+let drawerAddress = null;
+
 export const drawerOpen = () => !$('#drawer').hidden;
 
 export function openDrawer(title, body) {
   if (!drawerOpen()) lastFocused = document.activeElement;
+  drawerAddress = addressedDrawer()?.key ?? null;
   $('#drawer-title').textContent = title;
   $('#drawer-body').replaceChildren(body);
   $('#drawer').hidden = false;
@@ -770,9 +774,24 @@ export function closeDrawer() {
 
 const DRAWERS = new Map();
 
-/** @param open reçoit la valeur du paramètre ; un panneau sans identifiant l'ignore. */
-export function registerDrawer(param, open) {
-  DRAWERS.set(param, open);
+/**
+ * @param open       reçoit la valeur du paramètre ; un panneau sans identifiant l'ignore
+ * @param companions paramètres qui précisent ce panneau, effacés avec lui
+ */
+export function registerDrawer(param, open, companions = []) {
+  DRAWERS.set(param, { open, companions });
+}
+
+const noDrawer = () => Object.fromEntries([...DRAWERS].flatMap(([param, { companions }]) => [param, ...companions])
+  .map((key) => [key, null]));
+
+function addressedDrawer() {
+  const query = params();
+  for (const [param, { open, companions }] of DRAWERS) {
+    const value = query.get(param);
+    if (value) return { value, open, key: JSON.stringify([param, value, ...companions.map((key) => query.get(key))]) };
+  }
+  return null;
 }
 
 /**
@@ -781,28 +800,27 @@ export function registerDrawer(param, open) {
  * pour ne pas laisser une adresse porter deux panneaux à la fois — exactement ce que le registre
  * existe pour éviter.
  */
-export function setDrawerParam(param, value) {
-  const cleared = Object.fromEntries([...DRAWERS.keys()].map((key) => [key, null]));
-  setParams({ ...cleared, [param]: value }, true);
+export function setDrawerParam(param, value, companions = {}) {
+  setParams({ ...noDrawer(), [param]: value, ...companions }, true);
 }
 
 /** L'adresse fait foi : aucun paramètre de panneau, aucun panneau. */
 export async function restoreDrawerFromUrl() {
-  const query = params();
-  const entry = [...DRAWERS].find(([param]) => query.get(param));
+  const entry = addressedDrawer();
   if (!entry) {
     if (drawerOpen()) closeDrawer();
     return;
   }
-  // Déjà ouvert : le rouvrir rejouerait la requête et écraserait ce qu'on est en train de lire.
-  if (drawerOpen()) return;
-  await entry[1](query.get(entry[0]));
+  // Déjà ouvert : le rouvrir rejouerait la requête et écraserait ce qu'on est en train de lire. Sauf si
+  // l'adresse en désigne un autre — Retour depuis le topic d'une preuve doit rendre la fiche d'alerte.
+  if (drawerOpen() && drawerAddress === entry.key) return;
+  await entry.open(entry.value);
 }
 
 /** Fermer efface aussi le paramètre, sans quoi l'adresse rouvrirait le panneau au rechargement. */
 export function dismissDrawer() {
   closeDrawer();
-  setParams(Object.fromEntries([...DRAWERS.keys()].map((param) => [param, null])));
+  setParams(noDrawer());
 }
 
 /* ── Confirmation ──────────────────────────────────────────────────────── */

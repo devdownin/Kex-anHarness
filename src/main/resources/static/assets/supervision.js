@@ -22,6 +22,7 @@ import { activityFrieze, decisionSankey } from './agent-graphics.js';
 import { cycleBars, stateShare, stateStrip, stripLegend } from './cycle-graphics.js';
 import { processCells } from './cycle-series.js';
 import { followUpContext, followUpLine, followUpPanel, historyList, isOpen, loadIdentity, statusTag, takeButton } from './alert-follow-up.js';
+import { linkNames } from './kafka-links.js';
 import { heroCycle, heroSummary, lastCycleFailed } from './overview-summary.js';
 
 const BASE = '/api/agent/supervision';
@@ -641,6 +642,9 @@ async function redrawAlerts() {
   if (!$('#view-attention').hidden) await attentionView();
 }
 
+/** Les noms Kafka des mesures et de l'analyse ouvrent leur flux. */
+const linkEvidence = (host) => linkNames(host.querySelectorAll('.observations > li, .observations .value, .evidence-text'));
+
 function evidenceNode(alert, processes) {
   const process = processes.find((candidate) => candidate.processId === alert.processId);
   const node = el('details', 'evidence-node');
@@ -670,8 +674,10 @@ function evidenceNode(alert, processes) {
   } else {
     body.append(empty('Aucune mesure structurée.', 'La conclusion ne doit pas être lue comme une preuve mesurée.'));
   }
-  body.append(el('p', null, alert.analysis || 'Aucune analyse fournie.'));
-  if (alert.probableCause) body.append(el('p', 'muted', `Cause probable : ${alert.probableCause}`));
+  body.append(el('p', 'evidence-text', alert.analysis || 'Aucune analyse fournie.'));
+  if (alert.probableCause) body.append(el('p', 'muted evidence-text', `Cause probable : ${alert.probableCause}`));
+  // À l'ouverture seulement : relever le broker pour des preuves repliées ne servirait personne.
+  node.addEventListener('toggle', () => { if (node.open) linkEvidence(body); });
   const raw = el('details', 'evidence-raw technical-id');
   raw.append(el('summary', null, 'Données brutes'), el('pre', 'dump', JSON.stringify({
     id: alert.id, processId: alert.processId, observations: alert.observations,
@@ -1577,9 +1583,9 @@ function openAnomaly(anomaly) {
   }
 
   body.append(el('h3', 'drawer-sub', 'Analyse'));
-  body.append(el('p', null, anomaly.analysis || 'Aucune analyse fournie.'));
+  body.append(el('p', 'evidence-text', anomaly.analysis || 'Aucune analyse fournie.'));
   if (anomaly.probableCause) {
-    body.append(el('p', 'muted', `Cause probable : ${anomaly.probableCause}`));
+    body.append(el('p', 'muted evidence-text', `Cause probable : ${anomaly.probableCause}`));
   }
   if (anomaly.knowledgeReference) {
     // Rapporté tel quel : le modèle cite, rien ici ne vérifie ni ne retrouve la note elle-même.
@@ -1599,6 +1605,7 @@ function openAnomaly(anomaly) {
 
   if (anomaly.id) setParams({ alerte: anomaly.id, processus: null, decision: null, episode: null }, true);
   openDrawer(anomaly.title, body);
+  linkEvidence(body);
 }
 
 /** La fiche d'une alerte qui n'est plus active : ses dernières mesures et son suivi. */
@@ -1624,6 +1631,7 @@ async function openEpisode(id) {
     }
     body.append(el('h3', 'drawer-sub', 'Suivi'), followUpPanel(id, redrawAlerts));
     openDrawer(episode.title, body);
+    linkEvidence(body);
   } catch (error) {
     openDrawer('Alerte', errorState(error, () => openEpisode(id)));
   }
@@ -2032,6 +2040,7 @@ async function openDecision(id) {
     technical.append(technicalBody);
     body.append(technical);
     openDrawer(decision.action, body);
+    linkEvidence(body);
   } catch (error) {
     openDrawer('Décision', errorState(error, () => openDecision(id)));
   }
