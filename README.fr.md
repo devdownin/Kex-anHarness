@@ -78,7 +78,8 @@ Approuvez depuis la console, depuis Slack avec des retours signés, ou depuis un
 ## Quand il aide
 
 - **Un incident et trop d'alertes.** Obtenez une vue regroupée, les causes probables classées, et les preuves pour les contester.
-- **Une question sur le cluster, en langage courant.** *« Le retard de ce groupe augmente-t-il ? »* La réponse cite l'outil qui l'a mesuré.
+- **Une question sur le cluster, en langage courant.** *« Le retard de ce groupe augmente-t-il ? »* La réponse cite l'outil qui l'a mesuré, et peut montrer les chiffres en tableau ou en courbe sous le texte (`KEX_UI_A2UI_ENABLED=true`).
+- **Une alerte qui change de mains.** Prenez-la en charge, laissez une note, passez-la à un collègue. Elle garde la même identité jusqu'à sa résolution, et n'est jamais dite résolue tant que son processus n'a pas été mesuré.
 - **Laisser un agent agir, dans des limites.** Ouvrez une capacité à la fois, suivez la piste d'audit, élargissez quand la confiance est là.
 - **Plusieurs serveurs Prometheus et Alertmanager.** Réunissez-les en une seule entrée, quelle que soit la forme de leurs messages.
 - **Plusieurs agents sur une mission.** Combinez serveurs MCP et agents A2A, chacun approuvé par un administrateur avant usage.
@@ -165,7 +166,7 @@ Tout ce qui agit seul ou ouvre une porte est **désactivé par défaut**. Tous l
 
 | Statut | Capacité |
 |---|---|
-| **Disponible** | Supervision et approbations, enquêtes (agent unique), cœur d'AMIS, MCP, A2A, routage des modèles |
+| **Disponible** | Supervision et approbations, suivi des alertes, enquêtes (agent unique), cœur d'AMIS, MCP, A2A, routage des modèles |
 | **En cours** | Évaluer les enquêtes avec de vrais modèles, et mesurer le temps jusqu'au diagnostic |
 | **Planifié** | Agents d'enquête spécialisés, remédiation à faible risque avec contrôles différés, stockage objet et tests de charge pour AMIS |
 | **À l'étude** | Approuver une action depuis le chat, enrichir la topologie avec les traces OpenTelemetry |

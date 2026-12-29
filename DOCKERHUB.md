@@ -59,7 +59,7 @@ curl -X POST localhost:8081/api/agent/chat \
   -d '{"message":"List the topics whose name starts with demo. and tell me which ones are empty."}'
 ```
 
-The whole stack — Kafka 4.3 (KRaft), Explorer with its MCP server on, and this agent wired to it —
+The whole stack — Kafka 4.4 (KRaft), Explorer with its MCP server on, and this agent wired to it —
 is one `docker compose up` away from
 [the repository](https://github.com/devdownin/Kex-anHarness#-quick-start).
 
@@ -72,7 +72,7 @@ On images built from a release **after 0.60.0**, the console is reorganised arou
 | Screen | What a supervisor reads there |
 |---|---|
 | **Centre d'opérations** | Overall state, what needs a human, predicted breaches; the setup checklist folds to one line while an anomaly or an approval is waiting |
-| **Incidents & anomalies** | Symptoms, evidence, decisions and timeline on one screen. Processes hit in the same cycle form a *Regroupement corrélé* (correlated grouping) — never an established incident. Alerts are a tab here |
+| **Incidents & anomalies** | Symptoms, evidence, decisions and timeline on one screen. Processes hit in the same cycle form a *Regroupement corrélé* (correlated grouping) — never an established incident. Alerts are a tab here: take one, leave a note or hand it over (from 0.90.0) |
 | **Supervision AMIS** *(opt-in)* | Lazy-loaded five-tab monitoring workspace: multi-Prometheus/Alertmanager sources & secret rotation, canonical alerts & Push/Pull reconciliation, quarantine/replay & `DRAFT` mapping proposer, RE2/J DSL four-eyes workshop & Shadow reports, and guided PromQL console |
 | **Investigations** | The confidence threshold, what holds each hypothesis back, every cited piece of evidence counted or set aside with its reason, and similar closed incidents (opt-in) |
 | **Flux & intégrations** | The Kafka cluster first — a topic opens as producers → topic → consumer groups → downstream services, each marked declared or observed; then MCP connections and A2A peers |
@@ -83,6 +83,10 @@ On images built from a release **after 0.60.0**, the console is reorganised arou
 action declared `N2` is never run by the agent on its own, `N3` is blocked even once approved. An
 unannotated tool is *unclassified*, never given a level. Declare a capability's level with
 `kex.agent.supervision.actions.<CAPABILITY>.risk` — for instance through `SPRING_APPLICATION_JSON`.
+
+**Answers you can read at a glance (from 0.90.0).** With `KEX_UI_A2UI_ENABLED=true`, tables and charts built by code from
+the tool results appear below the chat answers: topic activity, metrics and forecasts, cluster health, consumer
+diagnosis, SQL and document passages. `KEX_UI_A2UI_EXPLORER_BASE_URL` adds a link to the matching Argos Explorer page.
 
 ## Application monitoring integration (AMIS v3.0)
 
@@ -142,9 +146,9 @@ with the same governance guarantees as MCP:
 - **Governed Flink SQL Assistant** — `POST /api/agent/kafka/sql/assist` (and the panel inside **Intégrations → Cluster Kafka**) validates candidate queries through a bounded read-only MCP loop (`VALIDATE`/`EXPLAIN`), never auto-executing anything.
   [Full Model Routing roadmap & local evals](https://github.com/devdownin/Kex-anHarness/blob/main/docs/MODEL-ROUTING-ROADMAP.md).
 
-## A second MCP server: SpectraLLM
+## A second MCP server: Argos RAG
 
-[SpectraLLM](https://github.com/devdownin/SpectraLLM) 0.10.0+ serves its indexed documentation over
+[Argos RAG](https://github.com/devdownin/SpectraLLM) (images `spectrallm`) 0.10.0+ serves its indexed documentation over
 MCP. Point the agent at it as well as at Argos Explorer, and one question can trace a record
 through the cluster, then find the runbook that explains it:
 
@@ -160,7 +164,7 @@ docker run --rm -p 8081:8081 \
 
 The key travels in `X-API-Key`, and only to requests under `SPECTRALLM_URL`. The agent keeps
 `spectra_search`, `spectra_list_documents` and `spectra_preview_document`; `spectra_ask`, which would
-have SpectraLLM's own model write the answer, and the diagnostic `spectra_status` are denied by
+have Argos RAG's own model write the answer, and the diagnostic `spectra_status` are denied by
 default (`KEX_SPECTRA_ASK_DENIED=false` / `KEX_SPECTRA_STATUS_DENIED=false` to restore them).
 [The full guide](https://github.com/devdownin/Kex-anHarness/blob/main/docs/MCP.md#spectrallm).
 
@@ -195,7 +199,7 @@ as unmeasured.
 | `KEX_AGENT_LLM_PROVIDER` | `anthropic` (default) or `openai` — the latter also covers OpenRouter-compatible gateways |
 | `KEX_MCP_STORAGE_KEY` | Encrypt and persist MCP connections created from the Control Center |
 | `KEX_MCP_STDIO_ALLOWED_COMMANDS` | Explicit allowlist of executables accepted for stdio MCP servers |
-| `SPECTRALLM_URL`, `SPECTRA_API_KEY` | SpectraLLM's API and key, sent as `X-API-Key` to that URL only — see above |
+| `SPECTRALLM_URL`, `SPECTRA_API_KEY` | Argos RAG's API and key, sent as `X-API-Key` to that URL only — see above |
 | `KEX_AGENT_TASKS_ENABLED` | `true` turns on durable tasks (plan, approval, execution). Off, the **Tâches** screen says so and names this variable |
 | `KEX_AGENT_AMIS_ENABLED` | `true` activates AMIS v3.0 multi-Prometheus/Alertmanager monitoring (`/api/v1/monitoring/**`, `/api/v1/ingestion/**` and **Supervision AMIS** UI) |
 | `KEX_AGENT_AMIS_ENCRYPTION_KEY` | 32-byte Base64 AES-256 key required only for AMIS sources using `ENCRYPTED_RAW` payload storage |
