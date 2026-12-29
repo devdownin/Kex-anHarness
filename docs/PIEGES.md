@@ -1220,7 +1220,9 @@ Mockito, Playwright, scripts navigateur et leur indépendance.
 - **Ce que l'écran affiche ne prouve pas que le serveur l'a déjà vu.** `supervisor-triage.mjs` lisait
   le compteur de connexions fermées dès que « Réponse arrêtée » s'affichait : sous charge, la
   fermeture arrive quelques millisecondes plus tard et le cas échouait en CI. Un fait observé dans un
-  autre processus s'attend, avec une limite.
+  autre processus s'attend, avec une limite. Même règle pour un bloc chargé par une seconde requête :
+  `lecture-metier.mjs` lisait l'« Appel exact » dès l'ouverture du tiroir, et `allInnerTexts()`
+  n'attend pas, il rend `[]`.
 
 ## CI, image et publication
 
