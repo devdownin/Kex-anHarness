@@ -111,6 +111,10 @@ services:
       - /mcp
       - --serve-reports
       - /audit-output
+      # Le parcours courant seulement : chaque outil offert coûte des jetons à chaque message.
+      # `all` rend les autres (AST, points chauds de dette, comparaison d'audits, graphe de dépendances…).
+      - --toolsets
+      - ${MYARCHITEC_TOOLSETS:-essential,argos,kafka}
     ports:
       - "${BIND_ADDR:-127.0.0.1}:${MYARCHITEC_MCP_PORT:-8090}:8090"
     environment:
@@ -158,6 +162,9 @@ services:
       MYARCHITEC_MCP_AUTH_TOKEN: ${MYARCHITEC_MCP_AUTH_TOKEN:-}
       KEX_GOVERN_MYARCHITEC_EXEC: ${KEX_GOVERN_MYARCHITEC_EXEC:-true}
       KEX_GOVERN_MYARCHITEC_REVIEW: ${KEX_GOVERN_MYARCHITEC_REVIEW:-true}
+      # Plusieurs outils d'Argos Architect rendent plus que les 12 000 caractères laissés au modèle : la
+      # suite reste relisible par pages (read_tool_result) pendant une heure, sur le volume de l'agent.
+      KEX_AGENT_HARNESS_RESULTS_ENABLED: ${KEX_AGENT_HARNESS_RESULTS_ENABLED:-true}
       # Vues A2UI sous les réponses, et relais des livrables d'Argos Architect : Argos Supervisor les lit avec son jeton,
       # le navigateur n'a pas à joindre :8090.
       KEX_UI_A2UI_ENABLED: ${KEX_UI_A2UI_ENABLED:-false}

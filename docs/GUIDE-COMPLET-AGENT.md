@@ -114,7 +114,7 @@ Quand l’estimation conservative (octets UTF-8 messages + contrats d’outils +
 - **Fiabilité** : le résumé est balisé `UNVERIFIED` (jamais élevé au rang d’instruction système), le préfixe est comparé avant remplacement (anti-résurrection après purge concurrente) et `SessionDeltaTracker` est vidé aussitôt.
 
 ### 3.4 Sélection & découverte progressive d’outils (`selection-enabled` / `discovery.enabled`)
-- **Sélection lexicale** : réduit le nombre de schémas MCP envoyés au modèle (`max-selected-tools`), triés par nom pour préserver le cache de préfixe du fournisseur. Sur modèle local CPU (21 schémas MCP), [`build.cjs` / retour terrain](MODEL-ROUTING-ROADMAP.md) observe ~2 800 jetons au lieu de ~8 000 avec 8 outils sélectionnés.
+- **Sélection lexicale** : réduit le nombre de schémas MCP envoyés au modèle (`max-selected-tools`), triés par nom pour préserver le cache de préfixe du fournisseur. Sur modèle local CPU, au temps où la pile offrait 21 outils (près de 90 au 29 décembre 2026), [`build.cjs` / retour terrain](MODEL-ROUTING-ROADMAP.md) observe ~2 800 jetons au lieu de ~8 000 avec 8 outils sélectionnés.
 - **Découverte progressive** : `discover_tools` et `invoke_discovered_tool` permettent d’accéder à la demande à d’autres outils *déjà autorisés* sans jamais élargir les permissions.
 
 ### 3.5 Cache exact des lectures d’outils (`kex.agent.tools.read-cache.enabled`)
@@ -298,7 +298,7 @@ flowchart LR
 | **Déduplication `--delta`** | Volume de contexte durable sur conversations multi-tours | **> 60 % de caractères économisés** sur 6 tours (`BenchLociraImprovementsTest`) | Gain nul sur 1 tour ; dépend du modèle pour rappeler `read_delivered_context` après de longs échanges |
 | **Résultats paginés hors contexte** | Coût cumulé et lisibilité des boucles d’outils verbeuses | Garanti par construction (`StoredToolResultsTest`) | Ajoute un aller-retour d’outil quand le modèle a besoin de pages suivantes |
 | **Compaction avec garde de préfixe** | Survie des longues sessions sous plafond de fenêtre | Garanti par construction (`ContextCompactorTest`) | Coût d’un appel LLM de résumé ; fidélité dépendante du modèle (`UNVERIFIED`) |
-| **Sélection lexicale d’outils** | Pré-remplissage réduit et cache de préfixe préservé | ~2 800 vs ~8 000 jetons observés sur 21 schémas MCP locaux | Lexicale uniquement (synonymes explicites dans `keywords`) |
+| **Sélection lexicale d’outils** | Pré-remplissage réduit et cache de préfixe préservé | ~2 800 vs ~8 000 jetons observés quand la pile offrait 21 outils | Lexicale uniquement (synonymes explicites dans `keywords`) |
 | **Cache exact `ToolReadCache`** | Latence et charge MCP sur lectures répétées | Garanti par construction ; mesuré par `kex_agent_tool_read_cache_total` | Local à l’instance ; jamais sémantique ; uniquement pour outils nommés à TTL > 0 |
 | **Rappel hybride RRF 5 canaux** | Précision/rappel sur incidents à vocabulaire décalé | **Recall@1 = 1,0, MRR = 1,0** vs lexical seul (`BenchLociraImprovementsTest`) | Canal `VECTOR` exige un `EmbeddingModel` (sinon repli 4 canaux) |
 | **Mémoire bi-temporelle (`asOf` + conflits)** | Exactitude temporelle et auditabilité des corrections | Garanti par construction + `V22__memory_bitemporal` | Extraction heuristique des paires clé/valeur ; l’opérateur reste juge |

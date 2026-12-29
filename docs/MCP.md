@@ -68,9 +68,9 @@ brancher Argos Explorer coûte ici **six lignes de YAML**, pas un module.
 | **Resources** | Des données adressables par URI : `kafka://cluster/topics` | L'application |
 | **Prompts** | Des gabarits de prompts réutilisables | L'utilisateur |
 
-Cet agent consomme les **tools** (automatiquement présentés au modèle) et les **resources**
-(exposées en REST, pas injectées dans le prompt). Un serveur n'est pas obligé d'avoir les trois :
-Argos Explorer, par exemple, n'expose que des outils.
+Cet agent consomme les **tools** (automatiquement présentés au modèle), les **resources**
+(exposées en REST, pas injectées dans le prompt) et les **prompts** (rendus à la demande depuis la
+console). Un serveur n'est pas obligé d'avoir les trois ; Argos Explorer et Argos Architect les ont.
 
 ## Les trois transports
 
@@ -234,10 +234,10 @@ Pour vérifier, dans l'ordre où les choses peuvent casser :
 
 1. **SpectraLLM sert-il `/mcp` ?** Depuis le dépôt Argos Explorer,
    `docker compose -f compose/spectra-hub.yml -f compose/spectra-hub.mcp.yml --profile probe run --rm spectra-mcp-probe`
-   ouvre une session et liste les cinq outils. Un `404` y signifie une image antérieure à 0.10.0.
+   ouvre une session et liste ses outils. Un `404` y signifie une image antérieure à 0.10.0.
 2. **L'agent le voit-il ?** `GET /api/agent/mcp/servers` doit lister une connexion `spectrallm`
-   avec `initialized: true` et les outils `spectra_*`. Les cinq y figurent, puisque le serveur les
-   annonce tous ; seuls les trois autorisés sont proposés au modèle. Absente : la surcouche n'est
+   avec `initialized: true` et les quatre outils `spectra_*` autorisés ; `reportedToolCount` compte
+   aussi les deux refusés, que le serveur annonce. Absente : la surcouche n'est
    pas appliquée.
    Présente mais vide : l'URL n'est pas joignable depuis le conteneur de l'agent
    (`host.docker.internal` désigne l'hôte, pas un autre conteneur).
@@ -258,6 +258,13 @@ des dettes/cycles/EOL et la découverte des spécifications fonctionnelles et te
   `review_dat_decision` et `manage_dat_mapping` (`KEX_GOVERN_MYARCHITEC_REVIEW=true`) sont retirés au
   modèle (`governed-only: true`) : il ne peut ni statuer ni déroger seul sur un constat. Les outils d'analyse en lecture seule (`bootstrap_audit`, `discover_topology`,
   `extract_spec_surfaces`, `repository_inventory`, etc.) restent accessibles à l'agent.
+- **Outils exposés :** `docker-compose.yml` démarre Argos Architect avec
+  `--toolsets essential,argos,kafka`, soit 56 outils sur 72, dont 49 pour le modèle une fois la gouvernance
+  appliquée. Les autres (`analyze_ast`, `analyze_debt_hotspots`, `compare_audits`, `dependency_graph`…), et les
+  vues A2UI de ces trois derniers, reviennent avec `MYARCHITEC_TOOLSETS=all`. Une image 0.8.1 ou antérieure ne
+  connaît pas `essential` et l'ignore sans le dire : elle ne garderait qu'une dizaine d'outils, d'où `all` là aussi.
+- **Gros résultats :** un relevé de code dépasse vite les 12 000 caractères laissés au modèle. La pile garde la
+  suite relisible par pages ([HARNESS-CONTEXT.md](HARNESS-CONTEXT.md#résultats-consultables)).
 - **Surcouche externe :** pour pointer vers un serveur Argos Architect déjà lancé sur l'hôte et activer
   son cache lecture seule, utiliser `docker compose -f docker-compose.yml -f compose/myarchitec.yml up -d agent`
   avec `MYARCHITEC_MCP_URL` et `MYARCHITEC_MCP_AUTH_TOKEN`.
@@ -303,6 +310,12 @@ Si celle-ci échoue, les dernières informations restent visibles avec leur date
 une rotation de ses secrets ou son retrait l'invalide. Les permissions sur les outils sont vérifiées
 à chaque restitution. L'API conserve `GET /api/agent/mcp/servers/{connection}/preview` et accepte
 `?refresh=true` pour forcer l'actualisation.
+
+Les connexions **déclarées dans la configuration** (Argos Explorer, Argos Architect) ont la même fiche :
+ressources, prompts, **Diagnostic** et **Actualiser les outils**, qui fait aussi relire la liste au modèle.
+Leur fiche relit le serveur à chaque ouverture ; s'il ne répond plus, le dernier catalogue reste affiché
+comme obsolète. Les modifier se fait dans la configuration : la console n'en montre pas les boutons, et
+l'API répond `409`.
 
 Les connexions de la console restent en mémoire tant que `KEX_MCP_STORAGE_KEY` est vide. Une fois
 cette clé définie, la configuration complète — en-têtes, bearer et environnement compris — est

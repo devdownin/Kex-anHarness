@@ -32,6 +32,7 @@ final class ModernFakeMcpServer implements AutoCloseable {
 
     final AtomicInteger calls = new AtomicInteger();
     final java.util.List<String> traceparents = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final InMemorySyncToolRepository repository;
     private final Tomcat tomcat = new Tomcat();
     private final int port;
 
@@ -52,11 +53,12 @@ final class ModernFakeMcpServer implements AutoCloseable {
                         .annotations(McpSchema.ToolAnnotations.builder().readOnlyHint(false).destructiveHint(true).build())
                         .build(),
                 (context, request) -> McpSyncResponse.result(McpSchema.CallToolResult.builder().addContent(new McpSchema.TextContent(null, "ok", null)).build()));
+        repository = InMemorySyncToolRepository.builder().tools(List.of(echo, reset)).build();
         McpServer server = McpServer.builder()
                 .serverInfo(McpSchema.Implementation.builder("modern-fake", "1.0").build())
                 .supportedVersions(List.of("2026-07-28"))
                 .jsonMapper(json)
-                .feature(ToolsFeature.ofSync(InMemorySyncToolRepository.builder().tools(List.of(echo, reset)).build()))
+                .feature(ToolsFeature.ofSync(repository))
                 // L'extension Skills déclarée, comme le fait l'Explorer : seule sa déclaration importe ici.
                 .feature(new io.modelcontextprotocol.modern.server.McpFeature() {
                     @Override
@@ -109,6 +111,15 @@ final class ModernFakeMcpServer implements AutoCloseable {
 
     int port() {
         return port;
+    }
+
+    /** Un outil publié après le démarrage, sans notification : ce que fait une mise à jour du serveur. */
+    void addTool(String name) {
+        repository.add(McpSyncTool.of(McpSchema.Tool.builder(name, Map.of("type", "object"))
+                        .annotations(McpSchema.ToolAnnotations.builder().readOnlyHint(true).destructiveHint(false).build())
+                        .build(),
+                (context, request) -> McpSyncResponse.result(McpSchema.CallToolResult.builder()
+                        .addContent(new McpSchema.TextContent(null, "ok", null)).build())));
     }
 
     @Override

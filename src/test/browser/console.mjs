@@ -584,6 +584,12 @@ await check('un serveur MCP en panne dit sa cause, dans sa fiche comme sous la r
   await page.route('**/api/agent/mcp/servers', (route) => route.fulfill({ status: 200, contentType: 'application/json',
     body: JSON.stringify([{ connection: 'kafka-explorer', initialized: false, circuitBreakerState: 'CLOSED', tools: [],
       outage: { connection: 'kafka-explorer', cause: 'UNAUTHORIZED', message: reason, since: '2026-12-29T08:00:00Z' } }]) }));
+  // La fiche relit le serveur à l'ouverture, connexion déclarée comprise. Son refus (503) est joué dans
+  // mcp-services.mjs : ici il compterait comme une erreur du navigateur.
+  await page.route('**/api/agent/mcp/servers/kafka-explorer/preview', (route) => route.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify({ connection: 'kafka-explorer', initialized: false, tools: [], retrievedAt: '2026-12-29T07:00:00Z',
+      cached: true, stale: true, refreshError: 'Actualisation impossible. Le dernier catalogue est conservé.',
+      outage: { connection: 'kafka-explorer', cause: 'UNAUTHORIZED', message: reason, since: '2026-12-29T08:00:00Z' } }) }));
   const stream = (down) => async (route) => route.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream' },
     body: 'event: conversation\ndata: conv-panne\n\n'
       + (down ? `event: unavailable\ndata: ${JSON.stringify([{ connection: 'kafka-explorer', reason }])}\n\n` : '')
@@ -619,6 +625,7 @@ await check('un serveur MCP en panne dit sa cause, dans sa fiche comme sous la r
   } finally {
     await page.unroute('**/api/agent/chat/stream');
     await page.unroute('**/api/agent/mcp/servers');
+    await page.unroute('**/api/agent/mcp/servers/kafka-explorer/preview');
   }
 });
 

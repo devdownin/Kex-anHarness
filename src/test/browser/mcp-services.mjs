@@ -22,6 +22,8 @@ try {
   let delayed = null;
   let refreshFails = false;
   let rendered = null;
+  let declared = false;
+  let outage = null;
   const detail = { connection: 'new-server', serverName: 'Services métier', version: '1.2',
     protocolVersion: '2025-06-18', initialized: true,
     reportedToolCount: 1,
@@ -40,7 +42,10 @@ try {
   await page.route('**/api/agent/mcp/**', async route => {
     const path = new URL(route.request().url()).pathname;
     let body = [];
-    if (path.endsWith('/runtime-servers')) body = [{ connection: 'new-server', enabled: false, transport: 'HTTP' }];
+    if (declared && path.endsWith('/mcp/servers')) body = [{ ...detail, ...(outage ? { outage, initialized: false, tools: [] } : {}), prompts: [], resources: [], resourceTemplates: [], retrievedAt: null }];
+    if (path.endsWith('/diagnostics')) body = { connection: 'new-server', transport: null, enabled: true, connected: true,
+      toolCount: 1, toolDiff: null, conflicts: [], healthHistory: [] };
+    if (!declared && path.endsWith('/runtime-servers')) body = [{ connection: 'new-server', enabled: false, transport: 'HTTP' }];
     if (path.endsWith('/storage')) body = null;
     if (path.endsWith('/prompts/triage')) {
       rendered = route.request().postDataJSON();
@@ -64,6 +69,7 @@ try {
   const select = () => page.locator('#servers button', { hasText: 'Détails' }).click();
   await select();
   await page.waitForFunction(() => document.querySelector('#drawer-body').textContent.includes('Consulter les topics disponibles'));
+  assert.equal(await page.locator('#drawer-body').getByRole('button', { name: 'Modifier' }).count(), 1);
   assert.match(await page.textContent('#drawer-body'), /Services métier/);
   assert.match(await page.textContent('#drawer-body'), /Connexion désactivée/);
   assert.match(await page.textContent('.mcp-discovery-state'), /Informations récupérées/);
@@ -146,6 +152,34 @@ try {
   assert.equal(await page.textContent('#drawer-title'), 'Autre sélection');
   assert.equal(await page.textContent('#drawer-body'), 'Autre contenu');
   console.log('✓ une réponse tardive ne remplace pas la nouvelle sélection');
+
+  // Une connexion déclarée dans la configuration : consultable comme les autres, sans modification.
+  delayed = null; declared = true;
+  await page.evaluate(async () => { (await import('/assets/core.js')).closeDrawer(); await (await import('/assets/tools.js')).servers(); });
+  const card = page.locator('#servers article.server');
+  assert.match(await card.textContent(), /Déclarée dans la configuration/);
+  for (const name of ['Modifier', 'Désactiver', 'Secret', 'Retirer']) {
+    assert.equal(await card.getByRole('button', { name }).count(), 0, `${name} n’a pas de sens ici`);
+  }
+  await card.getByRole('button', { name: 'Diagnostic' }).click();
+  await page.locator('.mcp-diagnostics').waitFor();
+  assert.match(await page.textContent('.mcp-diagnostics'), /Diagnostic · connexion déclarée.*Connecté · 1 outil/s);
+  await card.getByRole('button', { name: 'Détails' }).click();
+  await page.locator('#drawer-body [data-catalog-kind="prompts"]').waitFor();
+  assert.match(await page.textContent('[data-catalog-kind="prompts"]'), /topic · Requis/);
+  assert.match(await page.textContent('#drawer-body'), /déclarée dans la configuration de l’agent/);
+  assert.equal(await page.locator('#drawer-body').getByRole('button', { name: 'Modifier' }).count(), 0);
+  console.log('✓ une connexion déclarée montre ses prompts et son diagnostic, sans bouton de modification');
+
+  // En panne, sa fiche garde la cause et n'accuse pas le serveur de ne rien exposer.
+  outage = { connection: 'new-server', cause: 'UNAUTHORIZED', message: 'accès refusé', since: '2026-12-29T08:00:00Z' };
+  fail = true;
+  await page.evaluate(async () => { (await import('/assets/core.js')).closeDrawer(); await (await import('/assets/tools.js')).servers(); });
+  await card.getByRole('button', { name: 'Détails' }).click();
+  await page.locator('#drawer-body').getByText('Impossible de récupérer les services du serveur.').waitFor();
+  assert.match(await page.textContent('#drawer-body'), /Indisponible : accès refusé/);
+  assert.doesNotMatch(await page.textContent('#drawer-body'), /ne déclare aucun service|Récupération des services/);
+  console.log('✓ une connexion déclarée en panne dit sa cause dans sa fiche');
 } finally {
   await browser.close();
   await new Promise(resolve => server.close(resolve));
