@@ -1663,6 +1663,10 @@ chaque caractère reçu du modèle. Le défilement automatique ne se redéclench
 prend avant d'ajouter le texte, parce qu'une fois ajouté `scrollHeight` a déjà grandi et ne dit plus
 rien de la position antérieure.
 
+Cette règle ne vaut plus que pour le panneau contextuel. Dans la Conversation, la question envoyée monte
+en haut et la réponse s'écrit dessous, sans suivre la fin : on lit depuis le début. Faire défiler arrête
+ce suivi jusqu'à la question suivante (`followQuestion`, `keepQuestion`).
+
 ### Qui approuve n'est pas qui propose
 
 La revue d'une compétence exige `ADMIN`. La proposer n'exige rien de plus que de converser — chaque

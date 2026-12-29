@@ -91,6 +91,9 @@ async function chat(viewport, events, prepare) {
   return { context, page, pageErrors };
 }
 
+/** Sous une même réponse, une seule vue s'ouvre d'elle-même : ce qui se mesure ensuite les veut toutes. */
+const unfold = (page) => page.locator('.a2ui-fold').evaluateAll((folds) => folds.forEach((fold) => { fold.open = true; }));
+
 const answer = 'Le groupe **billing-consumer** est à l’arrêt : 40 000 messages attendent et aucun membre n’est assigné.';
 const streamed = [
   ['conversation', 'conv-a2ui'],
@@ -445,6 +448,8 @@ await check('les vues Argos Architect : non vérifiable à part, couverture non 
       const views = page.locator('#transcript .a2ui-surface');
       await views.nth(tools.length - 1).waitFor();
       assert.equal(await views.count(), tools.length, 'une vue par outil, aucune refusée');
+      await page.locator('.turn-copy').waitFor();
+      await unfold(page);
       const synthesis = await views.nth(0).innerText();
       assert.match(synthesis, /Maturité \(indicative\)/i);
       assert.match(synthesis, /Non vérifiable : rien n'a permis de trancher/);
@@ -552,6 +557,8 @@ for (const [label, viewport] of [['bureau', { width: 1440, height: 900 }], ['té
     const { context, page, pageErrors } = await chat(viewport, explorerStream);
     try {
       await viewOf(page, 'spectra_search').waitFor();
+      await page.waitForFunction(() => !document.querySelector('.bubble.caret'));
+      await unfold(page);
       assert.equal(await page.locator('.a2ui-surface').count(), EXPLORER_VIEWS.length);
       assert.doesNotMatch(await page.locator('#transcript').innerText(), /Vue partielle|illisible/);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -572,6 +579,8 @@ for (const [label, viewport] of [['bureau', { width: 1440, height: 900 }], ['té
 await check('une courbe interrompt ses absences et donne ses valeurs en tableau', async () => {
   const { context, page } = await chat({ width: 1440, height: 900 }, explorerStream);
   try {
+    await page.locator('.turn-copy').waitFor();
+    await unfold(page);
     const history = viewOf(page, 'kex_metric_history');
     await history.locator('svg').waitFor();
     const path = await history.locator('path.a2ui-line').getAttribute('d');
@@ -648,6 +657,179 @@ await check('l’avancement d’un outil long se lit pendant qu’il tourne', as
     await page.locator('.chip:not(.running)', { hasText: 'run_pre_audit' }).waitFor();
     assert.match(await page.evaluate(() => window.runningChip), /run_pre_audit3 sur 12 · Analyse des dépendances/);
     assert.equal(await page.locator('.chip.running').count(), 0);
+  } finally { await context.close(); }
+});
+
+// ── La conversation elle-même : où regarde la page, repartir de zéro, vues repliées ──
+
+/** Chaque échange répond par quarante lignes : bien plus qu'un écran, au bureau comme au téléphone. */
+async function longChat(viewport) {
+  let sent = 0;
+  const opened = await chat(viewport, [], (page) => page.route('**/api/agent/chat/stream', (route) => {
+    sent++;
+    return route.fulfill({ status: 200, headers: { 'Content-Type': 'text/event-stream' }, body: sse([
+      ['conversation', 'conv-longue'],
+      ...Array.from({ length: 40 }, (_, line) => ['token', `Échange ${sent}, ligne ${line}.\ndata:\ndata:`]),
+      ['done', 'response-complete']]) });
+  }));
+  const ask = async (question) => {
+    const before = await opened.page.locator('#transcript .turn-copy').count();
+    await opened.page.fill('#prompt', question);
+    await opened.page.click('#send');
+    await opened.page.waitForFunction((count) => document.querySelectorAll('#transcript .turn-copy').length > count, before);
+  };
+  return { ...opened, ask };
+}
+
+for (const [label, viewport] of [['bureau', { width: 1440, height: 900 }], ['téléphone', { width: 390, height: 844 }]]) {
+  await check(`la question suivante monte en haut, avec le début de sa réponse (${label})`, async () => {
+    const { context, page, ask } = await longChat(viewport);
+    try {
+      await ask('Et maintenant ?');
+      const seen = await page.evaluate(() => {
+        const last = (role) => [...document.querySelectorAll(`#transcript .turn.${role}`)].at(-1).getBoundingClientRect();
+        const saisie = document.querySelector('#composer').getBoundingClientRect().top;
+        const main = document.querySelector('main').getBoundingClientRect().top;
+        return { question: last('user').top - main, room: saisie - last('agent').top };
+      });
+      assert.ok(seen.question >= 0 && seen.question < 60, `la question est à ${seen.question} px du haut`);
+      assert.ok(seen.room > 150, `il ne reste que ${seen.room} px à la réponse`);
+      assert.equal(await page.locator('#latest-answer').isVisible(), false);
+
+      // Remonté lire le premier échange : le bouton paraît, et ramène au dernier.
+      await page.locator('#transcript .turn').first().evaluate((turn) => turn.scrollIntoView());
+      await page.locator('#latest-answer').click();
+      await page.waitForFunction(() => document.querySelector('#latest-answer').hidden);
+      const top = await page.evaluate(() => document.querySelector('#transcript').lastElementChild.getBoundingClientRect().top
+        - document.querySelector('main').getBoundingClientRect().top);
+      assert.ok(top >= 0 && top < 60, `la dernière réponse est à ${top} px du haut`);
+    } finally { await context.close(); }
+  });
+}
+
+await check('remonter pendant la réponse n’est pas annulé par la suite du flux', async () => {
+  const { context, page, ask } = await longChat({ width: 1440, height: 900 });
+  try {
+    await ask('Deuxième');
+    await page.evaluate(() => {
+      const original = window.fetch;
+      window.fetch = (input, init) => {
+        if (!String(input?.url ?? input).includes('/chat/stream')) return original(input, init);
+        const body = new ReadableStream({ start(controller) {
+          window.send = (name, data) => controller.enqueue(new TextEncoder().encode(`event:${name}\ndata:${data}\n\n`));
+          window.finish = () => { window.send('done', 'response-complete'); controller.close(); };
+          window.send('conversation', 'conv-longue');
+          window.send('token', 'Début.');
+        } });
+        return Promise.resolve(new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }));
+      };
+    });
+    await page.fill('#prompt', 'Troisième');
+    await page.click('#send');
+    await page.locator('#transcript .turn.agent', { hasText: 'Début.' }).waitFor();
+    await page.evaluate(() => { document.querySelector('main').scrollTop = 100; });
+    await page.evaluate(() => { window.send('token', 'Suite.'); window.finish(); });
+    await page.locator('#transcript .turn.agent', { hasText: 'Début.Suite.' }).locator('.turn-copy').waitFor();
+    assert.equal(await page.evaluate(() => document.querySelector('main').scrollTop), 100);
+  } finally { await context.close(); }
+});
+
+await check('« Nouvelle conversation » ne supprime rien, « Purger » demande d’abord', async () => {
+  const deleted = [];
+  const { context, page } = await chat({ width: 1440, height: 900 }, streamed, (target) =>
+    target.route('**/api/agent/conversations/**', (route) => { deleted.push(route.request().url()); return route.fulfill({ status: 204 }); }));
+  try {
+    await page.locator('.turn-copy').waitFor();
+    await page.click('#new-conversation');
+    assert.equal(await page.locator('#transcript .turn').count(), 0);
+    assert.equal(await page.locator('#conversation-id').isVisible(), false);
+    assert.deepEqual(deleted, []);
+    // L'échange quitté se reprend.
+    await page.click('#open-history');
+    await page.locator('#drawer').getByRole('button', { name: /^Reprendre/ }).first().click();
+    await page.locator('#transcript .a2ui-surface').waitFor();
+
+    await page.click('#clear-conversation');
+    await page.locator('#confirm').getByRole('button', { name: 'Annuler' }).click();
+    assert.equal(await page.locator('#transcript .turn').count(), 2);
+    assert.deepEqual(deleted, []);
+    await page.click('#clear-conversation');
+    await page.click('#confirm-accept');
+    await page.waitForFunction(() => !document.querySelector('#transcript .turn'));
+    assert.equal(deleted.length, 1);
+  } finally { await context.close(); }
+});
+
+await check('une conversation purgée pendant sa réponse ne revient pas dans le navigateur', async () => {
+  const { context, page } = await chat({ width: 1440, height: 900 }, streamed, (target) =>
+    target.route('**/api/agent/conversations/**', (route) => route.fulfill({ status: 204 })));
+  try {
+    await page.locator('.turn-copy').waitFor();
+    await page.evaluate(() => {
+      const original = window.fetch;
+      window.fetch = (input, init) => {
+        if (!String(input?.url ?? input).includes('/chat/stream')) return original(input, init);
+        const body = new ReadableStream({ start(controller) {
+          controller.enqueue(new TextEncoder().encode('event:conversation\ndata:conv-a2ui\n\nevent:token\ndata:À effacer.\n\n'));
+          init.signal.addEventListener('abort', () => {
+            controller.error(new DOMException('arrêt', 'AbortError'));
+            setTimeout(() => { window.aborted = true; }, 50);
+          });
+        } });
+        return Promise.resolve(new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }));
+      };
+    });
+    await page.fill('#prompt', 'Question à effacer');
+    await page.click('#send');
+    await page.locator('#transcript .turn.agent', { hasText: 'À effacer.' }).waitFor();
+    await page.click('#clear-conversation');
+    await page.click('#confirm-accept');
+    await page.waitForFunction(() => window.aborted);
+    assert.equal(await page.evaluate(() => Object.values(localStorage).some((saved) => saved.includes('effacer'))), false);
+    assert.equal(await page.locator('#transcript .turn').count(), 0);
+  } finally { await context.close(); }
+});
+
+await check('quitter une conversation pendant la réponse ne salit pas la suivante', async () => {
+  const { context, page } = await chat({ width: 1440, height: 900 }, streamed);
+  try {
+    await page.route('**/api/agent/chat', async (route) => {
+      await new Promise((done) => setTimeout(done, 400));
+      await route.fulfill({ json: { conversationId: 'conv-quittee', content: 'Réponse tardive.', tools: [] } });
+    });
+    await page.uncheck('#stream-mode');
+    await page.fill('#prompt', 'Question lente');
+    await page.click('#send');
+    await page.click('#new-conversation');
+    await page.waitForFunction(() => localStorage.getItem('kex.agent.chat.index')?.includes('conv-quittee')
+      || Object.values(localStorage).some((saved) => saved.includes('Réponse tardive.')));
+    await page.waitForFunction(() => !document.querySelector('#send').disabled);
+    assert.equal(await page.locator('#transcript .turn').count(), 0);
+    assert.equal(await page.locator('#conversation-id').isVisible(), false);
+  } finally { await context.close(); }
+});
+
+await check('parmi plusieurs vues, seule la plus grave s’ouvre, et une vue repliée dit ses réserves', async () => {
+  const pick = (tool) => explorerSurfaces.find((view) => view.tool === tool);
+  const { context, page } = await chat({ width: 1440, height: 900 }, [['conversation', 'conv-plis'],
+    ['surface', pick('kex_recent_changes')], ['surface', pick('kex_deployment_events')],
+    ['surface', pick('kex_process_health')], ['surface', pick('kex_catch_up_estimate')],
+    ['token', 'Réponse.'], ['done', 'response-complete']]);
+  try {
+    await page.locator('.turn-copy').waitFor();
+    const open = () => page.locator('.a2ui-surface').evaluateAll((views) =>
+      views.filter((view) => view.querySelector('.a2ui-fold').open).map((view) => view.dataset.surfaceId));
+    // Un déploiement en échec est aussi grave qu'un processus arrêté : la première des deux s'ouvre.
+    assert.deepEqual(await open(), ['kex_kex_deployment_events']);
+    assert.match(await viewOf(page, 'kex_recent_changes').innerText(), /relevé avec réserves/);
+    assert.match(await viewOf(page, 'kex_catch_up_estimate').innerText(), /NE RATTRAPE PAS[\s\S]*Retard : 435 messages/);
+
+    const health = viewOf(page, 'kex_process_health');
+    await health.locator('summary').first().click();
+    assert.match(await health.innerText(), /Consommateurs/i);
+    await viewOf(page, 'kex_deployment_events').locator('summary').first().click();
+    assert.deepEqual(await open(), ['kex_kex_process_health']);
+    assert.match(await viewOf(page, 'kex_deployment_events').innerText(), /1 en alerte/);
   } finally { await context.close(); }
 });
 

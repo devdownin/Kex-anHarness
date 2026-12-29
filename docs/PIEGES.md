@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 28
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 61
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 63
 - [Tests](#tests) — 16
 - [CI, image et publication](#ci-image-et-publication) — 12
 - [Protocole A2A](#protocole-a2a) — 19
@@ -1157,6 +1157,16 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   nomme ce qui n'a pas été lu ; l'identifiant d'une série suivie fait 64 caractères, et au téléphone sa fin
   était coupée alors que le contrôle de largeur de la page passait. `.a2ui-coverage` coupe donc n'importe où,
   dans la console et dans `/app`, et `a2ui.mjs` mesure le bandeau contre sa vue, pas contre la page.
+- **La zone qui défile n'est pas toujours celle qu'on croit.** Au bureau, c'est `main` et non `#transcript` :
+  écrire `transcript.scrollTop` n'y faisait rien, et la deuxième réponse d'une conversation restait sous
+  l'écran. `chat.js` amène la question envoyée en haut par `scrollIntoView`, qui vaut pour les deux mises en
+  page, et cesse dès que quelqu'un a fait défiler. Au téléphone, deux zones emboîtées ne laissaient voir que
+  deux lignes : il n'en reste qu'une. Test : `a2ui.mjs`, « la question suivante monte en haut ».
+- **Quitter une conversation n'arrête pas ce qu'elle attend.** L'arrêt du flux revenait écrire « Flux
+  interrompu » dans la conversation suivante, et un appel bloquant y posait sa réponse. `shownConversation`
+  change à chaque départ ; ce qui revient ensuite va dans l'historique, pas à l'écran. Test : `a2ui.mjs`,
+  « quitter une conversation pendant la réponse ». Purgée pendant sa réponse, elle se réécrivait même dans le
+  navigateur : `purged` l'empêche.
 
 ## Tests
 

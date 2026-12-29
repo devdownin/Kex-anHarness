@@ -43,11 +43,72 @@ export function renderSurfaceEvent(event, options = {}) {
   const section = el('section', 'a2ui-surface');
   section.dataset.surfaceId = surface.id;
   section.setAttribute('aria-label', `Vue du résultat de ${event.tool || 'l’outil'}`);
-  section.append(content);
   const origin = el('p', 'a2ui-origin',
     `Vue tirée du résultat de ${event.tool || 'l’outil'} : aucune valeur n’y est écrite par le modèle.`);
-  section.append(origin);
+  section.append(...foldable(surface.id, content, origin));
   return { node: section, errors };
+}
+
+// ── Vues repliées ────────────────────────────────────────────────────────
+//
+// Quatre outils sous une réponse faisaient trois écrans. Chaque vue se replie sur sa ligne de titre,
+// complétée par son premier chiffre et par ses réserves : replier ne doit jamais cacher qu'un relevé
+// est partiel ou qu'une ligne est en échec. Tout est lu dans la vue déjà dessinée, rien n'est recalculé.
+
+/** Ce que la personne a ouvert ou refermé, gardé quand la vue est redessinée. */
+const chosen = new Map();
+
+export const keepSurfaceOpen = (surfaceId) => { if (surfaceId) chosen.set(surfaceId, true); };
+
+/** Sans titre à montrer une fois repliée, une vue reste ouverte. */
+function foldable(surfaceId, content, origin) {
+  const head = content.firstElementChild;
+  if (!head || !(head.matches('.a2ui-title') || head.querySelector(':scope > .a2ui-title'))) return [content, origin];
+  const fold = el('details', 'a2ui-fold');
+  fold.open = true;
+  // L'espace utilisateur retient l'état des `details` par libellé : ici l'état tient à la vue.
+  fold.dataset.preferenceBound = 'true';
+  const line = el('summary');
+  line.append(head, glance(content, head));
+  line.addEventListener('click', () => chosen.set(surfaceId, !fold.open));
+  const body = el('div', 'a2ui-fold-body');
+  body.append(content, origin);
+  fold.append(line, body);
+  return [fold];
+}
+
+function glance(content, head) {
+  const box = el('span', 'a2ui-glance');
+  const figure = content.querySelector('.a2ui-measure');
+  if (figure) {
+    box.append(el('span', null, `${figure.querySelector('.a2ui-measure-label').textContent} : ${
+      figure.querySelector('.a2ui-measure-value').textContent}`));
+  }
+  const failed = content.querySelectorAll('.state-tag[data-state="ERROR"]').length;
+  if (failed && !head.querySelector('.state-tag[data-state="ERROR"]')) {
+    box.append(el('span', 'a2ui-glance-note', `${failed} en alerte`));
+  }
+  if (content.querySelector('.a2ui-coverage .banner')) box.append(el('span', 'a2ui-glance-note', 'relevé avec réserves'));
+  return box;
+}
+
+const SEVERITY = ['ERROR', 'WARNING', 'UNKNOWN'];
+
+/**
+ * Une vue seule reste ouverte ; parmi plusieurs, seule la plus grave l'est, et aucune quand rien
+ * n'alerte. Ce que la personne a ouvert ou refermé elle-même passe avant.
+ */
+export function foldSurfaces(box) {
+  const folds = [...box.querySelectorAll('.a2ui-fold')];
+  const rank = (fold) => SEVERITY.findIndex((state) => fold.querySelector(`.state-tag[data-state="${state}"]`));
+  let worst = null;
+  for (const fold of folds) {
+    if (rank(fold) >= 0 && (!worst || rank(fold) < rank(worst))) worst = fold;
+  }
+  for (const fold of folds) {
+    const id = fold.closest('.a2ui-surface').dataset.surfaceId;
+    fold.open = chosen.get(id) ?? (box.childElementCount === 1 || fold === worst);
+  }
 }
 
 function render(context, id, scope, depth, ancestors) {
@@ -526,6 +587,7 @@ function cell(column, row) {
     td.dataset.sort = text(raw);
   } else {
     td.textContent = text(raw) || ABSENT;
+    if (td.textContent.length > 40) td.className = 'long';
   }
   return td;
 }

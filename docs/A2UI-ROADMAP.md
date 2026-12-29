@@ -22,6 +22,10 @@ Conséquences :
 - le texte de la réponse reste entier : copie, mémoire et contrôle des chiffres portent sur lui ;
 - une vue qui ne se compose pas est une vue en moins, jamais un échange en échec.
 
+Plusieurs vues sous une même réponse se replient, dans la console comme dans `/app` : la plus grave reste
+ouverte, les autres tiennent sur leur ligne de titre avec leur premier chiffre. Une ligne repliée dit aussi
+« relevé avec réserves » et le nombre de lignes en alerte : replier ne doit rien faire passer pour sain.
+
 ## Phases
 
 | Phase | Contenu | État |

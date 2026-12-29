@@ -5,6 +5,7 @@
 // comprendre ce qui se passe.
 
 import {
+  confirmAction,
   $, ago, api, busy, credentials, dismissDrawer, el, empty, failure, featureApi, featureEnabled, headers, onCredentialChange,
   openDrawer, registerDrawer, report,
   params, setDrawerParam, setParams,
@@ -15,7 +16,7 @@ import { wireProcessWizard } from './process-creation.js';
 // que la norme retire et que Spring Framework 7.1 émet désormais.
 import { events as serverSentEvents, progressText } from './user-stream.js';
 import { copyText, renderMarkdown } from './markdown-view.js';
-import { renderSurfaceEvent } from './a2ui-renderer.js';
+import { foldSurfaces, keepSurfaceOpen, renderSurfaceEvent } from './a2ui-renderer.js';
 import { replaceSurface } from './a2ui-model.js';
 
 const CONVERSATION_STORAGE = 'kex.agent.conversation';
@@ -163,7 +164,12 @@ function touchIndex(id, label) {
   writeIndex(remaining);
 }
 
+// Supprimée pendant sa réponse, une conversation voit encore revenir la fin de son flux : l'écrire
+// referait exister dans ce navigateur ce que la personne vient d'effacer.
+const purged = new Set();
+
 function removeFromIndex(id) {
+  purged.add(id);
   writeIndex(readIndex().filter((entry) => entry.id !== id));
   const contexts = readContextConversations();
   Object.entries(contexts).forEach(([contextId, conversation]) => {
@@ -212,7 +218,7 @@ function readTranscript(id) {
 }
 
 function appendTranscript(id, turn) {
-  if (!id) return;
+  if (!id || purged.has(id)) return;
   if (isolatedConversationIds.has(id) && workspaceTransfer?.conversationId !== id) return;
   if (workspaceTransfer?.conversationId === id) {
     workspaceRequest(row => {
@@ -256,11 +262,88 @@ function addTurn(role, text) {
   const bubble = el('div', 'bubble');
   updateBubble(bubble, role, text);
   turn.append(bubble);
-  const transcript = $('#transcript');
-  transcript.append(turn);
-  transcript.scrollTop = transcript.scrollHeight;
+  $('#transcript').append(turn);
+  keepQuestion();
   return { turn, bubble };
 }
+
+// ── Où regarde la page ───────────────────────────────────────────────────
+//
+// Au bureau, c'est `main` qui défile et non la transcription : écrire `transcript.scrollTop` n'y
+// faisait rien, et la deuxième réponse restait sous l'écran. `scrollIntoView` vaut pour les deux mises
+// en page. La question envoyée monte en haut et y reste pendant que la réponse s'écrit dessous : on
+// lit depuis le début, au lieu d'être tiré vers la fin.
+let followed = null;
+
+function followQuestion(turn) {
+  followed = { turn, top: turn.getBoundingClientRect().top };
+  keepQuestion();
+}
+
+/** Ne ramène la question en haut que si personne n'a fait défiler depuis la dernière fois. */
+function keepQuestion() {
+  if (!followed) return;
+  if (!followed.turn.isConnected || Math.abs(followed.turn.getBoundingClientRect().top - followed.top) > 4) {
+    followed = null;
+    return;
+  }
+  reveal(followed.turn);
+  followed.top = followed.turn.getBoundingClientRect().top;
+}
+
+const reveal = (turn) => turn?.scrollIntoView({ block: 'start', inline: 'nearest' });
+
+/** Le bouton n'existe que quand le dernier tour est hors de l'écran : sinon il n'a rien à montrer. */
+function wireLatest() {
+  const jump = $('#latest-answer');
+  const transcript = $('#transcript');
+  const seen = new IntersectionObserver((entries) => {
+    jump.hidden = entries.at(-1).isIntersecting;
+    // La marge du bas est la place de la saisie, qui recouvre la fin de la page.
+  }, { rootMargin: '0px 0px -110px 0px' });
+  new MutationObserver(() => {
+    seen.disconnect();
+    if (transcript.lastElementChild) seen.observe(transcript.lastElementChild);
+    else jump.hidden = true;
+  }).observe(transcript, { childList: true });
+  if (transcript.lastElementChild) seen.observe(transcript.lastElementChild);
+  jump.addEventListener('click', () => {
+    followed = null;
+    reveal(transcript.lastElementChild);
+    $('#prompt').focus({ preventScroll: true });
+  });
+}
+
+// Changer de conversation pendant une réponse : ce qui revient ensuite appartient à l'ancienne et ne
+// s'écrit plus à l'écran.
+let shownConversation = 0;
+
+function emptyConversation() {
+  shownConversation++;
+  inFlight?.abort();
+  followed = null;
+  setConversation(null);
+  $('#transcript').replaceChildren();
+  renderToolLog([]);
+}
+
+/** Repartir d'une page blanche sans rien supprimer : l'échange quitté reste dans « Conversations ». */
+function newConversation() {
+  emptyConversation();
+  // Une demande venue de l'espace utilisateur garde son propre stockage ; la suite n'en fait plus partie.
+  if (workspaceTransfer) {
+    workspaceTransfer = null;
+    setConversation(null);
+  }
+  $('#prompt').focus();
+}
+
+const confirmPurge = (label) => confirmAction({
+  title: 'Supprimer la conversation',
+  lines: [['Conversation', label || 'Conversation en cours'],
+    ['Effet', 'Les messages et la mémoire de cet échange sont effacés. Rien ne permet de les retrouver.']],
+  accept: 'Supprimer la conversation',
+});
 
 // ── Questions de relance ─────────────────────────────────────────────────
 //
@@ -305,8 +388,6 @@ async function offerSuggestions(turn, question, answer) {
   const items = (Array.isArray(result?.suggestions) ? result.suggestions : [])
     .filter((text) => typeof text === 'string' && text.trim()).slice(0, 3);
   if (!items.length) return;
-  const transcript = $('#transcript');
-  const stick = nearBottom(transcript);
   const box = el('div', 'turn-suggestions');
   box.setAttribute('role', 'group');
   box.setAttribute('aria-label', 'Questions suggérées');
@@ -325,7 +406,7 @@ async function offerSuggestions(turn, question, answer) {
     box.append(button);
   }
   turn.append(box);
-  if (stick) transcript.scrollTop = transcript.scrollHeight;
+  keepQuestion();
 }
 
 // La dernière suggestion placée dans le champ. Envoyée telle quelle, elle est signalée au serveur
@@ -672,6 +753,7 @@ function renderSurface(turn, surface, live = {}) {
   }
   const node = surfaceNode(surface, live);
   if (node) box.append(node);
+  foldSurfaces(box);
 }
 
 function surfaceNode(surface, live) {
@@ -703,8 +785,11 @@ async function runSurfaceAction(node, surface, message, live) {
     node?.append(el('p', 'banner a2ui-action-error', `Action impossible : ${error.message}`));
     return;
   }
+  keepSurfaceOpen(next.surfaceId);
   const fresh = surfaceNode(next, live);
+  const box = node?.closest('.turn-surfaces');
   if (node && fresh) node.replaceWith(fresh);
+  if (box) foldSurfaces(box);
   const pending = live.surfaces;
   const index = Array.isArray(pending) ? pending.indexOf(surface) : -1;
   if (index >= 0) pending[index] = next;
@@ -747,7 +832,7 @@ function renderToolLog(calls) {
 /** Ce que le flux touche hors de lui-même, pour la Conversation ; le panneau contextuel fournit le sien. */
 const mainSurface = (message) => ({
   conversation: () => conversationId,
-  transcript: () => $('#transcript'),
+  settle: keepQuestion,
   agentTurn: () => addTurn('agent', ''),
   hold: (controller) => { inFlight = controller; },
   started: (id) => {
@@ -806,6 +891,12 @@ async function sendStreaming(message, surface = mainSurface(message)) {
       cancelAnimationFrame(pendingFrame);
       pendingFrame = 0;
     }
+    if (surface.settle) {
+      updateBubble(bubble, 'agent', accumulatedText);
+      surface.settle();
+      return;
+    }
+    // Le panneau contextuel, lui, défile seul : on y suit la fin tant qu'on y est.
     const transcript = surface.transcript();
     const stick = nearBottom(transcript);
     updateBubble(bubble, 'agent', accumulatedText);
@@ -864,6 +955,7 @@ async function sendStreaming(message, surface = mainSurface(message)) {
         const view = JSON.parse(event.data);
         surfaces.push(view);
         renderSurface(turn, view, { conversationId: () => ownConversationId, surfaces });
+        surface.settle?.();
       } else if (event.name === 'tool') {
         const call = JSON.parse(event.data);
         const index = runningTools.indexOf(call.tool);
@@ -904,6 +996,7 @@ async function sendStreaming(message, surface = mainSurface(message)) {
         surface.retry(turn);
       }
     }
+    surface.settle?.();
     if (ownConversationId) {
       appendTranscript(ownConversationId, {
         role: 'agent',
@@ -928,12 +1021,17 @@ async function sendStreaming(message, surface = mainSurface(message)) {
 
 async function sendBlocking(message) {
   const requestCredential = credentials.get();
+  const shown = shownConversation;
   const answer = await api('/api/agent/chat', { method: 'POST', body: { conversationId, message } });
   if (requestCredential !== credentials.get()) return;
-  setConversation(answer.conversationId);
+  // L'appel bloquant ne s'arrête pas : une conversation quittée entre-temps reçoit quand même sa
+  // réponse, dans l'historique et non sur la page blanche qui l'a remplacée.
+  const left = shown !== shownConversation;
+  if (!left) setConversation(answer.conversationId);
   appendTranscript(answer.conversationId, { role: 'user', text: message });
   touchIndex(answer.conversationId, message.slice(0, 48));
   const { turn } = addTurn('agent', answer.content);
+  if (left) turn.remove();
   renderToolChips(turn, answer.tools || []);
   const surfaces = Array.isArray(answer.surfaces) ? [...answer.surfaces] : [];
   const conversation = answer.conversationId;
@@ -945,7 +1043,8 @@ async function sendBlocking(message) {
   renderUsage(turn, answer.usage);
   renderRouting(turn, answer.routing);
   renderCopyAction(turn, answer.content);
-  renderToolLog(answer.tools || []);
+  if (!left) renderToolLog(answer.tools || []);
+  keepQuestion();
   appendTranscript(answer.conversationId, {
     role: 'agent',
     text: answer.content,
@@ -960,11 +1059,12 @@ async function sendBlocking(message) {
   });
   const truncated = TRUNCATED.has((answer.finishReason || '').toLowerCase());
   if (truncated) offerRetry(turn, message);
-  return !truncated && answer.content?.trim() ? { turn, text: answer.content } : null;
+  return !left && !truncated && answer.content?.trim() ? { turn, text: answer.content } : null;
 }
 
 /** Redessine une conversation déjà connue depuis sa transcription locale, sans appel réseau. */
 function replay(id) {
+  shownConversation++;
   $('#transcript').replaceChildren();
   shownOutage = { conversation: null, key: '' };
   let lastTools = [];
@@ -989,6 +1089,9 @@ function replay(id) {
     }
   });
   renderToolLog(lastTools);
+  // Reprendre, c'est relire le dernier échange depuis sa question.
+  followed = null;
+  reveal([...$('#transcript').querySelectorAll('.turn.user')].at(-1));
 }
 
 function historyRow(entry) {
@@ -1004,6 +1107,7 @@ function historyRow(entry) {
   remove.type = 'button';
   remove.setAttribute('aria-label', `Supprimer : ${entry.label}`);
   remove.addEventListener('click', () => busy(remove, async () => {
+    if (!await confirmPurge(entry.label)) return;
     try {
       await api(`/api/agent/conversations/${encodeURIComponent(entry.id)}`, { method: 'DELETE' });
     } catch (error) {
@@ -1012,11 +1116,7 @@ function historyRow(entry) {
       if (error.status !== 404) report(error);
     }
     removeFromIndex(entry.id);
-    if (entry.id === conversationId) {
-      setConversation(null);
-      $('#transcript').replaceChildren();
-      renderToolLog([]);
-    }
+    if (entry.id === conversationId) emptyConversation();
     openHistory();
   }));
   const resume = el('button', 'primary', 'Reprendre');
@@ -1169,7 +1269,7 @@ export function wire(onUnauthorized) {
 
     clearSuggestions();
     reportUsedSuggestion(message);
-    addTurn('user', message);
+    followQuestion(addTurn('user', message).turn);
     field.value = '';
     resizeComposer(field);
     renderToolLog([]);
@@ -1178,10 +1278,13 @@ export function wire(onUnauthorized) {
     $('#send').disabled = true;
     $('#abort').hidden = !streaming;
     let answered = null;
+    const shown = shownConversation;
     try {
       answered = await (streaming ? sendStreaming(message) : sendBlocking(message));
     } catch (error) {
-      if (error.name === 'AbortError') addTurn('error', 'Flux interrompu.');
+      // Conversation quittée pendant la réponse : son arrêt ne concerne pas celle qui est à l'écran.
+      if (shown !== shownConversation) { if (error.name !== 'AbortError') report(error); }
+      else if (error.name === 'AbortError') addTurn('error', 'Flux interrompu.');
       else {
         offerRetry(addTurn('error', error.message).turn, message);
         report(error);
@@ -1189,7 +1292,7 @@ export function wire(onUnauthorized) {
     } finally {
       $('#send').disabled = false;
       $('#abort').hidden = true;
-      field.focus();
+      field.focus({ preventScroll: true });
     }
     // Après la main rendue : les suggestions arrivent quand elles arrivent, sans bloquer l'envoi suivant.
     if (answered) offerSuggestions(answered.turn, message, answered.text);
@@ -1208,19 +1311,20 @@ export function wire(onUnauthorized) {
   });
 
   $('#clear-conversation').addEventListener('click', async () => {
-    if (!conversationId) return;
+    const id = conversationId;
+    if (!id || !await confirmPurge(readIndex().find((entry) => entry.id === id)?.label)) return;
     try {
-      await api(`/api/agent/conversations/${encodeURIComponent(conversationId)}`, { method: 'DELETE' });
-      removeFromIndex(conversationId);
-      setConversation(null);
-      $('#transcript').replaceChildren();
-      renderToolLog([]);
+      await api(`/api/agent/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      removeFromIndex(id);
+      if (id === conversationId) emptyConversation();
     } catch (error) {
       report(error);
     }
   });
 
   $('#open-history').addEventListener('click', openHistory);
+  $('#new-conversation').addEventListener('click', newConversation);
+  wireLatest();
 
   // Lien profond depuis Argos Explorer / la suite (#/chat?q=...) : pré-remplit le champ
   // sans jamais envoyer automatiquement, l'opérateur garde la main sur la requête.
