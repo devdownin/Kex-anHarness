@@ -146,6 +146,9 @@ await check('l’assistant d’incident montre l’outil en cours, s’arrête, 
     assert.equal(await page.isEnabled('#context-chat-send'), true);
     assert.equal(await page.isHidden('#context-chat-abort'), true);
     assert.equal(await page.locator('#context-chat-transcript .chip.running').count(), 0);
+    // La page affiche l'arrêt avant que le serveur ne voie la connexion tomber : on attend ce second fait.
+    const limit = Date.now() + 5000;
+    while (closed === 0 && Date.now() < limit) await page.waitForTimeout(20);
     assert.ok(closed > 0, 'l’arrêt ferme la connexion : le serveur cesse de travailler');
   } finally { await context.close(); }
 });

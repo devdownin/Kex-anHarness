@@ -18,7 +18,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
 - [Console et espace utilisateur](#console-et-espace-utilisateur) — 59
-- [Tests](#tests) — 15
+- [Tests](#tests) — 16
 - [CI, image et publication](#ci-image-et-publication) — 12
 - [Protocole A2A](#protocole-a2a) — 19
 
@@ -1216,6 +1216,11 @@ Mockito, Playwright, scripts navigateur et leur indépendance.
   par `supervision`, et le cycle est passé inaperçu faute de règle. `RiskLevel` vit désormais dans
   `supervision`, et `PackageCycleTest` échoue dès qu'un nouveau cycle entre paquets de premier
   niveau apparaît — les onze antérieurs y sont listés, à retirer à mesure qu'ils se rompent.
+
+- **Ce que l'écran affiche ne prouve pas que le serveur l'a déjà vu.** `supervisor-triage.mjs` lisait
+  le compteur de connexions fermées dès que « Réponse arrêtée » s'affichait : sous charge, la
+  fermeture arrive quelques millisecondes plus tard et le cas échouait en CI. Un fait observé dans un
+  autre processus s'attend, avec une limite.
 
 ## CI, image et publication
 
