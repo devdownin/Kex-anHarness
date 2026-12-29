@@ -1,0 +1,51 @@
+{
+  "data": {
+    "topic": "orders.validated",
+    "groupId": "billing",
+    "keyField": "$.orderId",
+    "pendingRecords": {
+      "value": 435,
+      "measured": true,
+      "reason": null
+    },
+    "recordsRead": 435,
+    "distinctKeys": {
+      "value": 333,
+      "measured": true,
+      "reason": null
+    },
+    "keysUnreadable": 0,
+    "oldestPendingAt": {
+      "value": "2026-12-29T14:33:59.639Z",
+      "measured": true,
+      "reason": null
+    },
+    "sampleKeys": [
+      "o-451",
+      "o-452",
+      "o-454",
+      "o-458",
+      "o-459",
+      "o-463",
+      "o-465",
+      "o-469",
+      "o-471",
+      "o-472"
+    ],
+    "exhaustive": true,
+    "partitionsUnmeasured": []
+  },
+  "coverage": {
+    "topicsRequested": 1,
+    "topicsScanned": 1,
+    "topicsNotReached": [],
+    "recordsScanned": 435,
+    "elapsedMs": 303,
+    "stopReason": "EXHAUSTED",
+    "windowStart": null,
+    "windowEnd": null,
+    "resumeToken": null
+  },
+  "warnings": [],
+  "truncated": false
+}

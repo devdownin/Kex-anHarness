@@ -1874,6 +1874,8 @@ table.grid .sparkline { display: block; width: 90px; height: 18px; overflow: vis
 .a2ui-measure-value { font-size: 18px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .a2ui-measure-value.unmeasured { font-size: 15px; font-weight: 400; }
 .a2ui-measure-reason { margin: 0; overflow-wrap: anywhere; }
+/* L'identifiant d'une série non lue fait 64 caractères sans espace : il élargissait la vue au téléphone. */
+.a2ui-coverage { overflow-wrap: anywhere; }
 .a2ui-coverage .banner { margin: 0 0 6px; }
 .a2ui-coverage .hint:last-child, .a2ui-coverage .banner:last-child { margin-bottom: 0; }
 .a2ui-table { min-width: 0; }

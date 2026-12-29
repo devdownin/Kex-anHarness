@@ -1,0 +1,143 @@
+{
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "coverage", "changes", "watched" ]
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Changements récents"
+  }, {
+    "id" : "coverage",
+    "component" : "CoverageBanner",
+    "coverage" : {
+      "@path" : "/coverage"
+    },
+    "warnings" : {
+      "@path" : "/warnings"
+    },
+    "truncated" : {
+      "@path" : "/truncated"
+    }
+  }, {
+    "id" : "changes",
+    "component" : "DataTable",
+    "caption" : "Ce qui a changé",
+    "rows" : {
+      "@path" : "/changes"
+    },
+    "note" : {
+      "@path" : "/changesNote"
+    },
+    "columns" : [ {
+      "label" : "Topic",
+      "kind" : "link",
+      "hrefKey" : "href",
+      "key" : "topic"
+    }, {
+      "label" : "Changement",
+      "kind" : "text",
+      "key" : "kind"
+    }, {
+      "label" : "Sur",
+      "kind" : "text",
+      "key" : "subject"
+    }, {
+      "label" : "Avant",
+      "kind" : "text",
+      "key" : "before"
+    }, {
+      "label" : "Après",
+      "kind" : "text",
+      "key" : "after"
+    }, {
+      "format" : "timestamp",
+      "label" : "Entre",
+      "kind" : "measured",
+      "key" : "observedAfter"
+    }, {
+      "format" : "timestamp",
+      "label" : "Et",
+      "kind" : "measured",
+      "key" : "observedBy"
+    } ]
+  }, {
+    "id" : "watched",
+    "component" : "DataTable",
+    "caption" : "Topics surveillés",
+    "rows" : {
+      "@path" : "/watched"
+    },
+    "note" : {
+      "@path" : "/watchedNote"
+    },
+    "columns" : [ {
+      "label" : "Topic",
+      "kind" : "text",
+      "key" : "topic"
+    }, {
+      "format" : "timestamp",
+      "label" : "Observé depuis",
+      "kind" : "measured",
+      "key" : "since"
+    }, {
+      "label" : "Relevés",
+      "kind" : "number",
+      "key" : "readings"
+    } ]
+  } ],
+  "dataModel" : {
+    "coverage" : {
+      "complete" : false,
+      "notReached" : [ ],
+      "topicsRequested" : 2,
+      "topicsScanned" : 2,
+      "topicsNotReached" : [ ],
+      "recordsScanned" : 0,
+      "elapsedMs" : 140,
+      "stopReason" : "PARTIAL_FAILURE",
+      "windowStart" : "2026-12-29T15:04:06.276Z",
+      "windowEnd" : "2026-12-29T15:04:26.956Z"
+    },
+    "warnings" : [ {
+      "severity" : "WARN",
+      "code" : "NOT_OBSERVED_BEFORE",
+      "message" : "[orders.validated, orders.received] not watched by this server since the instant asked; a change before their first reading cannot be seen"
+    } ],
+    "truncated" : false,
+    "changes" : [ {
+      "topic" : "orders.validated",
+      "href" : "https://explorer.example/topic/orders.validated",
+      "kind" : "Configuration",
+      "subject" : "retention.ms",
+      "before" : "604800000",
+      "after" : "3600000",
+      "observedAfter" : {
+        "value" : 1798556646276,
+        "measured" : true
+      },
+      "observedBy" : {
+        "value" : 1798556666956,
+        "measured" : true
+      }
+    } ],
+    "changesNote" : "",
+    "watched" : [ {
+      "topic" : "orders.validated",
+      "since" : {
+        "value" : 1798556646276,
+        "measured" : true
+      },
+      "readings" : 2
+    }, {
+      "topic" : "orders.received",
+      "since" : {
+        "value" : 1798556646276,
+        "measured" : true
+      },
+      "readings" : 2
+    } ],
+    "watchedNote" : ""
+  }
+}

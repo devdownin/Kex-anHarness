@@ -1,0 +1,171 @@
+{
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "coverage", "series" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "subject", "verdict" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Seuils bientôt franchis"
+  }, {
+    "id" : "subject",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/subject"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "verdict",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/verdict"
+    },
+    "tone" : {
+      "@path" : "/tone"
+    }
+  }, {
+    "id" : "coverage",
+    "component" : "CoverageBanner",
+    "coverage" : {
+      "@path" : "/coverage"
+    },
+    "warnings" : {
+      "@path" : "/warnings"
+    },
+    "truncated" : {
+      "@path" : "/truncated"
+    }
+  }, {
+    "id" : "series",
+    "component" : "DataTable",
+    "caption" : "Séries évaluées",
+    "rows" : {
+      "@path" : "/series"
+    },
+    "note" : {
+      "@path" : "/seriesNote"
+    },
+    "columns" : [ {
+      "label" : "Série",
+      "kind" : "text",
+      "key" : "series"
+    }, {
+      "label" : "Résultat",
+      "kind" : "badge",
+      "toneKey" : "tone",
+      "key" : "outcome"
+    }, {
+      "label" : "Seuil",
+      "kind" : "measured",
+      "key" : "threshold"
+    }, {
+      "label" : "Borne prudente prévue",
+      "kind" : "measured",
+      "key" : "bound"
+    }, {
+      "format" : "timestamp",
+      "label" : "Avant le",
+      "kind" : "measured",
+      "key" : "until"
+    }, {
+      "label" : "Explication",
+      "kind" : "text",
+      "key" : "note"
+    } ]
+  } ],
+  "dataModel" : {
+    "subject" : "4 séries suivies",
+    "verdict" : "1 FRANCHISSEMENT PRÉVU",
+    "tone" : "danger",
+    "coverage" : {
+      "complete" : false,
+      "notReached" : [ "e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6" ],
+      "topicsRequested" : 4,
+      "topicsScanned" : 3,
+      "topicsNotReached" : [ "e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6e5f6" ],
+      "recordsScanned" : 0,
+      "elapsedMs" : 12,
+      "stopReason" : "PARTIAL_FAILURE"
+    },
+    "warnings" : [ ],
+    "truncated" : false,
+    "series" : [ {
+      "series" : "c3d4c3d4c3d4…",
+      "outcome" : "Franchissement prévu",
+      "tone" : "danger",
+      "threshold" : {
+        "value" : 1000,
+        "measured" : true
+      },
+      "bound" : {
+        "value" : 1184.2,
+        "measured" : true
+      },
+      "until" : {
+        "value" : 1798560268000,
+        "measured" : true
+      },
+      "note" : "Conservative bound crosses the threshold"
+    }, {
+      "series" : "e5f6e5f6e5f6…",
+      "outcome" : "Non évalué",
+      "tone" : "unknown",
+      "threshold" : {
+        "reason" : "Latest forecast is a LAST_VALUE fallback without an interval: model unavailable",
+        "measured" : false
+      },
+      "bound" : {
+        "reason" : "Latest forecast is a LAST_VALUE fallback without an interval: model unavailable",
+        "measured" : false
+      },
+      "until" : {
+        "reason" : "Latest forecast is a LAST_VALUE fallback without an interval: model unavailable",
+        "measured" : false
+      },
+      "note" : "Latest forecast is a LAST_VALUE fallback without an interval: model unavailable"
+    }, {
+      "series" : "a1b2a1b2a1b2…",
+      "outcome" : "Pas de franchissement",
+      "tone" : "ok",
+      "threshold" : {
+        "value" : 500,
+        "measured" : true
+      },
+      "bound" : {
+        "value" : 312.5,
+        "measured" : true
+      },
+      "until" : {
+        "value" : 1798560268000,
+        "measured" : true
+      },
+      "note" : "Conservative bound stays within the threshold"
+    }, {
+      "series" : "071807180718…",
+      "outcome" : "Sans seuil",
+      "tone" : "info",
+      "threshold" : {
+        "reason" : "No threshold policy is configured",
+        "measured" : false
+      },
+      "bound" : {
+        "reason" : "No threshold policy is configured",
+        "measured" : false
+      },
+      "until" : {
+        "reason" : "No threshold policy is configured",
+        "measured" : false
+      },
+      "note" : "No threshold policy is configured"
+    } ],
+    "seriesNote" : ""
+  }
+}

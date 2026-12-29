@@ -5,6 +5,9 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- **Neuf outils d'Explorer de plus en vues A2UI**, ceux d'un incident : tendance et rattrapage du retard, avancement d'un groupe, objets métier en attente, changements récents, déploiements, avant et après, seuils bientôt franchis, dossier d'incident.
+
 ## [0.90.0] — 2026-12-29
 
 ### Mise à jour depuis la 0.81.0

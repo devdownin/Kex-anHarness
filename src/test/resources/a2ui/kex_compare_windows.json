@@ -1,0 +1,172 @@
+{
+  "data": {
+    "previousStartMs": 1798555400000,
+    "previousEndMs": 1798556000000,
+    "recentStartMs": 1798556000000,
+    "recentEndMs": 1798556600000,
+    "topics": [
+      {
+        "topic": "orders.received",
+        "previous": {
+          "value": {
+            "startMs": 1798555400000,
+            "endMs": 1798556000000,
+            "offsetsProduced": 300,
+            "offsetsPerSecond": 0.5,
+            "silentBuckets": 0
+          },
+          "measured": true,
+          "reason": null
+        },
+        "recent": {
+          "value": {
+            "startMs": 1798556000000,
+            "endMs": 1798556600000,
+            "offsetsProduced": 300,
+            "offsetsPerSecond": 0.5,
+            "silentBuckets": 0
+          },
+          "measured": true,
+          "reason": null
+        },
+        "activityChangePercent": {
+          "value": 0.0,
+          "measured": true,
+          "reason": null
+        },
+        "activityTrend": "STABLE",
+        "lagChange": {
+          "value": null,
+          "measured": false,
+          "reason": "historical consumer lag is not available"
+        }
+      },
+      {
+        "topic": "orders.validated",
+        "previous": {
+          "value": {
+            "startMs": 1798555400000,
+            "endMs": 1798556000000,
+            "offsetsProduced": 196,
+            "offsetsPerSecond": 0.32666666666666666,
+            "silentBuckets": 0
+          },
+          "measured": true,
+          "reason": null
+        },
+        "recent": {
+          "value": {
+            "startMs": 1798556000000,
+            "endMs": 1798556600000,
+            "offsetsProduced": 100,
+            "offsetsPerSecond": 0.16666666666666666,
+            "silentBuckets": 0
+          },
+          "measured": true,
+          "reason": null
+        },
+        "activityChangePercent": {
+          "value": -48.97959183673469,
+          "measured": true,
+          "reason": null
+        },
+        "activityTrend": "DECREASING",
+        "lagChange": {
+          "value": null,
+          "measured": false,
+          "reason": "historical consumer lag is not available"
+        }
+      },
+      {
+        "topic": "orders.dlq",
+        "previous": {
+          "value": {
+            "startMs": 1798555400000,
+            "endMs": 1798556000000,
+            "offsetsProduced": 14,
+            "offsetsPerSecond": 0.023333333333333334,
+            "silentBuckets": 3
+          },
+          "measured": true,
+          "reason": null
+        },
+        "recent": {
+          "value": {
+            "startMs": 1798556000000,
+            "endMs": 1798556600000,
+            "offsetsProduced": 33,
+            "offsetsPerSecond": 0.055,
+            "silentBuckets": 0
+          },
+          "measured": true,
+          "reason": null
+        },
+        "activityChangePercent": {
+          "value": 135.71428571428572,
+          "measured": true,
+          "reason": null
+        },
+        "activityTrend": "INCREASING",
+        "lagChange": {
+          "value": null,
+          "measured": false,
+          "reason": "historical consumer lag is not available"
+        }
+      }
+    ],
+    "stages": [
+      {
+        "upstream": "orders.received",
+        "downstream": "orders.validated",
+        "previousDropPercent": {
+          "value": 34.666666666666664,
+          "measured": true,
+          "reason": null
+        },
+        "recentDropPercent": {
+          "value": 66.66666666666667,
+          "measured": true,
+          "reason": null
+        },
+        "changePoints": {
+          "value": 32.00000000000001,
+          "measured": true,
+          "reason": null
+        }
+      },
+      {
+        "upstream": "orders.validated",
+        "downstream": "orders.dlq",
+        "previousDropPercent": {
+          "value": 92.85714285714286,
+          "measured": true,
+          "reason": null
+        },
+        "recentDropPercent": {
+          "value": 67.0,
+          "measured": true,
+          "reason": null
+        },
+        "changePoints": {
+          "value": -25.85714285714286,
+          "measured": true,
+          "reason": null
+        }
+      }
+    ],
+    "explanation": "Produced offsets and adjacent-stage drops are correlated activity, not proof of records lost; lag, latency and application errors require other measurements."
+  },
+  "coverage": {
+    "topicsRequested": 3,
+    "topicsScanned": 3,
+    "topicsNotReached": [],
+    "recordsScanned": 0,
+    "elapsedMs": 144,
+    "stopReason": "EXHAUSTED",
+    "windowStart": "2026-12-29T14:43:20Z",
+    "windowEnd": "2026-12-29T15:03:20Z",
+    "resumeToken": null
+  },
+  "warnings": [],
+  "truncated": false
+}

@@ -1,0 +1,66 @@
+{
+  "data": {
+    "status": "READ",
+    "source": "ops.deployments",
+    "since": "2026-12-29T13:04:26Z",
+    "until": "2026-12-29T15:04:27.104Z",
+    "events": [
+      {
+        "at": "2026-12-29T14:08:57.339Z",
+        "timeSource": "PAYLOAD",
+        "service": "order-validator",
+        "componentId": null,
+        "version": "3.4.1",
+        "commit": "9f2c1ab",
+        "status": "SUCCEEDED",
+        "environment": "production",
+        "actor": "ci",
+        "description": null,
+        "partition": 2,
+        "offset": 0
+      },
+      {
+        "at": "2026-12-29T14:32:57.339Z",
+        "timeSource": "PAYLOAD",
+        "service": "billing-api",
+        "componentId": null,
+        "version": "1.12.0",
+        "commit": "77ab0de",
+        "status": "FAILED",
+        "environment": "production",
+        "actor": "ci",
+        "description": null,
+        "partition": 2,
+        "offset": 1
+      },
+      {
+        "at": "2026-12-29T14:49:57.339Z",
+        "timeSource": "PAYLOAD",
+        "service": "order-validator",
+        "componentId": null,
+        "version": "3.5.0",
+        "commit": "c04d9e1",
+        "status": "SUCCEEDED",
+        "environment": "production",
+        "actor": "ci",
+        "description": null,
+        "partition": 2,
+        "offset": 2
+      }
+    ],
+    "recordsUnreadable": 0
+  },
+  "coverage": {
+    "topicsRequested": 1,
+    "topicsScanned": 1,
+    "topicsNotReached": [],
+    "recordsScanned": 3,
+    "elapsedMs": 545,
+    "stopReason": "EXHAUSTED",
+    "windowStart": "2026-12-29T13:04:26Z",
+    "windowEnd": "2026-12-29T15:04:27.104Z",
+    "resumeToken": null
+  },
+  "warnings": [],
+  "truncated": false
+}

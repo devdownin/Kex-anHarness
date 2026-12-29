@@ -1,0 +1,235 @@
+{
+  "data": {
+    "process": "commandes",
+    "observedAt": 1798556668355,
+    "health": {
+      "measurementId": "0d0e450e-827b-4cf2-b628-d0e2dee1456a",
+      "process": "commandes",
+      "status": "WARNING",
+      "explanation": "a consumer is behind or rebalancing while the process remains observable",
+      "topics": [
+        "orders.received",
+        "orders.validated"
+      ],
+      "activity": [
+        {
+          "topic": "orders.received",
+          "windowStartMs": 1798555725000,
+          "windowEndMs": 1798556625000,
+          "bucketMs": 75000,
+          "counts": [
+            38,
+            37,
+            38,
+            37,
+            38,
+            37,
+            38,
+            37,
+            38,
+            37,
+            38,
+            37
+          ],
+          "offsetsProduced": 450,
+          "lastMessageAt": {
+            "value": 1798556667631,
+            "measured": true,
+            "reason": null
+          },
+          "silentBuckets": 0,
+          "partitionsMeasured": 3,
+          "partitionsTotal": 3,
+          "complete": true,
+          "note": null
+        },
+        {
+          "topic": "orders.validated",
+          "windowStartMs": 1798555725000,
+          "windowEndMs": 1798556625000,
+          "bucketMs": 75000,
+          "counts": [
+            17,
+            12,
+            13,
+            12,
+            13,
+            12,
+            13,
+            12,
+            13,
+            12,
+            13,
+            12
+          ],
+          "offsetsProduced": 154,
+          "lastMessageAt": {
+            "value": 1798556667631,
+            "measured": true,
+            "reason": null
+          },
+          "silentBuckets": 0,
+          "partitionsMeasured": 3,
+          "partitionsTotal": 3,
+          "complete": true,
+          "note": null
+        }
+      ],
+      "consumers": [
+        {
+          "topic": "orders.validated",
+          "groupId": "billing",
+          "verdict": "BEHIND",
+          "diagnosis": "435 record(s) waiting and members are assigned; ordinary on a live topic — compare the age over two calls to tell draining from stuck",
+          "state": "STABLE",
+          "recordLag": {
+            "value": 435,
+            "measured": true,
+            "reason": null
+          },
+          "lagMs": {
+            "value": 1828713,
+            "measured": true,
+            "reason": null
+          },
+          "assignedMembers": {
+            "value": 1,
+            "measured": true,
+            "reason": null
+          },
+          "partitionsWithoutCommit": 0
+        }
+      ],
+      "lastActivityAt": {
+        "value": 1798556667631,
+        "measured": true,
+        "reason": null
+      },
+      "offsetsProduced": {
+        "value": 604,
+        "measured": true,
+        "reason": null
+      },
+      "worstRecordLag": {
+        "value": 435,
+        "measured": true,
+        "reason": null
+      }
+    },
+    "topicActivity": [
+      {
+        "topic": "orders.received",
+        "windowStartMs": 1798555725000,
+        "windowEndMs": 1798556625000,
+        "bucketMs": 75000,
+        "counts": [
+          38,
+          37,
+          38,
+          37,
+          38,
+          37,
+          38,
+          37,
+          38,
+          37,
+          38,
+          37
+        ],
+        "offsetsProduced": 450,
+        "lastMessageAt": {
+          "value": 1798556667631,
+          "measured": true,
+          "reason": null
+        },
+        "silentBuckets": 0,
+        "partitionsMeasured": 3,
+        "partitionsTotal": 3,
+        "complete": true,
+        "note": null
+      },
+      {
+        "topic": "orders.validated",
+        "windowStartMs": 1798555725000,
+        "windowEndMs": 1798556625000,
+        "bucketMs": 75000,
+        "counts": [
+          17,
+          12,
+          13,
+          12,
+          13,
+          12,
+          13,
+          12,
+          13,
+          12,
+          13,
+          12
+        ],
+        "offsetsProduced": 154,
+        "lastMessageAt": {
+          "value": 1798556667631,
+          "measured": true,
+          "reason": null
+        },
+        "silentBuckets": 0,
+        "partitionsMeasured": 3,
+        "partitionsTotal": 3,
+        "complete": true,
+        "note": null
+      }
+    ],
+    "consumerDiagnostics": [
+      {
+        "topic": "orders.validated",
+        "groupId": "billing",
+        "verdict": "BEHIND",
+        "diagnosis": "435 record(s) waiting and members are assigned; ordinary on a live topic — compare the age over two calls to tell draining from stuck",
+        "state": "STABLE",
+        "recordLag": {
+          "value": 435,
+          "measured": true,
+          "reason": null
+        },
+        "lagMs": {
+          "value": 1828713,
+          "measured": true,
+          "reason": null
+        },
+        "assignedMembers": {
+          "value": 1,
+          "measured": true,
+          "reason": null
+        },
+        "partitionsWithoutCommit": 0
+      }
+    ],
+    "facts": [
+      "orders.received produced 450 offset(s) in the measured window",
+      "orders.received last observed a timestamped record at 1798556667631",
+      "orders.validated produced 154 offset(s) in the measured window",
+      "orders.validated last observed a timestamped record at 1798556667631",
+      "billing on orders.validated: BEHIND — 435 record(s) waiting and members are assigned; ordinary on a live topic — compare the age over two calls to tell draining from stuck"
+    ]
+  },
+  "coverage": {
+    "topicsRequested": 2,
+    "topicsScanned": 2,
+    "topicsNotReached": [],
+    "recordsScanned": 0,
+    "elapsedMs": 27,
+    "stopReason": "EXHAUSTED",
+    "windowStart": "2026-12-29T14:48:45Z",
+    "windowEnd": "2026-12-29T15:03:45Z",
+    "resumeToken": null
+  },
+  "warnings": [
+    {
+      "severity": "INFO",
+      "code": "BUDGET_CLAMPED",
+      "message": "maxGroups was clamped from 2147483647 to the server ceiling of 50"
+    }
+  ],
+  "truncated": false
+}

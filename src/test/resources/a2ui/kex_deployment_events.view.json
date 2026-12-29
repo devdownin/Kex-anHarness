@@ -1,0 +1,161 @@
+{
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "coverage", "events", "facts" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "subject", "verdict" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Déploiements"
+  }, {
+    "id" : "subject",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/subject"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "verdict",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/verdict"
+    },
+    "tone" : {
+      "@path" : "/tone"
+    }
+  }, {
+    "id" : "coverage",
+    "component" : "CoverageBanner",
+    "coverage" : {
+      "@path" : "/coverage"
+    },
+    "warnings" : {
+      "@path" : "/warnings"
+    },
+    "truncated" : {
+      "@path" : "/truncated"
+    }
+  }, {
+    "id" : "events",
+    "component" : "DataTable",
+    "caption" : "Mises en ligne",
+    "rows" : {
+      "@path" : "/events"
+    },
+    "note" : {
+      "@path" : "/eventsNote"
+    },
+    "columns" : [ {
+      "format" : "timestamp",
+      "label" : "Quand",
+      "kind" : "measured",
+      "key" : "at"
+    }, {
+      "label" : "Service",
+      "kind" : "text",
+      "key" : "service"
+    }, {
+      "label" : "Version",
+      "kind" : "text",
+      "key" : "version"
+    }, {
+      "label" : "Statut",
+      "kind" : "badge",
+      "toneKey" : "tone",
+      "key" : "status"
+    }, {
+      "label" : "Environnement",
+      "kind" : "text",
+      "key" : "environment"
+    }, {
+      "label" : "Commit",
+      "kind" : "text",
+      "key" : "commit"
+    }, {
+      "label" : "Par",
+      "kind" : "text",
+      "key" : "actor"
+    }, {
+      "label" : "Remarque",
+      "kind" : "text",
+      "key" : "note"
+    } ]
+  }, {
+    "id" : "facts",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/facts"
+    },
+    "variant" : "caption"
+  } ],
+  "dataModel" : {
+    "subject" : "ops.deployments",
+    "verdict" : "SOURCE LUE",
+    "tone" : "info",
+    "coverage" : {
+      "complete" : true,
+      "notReached" : [ ],
+      "topicsRequested" : 1,
+      "topicsScanned" : 1,
+      "topicsNotReached" : [ ],
+      "recordsScanned" : 3,
+      "elapsedMs" : 545,
+      "stopReason" : "EXHAUSTED",
+      "windowStart" : "2026-12-29T13:04:26Z",
+      "windowEnd" : "2026-12-29T15:04:27.104Z"
+    },
+    "warnings" : [ ],
+    "truncated" : false,
+    "events" : [ {
+      "at" : {
+        "value" : 1798555797339,
+        "measured" : true
+      },
+      "service" : "order-validator",
+      "version" : "3.5.0",
+      "status" : "SUCCEEDED",
+      "tone" : "ok",
+      "environment" : "production",
+      "commit" : "c04d9e1",
+      "actor" : "ci",
+      "note" : null
+    }, {
+      "at" : {
+        "value" : 1798554777339,
+        "measured" : true
+      },
+      "service" : "billing-api",
+      "version" : "1.12.0",
+      "status" : "FAILED",
+      "tone" : "danger",
+      "environment" : "production",
+      "commit" : "77ab0de",
+      "actor" : "ci",
+      "note" : null
+    }, {
+      "at" : {
+        "value" : 1798553337339,
+        "measured" : true
+      },
+      "service" : "order-validator",
+      "version" : "3.4.1",
+      "status" : "SUCCEEDED",
+      "tone" : "ok",
+      "environment" : "production",
+      "commit" : "9f2c1ab",
+      "actor" : "ci",
+      "note" : null
+    } ],
+    "eventsNote" : "",
+    "facts" : ""
+  }
+}

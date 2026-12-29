@@ -1,0 +1,56 @@
+{
+  "data": {
+    "groupId": "billing",
+    "verdict": "BEHIND",
+    "currentLag": {
+      "value": 435,
+      "measured": true,
+      "reason": null
+    },
+    "previousLag": {
+      "value": 435,
+      "measured": true,
+      "reason": null
+    },
+    "lagChange": {
+      "value": 0,
+      "measured": true,
+      "reason": null
+    },
+    "lagChangePerSecond": {
+      "value": 0.0,
+      "measured": true,
+      "reason": null
+    },
+    "producerRecordsPerSecond": {
+      "value": 4.226583754372328,
+      "measured": true,
+      "reason": null
+    },
+    "consumerRecordsPerSecond": {
+      "value": 4.226583754372328,
+      "measured": true,
+      "reason": null
+    },
+    "measuredAtMs": 1798556666604,
+    "previousAtMs": {
+      "value": 1798556646020,
+      "measured": true,
+      "reason": null
+    },
+    "caveat": "single-process snapshot, lost on restart; rates are offset/commit deltas, not application throughput"
+  },
+  "coverage": {
+    "topicsRequested": 2,
+    "topicsScanned": 2,
+    "topicsNotReached": [],
+    "recordsScanned": 0,
+    "elapsedMs": 121,
+    "stopReason": "EXHAUSTED",
+    "windowStart": null,
+    "windowEnd": null,
+    "resumeToken": null
+  },
+  "warnings": [],
+  "truncated": false
+}

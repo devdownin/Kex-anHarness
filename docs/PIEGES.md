@@ -17,7 +17,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 28
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
 - [Persistance et migrations](#persistance-et-migrations) — 4
-- [Console et espace utilisateur](#console-et-espace-utilisateur) — 60
+- [Console et espace utilisateur](#console-et-espace-utilisateur) — 61
 - [Tests](#tests) — 16
 - [CI, image et publication](#ci-image-et-publication) — 12
 - [Protocole A2A](#protocole-a2a) — 19
@@ -1153,6 +1153,10 @@ Rendu, interactions, accessibilité, surfaces et thèmes de l'interface sans bui
   le laissait muet jusqu'à la fin, sans arrêt possible, et le contexte transmis taisait depuis quand
   l'incident durait et quel outil portait chaque mesure. Un seul lecteur de flux (`sendStreaming`) sert
   les deux. Test : `src/test/browser/supervisor-triage.mjs`.
+- **Un identifiant sans espace sort de son bandeau sans élargir la page.** Le relevé partiel d'une vue A2UI
+  nomme ce qui n'a pas été lu ; l'identifiant d'une série suivie fait 64 caractères, et au téléphone sa fin
+  était coupée alors que le contrôle de largeur de la page passait. `.a2ui-coverage` coupe donc n'importe où,
+  dans la console et dans `/app`, et `a2ui.mjs` mesure le bandeau contre sa vue, pas contre la page.
 
 ## Tests
 

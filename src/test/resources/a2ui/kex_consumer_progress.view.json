@@ -1,0 +1,124 @@
+{
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "explanation", "measures", "facts", "coverage" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "subject", "verdict" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Avancement d'un consommateur"
+  }, {
+    "id" : "subject",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/subject"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "verdict",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/verdict"
+    },
+    "tone" : {
+      "@path" : "/tone"
+    }
+  }, {
+    "id" : "explanation",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/explanation"
+    }
+  }, {
+    "id" : "measures",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "consumed", "lagNow", "baseline" ]
+  }, {
+    "id" : "consumed",
+    "component" : "MeasuredValue",
+    "label" : "Messages validés depuis",
+    "value" : {
+      "@path" : "/consumed"
+    },
+    "unit" : "messages"
+  }, {
+    "id" : "lagNow",
+    "component" : "MeasuredValue",
+    "label" : "Retard restant",
+    "value" : {
+      "@path" : "/lagNow"
+    },
+    "unit" : "messages"
+  }, {
+    "id" : "baseline",
+    "component" : "MeasuredValue",
+    "label" : "Relevé de référence",
+    "value" : {
+      "@path" : "/baseline"
+    },
+    "format" : "timestamp"
+  }, {
+    "id" : "facts",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/facts"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "coverage",
+    "component" : "CoverageBanner",
+    "coverage" : {
+      "@path" : "/coverage"
+    },
+    "warnings" : {
+      "@path" : "/warnings"
+    },
+    "truncated" : {
+      "@path" : "/truncated"
+    }
+  } ],
+  "dataModel" : {
+    "subject" : "billing sur orders.validated",
+    "verdict" : "AVANCE",
+    "tone" : "ok",
+    "coverage" : {
+      "complete" : true,
+      "notReached" : [ ],
+      "topicsRequested" : 1,
+      "topicsScanned" : 1,
+      "topicsNotReached" : [ ],
+      "recordsScanned" : 0,
+      "elapsedMs" : 1,
+      "stopReason" : "EXHAUSTED",
+      "windowStart" : "2026-12-29T15:04:06.240Z",
+      "windowEnd" : "2026-12-29T15:04:26.630Z"
+    },
+    "warnings" : [ ],
+    "truncated" : false,
+    "explanation" : "2 partition(s) committed 87 record(s) further since the reference reading",
+    "facts" : "2 partitions avancées · 1 partition bloquée",
+    "consumed" : {
+      "value" : 87,
+      "measured" : true
+    },
+    "lagNow" : {
+      "value" : 435,
+      "measured" : true
+    },
+    "baseline" : {
+      "value" : 1798556646240,
+      "measured" : true
+    }
+  }
+}

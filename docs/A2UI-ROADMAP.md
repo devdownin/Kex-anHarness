@@ -269,9 +269,17 @@ dit sous les tableaux par topic, qu'il ne retire pas. Sur Explorer, les deux gro
 | `kex_topic_activity` | `TopicActivityPresenter` | Un graphique d'arrivées par topic, le dernier message, les tranches sans message |
 | `kex_metric_history`, `kex_forecast_metric` | `MetricSeriesPresenter` | Les relevés, puis la prévision en tirets avec sa bande d'incertitude |
 | `kex_cluster_health` | `ClusterHealthPresenter` | Verdict, brokers en ligne et attendus, contrôles faits par l'outil |
-| `kex_process_health` | `ProcessHealthPresenter` | Verdict, messages produits, plus grand retard, consommateurs, activité |
+| `kex_process_health`, `kex_incident_evidence` | `ProcessHealthPresenter` | Verdict, messages produits, plus grand retard, consommateurs, activité |
 | `kex_diagnose_consumer` | `ConsumerDiagnosisPresenter` | Verdict de l'outil, retard, âge du plus ancien message en attente, membres |
 | `kex_sql_query` | `SqlResultPresenter` | Les lignes, le moteur qui a répondu, ses avertissements |
+| `kex_consumer_lag_trend` | `ConsumerImpactPresenter` | Le retard augmente ou diminue, débits de production et de consommation |
+| `kex_catch_up_estimate` | `ConsumerImpactPresenter` | Quand le retard sera rattrapé, à débits constants |
+| `kex_consumer_progress` | `ConsumerImpactPresenter` | Si le groupe a avancé depuis une action, partitions bloquées |
+| `kex_pending_business_keys` | `ConsumerImpactPresenter` | Combien d'objets métier attendent ; « au moins » si le comptage est interrompu |
+| `kex_recent_changes` | `RecentChangesPresenter` | Configuration, partitions, groupes et offsets modifiés, entre deux relevés |
+| `kex_deployment_events` | `DeploymentEventsPresenter` | Les mises en ligne, la plus récente d'abord ; sans source, « inconnus, pas absents » |
+| `kex_compare_windows` | `WindowsComparisonPresenter` | Deux périodes côte à côte, écart entre étapes voisines |
+| `kex_list_predicted_threshold_breaches` | `PredictedBreachesPresenter` | Les séries dont la prévision franchit le seuil, puis les autres |
 | `spectra_search`, `spectra_ask` | `KnowledgePassagesPresenter` | Les passages et leur source, sans rien ajouter au texte |
 
 - **La vue lit le résultat entier.** Le modèle reçoit un texte borné (`max-result-chars`) ; la vue se compose
@@ -284,6 +292,9 @@ dit sous les tableaux par topic, qu'il ne retire pas. Sur Explorer, les deux gro
   `notifications/progress` du serveur en événement SSE `tool-progress` (au plus un tous les 250 ms), sous les
   deux protocoles MCP. Le message affiché vient du serveur : il passe par les mêmes filtres que le résultat.
   Un serveur qui n'envoie rien ne change rien à l'écran.
+
+Restent sans vue les outils qui listent ou préparent (`kex_list_topics`, `kex_infer_schema`,
+`kex_build_join`…) : le texte du modèle leur suffit.
 
 ## Limites connues
 
@@ -301,7 +312,8 @@ dit sous les tableaux par topic, qu'il ne retire pas. Sur Explorer, les deux gro
   depuis le serveur (`WorkspaceRequest.Turn`) n'en porte pas.
 - Un pair A2A reçoit les vues sans boutons : les actions A2UI entrantes (`action` en `DataPart`) ne sont
   pas traitées.
-- Les fixtures de `kex_metric_history`, `kex_forecast_metric` et `spectra_search` sont écrites d'après les
+- Les fixtures de `kex_metric_history`, `kex_forecast_metric`,
+  `kex_list_predicted_threshold_breaches` et `spectra_search` sont écrites d'après les
   types des serveurs, pas captées sur un serveur vivant.
 - Le catalogue Argos Supervisor n'est pas publié à son identifiant (la spécification ne l'exige pas) : un client A2A
   tiers doit l'embarquer pour l'annoncer, sinon il reçoit le texte seul.

@@ -535,7 +535,9 @@ if (SHOTS) {
 // ── Vues d'Explorer et d'Argos RAG : courbes, tableaux, liens ──
 
 const EXPLORER_VIEWS = ['kex_topic_activity', 'kex_forecast_metric', 'kex_metric_history', 'kex_cluster_health',
-  'kex_diagnose_consumer', 'kex_process_health', 'kex_sql_query', 'spectra_search'];
+  'kex_diagnose_consumer', 'kex_process_health', 'kex_sql_query', 'kex_consumer_lag_trend', 'kex_catch_up_estimate', 'kex_consumer_progress',
+  'kex_pending_business_keys', 'kex_recent_changes', 'kex_deployment_events',
+  'kex_compare_windows', 'kex_list_predicted_threshold_breaches', 'kex_incident_evidence', 'spectra_search'];
 const explorerSurfaces = await Promise.all(EXPLORER_VIEWS.map(async (tool) => {
   const frozen = JSON.parse(await readFile(new URL(`../resources/a2ui/${tool}.view.json`, import.meta.url), 'utf8'));
   return { tool, surfaceId: `kex_${tool}`, messages: [{ version: '1.0',
@@ -546,7 +548,7 @@ const explorerStream = [['conversation', 'conv-explorer'], ...explorerSurfaces.m
 const viewOf = (page, tool) => page.locator(`.a2ui-surface[data-surface-id="kex_${tool}"]`);
 
 for (const [label, viewport] of [['bureau', { width: 1440, height: 900 }], ['téléphone', { width: 390, height: 844 }]]) {
-  await check(`les huit vues d’Explorer et de RAG se dessinent entières (${label})`, async () => {
+  await check(`les dix-sept vues d’Explorer et de RAG se dessinent entières (${label})`, async () => {
     const { context, page, pageErrors } = await chat(viewport, explorerStream);
     try {
       await viewOf(page, 'spectra_search').waitFor();
@@ -554,6 +556,13 @@ for (const [label, viewport] of [['bureau', { width: 1440, height: 900 }], ['té
       assert.doesNotMatch(await page.locator('#transcript').innerText(), /Vue partielle|illisible/);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(overflow <= 0, `la page déborde de ${overflow} px`);
+      // Un identifiant sans espace dans le bandeau sortait de la vue sans élargir la page.
+      const spilled = await page.locator('.a2ui-coverage').evaluateAll((banners) => banners.filter((banner) => {
+        const surface = banner.closest('.a2ui-surface');
+        return banner.getBoundingClientRect().right > surface.getBoundingClientRect().right + 1
+          || surface.scrollWidth > surface.clientWidth + 1;
+      }).map((banner) => banner.textContent.slice(0, 80)));
+      assert.deepEqual(spilled, []);
       if (SHOTS) for (const tool of EXPLORER_VIEWS) await viewOf(page, tool).screenshot({ path: `${SHOTS}/${label}-${tool}.png` });
       assert.deepEqual(pageErrors, []);
     } finally { await context.close(); }

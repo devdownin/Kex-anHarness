@@ -1,0 +1,140 @@
+{
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "explanation", "measures", "facts", "coverage" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "subject", "verdict" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Rattrapage du retard"
+  }, {
+    "id" : "subject",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/subject"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "verdict",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/verdict"
+    },
+    "tone" : {
+      "@path" : "/tone"
+    }
+  }, {
+    "id" : "explanation",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/explanation"
+    }
+  }, {
+    "id" : "measures",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "backlog", "produced", "read", "catchUpAt" ]
+  }, {
+    "id" : "backlog",
+    "component" : "MeasuredValue",
+    "label" : "Retard",
+    "value" : {
+      "@path" : "/backlog"
+    },
+    "unit" : "messages"
+  }, {
+    "id" : "produced",
+    "component" : "MeasuredValue",
+    "label" : "Production",
+    "value" : {
+      "@path" : "/produced"
+    },
+    "unit" : "msg/s"
+  }, {
+    "id" : "read",
+    "component" : "MeasuredValue",
+    "label" : "Consommation",
+    "value" : {
+      "@path" : "/read"
+    },
+    "unit" : "msg/s"
+  }, {
+    "id" : "catchUpAt",
+    "component" : "MeasuredValue",
+    "label" : "Rattrapé vers",
+    "value" : {
+      "@path" : "/catchUpAt"
+    },
+    "format" : "timestamp"
+  }, {
+    "id" : "facts",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/facts"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "coverage",
+    "component" : "CoverageBanner",
+    "coverage" : {
+      "@path" : "/coverage"
+    },
+    "warnings" : {
+      "@path" : "/warnings"
+    },
+    "truncated" : {
+      "@path" : "/truncated"
+    }
+  } ],
+  "dataModel" : {
+    "subject" : "billing sur orders.validated",
+    "verdict" : "NE RATTRAPE PAS",
+    "tone" : "warning",
+    "coverage" : {
+      "complete" : true,
+      "notReached" : [ ],
+      "topicsRequested" : 1,
+      "topicsScanned" : 1,
+      "topicsNotReached" : [ ],
+      "recordsScanned" : 0,
+      "elapsedMs" : 1,
+      "stopReason" : "EXHAUSTED",
+      "windowStart" : "2026-12-29T15:04:06.240Z",
+      "windowEnd" : "2026-12-29T15:04:26.614Z"
+    },
+    "warnings" : [ {
+      "severity" : "INFO",
+      "code" : "WINDOW_SHORTER",
+      "message" : "the rates cover 20 s, less than half the 15 minute(s) asked: no earlier reading was held"
+    } ],
+    "truncated" : false,
+    "explanation" : "consumption (4.27 msg/s) does not exceed production (4.27 msg/s); the backlog of 435 will not shrink at these rates",
+    "facts" : "Projection à débits constants, pas une promesse",
+    "backlog" : {
+      "value" : 435,
+      "measured" : true
+    },
+    "produced" : {
+      "value" : 4.2701482281338965,
+      "measured" : true
+    },
+    "read" : {
+      "value" : 4.2701482281338965,
+      "measured" : true
+    },
+    "catchUpAt" : {
+      "reason" : "consumption (4.27 msg/s) does not exceed production (4.27 msg/s)",
+      "measured" : false
+    }
+  }
+}
