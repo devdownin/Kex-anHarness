@@ -75,3 +75,15 @@ assert.deepEqual(shownFigure('435 messages'), { value: 435, unit: '' });
 assert.equal(shownFigure('15 min 46 s'), null);
 assert.equal(shownFigure('29/12 15:04:06,020'), null);
 console.log('✓ phrases d’Explorer et chiffres de la réponse');
+
+// Un outil Argos déclaré a sa phrase : sinon son nom technique revient sous les réponses.
+const { groupedCalls, toolPhrase } = await load('tool-phrases.js');
+const declared = (await readFile('src/main/resources/tools/argos-keywords.properties', 'utf8'))
+  .split('\n').filter((line) => /^[a-z]/.test(line)).map((line) => line.split('=')[0].trim());
+assert.ok(declared.length > 80);
+assert.deepEqual(declared.filter((tool) => toolPhrase(tool) === tool), [], 'outils sans phrase dans tool-phrases.js');
+assert.equal(toolPhrase('explorer__kex_list_topics'), 'Liste des topics');
+assert.equal(toolPhrase('constructor'), 'constructor');
+assert.deepEqual(groupedCalls([{ tool: 'inconnu' }, { tool: 'inconnu' }, { tool: 'inconnu', failed: true }]),
+  [{ label: 'inconnu', failed: false, count: 2 }, { label: 'inconnu', failed: true, count: 1 }]);
+console.log('✓ phrases des outils');

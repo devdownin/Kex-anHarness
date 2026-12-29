@@ -2206,7 +2206,9 @@ await check('une panne du fournisseur en flux propose de réessayer le même mes
   await page.getByText('Réponse après reprise').waitFor();
   const lastTurn = page.locator('#transcript .turn.agent').last();
   assert.equal(await lastTurn.locator('.chip.running').count(), 0, 'l’indicateur en cours disparaît une fois l’outil terminé');
-  assert.match(await lastTurn.locator('.chips').innerText(), /kex_consumer_lag[\s\S]*24 ms/);
+  assert.equal(await lastTurn.locator('.tool-chips').innerText(), 'Retard des consommateurs');
+  await lastTurn.locator('.turn-tech > summary').click();
+  assert.match(await lastTurn.locator('.turn-tech').innerText(), /kex_consumer_lag[\s\S]*24 ms/);
   assert.equal(await lastTurn.locator('.turn-copy').count(), 1);
   assert.equal(await lastTurn.locator('.turn-export').count(), 1);
   assert.equal(calls, 2);

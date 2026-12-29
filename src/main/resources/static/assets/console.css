@@ -2934,6 +2934,20 @@ circle.forecast-future-line { fill: #7b8ff5; stroke-dasharray: none; }
 .turn .turn-error-note::before { content: "✕ "; font-family: var(--mono); }
 .turn .turn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .turn .turn-copy { min-height: 32px; font-size: 12px; }
+.turn .tool-chips .chip { font-family: inherit; font-size: 12px; }
+.turn-tech { margin-top: 6px; font-size: 12px; color: var(--ink-2); }
+.turn-tech > summary { display: inline-flex; align-items: center; min-height: 32px; cursor: pointer; }
+.turn-tech > summary::before { content: "▸"; margin-right: 6px; }
+.turn-tech[open] > summary::before { content: "▾"; }
+.turn-tech > .chip { margin: 8px 6px 0 0; }
+.turn-feedback { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.turn .turn-edit { align-self: flex-end; margin-top: 4px; font-size: 12px; }
+.turn-decisions { margin-top: 8px; padding: 8px 12px; border: 1px solid var(--warn); border-radius: var(--radius-sm); font-size: 13px; }
+.turn-decisions p { margin: 0; }
+.turn-decisions a { color: var(--accent); font-weight: 600; }
+.turn-decisions p + p { margin-top: 6px; }
+.conversation-rename { display: flex; flex-wrap: wrap; gap: 8px; }
+.conversation-rename input { flex: 1 1 180px; width: auto; margin: 0; }
 
 /* Une conversation en cours garde l'accès à l'assistant guidé sur une ligne, sans le bloc
    d'amorces qui repoussait le fil vers le haut à chaque échange. */
