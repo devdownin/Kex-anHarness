@@ -133,9 +133,17 @@ et mesurer les pertes d'information avant une activation large.
 ## Découverte et suivis
 
 La sélection initiale tient compte de la demande et des derniers échanges, dans une
-fenêtre de 4 000 caractères. Le classement normalise les accents et connaît quelques
-équivalents français/anglais : retard/lag, consommateur/consumer, prévisions/forecast…
-Les synonymes `keywords` sont configurés par l'administrateur par nom exact d'outil.
+fenêtre de 4 000 caractères ; un mot du message pèse quatre fois plus qu'un mot de l'historique.
+Le classement ignore accents, pluriels et « e » final, et un mot que beaucoup d'outils
+partagent compte moins. Le vocabulaire français des outils d'Argos Explorer et d'Argos
+Architect est livré (`src/main/resources/tools/argos-keywords.properties`) ; les `keywords` de
+l'administrateur s'y ajoutent, par nom exact d'outil.
+
+La liste envoyée réunit, dans la limite de `max-selected-tools` : les outils que la procédure
+Kafka jointe à la demande cite, ceux que la demande évoque, puis quelques points d'entrée
+(topics, processus, retard, trace, SQL, mémoire). Aucun outil sans rapport ne complète la liste.
+Un outil manqué reste joignable si `discovery.enabled` est allumé aussi : c'est le réglage à
+préférer avec la sélection.
 Les descriptions externes ne participent pas au score.
 
 `discover_tools` recherche dans le catalogue autorisé et expose des contrats bornés.

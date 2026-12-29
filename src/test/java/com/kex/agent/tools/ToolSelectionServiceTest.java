@@ -8,6 +8,8 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.DefaultToolDefinition;
 import org.springframework.ai.tool.definition.ToolDefinition;
@@ -59,9 +61,77 @@ class ToolSelectionServiceTest {
         ToolCallback[] tools = { tool("kex_consumer_lag", ""), tool("kex_list_topics", ""), tool("etat_gare", "") };
         ToolSelectionService selection = new ToolSelectionService(
                 new ToolControlProperties(true, 3, 256, 1000, Map.of(), List.of()), () -> tools);
-        assertThat(names(selection.select("lag consumer", null)))
-                .isEqualTo(names(selection.select("etat gare", null)))
+        assertThat(names(selection.select("lag du consumer, ses topics et la gare", null)))
+                .isEqualTo(names(selection.select("etat de la gare, topics et lag", null)))
                 .containsExactly("etat_gare", "kex_consumer_lag", "kex_list_topics");
+    }
+
+    /**
+     * Le défaut : sur le vrai catalogue d'Explorer et d'Architect, ces questions ne rendaient aucun outil
+     * utile, et la liste se complétait par ordre alphabétique.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            Quels topics ont du retard ?                                | kex_consumer_lag
+            Pourquoi le consommateur orders-sync est-il bloqué ?        | kex_diagnose_consumer
+            Où est passée la commande 4711 ?                            | kex_trace_key
+            Montre-moi les derniers messages de demo.orders             | kex_preview_messages
+            Pourquoi des messages partent en DLQ ?                      | kex_dlq_diagnosis
+            Qu'est-ce qui a changé depuis hier ?                        | kex_recent_changes
+            Le cluster est-il en bonne santé ?                          | kex_cluster_health
+            Quel est le schéma du topic demo.payments ?                 | kex_infer_schema
+            Audite l'architecture de l'application                      | run_pre_audit
+            Quels services produisent dans demo.orders ?                | kafka_flow_graph
+            Quelles règles métier sont codées dans la facturation ?     | get_business_rules
+            Quel impact aurait ce commit ?                              | commit_impact
+            Génère le DAT du projet                                     | generate_dat
+            Le seuil sera-t-il dépassé demain ?                         | kex_list_predicted_threshold_breaches
+            Y a-t-il eu une livraison ce matin ?                        | kex_deployment_events
+            Combien de commandes attendent d'être traitées ?            | kex_pending_business_keys
+            Quand le backlog sera-t-il résorbé ?                        | kex_catch_up_estimate
+            Le topic paiements est muet, est-ce normal ?                | kex_topic_activity
+            """)
+    void une_question_francaise_retrouve_l_outil_argos_dans_le_vrai_catalogue(String question, String expected) {
+        assertThat(names(argos().select(question, null))).contains(expected).hasSizeLessThanOrEqualTo(12);
+    }
+
+    @Test
+    void une_demande_sans_rapport_ne_recoit_que_les_points_d_entree() {
+        assertThat(names(argos().select("bonjour", null))).containsExactly("kex_consumer_lag", "kex_describe_topic",
+                "kex_list_topics", "kex_process_health", "kex_sql_query", "kex_trace_key", "recall_facts");
+    }
+
+    @Test
+    void les_outils_de_la_procedure_passent_avant_le_score_et_le_message_avant_l_historique() {
+        var required = Set.of("kex_topic_policy_review", "kex_topic_configuration", "outil_interdit");
+        assertThat(names(argos().select("bonjour", "", null, required)))
+                .contains("kex_topic_policy_review", "kex_topic_configuration").doesNotContain("outil_interdit");
+        assertThat(names(argos().select("bonjour", "", Set.of("kex_list_topics"), required)))
+                .containsExactly("kex_list_topics");
+        ToolCallback[] tools = { tool("read_lag", ""), tool("read_schema", "") };
+        assertThat(names(selection(true, () -> tools).select("et le schema ?", "lag lag lag", null, Set.of())))
+                .containsExactly("read_schema");
+        assertThat(names(selection(true, () -> tools).select("et lui ?", "le schema", null, Set.of())))
+                .containsExactly("read_schema");
+    }
+
+    @Test
+    void un_outil_ajoute_a_chaud_garde_son_vocabulaire_malgre_le_prefixe_de_connexion() {
+        ToolCallback[] tools = { tool("a__autre", ""), tool("explorer__kex_trace_key", "") };
+        assertThat(names(selection(true, () -> tools).select("Où est passée la commande ?", null)))
+                .containsExactly("explorer__kex_trace_key");
+    }
+
+    private static ToolSelectionService argos() {
+        ToolCallback[] tools;
+        try (var names = ToolSelectionServiceTest.class.getResourceAsStream("/tools/argos-tool-names.txt")) {
+            tools = new String(names.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).lines()
+                    .map(name -> tool(name, "")).toArray(ToolCallback[]::new);
+        }
+        catch (java.io.IOException ex) {
+            throw new java.io.UncheckedIOException(ex);
+        }
+        return new ToolSelectionService(new ToolControlProperties(true, 12, 256, 1000, Map.of(), List.of()), () -> tools);
     }
 
     private ToolSelectionService selection(boolean enabled, java.util.function.Supplier<ToolCallback[]> tools) {

@@ -498,6 +498,7 @@ public class AgentService {
         String references = knowledge == null ? ""
                 : deltaLookup == null ? knowledge.contextFrom(matches) : knowledge.contextFrom(matches, deltaLookup);
 
+        String kafkaProcedure = readable ? KafkaOperationalPlaybooks.forRequest(message) : "";
         java.util.List<org.springframework.ai.tool.ToolCallback> tools = new java.util.ArrayList<>();
         if (toolSelection != null) {
             // Les suivis courts bénéficient des deux derniers échanges, sans donner de droits à l'historique.
@@ -506,7 +507,8 @@ public class AgentService {
                     .map(org.springframework.ai.chat.messages.Message::getText)
                     .reduce("", (a, b) -> a + "\n" + b);
             previous = previous.substring(Math.max(0, previous.length() - 4000));
-            var selected = toolSelection.select(previous + "\n" + message, conversation.allowedTools());
+            var selected = toolSelection.select(message, previous, conversation.allowedTools(),
+                    KafkaOperationalPlaybooks.toolsNamedIn(kafkaProcedure));
             tools.addAll(selected);
             // Une seconde garde limite aussi les tours suivants et les appels issus d'une ancienne mémoire.
             context.put(TaskToolPolicy.ALLOWED_TOOLS, selected.stream()
@@ -536,7 +538,6 @@ public class AgentService {
                 : mcp.outages().stream().map(outage -> new AgentEvent.UnavailableServer(outage.connection(),
                         outage.message())).toList();
         execution.unavailable().set(unavailable);
-        String kafkaProcedure = readable ? KafkaOperationalPlaybooks.forRequest(message) : "";
         String autoroutesProcedure = AutoroutesOperationalPlaybook.forTools(tools.stream()
                 .map(tool -> tool.getToolDefinition().name()).toList());
         // Deux blocs système : ce qui ne dépend que de l'installation, puis ce qui dépend de la

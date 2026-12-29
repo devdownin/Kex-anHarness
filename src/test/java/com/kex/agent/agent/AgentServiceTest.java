@@ -143,7 +143,7 @@ class AgentServiceTest {
         given(tool.getToolDefinition()).willReturn(org.springframework.ai.tool.definition.DefaultToolDefinition.builder()
                 .name("mcpautoroute__consulter_anomalies").description("Lecture").inputSchema("{}").build());
         var selection = mock(com.kex.agent.tools.ToolSelectionService.class);
-        given(selection.select(anyString(), any())).willReturn(List.of(tool));
+        given(selection.select(anyString(), anyString(), any(), any())).willReturn(List.of(tool));
         ObjectProvider<LongTermMemoryService> memory = mock(ObjectProvider.class);
         var service = new AgentService(chatClient, chatMemory, properties(Duration.ofSeconds(10)),
                 CircuitBreakerRegistry.ofDefaults(), tokenBudget, memory, selection);

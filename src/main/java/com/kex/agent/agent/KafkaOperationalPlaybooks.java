@@ -3,9 +3,14 @@
 package com.kex.agent.agent;
 
 import java.util.Locale;
+import java.util.Set;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /** Curated read-only procedures; user-created skills still require human approval. */
 final class KafkaOperationalPlaybooks {
+    private static final Pattern TOOL_NAME = Pattern.compile("\\bkex_[a-z_]+");
     private static final String[][] TOPIC_CONFIG_PAIRS = {
             {"audit", "topic"}, {"config", "topic"}, {"rétention", "topic"},
             {"replication", "topic"}, {"réplication", "topic"}, {"topic", "audit"}, {"topic", "config"}
@@ -148,6 +153,12 @@ final class KafkaOperationalPlaybooks {
         }
         return guidance.isEmpty() ? "" : "Procédure opérationnelle Kafka, à appliquer si les outils sont disponibles ; "
                 + "respecter les permissions et les limites de couverture MCP.\n" + guidance;
+    }
+
+    /** Les outils que la procédure demande d'utiliser ; le rejeu n'y est cité que pour l'interdire. */
+    static Set<String> toolsNamedIn(String procedure) {
+        return TOOL_NAME.matcher(procedure).results().map(MatchResult::group)
+                .filter(name -> !"kex_dlq_replay".equals(name)).collect(Collectors.toUnmodifiableSet());
     }
 
     /** Recherche linéaire en {@code O(n)} pour éviter tout backtracking quadratique sur des entrées libres. */

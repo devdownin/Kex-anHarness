@@ -12,7 +12,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 16
-- [Modèle et conversation](#modèle-et-conversation) — 25
+- [Modèle et conversation](#modèle-et-conversation) — 26
 - [Serveurs MCP](#serveurs-mcp) — 25
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 25
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
@@ -343,6 +343,14 @@ Appel du fournisseur, flux SSE, mémoire de conversation, cache, métriques de j
   SQL alimentaient les échantillons. Les rejeux simultanés sont plafonnés
   (`RoutingChatModel.MAX_CONCURRENT_SHADOWS`) : au-delà, l'échantillon est sauté et compté
   (`kex.model.shadow{outcome="skipped"}`) plutôt qu'empilé sur une destination facturée.
+
+- **Compléter une sélection d'outils par ordre alphabétique la remplit de bruit.** Avec
+  `selection-enabled`, « Où est passée la commande 4711 ? » ne ressemblait à aucun nom d'outil anglais :
+  douze outils à score nul partaient quand même, `analyze_ast` en tête, sans `kex_trace_key`. Et la
+  procédure Kafka jointe citait des outils que le modèle n'avait pas. Le score nul n'entre plus dans
+  la liste, le vocabulaire français des outils Argos est livré, et les outils d'une procédure partent
+  avec elle. Un nouvel outil Argos se déclare dans `argos-keywords.properties`
+  (`ToolSelectionServiceTest`, sur les noms du vrai catalogue).
 
 ## Serveurs MCP
 
