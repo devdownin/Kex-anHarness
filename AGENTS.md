@@ -42,6 +42,7 @@ JDK 21 au minimum (la CI et l'image tournent en 21).
 | `a2a/` | Protocole A2A v1.0.1 : client/serveur JSON-RPC & SSE, registre, délégations, orchestration, métriques |
 | `config/` | `ChatClient`, propriétés, bearer MCP, seau à jetons, routage des modèles |
 | `tools/` | Sélection et politique des outils |
+| `architect/` | Mission d'architecture : l'agent pilote Argos Architect étape par étape, budget, arrêt et reprise (opt-in) |
 | `harness/` | Compaction, résultats d'outils stockés, découverte, délégation |
 | `knowledge/` | Base de connaissance optionnelle : magasin vectoriel, advisor, ingestion |
 | `investigation/` | Évolution 3 : contrats (états, hypothèses, enveloppe d'outil, risque N0–N3, rôles SRE) et moteur à checkpoints, score d'hypothèse calculé, budgets, boucle agent unique `InvestigationRunner`, mémoire épisodique, procédurale et topologique, corrélation d'alertes (Phases 1 et 2, opt-in), dépôt d'alertes Alertmanager (lot 3a, opt-in) |
@@ -100,6 +101,7 @@ Chacune a coûté un défaut ; la raison est dans [`docs/PIEGES.md`](docs/PIEGES
 | Protocole A2A v1.0.1 | [`docs/A2A-ROADMAP.md`](docs/A2A-ROADMAP.md) |
 | Évolution 3 AIOps/SRE & benchmark `BENCH-SCN-001` | [`docs/EVOLUTION-3-AIOPS-ROADMAP.md`](docs/EVOLUTION-3-AIOPS-ROADMAP.md) |
 | Spécification supervision applicative AMIS v3.0 | [`docs/ARGOS-SUPERVISION-AMIS.md`](docs/ARGOS-SUPERVISION-AMIS.md) |
+| Mission d'architecture avec Argos Architect | [`docs/MISSION-ARCHITECTURE.md`](docs/MISSION-ARCHITECTURE.md) |
 | Vues A2UI sous les réponses du chat | [`docs/A2UI-ROADMAP.md`](docs/A2UI-ROADMAP.md) |
 | Métriques, traces, audit | [`docs/OBSERVABILITE.md`](docs/OBSERVABILITE.md) |
 | Vue pédagogique complète et rigoureuse | [`docs/GUIDE-COMPLET-AGENT.md`](docs/GUIDE-COMPLET-AGENT.md) |

@@ -121,6 +121,8 @@ flowchart TB
     ui --> agent
     mcp --> isolation
     channels --> supervision
+    architect --> agent
+    architect --> mcp
     amis --> investigation
     amis --> requirement
     amis --> tools
@@ -421,6 +423,14 @@ unidirectionnelle.
 | Intégration & découverte | `AmisAlertIntakeBridge` (pont vers `AlertIntake`, filtre `SILENCED`/`INHIBITED`/`REPLAY`), `AmisUnknownFormatProposer` (échantillon `<tool_result trust="untrusted">` anonymisé + création stricte `DRAFT`), `AmisMonitoringController` |
 | Stockage | `AmisStore`, `InMemoryAmisStore`, `JdbcAmisStore` (agrégats SQL `COUNT`/`GROUP BY`, lectures groupées `findDetections`, migrations `V23` et `V24`) |
 
+### 4.25 `architect` — mission d'architecture
+
+`ArchitectMissionService` déroule la mission qu'Argos Architect décrit étape par étape :
+`start_mission`, `next_mission_step`, un appel au modèle sans outil
+(`AgentService.askStructuredOnce`), `submit_mission_step`. `ArchitectMissionController`,
+`ArchitectMission`, `ArchitectMissionConfig`, `ArchitectMissionProperties`. L'état de reprise vit
+chez Argos Architect. Activé par `kex.agent.architect-mission.enabled`.
+
 ## 5. Surface HTTP
 
 Surface exposée sous le préfixe commun `/api/agent` (et `/api/v1/monitoring`, `/api/v1/ingestion` pour AMIS) :
@@ -446,6 +456,7 @@ Surface exposée sous le préfixe commun `/api/agent` (et `/api/v1/monitoring`, 
 | `KnowledgeController` | `/knowledge` | GET (avec `?asOf=`), POST, DELETE |
 | `McpCatalogController` | `/mcp/catalog` | GET, `{id}/install`, `discover`, `discover/{sourceId}/{candidateId}/install` |
 | `KexMcpServerController` | `/mcp-server` | GET (description), POST JSON-RPC |
+| `ArchitectMissionController` | `/architect/missions` | GET, POST, `{id}`, `{id}/stop` (OPERATOR, opt-in) |
 | `KafkaViewController`, `KafkaSqlAssistController` | `/kafka` | `topics`, `topics/{topic}/lag`, `POST /sql/assist` (génération Flink SQL + validation MCP bornée) |
 | `ForecastViewController`, `ForecastResourceController`, `ForecastAssociationController` | `/forecasts` | `metrics`, `breaches`, `series/{seriesId}` (+ `resources`), `readiness`, `processes/{id}` (+ `associations` GET/PUT) |
 | `AutomationController` | `/automations` | GET, POST, `audit`, `{id}` (PUT, DELETE) |

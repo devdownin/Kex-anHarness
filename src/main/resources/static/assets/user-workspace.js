@@ -10,6 +10,7 @@ import { userOnboarding } from './user-onboarding.js';
 import { userNotifications } from './user-notifications.js';
 import { userApprovals } from './user-approvals.js';
 import { userMissions } from './user-missions.js';
+import { architectMissions } from './architect-missions.js';
 import { readAttachments, contextText, skillCategory, summary } from './user-context.js';
 import { events, progressText } from './user-stream.js';
 import { auditProgress, auditStarter, auditStarters } from './user-audit.js';
@@ -96,6 +97,7 @@ const approvals = userApprovals({ onAvailability: state => { taskState = state; 
   if (request) { request.taskId = taskId; save();
     if (request.serverId) { const own = epoch; api(`/api/agent/workspace/requests/${encodeURIComponent(request.serverId)}/plan`, { method: 'POST', body: { taskId } }).catch(() => { if (own === epoch) $('#notice').textContent = 'Le plan est créé, mais son lien avec cette demande n’a pas pu être enregistré. Retrouvez-le dans Plans à valider.'; }); } if (current === request) drawDetail(); }
 } });
+const architecture = architectMissions();
 const missions = userMissions({
   hasIdentity: () => !!identity,
   onPreparePrompt({ mission, prompt }) {
@@ -441,7 +443,7 @@ async function skills() {
 function clearIdentity() {
   // Invalide toutes les réponses tardives avant de changer l'espace affiché.
   clearTimeout(historyTimer); epoch++; skillEpoch++; historyVersion++; contextVersion++; contextLoading = false; serverHistory = false; historyState = 'non actualisées'; taskState = 'non actualisés'; attentionTasks = []; examined = []; availableSkills = []; drawAudit(); restoreContext(null); $('#context-error').textContent = ''; $('#skill-search').value = ''; $('#skill-category').value = 'all'; drawAttention(); active?.controller.abort(); active = null;
-  identity = null; history = []; current = null; selected = null; preparedSkill = null; preparedDraft = null; favorites = []; $('#process-options').replaceChildren(); onboarding.reset(); notifications.reset(); approvals.reset(); missions.clear(); drawFavorites(); drawAttention(); $('#completion-summary').replaceChildren(); $('#saved-context-content').replaceChildren(); $('#saved-context').hidden = true;
+  identity = null; history = []; current = null; selected = null; preparedSkill = null; preparedDraft = null; favorites = []; $('#process-options').replaceChildren(); onboarding.reset(); notifications.reset(); approvals.reset(); architecture.reset(); missions.clear(); drawFavorites(); drawAttention(); $('#completion-summary').replaceChildren(); $('#saved-context-content').replaceChildren(); $('#saved-context').hidden = true;
   $('#turns').replaceChildren(); $('#request-list').replaceChildren(); $('#skills').replaceChildren();
   $('#identity').textContent = ''; $('#prompt').value = ''; $('#followup').value = '';
   $('#selected-action').hidden = true; $('#send').disabled = true;
@@ -455,7 +457,7 @@ async function authenticate() {
   try {
     const me = await api('/api/agent/whoami');
     if (ownEpoch !== epoch) return false;
-    identity = JSON.stringify([me.tenant, me.name]); roleScope = JSON.stringify((me.roles || []).slice().sort()); load(); loadFavorites(); onboarding.reset(identity, me.roles || []); notifications.reset(identity + '|' + roleScope, me.roles || []); approvals.reset(me.roles || []);
+    identity = JSON.stringify([me.tenant, me.name]); roleScope = JSON.stringify((me.roles || []).slice().sort()); load(); loadFavorites(); onboarding.reset(identity, me.roles || []); notifications.reset(identity + '|' + roleScope, me.roles || []); approvals.reset(me.roles || []); architecture.reset(me.roles || []);
     try { examined = JSON.parse(localStorage.getItem(examinedKey()) || '[]'); if (!Array.isArray(examined)) examined = []; } catch { examined = []; }
     await refreshHistory(); if (ownEpoch !== epoch) return false; drawFavorites();
     $('#prompt').value = draft;

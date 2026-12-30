@@ -387,6 +387,15 @@ kex:
         # Flux par service et groupes de consommateurs, croisés avec les groupes vus sur chaque topic.
         flow-tool: kafka_flow_graph
         max-lag-topics: 20
+    # Mission d'architecture : l'agent pilote Argos Architect étape par étape (POST /api/agent/architect/missions).
+    # Éteinte : elle envoie des passages de code au modèle et elle coûte. Voir docs/MISSION-ARCHITECTURE.md.
+    architect-mission:
+      enabled: ${KEX_AGENT_ARCHITECT_MISSION_ENABLED:false}
+      connection: myarchitec
+      task: ${KEX_AGENT_ARCHITECT_MISSION_TASK:REASONING}
+      max-concurrent: 2
+      max-steps: 600
+      retry-delay: 5s
     knowledge:
       # Éteinte : elle exige un modèle d'embeddings, donc une infrastructure que l'agent n'impose
       # pas pour démarrer. Voir docs/CONNAISSANCE.md pour l'allumer.
