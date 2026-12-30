@@ -15,6 +15,7 @@ import java.util.concurrent.Executor;
 import com.kex.agent.agent.AgentService;
 import com.kex.agent.agent.AgentStructuredAnswer;
 import com.kex.agent.agent.AgentUsage;
+import com.kex.agent.agent.StructuredOutputException;
 import com.kex.agent.agent.TokenBudgetService;
 import com.kex.agent.architect.ArchitectMission.Status;
 import com.kex.agent.config.RoutingDecision;
@@ -95,7 +96,7 @@ class ArchitectMissionServiceTest {
         assertThat(submitted).hasSize(3).allSatisfy(s -> assertThat(s).containsEntry("output_dir", "/srv/out"));
         assertThat(submitted.get(0)).doesNotContainKeys("answer", "usage");
         assertThat(submitted.get(2)).containsEntry("step_id", "r1").containsEntry("answer", Map.of("notes", List.of()))
-                .containsEntry("usage", Map.of("model", "claude-x", "input_tokens", 1000, "output_tokens", 50, "cost_usd", 0.0125));
+                .containsEntry("usage", Map.of("model", "claude-x", "input_tokens", 1000, "output_tokens", 50, "cost_usd", 0.0125, "finish_reason", "stop"));
         verify(agent).askStructuredOnce("equipe", "Explique", Map.of("type", "object"), "REASONING");
     }
 
@@ -107,7 +108,7 @@ class ArchitectMissionServiceTest {
 
         service(Runnable::run, 100).start("equipe", "Alice", REQUEST);
 
-        assertThat(submitted.getFirst()).containsEntry("usage", Map.of("input_tokens", 1000));
+        assertThat(submitted.getFirst()).containsEntry("usage", Map.of("input_tokens", 1000, "finish_reason", "stop"));
     }
 
     @Test
@@ -118,7 +119,33 @@ class ArchitectMissionServiceTest {
 
         service(Runnable::run, 100).start("equipe", "Alice", REQUEST);
 
-        assertThat(submitted.getFirst()).containsEntry("usage", Map.of("model", "modele-par-defaut"));
+        assertThat(submitted.getFirst()).containsEntry("usage", Map.of("model", "modele-par-defaut", "finish_reason", "stop"));
+    }
+
+    @Test
+    void une_reponse_coupee_puis_decoupee_n_arrete_pas_la_mission() {
+        for (int i = 0; i < 4; i++) {
+            steps.add(READ);
+            receipts.add(Map.of("status", "running", "split", true));
+        }
+        steps.add(DONE);
+        when(agent.askStructuredOnce(anyString(), anyString(), any(), anyString())).thenAnswer(call -> {
+            StructuredOutputException cut = mock(StructuredOutputException.class);
+            when(cut.getMessage()).thenReturn("JSON illisible");
+            when(cut.usage()).thenReturn(new AgentUsage(3000, 4096));
+            when(cut.finishReason()).thenReturn("max_tokens");
+            return throwing(cut);
+        });
+
+        ArchitectMission mission = service(Runnable::run, 100).start("equipe", "Alice", REQUEST);
+
+        assertThat(mission.status()).isEqualTo(Status.DONE);
+        assertThat(submitted).hasSize(4).allSatisfy(s -> assertThat(s).containsEntry("error", "JSON illisible")
+                .containsEntry("usage", Map.of("model", "modele-par-defaut", "input_tokens", 3000, "output_tokens", 4096, "finish_reason", "max_tokens")));
+    }
+
+    private static AgentStructuredAnswer throwing(RuntimeException failure) {
+        throw failure;
     }
 
     @Test

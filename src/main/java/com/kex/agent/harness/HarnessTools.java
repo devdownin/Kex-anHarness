@@ -221,7 +221,7 @@ public final class HarnessTools {
                 // Le balisage <tool_result> entoure le résultat APRÈS enregistrement, comme dans
                 // RecordingToolCallbackProvider : sinon ToolResultEvidence reçoit du XML au lieu du JSON
                 // et rend l'extrait illisible (UNVERIFIABLE) pour AnswerEvidence.
-                String bounded = ToolCallRecorder.timed(context, name, () -> {
+                String bounded = ToolCallRecorder.timed(context, name, input, () -> {
                     TokenBudgetService.chargeTool(context.getContext(), name);
                     JsonNode value;
                     try { value = mapper.readTree(input); }

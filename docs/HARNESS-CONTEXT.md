@@ -190,6 +190,10 @@ En complément des quatre blocs ci-dessus, le harnais intègre trois mécanismes
 - **Rappel de budget d'appels d'outils** (`ToolBudgetReminder`,
   `kex.agent.harness.budget-reminder.enabled=false`, `trigger-fraction=0.8`) : émet une notice
   unique à 80 % de `maxToolCalls` pour inciter le modèle à synthétiser faits mesurés et limites.
+- **Arrêt des boucles d'outils** (`RepeatedToolCalls`, toujours actif) : dans un échange, un appel
+  répété avec les mêmes arguments qui rend le même résultat est signalé au modèle au troisième, puis
+  n'est plus exécuté à partir du cinquième. L'heure du relevé et les identifiants tirés à chaque
+  appel ne comptent pas comme une différence ; un résultat qui change remet le compte à zéro.
 - **Provenance SIM des compétences & journal du harnais** : `SkillProbe.Provenance` enregistre
   `(provider, model, rootCause, predictedEffects)` sur les rejeux de compétences et
   `SkillCurator.unverifiedForModel` repère les compétences approuvées jamais validées sur un nouveau

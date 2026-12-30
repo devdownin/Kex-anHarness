@@ -27,12 +27,23 @@ class JsonSchemaOutputConverter implements StructuredOutputConverter<Map<String,
     private final String schema;
     private final Schema validator;
     private final boolean toolsAvailable;
+    private final boolean deferred;
+    private StructuredOutputException failure;
 
     JsonSchemaOutputConverter(Map<String, Object> schema) {
         this(schema, false);
     }
 
     JsonSchemaOutputConverter(Map<String, Object> schema, boolean toolsAvailable) {
+        this(schema, toolsAvailable, false);
+    }
+
+    /**
+     * @param deferred garde l'échec dans {@link #failure()} au lieu de le lever : levé d'ici, il
+     *                 emporterait la réponse du fournisseur, donc les jetons et le motif d'arrêt.
+     */
+    JsonSchemaOutputConverter(Map<String, Object> schema, boolean toolsAvailable, boolean deferred) {
+        this.deferred = deferred;
         this.toolsAvailable = toolsAvailable;
         try {
             JsonNode schemaNode = JSON.valueToTree(schema);
@@ -72,9 +83,26 @@ class JsonSchemaOutputConverter implements StructuredOutputConverter<Map<String,
     private static final java.util.regex.Pattern FENCED_JSON =
             java.util.regex.Pattern.compile("(?is)^```(?:json)?\\s*\\R(.*?)\\R?```$");
 
+    StructuredOutputException failure() {
+        return failure;
+    }
+
     @Override
-    @SuppressWarnings("unchecked")
     public Map<String, Object> convert(String source) {
+        try {
+            return read(source);
+        }
+        catch (StructuredOutputException ex) {
+            if (!deferred) {
+                throw ex;
+            }
+            failure = ex;
+            return null;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> read(String source) {
         if (source == null || source.isBlank()) {
             throw new StructuredOutputException("réponse vide");
         }
