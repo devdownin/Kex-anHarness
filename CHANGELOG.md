@@ -6,6 +6,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Mission d'architecture** : l'agent pilote Argos Architect pour auditer un dépôt et rédiger ses dossiers. Il déroule les étapes, tient le budget, s'arrête et reprend. Le modèle n'a aucun outil ; ses réponses sont contrôlées et restent des propositions. Éteinte par défaut (`KEX_AGENT_ARCHITECT_MISSION_ENABLED`). Voir `docs/MISSION-ARCHITECTURE.md`.
 - **« Modifier la question »** remet la dernière question dans le champ de saisie. L'échange déjà fait est conservé.
 - **Décision en attente** : quand une réponse cite un processus dont une décision attend, un lien ouvre sa fiche. On n'approuve pas depuis la conversation.
 - **Rechercher et renommer une conversation**, dans la liste « Conversations ». Tout reste dans le navigateur.

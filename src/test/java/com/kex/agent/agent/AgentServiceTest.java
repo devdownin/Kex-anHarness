@@ -930,4 +930,18 @@ class AgentServiceTest {
 
         verify(requestSpec, never()).messages(any(org.springframework.ai.chat.messages.Message[].class));
     }
+
+    @Test
+    void une_question_isolee_ne_laisse_rien_en_memoire() {
+        // Une mission d'architecture en pose des centaines : ses extraits de code ne doivent pas ressortir ailleurs.
+        blockingCall();
+        given(callSpec.responseEntity(any(StructuredOutputConverter.class))).willReturn(
+                new ResponseEntity<>(response("{}"), Map.of("notes", List.of())));
+        AgentService service = serviceWithLongTermMemory(Duration.ofSeconds(10));
+
+        assertThat(service.askStructuredOnce("ops", "Explique ce code", Map.of("type", "object"), "REASONING").content()).containsKey("notes");
+
+        verify(longTermMemory, never()).recordSuccessfulTask(any(), any(), any(), any(), any());
+        verify(chatMemory).clear(any());
+    }
 }

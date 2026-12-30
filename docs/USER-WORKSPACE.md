@@ -159,6 +159,10 @@ Les trois catégories peuvent être désactivées indépendamment. Les alertes d
 
 La page doit rester ouverte et le navigateur doit autoriser son exécution en arrière-plan. Il ne s’agit pas de notifications push après fermeture. Les plans sont consultés environ toutes les 30 secondes avec les droits OPERATOR/ADMIN existants (5 secondes pour un plan actif dans un onglet visible) ; un serveur indisponible arrête ces consultations jusqu’à l’actualisation. Aucun courriel ni message externe n’est envoyé.
 
+## Mission d'architecture
+
+Pour un opérateur, quand la fonction est activée : l'encart lance un audit de dépôt mené avec Argos Architect, montre l'étape en cours et la dépense, et permet d'arrêter. Relancer avec le même dossier reprend. Voir [Mission d'architecture](MISSION-ARCHITECTURE.md).
+
 ## Contexte et pièces jointes
 
 Dans **Nouvelle demande**, ouvrir **Ajouter du contexte ou des fichiers**. Renseigner le processus,

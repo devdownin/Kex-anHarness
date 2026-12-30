@@ -320,6 +320,20 @@ public class AgentService {
                 message, schema);
     }
 
+    /**
+     * Une question isolée, sans outil ni suite : rien n'en reste dans la conversation ni dans la mémoire
+     * long-terme. Un travail en série (une mission d'architecture) y verserait sinon des centaines
+     * d'extraits de code, repris ensuite dans des conversations sans rapport.
+     */
+    public AgentStructuredAnswer askStructuredOnce(String owner, String message, Map<String, Object> schema, String task) {
+        Conversation once = conversation(owner, null, task, Set.of()).probing(java.util.List.of());
+        try {
+            return askStructured(once, message, schema);
+        } finally {
+            forget(once);
+        }
+    }
+
     private AgentStructuredAnswer askStructured(Conversation conversation, String message,
                                                 Map<String, Object> schema) {
         if (CollectionUtils.isEmpty(schema)) {
@@ -333,7 +347,7 @@ public class AgentService {
                         () -> request(conversation, message, recorder, execution).call()
                                 .responseEntity(new JsonSchemaOutputConverter(schema, toolsAvailable))));
         AgentUsage usage = AgentUsage.from(answer.response());
-        if (longTermMemory != null) {
+        if (longTermMemory != null && conversation.remembered()) {
             longTermMemory.recordSuccessfulTask(conversation.owner(), conversation.id(), message, text(answer.response()), recorder.calls());
         }
         return new AgentStructuredAnswer(conversation.id(), answer.entity(), recorder.calls(),

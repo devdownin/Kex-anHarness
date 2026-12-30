@@ -92,6 +92,19 @@ arrive.
 
 Les budgets par locataire et tâche, les coûts et les réservations sont détaillés dans [Mémoire vérifiée et budgets partagés](VERIFIED-LEARNING-BUDGETS.md).
 
+### `kex.agent.architect-mission.*` (mission d'architecture)
+
+L'agent pilote Argos Architect ([guide](MISSION-ARCHITECTURE.md)). Éteint par défaut.
+
+| Clé | Défaut | Rôle |
+|---|---|---|
+| `enabled` | `false` (`KEX_AGENT_ARCHITECT_MISSION_ENABLED`) | Ouvre `/api/agent/architect/missions` et l'encart de l'espace utilisateur |
+| `connection` | `myarchitec` | Connexion MCP d'Argos Architect |
+| `task` | `REASONING` (`KEX_AGENT_ARCHITECT_MISSION_TASK`) | Profil de routage du modèle |
+| `max-concurrent` | `2` | Missions simultanées par instance |
+| `max-steps` | `600` | Arrêt de sûreté |
+| `retry-delay` | `5s` | Attente quand Argos Architect analyse encore |
+
 ### `kex.agent.investigation.*` (Évolution 3, Phase 1)
 
 Moteur d'investigation à checkpoints ([feuille de route](EVOLUTION-3-AIOPS-ROADMAP.md#61-état-davancement)).
