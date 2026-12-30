@@ -54,6 +54,8 @@ public final class RoutingChatModel implements ChatModel {
 
     public static final String TASK_CONTEXT_KEY = "kex.model-task";
     public static final String DECISION_CONTEXT_KEY = "kex.model-decision";
+    /** Nom de l'endpoint qui a déjà répondu : un second avis se demande à un autre modèle que le sien. */
+    public static final String AVOID_CONTEXT_KEY = "kex.model-avoid";
     private static final String BREAKER_PREFIX = "kex-model-";
     private static final int MAX_SHADOW_SAMPLES = 50;
     static final int MAX_CONCURRENT_SHADOWS = 4;
@@ -104,6 +106,12 @@ public final class RoutingChatModel implements ChatModel {
             else return null;
         }
         return null;
+    }
+
+    /** Modèle servi par un endpoint déclaré, ou {@code null} s'il n'existe pas. */
+    public String modelOf(String endpoint) {
+        LlmRoutingProperties.Endpoint declared = properties.endpoints().get(endpoint);
+        return declared == null ? null : declared.model();
     }
 
     /** État courant du disjoncteur de chaque destination, pour la vue d'administration Modèle. */
@@ -254,6 +262,9 @@ public final class RoutingChatModel implements ChatModel {
             }
         }
 
+        String avoided = stringOrNull(ctx.get(AVOID_CONTEXT_KEY));
+        if (avoided != null) configured = otherThan(avoided, configured);
+
         boolean needsTools = prompt.getOptions() instanceof ToolCallingChatOptions options
                 && options.getToolCallbacks() != null && !options.getToolCallbacks().isEmpty();
         boolean needsStructured = prompt.getOptions() instanceof OpenAiChatOptions openAi
@@ -281,6 +292,24 @@ public final class RoutingChatModel implements ChatModel {
                     + " ; candidats écartés : " + String.join(", ", skipped));
         }
         return new ResolvedRoute(requested, task, List.copyOf(eligible), List.copyOf(skipped), canaryApplied);
+    }
+
+    /**
+     * Les destinations d'un autre modèle que {@code avoided}, d'abord sur la route du profil, puis sur
+     * celle de la conversation. Jamais un endpoint hors de ces deux routes : l'exploitant ne lui a pas
+     * confié les conversations. À défaut, la route telle quelle — l'appelant lit dans la décision que
+     * c'est le même modèle qui a répondu.
+     */
+    private List<String> otherThan(String avoided, List<String> route) {
+        LlmRoutingProperties.Endpoint answered = properties.endpoints().get(avoided);
+        java.util.Set<String> candidates = new java.util.LinkedHashSet<>(route);
+        List<String> chat = properties.route(LlmRoutingProperties.Task.CHAT);
+        if (chat != null) candidates.addAll(chat);
+        List<String> others = candidates.stream().filter(name -> !name.equals(avoided)).filter(name -> {
+            LlmRoutingProperties.Endpoint endpoint = properties.endpoints().get(name);
+            return answered == null || endpoint == null || !java.util.Objects.equals(endpoint.model(), answered.model());
+        }).toList();
+        return others.isEmpty() ? route : others;
     }
 
     private void maybeLaunchShadow(Prompt originalPrompt, LlmRoutingProperties.Task task,
@@ -452,7 +481,8 @@ public final class RoutingChatModel implements ChatModel {
                     ep == null ? null : ep.model(),
                     fallbackUsed,
                     resolved.skipped(),
-                    reason.toString());
+                    reason.toString(),
+                    ep == null || ep.capabilities() == null ? null : ep.capabilities().maxContextTokens());
             ((AtomicReference<RoutingDecision>) ref).set(decision);
         }
     }

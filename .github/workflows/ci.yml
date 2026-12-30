@@ -252,6 +252,8 @@ jobs:
           node src/test/browser/dense-views.mjs
           node src/test/browser/a2ui.mjs
           node src/test/browser/architect-missions.mjs
+          node src/test/browser/second-avis.mjs
+          node src/test/frontend/answer-usage.mjs
           node src/test/frontend/user-stream.mjs
           node src/test/frontend/markdown-table.mjs
           node src/test/frontend/markdown.mjs

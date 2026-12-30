@@ -34,7 +34,7 @@ class WhoAmIController {
     private static final java.util.Map<String, String> OPTIONAL_FEATURES = java.util.Map.of(
             "amis", "amisMonitoringController",
             "tasks", "taskController", "automations", "automationController",
-            "suggestions", "chatSuggestionController", "investigations", "investigationController",
+            "suggestions", "chatSuggestionController", "secondOpinion", "secondOpinionController", "investigations", "investigationController",
             "topology", "topologyController", "proposals", "proposalController",
             "metricSync", "metricSyncController",
             "requirements", "requirementController");

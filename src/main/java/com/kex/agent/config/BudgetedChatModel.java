@@ -8,9 +8,12 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
+import com.kex.agent.agent.AgentExecution;
 import com.kex.agent.agent.AgentUsage;
 import com.kex.agent.agent.BudgetRepository;
+import com.kex.agent.agent.ModelUsageMeter;
 import com.kex.agent.agent.TokenBudgetService;
+import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.ChatOptions;
@@ -41,6 +44,7 @@ public final class BudgetedChatModel implements ChatModel {
             throw failure;
         }
         service.settle(reservation, AgentUsage.from(response));
+        measure(bounded, usage(response));
         return response;
     }
     @Override public Flux<ChatResponse> stream(Prompt prompt) {
@@ -49,14 +53,23 @@ public final class BudgetedChatModel implements ChatModel {
             Prompt bounded = prepare(prompt, service);
             BudgetRepository.Reservation reservation = reserve(bounded, service);
             AtomicReference<AgentUsage> measured = new AtomicReference<>();
+            AtomicReference<Usage> widest = new AtomicReference<>();
             java.util.concurrent.atomic.AtomicBoolean emitted = new java.util.concurrent.atomic.AtomicBoolean();
             return delegate.stream(bounded).doOnNext(response -> {
                 emitted.set(true);
                 AgentUsage usage = AgentUsage.from(response);
+                // Le relevé d'entrée arrive au premier ou au dernier fragment selon le fournisseur, et
+                // les autres peuvent porter zéro : seul le plus grand décrit l'appel.
+                Integer sent = ModelUsageMeter.sent(usage(response));
+                Integer known = ModelUsageMeter.sent(widest.get());
+                if (sent != null && (known == null || sent >= known)) widest.set(usage(response));
                 // Provider usage chunks are cumulative; never add all streaming snapshots.
                 if (usage != null && usage.inputTokens() != null && usage.outputTokens() != null
                         && (measured.get() == null || usage.total() >= measured.get().total())) measured.set(usage);
-            }).doOnComplete(() -> service.settle(reservation, measured.get()))
+            }).doOnComplete(() -> {
+                        service.settle(reservation, measured.get());
+                        measure(bounded, widest.get());
+                    })
                     // Un refus avant le premier fragment n'a rien généré : la réservation est rendue.
                     // Après un fragment, ou sur délai et annulation, la facture reste inconnue et
                     // la réservation est gardée, par prudence.
@@ -75,7 +88,19 @@ public final class BudgetedChatModel implements ChatModel {
         if (ModelFailures.unbilled(failure)) service.settle(reservation, new AgentUsage(0, 0));
     }
 
-        private Prompt prepare(Prompt prompt, TokenBudgetService service) {
+    private static Usage usage(ChatResponse response) {
+        return response == null || response.getMetadata() == null ? null : response.getMetadata().getUsage();
+    }
+
+    /** L'échange qui a demandé cet appel, s'il y en a un, en garde la taille du contexte et la part du cache. */
+    private static void measure(Prompt prompt, Usage usage) {
+        if (prompt.getOptions() instanceof ToolCallingChatOptions tools && tools.getToolContext() != null
+                && tools.getToolContext().get(AgentExecution.CONTEXT_KEY) instanceof AgentExecution execution) {
+            execution.modelUsage().accept(usage);
+        }
+    }
+
+    private Prompt prepare(Prompt prompt, TokenBudgetService service) {
         ChatOptions defaults = delegate.getOptions();
         if (defaults instanceof org.springframework.ai.openai.OpenAiChatOptions options) {
             var builder = options.mutate();

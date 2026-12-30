@@ -348,4 +348,44 @@ class RoutingChatModelTest {
         // Longueur du flux entier, pas du dernier fragment.
         assertThat(router.recentShadowSamples().getFirst().primaryCharacters()).isEqualTo("bonjour".length());
     }
+
+    private static LlmRoutingProperties.Endpoint served(String model) {
+        return new LlmRoutingProperties.Endpoint(LlmRoutingProperties.Provider.OPENAI, "https://api.openai.com/v1",
+                "key", model, Duration.ofSeconds(30), 4096, 0.2);
+    }
+
+    private static String answering(Map<String, LlmRoutingProperties.Endpoint> endpoints,
+                                    Map<LlmRoutingProperties.Task, List<String>> routes, String avoided) {
+        Map<String, ChatModel> models = new java.util.HashMap<>();
+        endpoints.keySet().forEach(name -> {
+            ChatModel model = mock(ChatModel.class);
+            given(model.call(any(Prompt.class))).willReturn(new ChatResponse(List.of(new Generation(
+                    new org.springframework.ai.chat.messages.AssistantMessage(name)))));
+            models.put(name, model);
+        });
+        var options = org.springframework.ai.model.tool.ToolCallingChatOptions.builder().toolContext(Map.of(
+                RoutingChatModel.TASK_CONTEXT_KEY, "REASONING", RoutingChatModel.AVOID_CONTEXT_KEY, avoided)).build();
+        return new RoutingChatModel(new LlmRoutingProperties(true, false, endpoints, routes), models)
+                .call(new Prompt("relis", options)).getResult().getOutput().getText();
+    }
+
+    @Test
+    void un_second_avis_va_a_un_autre_modele_y_compris_sur_la_route_de_la_conversation() {
+        var endpoints = Map.of("a", served("m-a"), "b", served("m-b"), "c", served("m-c"));
+        assertThat(answering(endpoints, Map.of(LlmRoutingProperties.Task.CHAT, List.of("a"),
+                LlmRoutingProperties.Task.REASONING, List.of("a", "b")), "a")).isEqualTo("b");
+        // « c » n'est sur aucune des deux routes : l'exploitant ne lui a pas confié les conversations.
+        assertThat(answering(endpoints, Map.of(LlmRoutingProperties.Task.CHAT, List.of("a", "b"),
+                LlmRoutingProperties.Task.REASONING, List.of("a"),
+                LlmRoutingProperties.Task.EXTRACTION, List.of("c")), "a")).isEqualTo("b");
+    }
+
+    @Test
+    void deux_endpoints_du_meme_modele_ne_font_pas_un_second_avis() {
+        var endpoints = Map.of("a", served("m-a"), "a-bis", served("m-a"), "b", served("m-b"));
+        assertThat(answering(endpoints, Map.of(LlmRoutingProperties.Task.CHAT, List.of("a", "a-bis", "b")), "a"))
+                .isEqualTo("b");
+        // Sans autre modèle, la route sert telle quelle : c'est à l'appelant de le dire.
+        assertThat(answering(endpoints, Map.of(LlmRoutingProperties.Task.CHAT, List.of("a")), "a")).isEqualTo("a");
+    }
 }

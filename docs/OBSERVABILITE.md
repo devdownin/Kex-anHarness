@@ -88,6 +88,12 @@ Les [réservations persistées](VERIFIED-LEARNING-BUDGETS.md) couvrent tous les 
 Chaque suggestion coûte un appel au modèle. `used / offered` dit si cet appel en vaut la peine : une
 question retouchée avant l'envoi devient celle de la personne et n'est pas comptée.
 
+### Second avis
+
+| Métrique | Étiquettes | Sens |
+|---|---|---|
+| `kex_agent_second_opinion_calls_total` | `outcome` (`accord`, `reserves`, `desaccord`, `unreadable`, `timeout`, `failed`, `unavailable`) | Une réponse relue à la demande, et l'issue |
+
 ### Avis sur les réponses
 
 | Métrique | Étiquettes | Sens |

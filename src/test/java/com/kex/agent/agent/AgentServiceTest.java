@@ -964,4 +964,55 @@ class AgentServiceTest {
         verify(longTermMemory, never()).recordSuccessfulTask(any(), any(), any(), any(), any());
         verify(chatMemory).clear(any());
     }
+
+    private AgentService remembering(org.springframework.ai.chat.memory.ChatMemory memory) {
+        return new AgentService(chatClient, memory, properties(Duration.ofSeconds(10)), CircuitBreakerRegistry.ofDefaults(),
+                tokenBudget);
+    }
+
+    /** Mémoire réelle, remplie par reprise d'une première copie : les clés sont celles du service. */
+    private static org.springframework.ai.chat.memory.ChatMemory memory(java.util.List<org.springframework.ai.chat.messages.Message> history) {
+        var real = org.springframework.ai.chat.memory.MessageWindowChatMemory.builder().maxMessages(40).build();
+        var spy = org.mockito.Mockito.spy(real);
+        org.mockito.Mockito.doAnswer(call -> {
+            var stored = (java.util.List<?>) call.callRealMethod();
+            return stored.isEmpty() ? history : stored;
+        }).when(spy).get(anyString());
+        return spy;
+    }
+
+    @Test
+    void reprendre_a_une_question_garde_ce_qui_la_precede_sans_toucher_a_l_origine() {
+        var history = java.util.List.<org.springframework.ai.chat.messages.Message>of(
+                new org.springframework.ai.chat.messages.UserMessage("Quels topics ?"), new AssistantMessage("orders"),
+                new org.springframework.ai.chat.messages.UserMessage("Et le retard ?"), new AssistantMessage("12"),
+                new org.springframework.ai.chat.messages.UserMessage("Et le retard ?"), new AssistantMessage("15"));
+        var memory = memory(history);
+
+        String last = remembering(memory).branch("equipe", "conv-1", "Et le retard ?", 1);
+        String first = remembering(memory).branch("equipe", "conv-1", "Et le retard ?", 2);
+
+        var added = ArgumentCaptor.<java.util.List<org.springframework.ai.chat.messages.Message>>captor();
+        verify(memory, org.mockito.Mockito.times(2)).add(anyString(), added.capture());
+        assertThat(added.getAllValues()).containsExactly(history.subList(0, 4), history.subList(0, 2));
+        assertThat(last).isNotEqualTo(first).isNotEqualTo("conv-1");
+        verify(memory, never()).clear(anyString());
+    }
+
+    @Test
+    void reprendre_a_la_premiere_question_repart_d_une_memoire_vide() {
+        var memory = memory(java.util.List.of(new org.springframework.ai.chat.messages.UserMessage("Quels topics ?"),
+                new AssistantMessage("orders")));
+
+        assertThat(remembering(memory).branch("equipe", "conv-1", "Quels topics ?", 1)).isNotBlank();
+        verify(memory, never()).add(anyString(), org.mockito.ArgumentMatchers.<java.util.List<org.springframework.ai.chat.messages.Message>>any());
+    }
+
+    @Test
+    void une_question_que_la_memoire_n_a_plus_se_refuse_au_lieu_de_repartir_a_vide() {
+        var memory = memory(java.util.List.of(new AssistantMessage("Résumé des échanges précédents")));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> remembering(memory).branch("equipe", "conv-1", "Quels topics ?", 1))
+                .isInstanceOf(UnknownQuestionException.class).hasMessageContaining("expiré");
+    }
 }
