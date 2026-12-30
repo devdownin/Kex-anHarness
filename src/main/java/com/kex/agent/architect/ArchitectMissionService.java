@@ -8,10 +8,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -203,7 +205,7 @@ public class ArchitectMissionService {
         String error = null;
         try {
             AgentStructuredAnswer answer = agent.askStructuredOnce(run.tenant, text(step, "prompt"),
-                    map(step.get("answer_schema")), properties.task());
+                    map(step.get("answer_schema")), properties.task(), authors(step));
             rendered.put("usage", usage(answer.usage(), answer.finishReason(), answer.routing()));
             if (answer.content() == null) {
                 error = "réponse vide";
@@ -226,6 +228,13 @@ public class ArchitectMissionService {
         // Coupée au plafond de sortie, l'étape revient avec moins de sujets : ce n'est pas une panne du modèle.
         boolean split = Boolean.TRUE.equals(call("submit_mission_step", rendered).get("split"));
         return split ? null : error;
+    }
+
+    /** Une contre-vérification nomme les modèles qui ont écrit les risques : un modèle se relit mal lui-même. */
+    private static Set<String> authors(Map<String, Object> step) {
+        return step.get("avoid_models") instanceof List<?> models
+                ? models.stream().filter(String.class::isInstance).map(String.class::cast).collect(Collectors.toUnmodifiableSet())
+                : Set.of();
     }
 
     /** Ce qui n'est pas mesuré s'omet : Argos Architect l'écrit « inconnu », jamais zéro. */

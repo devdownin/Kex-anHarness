@@ -326,7 +326,13 @@ public class AgentService {
      * d'extraits de code, repris ensuite dans des conversations sans rapport.
      */
     public AgentStructuredAnswer askStructuredOnce(String owner, String message, Map<String, Object> schema, String task) {
-        Conversation once = conversation(owner, null, task, Set.of()).probing(java.util.List.of());
+        return askStructuredOnce(owner, message, schema, task, Set.of());
+    }
+
+    /** @param avoidedModels modèles à ne prendre qu'à défaut d'un autre : leur travail est ce qu'on fait relire */
+    public AgentStructuredAnswer askStructuredOnce(String owner, String message, Map<String, Object> schema, String task,
+                                                   Set<String> avoidedModels) {
+        Conversation once = conversation(owner, null, task, Set.of()).probing(java.util.List.of()).avoiding(avoidedModels);
         try {
             return askStructured(once, message, schema);
         } finally {
@@ -521,6 +527,9 @@ public class AgentService {
         context.put(TokenBudgetService.CONTEXT_KEY, tokenBudget);
         context.put(TokenBudgetService.TASK_KEY, UUID.randomUUID().toString());
         context.put("kex.model-task", conversation.task());
+        if (!conversation.avoidedModels().isEmpty()) {
+            context.put(com.kex.agent.config.RoutingChatModel.AVOID_MODELS_CONTEXT_KEY, conversation.avoidedModels());
+        }
         if (com.kex.agent.tools.ToolReadCache.asksForFreshData(message)) {
             // « Je viens de créer… », « et maintenant ? » : ce tour relit la source plutôt que de
             // recevoir ce que le cache tenait d'avant le changement.
@@ -707,12 +716,18 @@ public class AgentService {
     private record Conversation(String id, String memoryId, boolean generated, String owner,
                                 String task, Set<String> allowedTools, com.kex.agent.knowledge.KnowledgeAccess knowledgeAccess,
                                 java.util.concurrent.atomic.AtomicReference<java.util.List<com.kex.agent.knowledge.KnowledgeSource>> evidence,
-                                java.util.List<LearningEntry> candidates, boolean remembered, Set<String> skillsRead) {
+                                java.util.List<LearningEntry> candidates, boolean remembered, Set<String> skillsRead,
+                                Set<String> avoidedModels) {
         java.util.List<com.kex.agent.knowledge.KnowledgeSource> sources() { return evidence.get(); }
 
         Conversation probing(java.util.List<LearningEntry> skills) {
             return new Conversation(id, memoryId, generated, owner, task, allowedTools, knowledgeAccess, evidence,
-                    java.util.List.copyOf(skills), false, skillsRead);
+                    java.util.List.copyOf(skills), false, skillsRead, avoidedModels);
+        }
+
+        Conversation avoiding(Set<String> models) {
+            return new Conversation(id, memoryId, generated, owner, task, allowedTools, knowledgeAccess, evidence,
+                    candidates, remembered, skillsRead, Set.copyOf(models));
         }
     }
 
@@ -745,7 +760,7 @@ public class AgentService {
         boolean generated = !StringUtils.hasText(conversationId);
         String id = generated ? UUID.randomUUID().toString() : conversationId;
         return new Conversation(id, memoryId(owner, id), generated, owner, route, allowedTools, com.kex.agent.knowledge.KnowledgeAccess.current(owner), new java.util.concurrent.atomic.AtomicReference<>(java.util.List.of()), java.util.List.of(), true,
-                java.util.concurrent.ConcurrentHashMap.newKeySet());
+                java.util.concurrent.ConcurrentHashMap.newKeySet(), Set.of());
     }
 
     private static String memoryId(String owner, String conversationId) {

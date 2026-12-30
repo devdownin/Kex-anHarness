@@ -56,6 +56,8 @@ public final class RoutingChatModel implements ChatModel {
     public static final String DECISION_CONTEXT_KEY = "kex.model-decision";
     /** Nom de l'endpoint qui a déjà répondu : un second avis se demande à un autre modèle que le sien. */
     public static final String AVOID_CONTEXT_KEY = "kex.model-avoid";
+    /** Noms des modèles, et non des endpoints, dont le travail est à contredire : les autres passent devant. */
+    public static final String AVOID_MODELS_CONTEXT_KEY = "kex.model-avoid-models";
     private static final String BREAKER_PREFIX = "kex-model-";
     private static final int MAX_SHADOW_SAMPLES = 50;
     static final int MAX_CONCURRENT_SHADOWS = 4;
@@ -264,6 +266,16 @@ public final class RoutingChatModel implements ChatModel {
 
         String avoided = stringOrNull(ctx.get(AVOID_CONTEXT_KEY));
         if (avoided != null) configured = otherThan(avoided, configured);
+        if (ctx.get(AVOID_MODELS_CONTEXT_KEY) instanceof java.util.Collection<?> authors && !authors.isEmpty()) {
+            // Les auteurs restent en dernier recours : un contradicteur en panne ou sans sortie structurée
+            // n'arrête pas un travail en série, et la décision dit quel modèle a répondu.
+            java.util.Set<String> ordered = new java.util.LinkedHashSet<>(others(configured, name -> {
+                LlmRoutingProperties.Endpoint endpoint = properties.endpoints().get(name);
+                return endpoint != null && !authors.contains(endpoint.model());
+            }));
+            ordered.addAll(configured);
+            configured = List.copyOf(ordered);
+        }
 
         boolean needsTools = prompt.getOptions() instanceof ToolCallingChatOptions options
                 && options.getToolCallbacks() != null && !options.getToolCallbacks().isEmpty();
@@ -302,14 +314,19 @@ public final class RoutingChatModel implements ChatModel {
      */
     private List<String> otherThan(String avoided, List<String> route) {
         LlmRoutingProperties.Endpoint answered = properties.endpoints().get(avoided);
+        List<String> others = others(route, name -> {
+            LlmRoutingProperties.Endpoint endpoint = properties.endpoints().get(name);
+            return !name.equals(avoided)
+                    && (answered == null || endpoint == null || !java.util.Objects.equals(endpoint.model(), answered.model()));
+        });
+        return others.isEmpty() ? route : others;
+    }
+
+    private List<String> others(List<String> route, java.util.function.Predicate<String> other) {
         java.util.Set<String> candidates = new java.util.LinkedHashSet<>(route);
         List<String> chat = properties.route(LlmRoutingProperties.Task.CHAT);
         if (chat != null) candidates.addAll(chat);
-        List<String> others = candidates.stream().filter(name -> !name.equals(avoided)).filter(name -> {
-            LlmRoutingProperties.Endpoint endpoint = properties.endpoints().get(name);
-            return answered == null || endpoint == null || !java.util.Objects.equals(endpoint.model(), answered.model());
-        }).toList();
-        return others.isEmpty() ? route : others;
+        return candidates.stream().filter(other).toList();
     }
 
     private void maybeLaunchShadow(Prompt originalPrompt, LlmRoutingProperties.Task task,

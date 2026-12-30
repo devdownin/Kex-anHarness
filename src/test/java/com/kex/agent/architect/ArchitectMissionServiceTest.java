@@ -10,6 +10,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Set;
 import java.util.concurrent.Executor;
 
 import com.kex.agent.agent.AgentService;
@@ -76,7 +77,7 @@ class ArchitectMissionServiceTest {
     }
 
     private void modelAnswers(AgentUsage usage, String model) {
-        when(agent.askStructuredOnce(anyString(), anyString(), any(), anyString())).thenReturn(new AgentStructuredAnswer("c", Map.of("notes", List.of()),
+        when(agent.askStructuredOnce(anyString(), anyString(), any(), anyString(), any())).thenReturn(new AgentStructuredAnswer("c", Map.of("notes", List.of()),
                 List.of(), usage, "stop", List.of(), new RoutingDecision("REASONING", "REASONING", "e", "p", model, false, List.of(), "")));
     }
 
@@ -97,7 +98,20 @@ class ArchitectMissionServiceTest {
         assertThat(submitted.get(0)).doesNotContainKeys("answer", "usage");
         assertThat(submitted.get(2)).containsEntry("step_id", "r1").containsEntry("answer", Map.of("notes", List.of()))
                 .containsEntry("usage", Map.of("model", "claude-x", "input_tokens", 1000, "output_tokens", 50, "cost_usd", 0.0125, "finish_reason", "stop"));
-        verify(agent).askStructuredOnce("equipe", "Explique", Map.of("type", "object"), "REASONING");
+        verify(agent).askStructuredOnce("equipe", "Explique", Map.of("type", "object"), "REASONING", Set.of());
+    }
+
+    @Test
+    void une_contre_verification_demande_un_autre_modele_que_l_auteur_des_risques() {
+        Map<String, Object> challenge = new java.util.HashMap<>(READ);
+        challenge.put("avoid_models", List.of("claude-x"));
+        steps.addAll(List.of(challenge, DONE));
+        modelAnswers(new AgentUsage(1000, 50), "autre");
+
+        service(Runnable::run, 100).start("equipe", "Alice", REQUEST);
+
+        verify(agent).askStructuredOnce("equipe", "Explique", Map.of("type", "object"), "REASONING", Set.of("claude-x"));
+        assertThat(submitted.getFirst().get("usage")).asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP).containsEntry("model", "autre");
     }
 
     @Test
@@ -114,7 +128,7 @@ class ArchitectMissionServiceTest {
     @Test
     void sans_routage_le_modele_du_deploiement_est_nomme() {
         steps.addAll(List.of(READ, DONE));
-        when(agent.askStructuredOnce(anyString(), anyString(), any(), anyString()))
+        when(agent.askStructuredOnce(anyString(), anyString(), any(), anyString(), any()))
                 .thenReturn(new AgentStructuredAnswer("c", Map.of("notes", List.of()), List.of(), null, "stop"));
 
         service(Runnable::run, 100).start("equipe", "Alice", REQUEST);
@@ -129,7 +143,7 @@ class ArchitectMissionServiceTest {
             receipts.add(Map.of("status", "running", "split", true));
         }
         steps.add(DONE);
-        when(agent.askStructuredOnce(anyString(), anyString(), any(), anyString())).thenAnswer(call -> {
+        when(agent.askStructuredOnce(anyString(), anyString(), any(), anyString(), any())).thenAnswer(call -> {
             StructuredOutputException cut = mock(StructuredOutputException.class);
             when(cut.getMessage()).thenReturn("JSON illisible");
             when(cut.usage()).thenReturn(new AgentUsage(3000, 4096));
@@ -151,7 +165,7 @@ class ArchitectMissionServiceTest {
     @Test
     void trois_pannes_du_modele_de_suite_arretent_la_mission() {
         steps.add(READ);
-        when(agent.askStructuredOnce(anyString(), anyString(), any(), anyString())).thenThrow(new IllegalStateException("clé refusée"));
+        when(agent.askStructuredOnce(anyString(), anyString(), any(), anyString(), any())).thenThrow(new IllegalStateException("clé refusée"));
 
         ArchitectMission mission = service(Runnable::run, 100).start("equipe", "Alice", REQUEST);
 
@@ -168,7 +182,7 @@ class ArchitectMissionServiceTest {
 
         assertThatThrownBy(() -> service.start("equipe", "Alice", REQUEST)).isInstanceOf(IllegalArgumentException.class).hasMessage("`ai: false`");
         assertThat(service.list("equipe")).isEmpty();
-        verify(agent, never()).askStructuredOnce(any(), any(), any(), any());
+        verify(agent, never()).askStructuredOnce(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -202,7 +216,7 @@ class ArchitectMissionServiceTest {
         waiting.getFirst().run();
 
         assertThat(service.get("equipe", id).status()).isEqualTo(Status.STOPPED);
-        verify(agent, never()).askStructuredOnce(any(), any(), any(), any());
+        verify(agent, never()).askStructuredOnce(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -214,7 +228,7 @@ class ArchitectMissionServiceTest {
 
         assertThat(mission.status()).isEqualTo(Status.STOPPED);
         assertThat(mission.message()).contains("4 étapes");
-        verify(agent, times(4)).askStructuredOnce(any(), any(), any(), any());
+        verify(agent, times(4)).askStructuredOnce(any(), any(), any(), any(), any());
     }
 
     @Test

@@ -31,6 +31,7 @@ L'encart « Mission d'architecture » apparaît alors dans `/app` pour les rôle
 
 - **La boucle est du code, pas une consigne.** Une étape ne peut être ni sautée ni déclarée faite par le modèle.
 - **Le modèle n'a aucun outil.** Il répond à une question à la fois, avec le code qu'Argos Architect lui montre. Ses réponses ne sont écrites qu'après contrôle, et comme propositions.
+- **Les risques sont contre-vérifiés par un autre modèle**, pris sur la route de `task` puis sur celle de `CHAT`. Il voit donc le code, lui aussi. Sans autre modèle, ou s'il est en panne, celui qui a lu se relit ; `mission.md` nomme l'auteur de chaque avis.
 - **L'accord humain est le lancement**, pour un dépôt, un dossier et un budget donnés. Dans une conversation, ces trois outils doivent rester `governed-only` : la surcouche `compose/kex-myarchitec.yml` d'Argos Architect le fait.
 - **Rien n'entre en mémoire long terme** : des extraits de code n'ont pas à ressortir ailleurs.
 - **Un coût sans tarif configuré est inconnu, pas nul.** Régler `kex.agent.token-budget.input-token-cost-micros` et `output-token-cost-micros` pour que le budget en dollars arrête la mission ; sinon, la limite de jetons d'Argos Architect joue seule.
