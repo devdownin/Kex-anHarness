@@ -14,8 +14,18 @@ import org.springframework.ai.chat.model.ChatResponse;
  *
  * <p>Des {@code Integer}, pas des {@code int} : tous les fournisseurs ne rendent pas ces compteurs,
  * et une mesure absente n'est jamais zéro. Zéro affirmerait « rien consommé ».
+ *
+ * @param inputTokens   entrée facturée, tours d'outils additionnés, telle que le fournisseur la compte
+ * @param contextTokens ce qu'a relu le dernier appel : la place réellement prise dans la fenêtre
+ * @param promptTokens  tout ce qui a été envoyé pendant l'échange, cache compris
+ * @param cachedTokens  la part de {@code promptTokens} reprise du cache ; {@code null} si un appel ne le dit pas
  */
-public record AgentUsage(Integer inputTokens, Integer outputTokens) {
+public record AgentUsage(Integer inputTokens, Integer outputTokens, Integer contextTokens, Integer promptTokens,
+                         Integer cachedTokens) {
+
+    public AgentUsage(Integer inputTokens, Integer outputTokens) {
+        this(inputTokens, outputTokens, null, null, null);
+    }
 
     /**
      * {@code null} quand la réponse ne porte aucun compteur. {@link EmptyUsage} en fait partie :

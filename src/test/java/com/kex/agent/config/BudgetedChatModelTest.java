@@ -110,4 +110,27 @@ class BudgetedChatModelTest {
         StepVerifier.create(model.stream(prompt())).expectNextCount(1).verifyError(java.net.ConnectException.class);
         assertThat(budget.consumedToday()).isGreaterThan(100);
     }
+
+    @Test void l_echange_garde_la_taille_du_dernier_contexte_en_bloquant_comme_en_flux() {
+        var budget = service(100000); var provider = mock(ChatModel.class);
+        when(provider.getOptions()).thenReturn(OpenAiChatOptions.builder().maxTokens(100).build());
+        when(provider.call(any(Prompt.class))).thenReturn(cached(1000, 0), cached(1500, 900));
+        // Le relevé d'entrée est dans le premier fragment, le dernier ne porte que zéro.
+        when(provider.stream(any(Prompt.class))).thenReturn(Flux.just(cached(2000, 1800), usage(0, 0)));
+        var model = new BudgetedChatModel(provider, () -> budget);
+        var execution = new com.kex.agent.agent.AgentExecution();
+        var prompt = new Prompt("hello", ToolCallingChatOptions.builder().toolContext(Map.of("kex.owner", "tenant",
+                com.kex.agent.agent.AgentExecution.CONTEXT_KEY, execution)).build());
+        model.call(prompt); model.call(prompt);
+        StepVerifier.create(model.stream(prompt)).expectNextCount(2).verifyComplete();
+        var meter = new com.kex.agent.agent.ModelUsageMeter();
+        meter.accept(cached(1000, 0).getMetadata().getUsage());
+        meter.accept(cached(1500, 900).getMetadata().getUsage());
+        meter.accept(cached(2000, 1800).getMetadata().getUsage());
+        assertThat(execution.modelUsage()).usingRecursiveComparison().isEqualTo(meter);
+    }
+    private ChatResponse cached(int input, long read) {
+        return new ChatResponse(List.of(), ChatResponseMetadata.builder()
+                .usage(new DefaultUsage(input, 5, input + 5, null, read, null)).build());
+    }
 }

@@ -16,12 +16,17 @@ public final class AgentExecution {
     private final AtomicReference<com.kex.agent.config.RoutingDecision> routingDecision = new AtomicReference<>();
     private final AtomicReference<java.util.List<AgentEvent.UnavailableServer>> unavailable =
             new AtomicReference<>(java.util.List.of());
+    private final ModelUsageMeter modelUsage = new ModelUsageMeter();
     private final AgentExecution parent;
     private final long deadline;
 
     public AgentExecution() { this(null, Long.MAX_VALUE); }
     private AgentExecution(AgentExecution parent, long deadline) {
         this.parent = parent; this.deadline = deadline;
+    }
+    /** Rempli par {@code BudgetedChatModel}, à chaque appel au modèle de cet échange. */
+    public ModelUsageMeter modelUsage() {
+        return modelUsage;
     }
     public AtomicReference<com.kex.agent.config.RoutingDecision> routingDecision() {
         return routingDecision;

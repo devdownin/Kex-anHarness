@@ -158,6 +158,22 @@ class AgentController {
         agentService.clear(tenant(principal), conversationId);
     }
 
+    /** Aucun appel au modèle ici : la nouvelle conversation attend la question que la personne enverra. */
+    record BranchRequest(@jakarta.validation.constraints.NotBlank
+                         @jakarta.validation.constraints.Size(max = 32_000) String question,
+                         @jakarta.validation.constraints.Min(1)
+                         @jakarta.validation.constraints.Max(200) Integer occurrence) { }
+
+    record BranchResponse(String conversationId) { }
+
+    @PostMapping("/conversations/{conversationId}/branch")
+    @ResponseStatus(HttpStatus.CREATED)
+    BranchResponse branch(@PathVariable String conversationId, @Valid @RequestBody BranchRequest request,
+                          Principal principal) {
+        return new BranchResponse(agentService.branch(tenant(principal), conversationId, request.question(),
+                request.occurrence() == null ? 1 : request.occurrence()));
+    }
+
     @GetMapping("/mcp/servers")
     List<McpServerInfo> servers() {
         return toolCatalog.servers();
@@ -325,6 +341,11 @@ class AgentController {
     @ExceptionHandler(IllegalArgumentException.class)
     ProblemDetail invalidArgument(IllegalArgumentException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    @ExceptionHandler(com.kex.agent.agent.UnknownQuestionException.class)
+    ProblemDetail unknownQuestion(com.kex.agent.agent.UnknownQuestionException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
     @ExceptionHandler(McpToolForbiddenException.class)

@@ -939,7 +939,7 @@ await check('sans le rôle d’opérateur, aucun des deux gestes n’est propos�
   try {
     await page.locator('.turn-copy').waitFor();
     await page.waitForTimeout(200);
-    assert.deepEqual(await page.locator('.turn-actions button').allInnerTexts(), ['Copier la réponse', 'Exporter (.md)', 'Utile', 'Pas utile']);
+    assert.deepEqual(await page.locator('.turn-actions button').allInnerTexts(), ['Copier la réponse', 'Exporter (.md)', 'Utile', 'Pas utile', 'Second avis']);
   } finally { await context.close(); }
 });
 

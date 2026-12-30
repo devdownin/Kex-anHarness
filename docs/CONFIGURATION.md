@@ -75,6 +75,11 @@ arrive.
 | `suggestions.max` | `3` | De 1 à 3 suggestions au plus |
 | `suggestions.timeout` | `30s` | Au-delà, aucune suggestion plutôt qu'une attente |
 | `suggestions.max-answer-characters` | `6000` | Ce qui est relu de la réponse pour proposer une suite |
+| `second-opinion.enabled` | `true` (`KEX_AGENT_SECOND_OPINION_ENABLED`) | Bouton « Second avis » sous une réponse du chat. `false` : ni route `POST /api/agent/chat/second-opinion`, ni bouton. L'appel ne part qu'au clic et compte dans le budget. Il évite le modèle qui a répondu, parmi les endpoints des routes `REASONING` puis `CHAT` |
+| `second-opinion.timeout` | `60s` | Au-delà, l'absence d'avis est dite |
+| `second-opinion.max-tokens` | `1500` | Plafond de l'avis |
+| `second-opinion.max-answer-characters` | `12000` | Ce qui est relu de la réponse |
+| `second-opinion.max-evidence-characters` | `24000` | Ce qui est relu des résultats d'outils, tous confondus |
 | `tools.scrubbing.enabled` | `true` (`KEX_AGENT_TOOLS_SCRUBBING_ENABLED`) | Masque secrets et données personnelles (e-mails, cartes et IBAN à clé de contrôle juste, jetons, clés d'API, identifiants d'URL, clés privées) dans un résultat d'outil, **avant** la troncature et l'empreinte. Un motif de `denied-output-patterns` refuse toujours le résultat entier, sur le brut |
 | `tools.read-cache.enabled` | `false` (`KEX_AGENT_TOOLS_READ_CACHE_ENABLED`) | Cache partagé des lectures d'outils faites par le modèle ([HARNESS-CONTEXT](HARNESS-CONTEXT.md#cache-des-lectures-doutils)). Éteint tant qu'il n'a pas été mesuré ([AGENT-EVALUATIONS](AGENT-EVALUATIONS.md#mesurer-le-cache-des-lectures-avant-den-changer-le-défaut)) |
 | `tools.read-cache.ttl.<outil>` | *(vide)* | Durée par outil, nom simple ou qualifié par sa connexion. Seuls les outils nommés sont servis ; `0s` déclare une lecture jamais gardée ; un outil absent vide, à chaque appel, ce que le cache tient de sa connexion |

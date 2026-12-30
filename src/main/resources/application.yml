@@ -672,6 +672,10 @@ kex:
       enabled: ${KEX_AGENT_SUGGESTIONS_ENABLED:true}
       max: 3
       timeout: 30s
+    # « Second avis » sous une réponse : un autre modèle la relit, au clic seulement (SecondOpinionService).
+    second-opinion:
+      enabled: ${KEX_AGENT_SECOND_OPINION_ENABLED:true}
+      timeout: 60s
     rate-limit:
       # Par appelant authentifié, pas par instance : avec un seul bearer il n'existe qu'un
       # appelant, donc le seuil se lit comme avant. Sous le profil `shared-memory`, le seau vit

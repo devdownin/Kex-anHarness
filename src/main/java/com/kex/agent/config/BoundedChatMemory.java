@@ -21,7 +21,9 @@ import org.springframework.ai.chat.messages.UserMessage;
  * un contenu tronqué en silence se relit comme un contenu complet, et le modèle conclurait sur une
  * donnée amputée sans le savoir.
  */
-class BoundedChatMemory implements ChatMemory {
+public class BoundedChatMemory implements ChatMemory {
+
+    private static final String CUT = "\n[… ";
 
     private final ChatMemory delegate;
     private final int maxCharacters;
@@ -58,7 +60,7 @@ class BoundedChatMemory implements ChatMemory {
      */
     private Message bounded(Message message) {
         String text = message.getText();
-        if (text == null || text.length() <= maxCharacters) {
+        if (text == null || text.length() <= maxCharacters || alreadyCut(text)) {
             return message;
         }
         String cut = truncate(text);
@@ -69,8 +71,21 @@ class BoundedChatMemory implements ChatMemory {
         };
     }
 
+    /** Un message relu en mémoire est-il celui-ci, entier ou coupé à l'écriture ? */
+    public static boolean isSame(String stored, String original) {
+        if (stored == null || original == null) return false;
+        if (stored.strip().equals(original.strip())) return true;
+        int cut = stored.lastIndexOf(CUT);
+        return cut > 0 && stored.endsWith("…]") && original.startsWith(stored.substring(0, cut));
+    }
+
+    /** Une conversation reprise recopie des messages déjà coupés : les recouper mentirait sur ce qui manque. */
+    private boolean alreadyCut(String text) {
+        return text.startsWith(CUT, maxCharacters) && text.endsWith("…]");
+    }
+
     private String truncate(String text) {
         return text.substring(0, maxCharacters)
-                + "\n[… %d caractères coupés de l'historique …]".formatted(text.length() - maxCharacters);
+                + (CUT + "%d caractères coupés de l'historique …]").formatted(text.length() - maxCharacters);
     }
 }

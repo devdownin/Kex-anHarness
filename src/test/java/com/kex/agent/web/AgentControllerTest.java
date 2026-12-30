@@ -719,4 +719,20 @@ class AgentControllerTest {
         assertThat(response).bodyJson().extractingPath("$.routing.endpoint").isEqualTo("sql-fast");
         assertThat(response).bodyJson().extractingPath("$.routing.resolvedTask").isEqualTo("SQL");
     }
+
+    @Test
+    void reprend_une_conversation_a_une_question_et_dit_quand_elle_n_est_plus_en_memoire() {
+        given(agentService.branch("Anonyme", "conv-1", "Quel retard ?", 2)).willReturn("conv-2");
+        assertThat(mvc.post().uri("/api/agent/conversations/conv-1/branch").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"question":"Quel retard ?","occurrence":2}"""))
+                .hasStatus(201).bodyJson().extractingPath("$.conversationId").isEqualTo("conv-2");
+
+        given(agentService.branch("Anonyme", "conv-1", "Oubliée ?", 1))
+                .willThrow(new com.kex.agent.agent.UnknownQuestionException());
+        assertThat(mvc.post().uri("/api/agent/conversations/conv-1/branch").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"question":"Oubliée ?"}"""))
+                .hasStatus(409).bodyJson().extractingPath("$.detail").asString().contains("en mémoire");
+    }
 }

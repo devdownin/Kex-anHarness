@@ -284,7 +284,7 @@ public class AgentService {
         if (longTermMemory != null && conversation.remembered() && !isTruncated(reason)) {
             longTermMemory.recordSuccessfulTask(conversation.owner(), conversation.id(), message, content, recorder.calls());
         }
-        return new AgentAnswer(conversation.id(), content, recorder.calls(), usage, reason,
+        return new AgentAnswer(conversation.id(), content, recorder.calls(), execution.modelUsage().complete(usage), reason,
                 conversation.sources(), AnswerEvidence.check(content, message, recorder.calls(), conversation.sources()),
                 execution.routingDecision().get(), recorder.surfaces(), execution.unavailable().get());
     }
@@ -447,7 +447,7 @@ public class AgentService {
                 trailing.add(new AgentEvent.Evidence(verdict));
             }
             String reason = lastFinishReason.get();
-            AgentUsage usage = usageTracker.snapshot();
+            AgentUsage usage = execution.modelUsage().complete(usageTracker.snapshot());
             com.kex.agent.config.RoutingDecision routing = execution.routingDecision().get();
             if (reason != null || usage != null || routing != null) {
                 trailing.add(new AgentEvent.Metadata(reason, usage, routing));
@@ -470,6 +470,41 @@ public class AgentService {
         chatMemory.clear(scope);
         if (storedResults != null) storedResults.clear(owner, resultScope(id, access));
         if (deltaTracker != null) deltaTracker.clear(scope);
+    }
+
+    /**
+     * Ouvre une conversation neuve qui se souvient de tout ce qui précède une question, et de rien
+     * d'autre. Une copie et non une coupe : l'échange d'origine reste entier, et se tromper de question
+     * ne perd rien. Les relevés d'outils ne suivent pas — l'agent relit la source au lieu de croire
+     * qu'il a déjà vu ce que la nouvelle conversation ne contient plus.
+     *
+     * <p>La question se retrouve par son texte et non par son rang : un essai en échec laisse en mémoire
+     * un message que la console n'affiche pas, et la compaction en retire qu'elle affiche encore.
+     *
+     * @param occurrence 1 pour la dernière question ainsi rédigée, 2 pour l'avant-dernière…
+     * @return l'identifiant de la nouvelle conversation
+     */
+    public String branch(String owner, String conversationId, String question, int occurrence) {
+        var access = com.kex.agent.knowledge.KnowledgeAccess.current(owner);
+        java.util.List<org.springframework.ai.chat.messages.Message> messages =
+                chatMemory.get(knowledgeMemoryId(memoryId(owner, conversationId), access));
+        int found = 0;
+        int cut = messages.size() - 1;
+        for (; cut >= 0; cut--) {
+            var message = messages.get(cut);
+            if (message.getMessageType() == org.springframework.ai.chat.messages.MessageType.USER
+                    && com.kex.agent.config.BoundedChatMemory.isSame(message.getText(), question)
+                    && ++found == occurrence) {
+                break;
+            }
+        }
+        if (cut < 0) throw new UnknownQuestionException();
+        String branched = UUID.randomUUID().toString();
+        if (cut > 0) {
+            chatMemory.add(knowledgeMemoryId(memoryId(owner, branched), access),
+                    java.util.List.copyOf(messages.subList(0, cut)));
+        }
+        return branched;
     }
 
     private ChatClient.ChatClientRequestSpec request(Conversation conversation, String message,

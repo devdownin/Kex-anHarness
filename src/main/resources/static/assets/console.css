@@ -2941,7 +2941,11 @@ circle.forecast-future-line { fill: #7b8ff5; stroke-dasharray: none; }
 .turn-tech[open] > summary::before { content: "▾"; }
 .turn-tech > .chip { margin: 8px 6px 0 0; }
 .turn-feedback { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.turn .turn-edit { align-self: flex-end; margin-top: 4px; font-size: 12px; }
+.turn .turn-question { display: flex; flex-wrap: wrap; justify-content: flex-end; align-self: flex-end; gap: 6px; margin-top: 4px; }
+.turn .turn-question button { font-size: 12px; }
+.turn-opinion { margin-top: 8px; padding: 8px 12px; border-left: 3px solid var(--line); font-size: 13px; }
+.turn-opinion p, .turn-opinion ul { margin: 4px 0 0; }
+.turn-opinion ul { padding-left: 18px; }
 .turn-decisions { margin-top: 8px; padding: 8px 12px; border: 1px solid var(--warn); border-radius: var(--radius-sm); font-size: 13px; }
 .turn-decisions p { margin: 0; }
 .turn-decisions a { color: var(--accent); font-weight: 600; }

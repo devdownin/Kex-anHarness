@@ -76,4 +76,27 @@ class BoundedChatMemoryTest {
             stored.clear();
         }
     }
+
+    @Test
+    void recopier_un_message_deja_coupe_ne_le_recoupe_pas() {
+        memory.add("conv-1", new UserMessage("0123456789 et vingt caractères de plus"));
+        String cut = delegate.stored.getFirst().getText();
+
+        memory.add("conv-2", new UserMessage(cut));
+
+        assertThat(delegate.stored.getLast().getText()).isEqualTo(cut);
+    }
+
+    @Test
+    void un_message_coupe_se_reconnait_a_son_debut() {
+        String original = "0123456789 et vingt caractères de plus";
+        memory.add("conv-1", new UserMessage(original));
+        String cut = delegate.stored.getFirst().getText();
+
+        assertThat(BoundedChatMemory.isSame(cut, original)).isTrue();
+        assertThat(BoundedChatMemory.isSame(cut, "autre question")).isFalse();
+        assertThat(BoundedChatMemory.isSame("statut ?", " statut ? ")).isTrue();
+        assertThat(BoundedChatMemory.isSame("statut", "statut ?")).isFalse();
+        assertThat(BoundedChatMemory.isSame(null, "statut ?")).isFalse();
+    }
 }

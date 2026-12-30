@@ -22,7 +22,10 @@ import { linkFigures } from './answer-figures.js';
 import { offerFollowUp } from './answer-actions.js';
 import { answerWithViews, exportedAnswer } from './answer-export.js';
 import { offerFeedback } from './answer-feedback.js';
+import { offerOpinion } from './answer-opinion.js';
+import { usageLabels } from './answer-usage.js';
 import { offerPendingDecisions } from './answer-decisions.js';
+import { turnsBefore } from './conversation-branch.js';
 import { groupedCalls, toolPhrase } from './tool-phrases.js';
 
 const CONVERSATION_STORAGE = 'kex.agent.conversation';
@@ -269,7 +272,10 @@ function addTurn(role, text) {
   updateBubble(bubble, role, text);
   turn.append(bubble);
   $('#transcript').append(turn);
-  if (role === 'user') offerEdit(turn, text);
+  if (role === 'user') {
+    offerBranch(turn, text);
+    offerEdit(turn, text);
+  }
   keepQuestion();
   return { turn, bubble };
 }
@@ -284,19 +290,79 @@ function offerEdit(turn, text) {
   edit.type = 'button';
   edit.title = 'La remet dans le champ de saisie ; l’échange déjà fait est conservé';
   edit.addEventListener('click', () => {
-    const field = $('#prompt');
-    // Un message commencé ne se remplace pas en silence.
-    if (field.value.trim() && field.value.trim() !== text.trim()) {
-      toast('Envoyez ou effacez d’abord le message en cours de saisie', 'error');
-      field.focus();
-      return;
-    }
-    field.value = text;
-    resizeComposer(field);
-    field.focus();
-    field.setSelectionRange(field.value.length, field.value.length);
+    if (composerFree(text)) placeQuestion(text);
   });
-  turn.append(edit);
+  questionActions(turn).prepend(edit);
+}
+
+/** Un message commencé ne se remplace pas en silence. */
+function composerFree(text) {
+  const field = $('#prompt');
+  if (!field.value.trim() || field.value.trim() === text.trim()) return true;
+  toast('Envoyez ou effacez d’abord le message en cours de saisie', 'error');
+  field.focus();
+  return false;
+}
+
+function placeQuestion(text) {
+  const field = $('#prompt');
+  field.value = text;
+  resizeComposer(field);
+  field.focus();
+  field.setSelectionRange(field.value.length, field.value.length);
+}
+
+function questionActions(turn) {
+  let bar = turn.querySelector('.turn-question');
+  if (!bar) {
+    bar = el('div', 'turn-question');
+    turn.append(bar);
+  }
+  return bar;
+}
+
+const questions = new WeakMap();
+
+/**
+ * Repartir d'une question antérieure : l'agent garde ce qui la précède et oublie le reste. C'est une
+ * nouvelle conversation, l'ancienne reste entière : se tromper de question ne perd rien.
+ */
+function offerBranch(turn, text) {
+  questions.set(turn, text);
+  const branch = el('button', 'ghost compact turn-branch', 'Reprendre d’ici');
+  branch.type = 'button';
+  branch.title = 'Nouvelle conversation où l’agent ne se souvient que de ce qui précède ; celle-ci est conservée';
+  branch.addEventListener('click', () => {
+    if (!conversationId) toast('Aucune réponse à reprendre pour l’instant', 'error');
+    else if (composerFree(text)) busy(branch, () => branchFrom(turn, text));
+  });
+  questionActions(turn).append(branch);
+}
+
+async function branchFrom(turn, text) {
+  const origin = conversationId;
+  const shown = shownConversation;
+  const same = [...$('#transcript').querySelectorAll('.turn.user')].filter((node) => questions.get(node) === text);
+  // Comptée depuis la fin : le début d'une conversation longue n'est plus ni à l'écran ni en mémoire.
+  const occurrence = same.length - same.indexOf(turn);
+  let created;
+  try {
+    created = await api(`/api/agent/conversations/${encodeURIComponent(origin)}/branch`,
+      { method: 'POST', body: { question: text, occurrence } });
+  } catch (error) {
+    report(error);
+    return;
+  }
+  if (shown !== shownConversation) return;
+  const kept = turnsBefore(readTranscript(origin), text, occurrence);
+  const label = readIndex().find((entry) => entry.id === origin)?.label || text.slice(0, 48);
+  newConversation();
+  setConversation(created.conversationId);
+  rewriteTranscript(created.conversationId, kept);
+  touchIndex(created.conversationId, `${label.replace(/ \(reprise\)$/, '')} (reprise)`);
+  replay(created.conversationId);
+  placeQuestion(text);
+  toast('Conversation reprise avant cette question ; l’ancienne reste dans « Conversations »');
 }
 
 // ── Où regarde la page ───────────────────────────────────────────────────
@@ -535,7 +601,7 @@ function replayContext(id) {
       renderSources(turn, saved.sources);
       renderFinishReason(turn, saved.finishReason);
       renderEvidence(turn, saved.evidence);
-      renderUsage(turn, saved.usage);
+      renderUsage(turn, saved.usage, saved.routing);
       renderRouting(turn, saved.routing);
       finishAnswer(turn, saved.text, id, saved);
     }
@@ -696,16 +762,15 @@ function renderFinishReason(turn, finishReason) {
 }
 
 /** Affiche les jetons consommés quand le fournisseur les renvoie — jamais 0 par défaut. */
-function renderUsage(turn, usage) {
-  if (!usage || (usage.inputTokens == null && usage.outputTokens == null)) return;
-  turn.querySelector('.usage-chip')?.remove();
-  const parts = [];
-  if (usage.inputTokens != null) parts.push(`${usage.inputTokens.toLocaleString('fr-FR')} entrée`);
-  if (usage.outputTokens != null) parts.push(`${usage.outputTokens.toLocaleString('fr-FR')} sortie`);
-  if (!parts.length) return;
-  const chip = el('span', 'chip usage-chip', `${parts.join(' · ')} jetons`);
-  chip.title = 'Jetons déclarés par le fournisseur pour cet échange';
-  technicalDetails(turn).append(chip);
+function renderUsage(turn, usage, routing) {
+  const labels = usageLabels(usage, routing?.maxContextTokens);
+  if (!labels.length) return;
+  turn.querySelectorAll('.usage-chip').forEach((chip) => chip.remove());
+  labels.forEach(({ text, title, alert }) => {
+    const chip = el('span', alert ? 'chip failed usage-chip' : 'chip usage-chip', text);
+    chip.title = title;
+    technicalDetails(turn).append(chip);
+  });
 }
 
 /** Affiche discrètement le profil, l'endpoint et le modèle retenus par le routeur pour ce tour. */
@@ -747,8 +812,10 @@ function finishAnswer(turn, text, id = conversationId, saved = {}) {
   // Une réponse d'avant cette version n'a pas d'identifiant : son avis ne pourrait pas être retenu.
   if (saved.answerId) {
     offerFeedback(bar, { voted: saved.voted, endpoint: saved.routing?.endpoint ?? null,
-      onVoted: () => markVoted(id, saved.answerId) });
+      onVoted: () => updateAnswer(id, saved.answerId, { voted: true }) });
   }
+  offerOpinion(turn, bar, { question, answer: text, saved,
+    onOpinion: (opinion) => updateAnswer(id, saved.answerId, { opinion }) });
   offerFollowUp(bar, question, text, id);
   checkDecisions(turn, `${question}\n${text}`);
 }
@@ -894,11 +961,11 @@ function replaceStoredSurface(id, previousId, next) {
   if (updated) rewriteTranscript(id, updated);
 }
 
-/** L'avis se retient avec la réponse : rejouée, elle ne le redemande pas. */
-function markVoted(id, answerId) {
+/** L'avis donné ou reçu se retient avec la réponse : rejouée, elle ne le redemande pas. */
+function updateAnswer(id, answerId, change) {
   const turns = readTranscript(id);
-  if (!id || !turns.some((turn) => turn.answerId === answerId)) return;
-  rewriteTranscript(id, turns.map((turn) => (turn.answerId === answerId ? { ...turn, voted: true } : turn)));
+  if (!id || !answerId || !turns.some((turn) => turn.answerId === answerId)) return;
+  rewriteTranscript(id, turns.map((turn) => (turn.answerId === answerId ? { ...turn, ...change } : turn)));
 }
 
 function rewriteTranscript(id, updated) {
@@ -1035,7 +1102,7 @@ async function sendStreaming(message, surface = mainSurface(message)) {
         usage = meta?.usage || null;
         routing = meta?.routing || null;
         renderFinishReason(turn, finishReason);
-        renderUsage(turn, usage);
+        renderUsage(turn, usage, routing);
         renderRouting(turn, routing);
       } else if (event.name === 'tool-start') {
         const started = JSON.parse(event.data)?.tool;
@@ -1142,7 +1209,7 @@ async function sendBlocking(message) {
   renderFinishReason(turn, answer.finishReason);
   renderEvidence(turn, answer.evidence);
   renderUnavailable(turn, answer.unavailableServers, conversation);
-  renderUsage(turn, answer.usage);
+  renderUsage(turn, answer.usage, answer.routing);
   renderRouting(turn, answer.routing);
   const answerId = newAnswerId();
   finishAnswer(turn, answer.content, conversation, { answerId, tools: answer.tools, routing: answer.routing });
@@ -1174,7 +1241,11 @@ function replay(id) {
   let lastTools = [];
   readTranscript(id).forEach((saved) => {
     const { turn } = addTurn(saved.role, saved.text);
-    if (saved.role === 'user') renderSentContext(turn, saved);
+    if (saved.role === 'user') {
+      renderSentContext(turn, saved);
+      // Partie avec un contexte joint, la question en mémoire n'est pas le texte affiché ici.
+      if (saved.context || saved.contextTitle) turn.querySelector('.turn-branch')?.remove();
+    }
     if (saved.role === 'agent') {
       if (saved.tools?.length) {
         renderToolChips(turn, saved.tools);
@@ -1187,7 +1258,7 @@ function replay(id) {
       if (saved.finishReason) renderFinishReason(turn, saved.finishReason);
       if (saved.evidence) renderEvidence(turn, saved.evidence);
       renderUnavailable(turn, saved.unavailable, id);
-      if (saved.usage) renderUsage(turn, saved.usage);
+      if (saved.usage) renderUsage(turn, saved.usage, saved.routing);
       if (saved.routing) renderRouting(turn, saved.routing);
       finishAnswer(turn, saved.text, id, saved);
     }

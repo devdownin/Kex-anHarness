@@ -17,9 +17,16 @@ public record RoutingDecision(
         String model,
         boolean fallbackUsed,
         List<String> skippedEndpoints,
-        String reason) {
+        String reason,
+        /** Fenêtre déclarée de l'endpoint ; {@code null} quand la configuration ne la dit pas. */
+        Integer maxContextTokens) {
 
     public RoutingDecision {
         skippedEndpoints = skippedEndpoints == null ? List.of() : List.copyOf(skippedEndpoints);
+    }
+
+    public RoutingDecision(String requestedTask, String resolvedTask, String endpoint, String provider, String model,
+                           boolean fallbackUsed, List<String> skippedEndpoints, String reason) {
+        this(requestedTask, resolvedTask, endpoint, provider, model, fallbackUsed, skippedEndpoints, reason, null);
     }
 }

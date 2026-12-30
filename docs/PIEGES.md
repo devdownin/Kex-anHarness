@@ -12,7 +12,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 16
-- [Modèle et conversation](#modèle-et-conversation) — 28
+- [Modèle et conversation](#modèle-et-conversation) — 30
 - [Serveurs MCP](#serveurs-mcp) — 31
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 28
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
@@ -166,6 +166,16 @@ Authentification, routes publiques, spécification OpenAPI, rappels Slack et Tea
 ## Modèle et conversation
 
 Appel du fournisseur, flux SSE, mémoire de conversation, cache, métriques de jetons.
+
+- **Les jetons d'entrée d'une réponse ne disent pas la taille du contexte.** Spring AI additionne les
+  tours d'outils dans le relevé rendu à l'appelant : cinq tours sur 20 000 jetons s'y lisent 100 000.
+  `ModelUsageMeter` mesure donc à chaque appel, dans `BudgetedChatModel`. Le cache non plus ne se
+  compte pas partout pareil : dans `prompt_tokens` chez OpenAI, en plus de l'entrée chez Anthropic.
+
+- **Un message coupé puis recopié se recoupe.** Reprendre une conversation réécrit en mémoire des
+  messages que `BoundedChatMemory` avait déjà coupés : la mention de coupe dépassait le plafond, et la
+  seconde coupe annonçait quarante caractères manquants au lieu de milliers. Un message déjà coupé
+  passe tel quel, et une question se retrouve par son début.
 
 - **Un convertisseur qui lève emporte la réponse du fournisseur.** Un JSON coupé au plafond
   `max-tokens` échouait dans `JsonSchemaOutputConverter.convert` : l'appelant ne recevait ni les jetons,
