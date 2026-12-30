@@ -344,8 +344,16 @@ public class AgentService {
         boolean toolsAvailable = conversation.allowedTools() == null || !conversation.allowedTools().isEmpty();
         ResponseEntity<ChatResponse, Map<String, Object>> answer = bounded(conversation, execution,
                 CircuitBreaker.decorateSupplier(modelCircuitBreaker,
-                        () -> request(conversation, message, recorder, execution).call()
-                                .responseEntity(new JsonSchemaOutputConverter(schema, toolsAvailable))));
+                        () -> {
+                            var converter = new JsonSchemaOutputConverter(schema, toolsAvailable, true);
+                            ResponseEntity<ChatResponse, Map<String, Object>> rendered =
+                                    request(conversation, message, recorder, execution).call().responseEntity(converter);
+                            if (converter.failure() != null) {
+                                throw converter.failure().measured(AgentUsage.from(rendered.response()),
+                                        finishReason(rendered.response()), execution.routingDecision().get());
+                            }
+                            return rendered;
+                        }));
         AgentUsage usage = AgentUsage.from(answer.response());
         if (longTermMemory != null && conversation.remembered()) {
             longTermMemory.recordSuccessfulTask(conversation.owner(), conversation.id(), message, text(answer.response()), recorder.calls());

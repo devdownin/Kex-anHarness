@@ -38,6 +38,7 @@ public final class ToolCallRecorder {
     private final Sinks.Many<AgentEvent> sink;
     private final com.kex.agent.harness.ToolBudgetReminder reminder;
     private final SurfaceComposer surfaces;
+    private final com.kex.agent.harness.RepeatedToolCalls repeated = new com.kex.agent.harness.RepeatedToolCalls();
 
     public ToolCallRecorder(Sinks.Many<AgentEvent> sink) {
         this(sink, null);
@@ -210,6 +211,13 @@ public final class ToolCallRecorder {
         if (recorder == null) {
             return call.get();
         }
+        java.util.Optional<String> refusal = recorder.repeated.refusal(tool, input);
+        if (refusal.isPresent()) {
+            LOG.info("Boucle d'outil coupée : {} répété à l'identique", tool);
+            @SuppressWarnings("unchecked") // seul un résultat texte est compté, donc seul un outil texte arrive ici
+            T notice = (T) refusal.get();
+            return notice;
+        }
         recorder.start(tool);
         long start = System.nanoTime();
         boolean failed = true;
@@ -224,17 +232,17 @@ public final class ToolCallRecorder {
                     owner instanceof String name ? name : null);
         }
         @SuppressWarnings("unchecked")
-        T enriched = (T) recorder.withBudgetNotice(result);
+        T enriched = (T) recorder.withNotices(tool, input, result);
         return enriched;
     }
 
-    private Object withBudgetNotice(Object result) {
-        if (reminder == null || !(result instanceof String text)) {
+    private Object withNotices(String tool, String input, Object result) {
+        if (!(result instanceof String text)) {
             return result;
         }
-        return reminder.check(calls.size())
-                .map(notice -> text + "\n\n" + notice)
-                .orElse(text);
+        String noted = repeated.completed(tool, input, text).map(notice -> text + "\n\n" + notice).orElse(text);
+        return reminder == null ? noted
+                : reminder.check(calls.size()).map(notice -> noted + "\n\n" + notice).orElse(noted);
     }
 
     @Override

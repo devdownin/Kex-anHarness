@@ -12,7 +12,7 @@ gras, puis pourquoi, puis ce qui le corrige et le test qui l'aurait attrapé.
 
 - [Démarrage et configuration](#démarrage-et-configuration) — 6
 - [Sécurité, API et canaux de messagerie](#sécurité-api-et-canaux-de-messagerie) — 16
-- [Modèle et conversation](#modèle-et-conversation) — 26
+- [Modèle et conversation](#modèle-et-conversation) — 28
 - [Serveurs MCP](#serveurs-mcp) — 31
 - [Supervision, décisions et mesures](#supervision-décisions-et-mesures) — 28
 - [Compétences et mémoire long terme](#compétences-et-mémoire-long-terme) — 12
@@ -166,6 +166,17 @@ Authentification, routes publiques, spécification OpenAPI, rappels Slack et Tea
 ## Modèle et conversation
 
 Appel du fournisseur, flux SSE, mémoire de conversation, cache, métriques de jetons.
+
+- **Un convertisseur qui lève emporte la réponse du fournisseur.** Un JSON coupé au plafond
+  `max-tokens` échouait dans `JsonSchemaOutputConverter.convert` : l'appelant ne recevait ni les jetons,
+  ni le motif d'arrêt. Une mission d'architecture sous-comptait son budget, redemandait la même chose,
+  trop grosse, et s'arrêtait à la troisième fois comme sur une panne. L'échec est gardé par le
+  convertisseur, puis levé avec `usage()` et `finishReason()` (`StructuredOutputException`).
+
+- **Un plafond d'appels n'arrête pas une boucle, il la paie en entier.** Le même appel d'outil, avec le
+  même résultat, pouvait se répéter jusqu'aux vingt appels permis. `RepeatedToolCalls` prévient le
+  modèle au troisième et n'exécute plus le cinquième. Comparer les textes bruts ne voyait rien :
+  l'heure du relevé change à chaque appel.
 
 - **Ne jamais dupliquer la liste des tâches routables dans `AgentService.conversation(...)`.**
   L'extension de `LlmRoutingProperties.Task`, `ChatRequest` et `StructuredChatRequest` aux huit profils

@@ -19,8 +19,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kex.agent.agent.AgentService;
 import com.kex.agent.agent.AgentStructuredAnswer;
 import com.kex.agent.agent.AgentUsage;
+import com.kex.agent.agent.StructuredOutputException;
 import com.kex.agent.agent.TokenBudgetService;
 import com.kex.agent.architect.ArchitectMission.Status;
+import com.kex.agent.config.RoutingDecision;
 import com.kex.agent.mcp.McpToolCatalog;
 import com.kex.agent.mcp.McpToolResult;
 import org.slf4j.Logger;
@@ -202,7 +204,7 @@ public class ArchitectMissionService {
         try {
             AgentStructuredAnswer answer = agent.askStructuredOnce(run.tenant, text(step, "prompt"),
                     map(step.get("answer_schema")), properties.task());
-            rendered.put("usage", usage(answer));
+            rendered.put("usage", usage(answer.usage(), answer.finishReason(), answer.routing()));
             if (answer.content() == null) {
                 error = "réponse vide";
             }
@@ -210,21 +212,27 @@ public class ArchitectMissionService {
                 rendered.put("answer", answer.content());
             }
         }
+        catch (StructuredOutputException ex) {
+            // Une réponse illisible a coûté, elle aussi.
+            rendered.put("usage", usage(ex.usage(), ex.finishReason(), ex.routing()));
+            error = ex.getMessage();
+        }
         catch (RuntimeException ex) {
             error = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
         }
         if (error != null) {
             rendered.put("error", error);
         }
-        call("submit_mission_step", rendered);
-        return error;
+        // Coupée au plafond de sortie, l'étape revient avec moins de sujets : ce n'est pas une panne du modèle.
+        boolean split = Boolean.TRUE.equals(call("submit_mission_step", rendered).get("split"));
+        return split ? null : error;
     }
 
     /** Ce qui n'est pas mesuré s'omet : Argos Architect l'écrit « inconnu », jamais zéro. */
-    private Map<String, Object> usage(AgentStructuredAnswer answer) {
+    private Map<String, Object> usage(AgentUsage counted, String finishReason, RoutingDecision routing) {
         Map<String, Object> usage = new LinkedHashMap<>();
-        put(usage, "model", answer.routing() == null ? defaultModel.get() : answer.routing().model());
-        AgentUsage counted = answer.usage();
+        put(usage, "model", routing == null ? defaultModel.get() : routing.model());
+        put(usage, "finish_reason", finishReason);
         if (counted != null) {
             put(usage, "input_tokens", counted.inputTokens());
             put(usage, "output_tokens", counted.outputTokens());

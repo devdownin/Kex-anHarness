@@ -932,6 +932,26 @@ class AgentServiceTest {
     }
 
     @Test
+    void une_reponse_coupee_garde_sa_consommation_et_son_motif() {
+        blockingCall();
+        ChatResponse cut = new ChatResponse(
+                List.of(new org.springframework.ai.chat.model.Generation(new org.springframework.ai.chat.messages.AssistantMessage("{\"notes\": [{"),
+                        org.springframework.ai.chat.metadata.ChatGenerationMetadata.builder().finishReason("max_tokens").build())),
+                org.springframework.ai.chat.metadata.ChatResponseMetadata.builder()
+                        .usage(new org.springframework.ai.chat.metadata.DefaultUsage(3000, 4096)).build());
+        given(callSpec.responseEntity(any(StructuredOutputConverter.class))).willAnswer(call ->
+                new ResponseEntity<>(cut, call.<StructuredOutputConverter<?>>getArgument(0).convert("{\"notes\": [{")));
+
+        assertThatThrownBy(() -> serviceWithLongTermMemory(Duration.ofSeconds(10))
+                .askStructuredOnce("ops", "Explique ce code", Map.of("type", "object"), "REASONING"))
+                .isInstanceOfSatisfying(StructuredOutputException.class, ex -> {
+                    assertThat(ex.finishReason()).isEqualToIgnoringCase("max_tokens");
+                    assertThat(ex.usage().inputTokens()).isEqualTo(3000);
+                    assertThat(ex.usage().outputTokens()).isEqualTo(4096);
+                });
+    }
+
+    @Test
     void une_question_isolee_ne_laisse_rien_en_memoire() {
         // Une mission d'architecture en pose des centaines : ses extraits de code ne doivent pas ressortir ailleurs.
         blockingCall();

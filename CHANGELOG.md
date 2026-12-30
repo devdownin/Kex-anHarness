@@ -12,6 +12,10 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 - **Rechercher et renommer une conversation**, dans la liste « Conversations ». Tout reste dans le navigateur.
 - **Avis « Utile / Pas utile »** sous chaque réponse, avec un motif. Compteur `kex_agent_answers_feedback_total`, par motif et par modèle routé ; ni la question, ni la réponse, ni l'auteur ne sont gardés.
 
+### Corrigé
+- **Mission d'architecture : une réponse coupée par la limite de jetons** compte dans le budget et fait revenir les mêmes sujets par plus petits lots, au lieu de passer pour une panne du modèle.
+- **Un modèle qui répète le même appel d'outil est arrêté** : prévenu au troisième résultat identique, coupé au cinquième.
+
 ### Modifié
 - **Les outils d'une réponse se lisent en mots simples** : « Retard des consommateurs » au lieu de `kex_consumer_lag`. Noms, durées, jetons et modèle sont sous « Détails techniques ».
 - **« Copier » et « Exporter (.md) » emportent les vues** : tableaux, mesures, heure du relevé et raisons d'absence. Le fichier s'appelle maintenant `reponse-argos.md` et commence par la question.
