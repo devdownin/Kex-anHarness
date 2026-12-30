@@ -356,15 +356,26 @@ class RoutingChatModelTest {
 
     private static String answering(Map<String, LlmRoutingProperties.Endpoint> endpoints,
                                     Map<LlmRoutingProperties.Task, List<String>> routes, String avoided) {
+        return answering(endpoints, routes, RoutingChatModel.AVOID_CONTEXT_KEY, avoided, java.util.Set.of());
+    }
+
+    private static String answering(Map<String, LlmRoutingProperties.Endpoint> endpoints,
+                                    Map<LlmRoutingProperties.Task, List<String>> routes, String key, Object avoided,
+                                    java.util.Set<String> down) {
         Map<String, ChatModel> models = new java.util.HashMap<>();
         endpoints.keySet().forEach(name -> {
             ChatModel model = mock(ChatModel.class);
-            given(model.call(any(Prompt.class))).willReturn(new ChatResponse(List.of(new Generation(
-                    new org.springframework.ai.chat.messages.AssistantMessage(name)))));
+            if (down.contains(name)) {
+                given(model.call(any(Prompt.class))).willThrow(new RuntimeException(new ConnectException("connection refused")));
+            }
+            else {
+                given(model.call(any(Prompt.class))).willReturn(new ChatResponse(List.of(new Generation(
+                        new org.springframework.ai.chat.messages.AssistantMessage(name)))));
+            }
             models.put(name, model);
         });
         var options = org.springframework.ai.model.tool.ToolCallingChatOptions.builder().toolContext(Map.of(
-                RoutingChatModel.TASK_CONTEXT_KEY, "REASONING", RoutingChatModel.AVOID_CONTEXT_KEY, avoided)).build();
+                RoutingChatModel.TASK_CONTEXT_KEY, "REASONING", key, avoided)).build();
         return new RoutingChatModel(new LlmRoutingProperties(true, false, endpoints, routes), models)
                 .call(new Prompt("relis", options)).getResult().getOutput().getText();
     }
@@ -387,5 +398,18 @@ class RoutingChatModelTest {
                 .isEqualTo("b");
         // Sans autre modèle, la route sert telle quelle : c'est à l'appelant de le dire.
         assertThat(answering(endpoints, Map.of(LlmRoutingProperties.Task.CHAT, List.of("a")), "a")).isEqualTo("a");
+    }
+
+    @Test
+    void un_contradicteur_passe_devant_l_auteur_qui_reste_en_dernier_recours() {
+        var endpoints = Map.of("a", served("m-a"), "a-bis", served("m-a"), "b", served("m-b"), "c", served("m-c"));
+        var routes = Map.of(LlmRoutingProperties.Task.REASONING, List.of("a", "a-bis"),
+                LlmRoutingProperties.Task.CHAT, List.of("b"), LlmRoutingProperties.Task.EXTRACTION, List.of("c"));
+        String key = RoutingChatModel.AVOID_MODELS_CONTEXT_KEY;
+        assertThat(answering(endpoints, routes, key, java.util.Set.of("m-a"), java.util.Set.of())).isEqualTo("b");
+        // Le contradicteur est en panne : la mission continue avec l'auteur, et la décision le nomme.
+        assertThat(answering(endpoints, routes, key, java.util.Set.of("m-a"), java.util.Set.of("b"))).isEqualTo("a");
+        // Un nom inconnu du routage (modèle remplacé depuis) ne détourne rien.
+        assertThat(answering(endpoints, routes, key, java.util.Set.of("m-ancien"), java.util.Set.of())).isEqualTo("a");
     }
 }

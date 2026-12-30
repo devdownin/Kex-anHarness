@@ -7,6 +7,7 @@ Versionnement [sémantique](https://semver.org/lang/fr/).
 
 ### Ajouté
 - **Mission d'architecture** : l'agent pilote Argos Architect pour auditer un dépôt et rédiger ses dossiers. Il déroule les étapes, tient le budget, s'arrête et reprend. Le modèle n'a aucun outil ; ses réponses sont contrôlées et restent des propositions. Éteinte par défaut (`KEX_AGENT_ARCHITECT_MISSION_ENABLED`). Voir `docs/MISSION-ARCHITECTURE.md`.
+- **Mission d'architecture : les risques signalés sont contre-vérifiés par un autre modèle**, s'il y en a un sur les routes de la mission ou de la conversation. Demande un Argos Architect qui propose cette étape.
 - **« Second avis »** sous une réponse : un autre modèle la relit, avec les résultats d'outils qui la fondent, et dit s'il est d'accord, réservé ou en désaccord. Au clic seulement, sans outil. Il va à un autre modèle des routes `REASONING` ou `CHAT` ; à défaut, le même se relit et c'est écrit. Débrayable (`KEX_AGENT_SECOND_OPINION_ENABLED`).
 - **« Reprendre d'ici »** sous chaque question : une nouvelle conversation où l'agent garde ce qui précède et oublie la suite. L'ancienne reste entière.
 - **Contexte et cache dans « Détails techniques »** : la place prise dans la fenêtre du modèle au dernier appel, et la part relue du cache. Un fournisseur muet s'affiche « non communiqué », pas zéro.

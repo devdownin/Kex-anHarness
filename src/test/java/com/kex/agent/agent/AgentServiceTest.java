@@ -965,6 +965,20 @@ class AgentServiceTest {
         verify(chatMemory).clear(any());
     }
 
+    @Test
+    void les_modeles_a_eviter_arrivent_au_routeur() {
+        blockingCall();
+        given(callSpec.responseEntity(any(StructuredOutputConverter.class))).willReturn(
+                new ResponseEntity<>(response("{}"), Map.of("challenges", List.of())));
+
+        serviceWithLongTermMemory(Duration.ofSeconds(10))
+                .askStructuredOnce("ops", "Réfute ce risque", Map.of("type", "object"), "REASONING", java.util.Set.of("m-a"));
+
+        var context = ArgumentCaptor.<Map<String, Object>>captor();
+        verify(requestSpec).toolContext(context.capture());
+        assertThat(context.getValue()).containsEntry(com.kex.agent.config.RoutingChatModel.AVOID_MODELS_CONTEXT_KEY, java.util.Set.of("m-a"));
+    }
+
     private AgentService remembering(org.springframework.ai.chat.memory.ChatMemory memory) {
         return new AgentService(chatClient, memory, properties(Duration.ofSeconds(10)), CircuitBreakerRegistry.ofDefaults(),
                 tokenBudget);
