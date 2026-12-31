@@ -26,7 +26,26 @@ public class McpRecommendedCatalog {
                     "Rechercher la documentation et des exemples de code publics Microsoft.",
                     "https://learn.microsoft.com", "/api/mcp",
                     "https://learn.microsoft.com/en-us/training/support/mcp-developer-reference", false,
-                    Set.of("microsoft_docs_search", "microsoft_docs_fetch", "microsoft_code_sample_search")));
+                    Set.of("microsoft_docs_search", "microsoft_docs_fetch", "microsoft_code_sample_search")),
+            new McpCatalogEntry("argos-explorer", "Argos Explorer (Kafka)",
+                    "Observer le cluster Kafka, le lag consommateur, les DLQ et les prévisions en lecture seule.",
+                    "http://localhost:8080", "/mcp",
+                    "https://github.com/devdownin/Kafkaexplorer/blob/main/SPEC-MCP.md", true,
+                    Set.of("kex_cluster_health", "kex_list_topics", "kex_describe_topic", "kex_consumer_lag",
+                            "kex_consumer_lag_trend", "kex_catch_up_estimate", "kex_dlq_diagnosis",
+                            "kex_recent_changes", "kex_deployment_events", "kex_topic_activity")),
+            new McpCatalogEntry("argos-architect", "Argos Architect (architecture)",
+                    "Interroger l'inventaire applicatif, les flux Kafka et le contexte composant en lecture seule.",
+                    "http://localhost:8090", "/mcp",
+                    "https://github.com/devdownin/myarchitect/blob/main/docs/mcp-contracts.md", true,
+                    Set.of("server_info", "repository_inventory", "discover_topology", "kafka_flow_graph",
+                            "kafka_landscape", "get_component_context", "get_documentation_impact")),
+            new McpCatalogEntry("argos-rag", "Argos RAG (connaissance)",
+                    "Rechercher les dossiers DAT/DEX, post-mortems et runbooks cités sur le corpus local en lecture seule.",
+                    "http://localhost:8089", "/mcp",
+                    "https://github.com/devdownin/SpectraLLM/blob/main/README.md", true,
+                    Set.of("spectra_search", "spectra_list_documents", "spectra_preview_document",
+                            "spectra_read_document", "spectra_status")));
 
     private final McpToolCatalog catalog;
 

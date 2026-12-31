@@ -696,54 +696,57 @@ servie sur `/mcp`. Trois principes valent la peine d'être repris de l'Explorer 
 - [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) — comment cet agent s'en sert, et pourquoi ainsi
 
 
-## Governed mutations
+## Mutations gouvernées
 
-Inbound MCP mutations remain disabled by default. The configuration switch
-`kex.mcp.server.governed-mutations-enabled` only enables the mutation boundary; it does not
-create a new execution path. A mutation must reference an existing decision whose status is
-`PENDING_APPROVAL`. Approval or rejection is then delegated to `SupervisionService`, preserving
-its policy checks, execution locking, human actor attribution and audit trail.
+Les mutations MCP entrantes restent désactivées par défaut. Le commutateur
+`kex.mcp.server.governed-mutations-enabled` active uniquement la frontière de mutation côté
+backend ; il ne crée aucun nouveau chemin d'exécution. Une mutation doit référencer une décision
+existante à l'état `PENDING_APPROVAL`. L'approbation ou le rejet est alors délégué à
+`SupervisionService`, qui préserve les contrôles de politique, le verrou d'exécution unique,
+l'attribution à un acteur humain et la piste d'audit.
 
-The public MCP tool registry remains read-only until mutation tools are deliberately exposed in a
-separate change. This separates enabling the governed backend contract from widening the external
-MCP surface.
-
-
-## Interoperability and governed mutations
-
-CI replays an MCP client handshake against the public HTTP contract: `initialize`, `tools/list`,
-`resources/list` and `prompts/list`. This catches wire-level drift independently from individual
-controller tests.
-
-State-changing MCP tools remain disabled. The reserved contracts are `harness_approve_decision` and
-`harness_reject_decision`; they are guarded by `kex.mcp.server.governed-mutations-enabled=false` by
-default and are not advertised or dispatched. A future activation must route an existing pending
-decision through the current supervision approval/rejection service so policy checks, human identity,
-audit and single-execution locking cannot be bypassed.
+Le registre public d'outils MCP reste strictement en lecture seule tant que des outils de
+mutation ne sont pas délibérément exposés dans un changement distinct. Cela dissocie l'activation
+du contrat gouverné côté backend de l'élargissement de la surface MCP externe.
 
 
-## MCP server architecture and diagnostics
+## Interopérabilité et mutations gouvernées
 
-The inbound server now separates protocol descriptors into `McpServerCatalog`, while the HTTP
-controller remains responsible for transport and JSON-RPC dispatch. This keeps tool/resource
-schemas out of transport code and is the first boundary toward dedicated registries and dispatchers.
+La CI rejoue une poignée de main de client MCP contre le contrat HTTP public : `initialize`,
+`tools/list`, `resources/list` et `prompts/list`. Cela détecte toute dérive sur le fil
+indépendamment des tests unitaires du contrôleur.
 
-A successful `initialize` returns an `Mcp-Session-Id`. Argos Supervisor associates that session with the
-declared MCP `clientInfo` and records the client label separately from the authenticated Argos Supervisor
-actor in audit metadata. Authentication remains authoritative: a client-declared name never
-replaces the authenticated identity.
+Les outils MCP modifiant l'état restent désactivés. Les contrats réservés sont
+`harness_approve_decision` et `harness_reject_decision` ; ils sont protégés par
+`kex.mcp.server.governed-mutations-enabled=false` par défaut et ne sont ni annoncés ni routés.
+Une activation future devra acheminer une décision en attente existante via le service
+d'approbation/rejet de supervision afin qu'aucun contrôle de politique, d'identité humaine,
+d'audit ou de verrou d'exécution ne puisse être contourné.
 
-Kafka discovery is available through `kex://kafka/topics`,
-`kex://kafka/topics/{topic}`, `kex://kafka/topics/{topic}/lag` and
-`kex://kafka/topics/{topic}/consumer-groups`. Topic metadata exposes the partition count already
-provided by the configured Kafka MCP source. The `harness_diagnose_topic` output contract is typed
-instead of an unconstrained object.
 
-The read-only `harness_diagnose_process(processId)` tool correlates the current process snapshot,
-active alerts and pending decisions. It does not execute, approve or reject anything.
+## Architecture du serveur MCP et diagnostics
 
-The interoperability suite exercises both supported protocol versions, initialization/session
-negotiation and discovery. Unknown protocol versions are rejected at the transport boundary.
+Le serveur entrant sépare désormais les descripteurs de protocole dans `McpServerCatalog`, tandis
+que le contrôleur HTTP reste responsable du transport et de la répartition JSON-RPC. Les schémas
+d'outils et de ressources sortent ainsi du code de transport.
+
+Un appel `initialize` réussi retourne un en-tête `Mcp-Session-Id`. Argos Supervisor associe cette
+session au bloc `clientInfo` déclaré par le client MCP et consigne ce libellé séparément de
+l'acteur authentifié dans les métadonnées d'audit. L'authentification reste seule souveraine : un
+nom déclaré par le client ne remplace jamais l'identité authentifiée.
+
+La découverte Kafka est disponible via `kex://kafka/topics`, `kex://kafka/topics/{topic}`,
+`kex://kafka/topics/{topic}/lag` et `kex://kafka/topics/{topic}/consumer-groups`. Les métadonnées
+d'un topic exposent le nombre de partitions déjà fourni par la source MCP Kafka configurée. Le
+contrat de sortie de `harness_diagnose_topic` est typé plutôt qu'un objet libre.
+
+L'outil en lecture seule `harness_diagnose_process(processId)` corrèle l'instantané courant du
+processus (également lisible via le modèle de ressource `kex://supervision/processes/{processId}`),
+les alertes actives et les décisions en attente. Il n'exécute, n'approuve et ne rejette rien.
+
+La suite d'interopérabilité exerce les deux versions de protocole prises en charge (`2025-11-25`
+et `2026-07-28`), la négociation de session/initialisation et `server/discover`. Toute version de
+protocole inconnue est rejetée à la frontière de transport.
 
 
 ## Lectures TimesFM

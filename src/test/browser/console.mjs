@@ -510,7 +510,7 @@ await check('le panneau Agents A2A rend les agents enregistrés dans Intégratio
   await page.unroute('**/api/agent/a2a/agents');
 });
 
-await check('le catalogue recommandé liste les deux entrées et distingue celle qui exige un jeton', async () => {
+await check('le catalogue recommandé liste les entrées curatées et distingue celles qui exigent un jeton', async () => {
   // Statique côté serveur (McpRecommendedCatalog.ENTRIES) : aucune route à simuler, contrairement
   // à la découverte qui appelle un service tiers.
   await reopen('integrations?onglet=mcp');
@@ -522,6 +522,9 @@ await check('le catalogue recommandé liste les deux entrées et distingue celle
   assert.deepEqual(cards, [
     { title: 'GitHub (lecture seule)', requiresToken: true },
     { title: 'Microsoft Learn', requiresToken: false },
+    { title: 'Argos Explorer (Kafka)', requiresToken: true },
+    { title: 'Argos Architect (architecture)', requiresToken: true },
+    { title: 'Argos RAG (connaissance)', requiresToken: true },
   ]);
 });
 
