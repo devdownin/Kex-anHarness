@@ -23,6 +23,8 @@ class InMemorySupervisionStateRepository implements SupervisionStateRepository {
     private final Map<String, Decision> decisionsById = new ConcurrentHashMap<>();
     private final Map<String, MaintenanceWindow> maintenance = new ConcurrentHashMap<>();
     private final Set<String> claimed = ConcurrentHashMap.newKeySet();
+    private final Map<AutonomyQualificationTracker.Key, AutonomyQualificationTracker.Snapshot> qualifications =
+            new ConcurrentHashMap<>();
     /** Du plus ancien au plus récent ; protégé par son propre verrou, suivi et cycle s'y croisent. */
     private final Map<String, AlertEpisode> episodes = new LinkedHashMap<>();
     private final int historySize;
@@ -133,6 +135,19 @@ class InMemorySupervisionStateRepository implements SupervisionStateRepository {
             }
             episodes.put(id, known.followed(nextOwner, note));
             return true;
+        }
+    }
+
+    @Override
+    public Map<AutonomyQualificationTracker.Key, AutonomyQualificationTracker.Snapshot> qualifications() {
+        return Map.copyOf(qualifications);
+    }
+
+    @Override
+    public void storeQualification(AutonomyQualificationTracker.Key key,
+                                   AutonomyQualificationTracker.Snapshot snapshot) {
+        if (key != null && snapshot != null) {
+            qualifications.put(key, snapshot);
         }
     }
 }

@@ -39,6 +39,9 @@ public record SupervisionPolicy(String version, ExecutionMode mode, Map<Capabili
      */
     public Autonomy effectiveAutonomy(Capability capability) {
         Autonomy declared = autonomyOf(capability);
+        if (capability != null && capability.humanApprovalAlwaysRequired() && declared == Autonomy.AUTOMATIC) {
+            declared = Autonomy.SUPERVISED;
+        }
         return switch (mode) {
             case MANUAL -> declared == Autonomy.FORBIDDEN ? Autonomy.FORBIDDEN : Autonomy.SUPERVISED;
             case SUPERVISED -> declared == Autonomy.AUTOMATIC ? Autonomy.SUPERVISED : declared;

@@ -97,4 +97,16 @@ interface SupervisionStateRepository {
      * @return {@code false} si l'épisode a changé de responsable, sans rien écrire
      */
     boolean follow(String id, String expectedOwner, String nextOwner, AlertNote note);
+
+    /* ── Qualification d'autonomie ─────────────────────────────────────── */
+
+    /** État persisté des couples {@code (processId, capability)} pour survie aux redémarrages. */
+    default java.util.Map<AutonomyQualificationTracker.Key, AutonomyQualificationTracker.Snapshot> qualifications() {
+        return java.util.Map.of();
+    }
+
+    /** Enregistre ou met à jour la qualification d'un couple {@code (processId, capability)}. */
+    default void storeQualification(AutonomyQualificationTracker.Key key,
+                                    AutonomyQualificationTracker.Snapshot snapshot) {
+    }
 }

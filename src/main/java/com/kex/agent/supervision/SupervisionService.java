@@ -140,6 +140,7 @@ public class SupervisionService {
         this.tokenBudget = tokenBudget;
         this.events = events;
         this.state = state;
+        this.qualificationTracker.loadAll(state.qualifications());
         this.alertTracker = new AlertTracker(state);
         this.processDefinitions = processDefinitions;
         this.cycles = new History<>(properties.historySize());
@@ -1567,6 +1568,11 @@ public class SupervisionService {
         // Ce que le modèle a proposé passe d'abord : un argument fixe de la liaison, puis ce que la
         // simulation a rendu, puis l'identité de la décision, l'emportent toujours dessus. Le même
         // calcul nourrit la carte d'approbation (plannedCall) : elle ne peut décrire un autre appel.
+        Optional<String> forbidden = ForbiddenActionGuard.rejectionReason(binding);
+        if (forbidden.isPresent()) {
+            auditAction(actor, "Action hors périmètre bloquée (" + decision.capability() + ")", forbidden.get());
+            return decision.resolvedAs(DecisionStatus.BLOCKED, forbidden.get(), actor, at);
+        }
         Optional<String> preconditionFailure = ActionPreconditions.checkAll(decision, binding, toolCatalog);
         if (preconditionFailure.isPresent()) {
             return decision.resolvedAs(DecisionStatus.BLOCKED, preconditionFailure.get(), actor, at);
@@ -1611,8 +1617,34 @@ public class SupervisionService {
         return qualificationTracker;
     }
 
+    /** État de qualification de tous les couples {@code (processId, capability)} suivis. */
+    public List<AutonomyQualification> qualifications() {
+        return qualificationTracker.all();
+    }
+
+    /** Requalification humaine explicite d'un couple rétrogradé, persistée et auditée. */
+    public AutonomyQualification requalify(String processId, Capability capability, String actor) {
+        Instant at = clock.instant();
+        qualificationTracker.requalify(processId, capability, at);
+        AutonomyQualificationTracker.Key key = new AutonomyQualificationTracker.Key(processId, capability);
+        state.storeQualification(key, qualificationTracker.snapshot(processId, capability));
+        auditAction(actor, "Requalification autonomie " + processId + "/" + capability,
+                "Compteurs et drapeau de rétrogradation réinitialisés");
+        return qualificationTracker.qualification(processId, capability);
+    }
+
     private void recordQualification(Decision decision, Decision outcome, String actor) {
-        if (qualificationTracker.recordOutcome(decision.processId(), decision.capability(), outcome.status(), clock.instant())) {
+        Instant at = clock.instant();
+        boolean downgraded = qualificationTracker.recordOutcome(
+                decision.processId(), decision.capability(), outcome.status(), at);
+        if (outcome.status() == DecisionStatus.VERIFIED
+                || outcome.status() == DecisionStatus.VERIFICATION_FAILED
+                || outcome.status() == DecisionStatus.FAILED) {
+            state.storeQualification(
+                    new AutonomyQualificationTracker.Key(decision.processId(), decision.capability()),
+                    qualificationTracker.snapshot(decision.processId(), decision.capability()));
+        }
+        if (downgraded) {
             auditAction(actor, "Rétrogradation autonomie " + decision.processId() + "/" + decision.capability(),
                     "Validation humaine requise après " + outcome.status());
         }
@@ -1669,6 +1701,12 @@ public class SupervisionService {
                     case NOTIFY -> "Notifier l'équipe d'exploitation";
                     case CREATE_INCIDENT -> "Créer un incident";
                     case RESTART_CONSUMER -> "Redémarrer le consumer";
+                    case SCALE_CONSUMERS -> "Ajuster le nombre de consommateurs";
+                    case PAUSE_CONSUMER -> "Suspendre la consommation";
+                    case RESUME_CONSUMER -> "Reprendre la consommation";
+                    case RESTART_CONNECTOR -> "Redémarrer le connecteur Kafka Connect";
+                    case ROLLBACK_DEPLOYMENT -> "Revenir à la version précédente du déploiement";
+                    case REBALANCE_CLUSTER -> "Rééquilibrer le cluster Kafka";
                     case REPLAY_MESSAGES -> "Rejouer les messages en attente";
                     case MODIFY_CONFIGURATION -> "Modifier la configuration";
                     case DECLARE_ANOMALY -> "Déclarer l'anomalie sur le système tiers";
@@ -1680,7 +1718,13 @@ public class SupervisionService {
     private static String impact(Capability capability) {
         return switch (capability) {
             case NOTIFY, CREATE_INCIDENT -> "Nul sur le système surveillé";
-            case RESTART_CONSUMER -> "Faible : interruption de quelques secondes de la consommation";
+            case RESTART_CONSUMER, RESTART_CONNECTOR ->
+                    "Faible : interruption de quelques secondes de la consommation ou de la tâche";
+            case SCALE_CONSUMERS -> "Faible : rééquilibrage bref du groupe dans la limite des partitions";
+            case PAUSE_CONSUMER, RESUME_CONSUMER ->
+                    "Modéré : arrêt ou reprise temporaire du traitement applicatif";
+            case ROLLBACK_DEPLOYMENT -> "Modéré : retour à la version précédente du service";
+            case REBALANCE_CLUSTER -> "Élevé : déplacement de partitions sur les brokers (validation humaine requise)";
             case REPLAY_MESSAGES -> "Modéré : des messages peuvent être traités deux fois";
             case MODIFY_CONFIGURATION -> "Élevé : effet durable sur le système surveillé";
             case DECLARE_ANOMALY, CLEAR_ANOMALY ->

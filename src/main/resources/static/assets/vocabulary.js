@@ -129,6 +129,12 @@ export const CAPABILITIES = {
   CREATE_INCIDENT: 'Créer un incident',
   // « consumer » est le mot de Kafka ; le superviseur lit ce que l'action rétablit.
   RESTART_CONSUMER: 'Relancer la consommation',
+  SCALE_CONSUMERS: 'Ajuster les consommateurs',
+  PAUSE_CONSUMER: 'Suspendre la consommation',
+  RESUME_CONSUMER: 'Reprendre la consommation',
+  RESTART_CONNECTOR: 'Redémarrer un connecteur Connect',
+  ROLLBACK_DEPLOYMENT: 'Revenir à la version précédente',
+  REBALANCE_CLUSTER: 'Rééquilibrer le cluster',
   REPLAY_MESSAGES: 'Rejouer des messages',
   MODIFY_CONFIGURATION: 'Modifier une configuration',
   DECLARE_ANOMALY: 'Déclarer une anomalie',

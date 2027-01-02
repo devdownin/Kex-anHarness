@@ -239,7 +239,7 @@ n'existe que sous cette propriété.
 | Analyse | `CycleAnalysis` (findings sourcés, snapshots), `Observation`, `Anomaly`, `Coverage`, `StopReason`, `ProcessSnapshot`, `ProcessHistoryPoint`, `CorrelatedIncident`, `Alert` |
 | Suivi des alertes | `AlertTracker` (rattache les anomalies d'un cycle aux alertes ouvertes, conclut ou non à la résolution), `AlertEpisode`, `AlertStatus`, `AlertHandling`, `AlertNote` |
 | Politique | `SupervisionPolicy`, `PolicyUpdate`, `Autonomy`, `ExecutionMode`, `Capability`, `Thresholds`, `ThresholdOverrides` |
-| Décision | `Decision`, `DecisionStatus`, `ActionBinding` (`preconditions`, `rollback`, `cooldown`, `maxPerHour`), `PreconditionBinding`, `ActionPreconditions`, `RollbackBinding`, `ActionCadenceGuard`, `AutonomyQualificationTracker` (rétrogradation automatique par couple `(processId, capability)`), `VerificationBinding`, `ActionVerification`, `RepeatedRefusals` |
+| Décision | `Decision`, `DecisionStatus`, `ActionBinding` (`preconditions`, `rollback`, `cooldown`, `maxPerHour`), `PreconditionBinding`, `ActionPreconditions`, `RollbackBinding`, `ActionCadenceGuard`, `ForbiddenActionGuard` (verrouillage des opérations Kafka hors périmètre), `AutonomyQualification`, `AutonomyQualificationTracker` (suivi Palier 2 → 3 et rétrogradation automatique par couple `(processId, capability)`, requalification `ADMIN`), `VerificationBinding`, `ActionVerification`, `RepeatedRefusals` |
 | Planification | `SupervisionScheduler`, `CycleLock` (`LocalCycleLock`, `JdbcCycleLock`), `SupervisionScheduleConsistencyCheck` |
 | État et audit | `SupervisionStateRepository` (`InMemory…`, `Jdbc…`), `AuditRepository` (`InMemory…`, `Jdbc…`), `ProcessDefinitionRepository` (`File…`, `Jdbc…`), `MaintenanceWindow` |
 | Notification | `WebhookNotifier`, `NotifyProperties` |
@@ -399,7 +399,7 @@ moteur dédoublonne ; `WebhookNotifier` prévient.
 ### 4.23 `investigation` — mémoire épisodique, rappel hybride et consolidation gouvernée
 
 Activé par `kex.agent.investigation.enabled` (`InvestigationConfiguration`, `InvestigationEngine`,
-`InvestigationRunner`, `InformationGainToolAdvisor`, `InvestigationMemoryTools`). La mémoire épisodique (`EpisodicMemory`) ne
+`InvestigationRunner`, `InvestigationRunbook`, `RunbookCatalog` (runbooks SRE Kafka avec détection de péremption), `InformationGainToolAdvisor`, `InvestigationMemoryTools`). La mémoire épisodique (`EpisodicMemory`) ne
 retient que les investigations closes (`CLOSED`), masquées avant persistance. Lorsqu'un graphe
 topologique (`TopologyGraph`, voisinage BFS à 1–2 sauts) ou un modèle d'embeddings optionnel est
 disponible, le rappel bascule sur la fusion RRF pondérée 5 canaux (`HybridRecallFusion` : lexical,
@@ -741,6 +741,7 @@ outil est permis.
 | `V23__amis_core` | Tables cœur AMIS : sources, santé, notifications, rejets, détections, alertes, transitions, événements, quarantaine et audit chaîné |
 | `V24__amis_lot4_dsl_outbox_replay` | Parseurs déclaratifs DSL, résultats `SHADOW`, outbox shardée à baux et jobs de replay bornés |
 | `V25__supervision_alert_follow_up` | Épisodes d'alerte, responsable et journal de suivi |
+| `V26__supervision_autonomy_qualification` | Qualification d'autonomie par couple `(process_id, capability)` et état de rétrogradation |
 
 Flyway n'est actif que sous `shared-memory` ; hors de ce profil, `DataSourceAutoConfiguration`
 et `FlywayAutoConfiguration` sont exclus. Les tests de dépôt JDBC rejouent la vraie migration
