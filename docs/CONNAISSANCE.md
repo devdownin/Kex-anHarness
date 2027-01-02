@@ -48,6 +48,24 @@ Le serveur écrit aussi `ingestedBy` (l'opérateur authentifié qui verse le doc
 Comme `owner`, une valeur fournie dans les métadonnées est écrasée. La console l'affiche sous chaque
 passage : « versé par », ce qui n'est pas « vérifié ».
 
+## Facettes Argos RAG (`argos-rag-doc/v1`) & expansion polyglotte
+
+Lorsqu'un document markdown porte un frontmatter YAML `argos-rag-doc/v1` produit par
+`export_rag_corpus` d'Argos Architect, `ArgosRagFrontmatter` extrait automatiquement les clés
+`argos_*` (`argos_doc_type`, `argos_component_id`, `argos_system`, `argos_source_file`, etc.) sans
+jamais toucher à `owner`, `readRole` ni `ingestedBy`.
+
+- **Facettes filtrables (`?docType=`)** : `ONTOLOGY`, `ARCH_DIFF`, `SYSTEM_LANDSCAPE` et
+  `APPLICATION_DOSSIER` (API `GET /api/agent/knowledge?query=...&docType=...` et puces de filtre +
+  badges dédiés dans la console).
+- **Boost par intention (`×1.25`)** : favorise `ONTOLOGY`/`APPLICATION_DOSSIER` sur les questions de
+  concepts/dérives, `ARCH_DIFF` sur les questions d'évolution/régression et `SYSTEM_LANDSCAPE` sur
+  les questions de couplage inter-services.
+- **Query expansion polyglotte (`OntologyQueryExpander`)** : à l'indexation d'un document `ONTOLOGY`
+  (`domain-ontology.md`), les alias multi-langages sont indexés par locataire ; une requête nommant
+  une classe d'un langage (ex. `TrajetEntity`) est enrichie d'au plus 5 alias sœurs (`ParcoursDto`,
+  `parcours`) pour remonter les documents des autres services sans dilution.
+
 ## Mémoire opérationnelle
 
 `GET /api/agent/operational-memory` rend les runbooks (compétences), les incidents clos et les

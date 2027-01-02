@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../../main/resources/static/assets/a2ui-model.js', import.meta.url), 'utf8');
 const {
   A2UI_VERSION, ACTIONS, NAVIGATIONS, navigationHref, externalHref, BASIC_CATALOG, KEX_CATALOG, actionMessage, apply, catalogOf, createStore, eventAction,
-  formatClock, formatDuration, formatTimestamp, isSupported, measuredDisplay, parsePointer, replaceSurface, timeSeries, formatMagnitude, formatAxis,
+  formatClock, formatDuration, formatTimestamp, isSupported, measuredDisplay, parseMermaidDiff, parsePointer, replaceSurface, timeSeries, formatMagnitude, formatAxis,
   resolveDynamic, resolvePath, toneState,
 } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 
@@ -74,6 +74,7 @@ assert.equal(resolveDynamic({ '@call': 'formatString', args: {} }, model), undef
 const surface = { catalogId: KEX_CATALOG };
 assert.equal(catalogOf({ component: 'Text', '@catalogId': BASIC_CATALOG }, surface), BASIC_CATALOG);
 assert.ok(isSupported({ component: 'DataTable' }, surface));
+assert.ok(isSupported({ component: 'MermaidDiagram' }, surface));
 assert.ok(!isSupported({ component: 'Text' }, surface), 'Text n’est pas dans le catalogue Argos Supervisor');
 assert.ok(!isSupported({ component: 'TextField', '@catalogId': BASIC_CATALOG }, surface), 'pas de saisie : la vue ne fait que montrer');
 assert.ok(!isSupported({ component: 'Title' }, { catalogId: null }));
@@ -118,8 +119,25 @@ assert.equal(eventAction({ action: { event: { name: 'refresh' }, functionCall: {
 assert.equal(eventAction({}), null);
 assert.equal(eventAction(null), null);
 
-// Une navigation ouvre une adresse de la console, sans requête : seule l'adresse d'une décision existe.
-assert.deepEqual([...NAVIGATIONS], ['open_decision']);
+// Navigation gouvernée d'ontologie : seuls les identifiants AMB-NNN produisent une adresse.
+assert.ok(NAVIGATIONS.includes('open_ontology_review'));
+assert.equal(navigationHref('open_ontology_review', { pairId: 'AMB-001' }), '/app/#/approvals?ontologyPair=AMB-001');
+assert.equal(navigationHref('open_ontology_review', { pairId: 'javascript:alert(1)' }), null);
+
+// Analyse Mermaid ARCH-DIFF : nœuds typés, arêtes orientées et placement topologique LR.
+const diagram = parseMermaidDiff(`flowchart LR
+  A["Service Facturation"]:::added
+  B["Legacy API"]:::removed
+  C["Parcours"]:::changed
+  A -->|publie| C
+  B -.-> C`);
+assert.equal(diagram.nodes.length, 3);
+assert.equal(diagram.edges.length, 2);
+assert.equal(diagram.edges[0].label, 'publie');
+assert.equal(diagram.nodes.find((n) => n.id === 'C').col, 1);
+
+// Une navigation ouvre une adresse de la console, sans requête : décision ou revue d'ontologie AMB-NNN.
+assert.deepEqual([...NAVIGATIONS], ['open_decision', 'open_ontology_review']);
 assert.equal(eventAction({ action: { event: { name: 'open_decision', context: {} } } }), 'open_decision');
 assert.equal(navigationHref('open_decision', { decisionId: 'dec-7f3a' }), '/#/decisions?decision=dec-7f3a');
 assert.equal(navigationHref('open_decision', { decisionId: '../admin' }), null, 'pas de chemin');

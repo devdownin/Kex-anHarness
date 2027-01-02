@@ -13,8 +13,8 @@ import { phraseInFrench, verdictInFrench } from './explorer-phrases.js';
 import { coverageSentence, stopReasonLabel } from './vocabulary.js';
 import {
   actionMessage, apply, createStore, eventAction, formatClock, formatCount, formatDuration, formatTimestamp,
-  externalHref, formatAxis, formatMagnitude, isSupported, measuredDisplay, NAVIGATIONS, navigationHref, resolveDynamic,
-  resolvePath, timeSeries, toneState,
+  externalHref, formatAxis, formatMagnitude, isSupported, measuredDisplay, NAVIGATIONS, navigationHref,
+  parseMermaidDiff, resolveDynamic, resolvePath, timeSeries, toneState,
 } from './a2ui-model.js';
 
 // Un arbre plus profond n'est pas une vue d'exploitation, c'est une boucle ou une erreur.
@@ -229,6 +229,9 @@ const RENDERERS = {
   Freshness(component, value) {
     const clock = formatClock(value('at'));
     return el('p', 'hint a2ui-freshness', clock ? `Relevé à ${clock}` : 'Heure du relevé inconnue');
+  },
+  MermaidDiagram(component, value) {
+    return mermaidDiagram(text(value('caption')), text(value('source')), text(value('note')));
   },
   Button(component, value, children, child, context, scope) {
     const name = eventAction(component);
@@ -601,4 +604,120 @@ function cell(column, row) {
     if (td.textContent.length > 40) td.className = 'long';
   }
   return td;
+}
+
+/**
+ * Aperçu sécurisé d'un diagramme Mermaid (ex. ARCH-DIFF) : aucun innerHTML, aucun script, tout
+ * passe par textContent et éléments DOM/SVG natifs (compatible CSP strict).
+ */
+function mermaidDiagram(caption, source, note) {
+  if (!source || !source.trim()) return null;
+  const figure = el('figure', 'a2ui-mermaid');
+  const head = el('div', 'a2ui-mermaid-head');
+  if (caption) head.append(el('figcaption', 'a2ui-caption', caption));
+  const controls = el('div', 'a2ui-mermaid-controls');
+  const zoomBtn = el('button', 'ghost', 'Agrandir');
+  zoomBtn.type = 'button';
+  zoomBtn.addEventListener('click', () => {
+    const zoomed = figure.dataset.zoomed === 'true';
+    figure.dataset.zoomed = String(!zoomed);
+    zoomBtn.textContent = zoomed ? 'Agrandir' : 'Réduire';
+  });
+  const copyBtn = el('button', 'ghost', 'Copier Mermaid');
+  copyBtn.type = 'button';
+  copyBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard?.writeText(source);
+      copyBtn.textContent = 'Copié';
+      setTimeout(() => { copyBtn.textContent = 'Copier Mermaid'; }, 1500);
+    } catch {
+      copyBtn.textContent = 'Copie impossible';
+    }
+  });
+  controls.append(zoomBtn, copyBtn);
+  head.append(controls);
+  figure.append(head);
+
+  const parsed = parseMermaidDiff(source);
+  if (parsed.nodes.length && parsed.edges.length) {
+    figure.append(mermaidSvg(parsed));
+  } else if (parsed.nodes.length) {
+    const list = el('ul', 'a2ui-mermaid-nodes');
+    for (const node of parsed.nodes.slice(0, 60)) {
+      const item = el('li', `a2ui-mermaid-node a2ui-mermaid-${node.kind}`);
+      item.append(el('span', 'a2ui-mermaid-tag', node.kindLabel), el('span', null, node.label));
+      list.append(item);
+    }
+    figure.append(list);
+  }
+  const details = el('details', 'a2ui-values');
+  details.append(el('summary', null, 'Source Mermaid'));
+  const pre = el('pre', 'a2ui-mermaid-source');
+  pre.append(el('code', null, source));
+  details.append(pre);
+  figure.append(details);
+  if (note) figure.append(el('p', 'hint', note));
+  return figure;
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function svgEl(tag, attrs = {}, content = null) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [key, val] of Object.entries(attrs)) node.setAttribute(key, String(val));
+  if (content !== null) node.textContent = String(content);
+  return node;
+}
+
+/** Rendu SVG pur en couches `flowchart LR` (zéro innerHTML, zéro script, 100 % compatible CSP). */
+function mermaidSvg({ nodes, edges }) {
+  const shown = nodes.slice(0, 40);
+  const BOX_W = 168;
+  const BOX_H = 44;
+  const GAP_X = 56;
+  const GAP_Y = 20;
+  const PAD = 16;
+  const coords = new Map();
+  let maxCol = 0;
+  let maxRow = 0;
+  for (const n of shown) {
+    maxCol = Math.max(maxCol, n.col);
+    maxRow = Math.max(maxRow, n.row);
+    coords.set(n.id, { x: PAD + n.col * (BOX_W + GAP_X), y: PAD + n.row * (BOX_H + GAP_Y), node: n });
+  }
+  const width = PAD * 2 + (maxCol + 1) * BOX_W + maxCol * GAP_X;
+  const height = PAD * 2 + (maxRow + 1) * BOX_H + maxRow * GAP_Y;
+  const svg = svgEl('svg', { class: 'a2ui-mermaid-svg', viewBox: `0 0 ${width} ${height}`, role: 'img',
+    'aria-label': `Diagramme diff (${shown.length} nœuds, ${edges.length} arêtes)` });
+  const defs = svgEl('defs');
+  const marker = svgEl('marker', { id: 'kex-arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' });
+  marker.append(svgEl('path', { d: 'M 0 1 L 10 5 L 0 9 z', class: 'a2ui-mermaid-arrow' }));
+  defs.append(marker);
+  svg.append(defs);
+
+  for (const edge of edges.slice(0, 80)) {
+    const a = coords.get(edge.from);
+    const b = coords.get(edge.to);
+    if (!a || !b) continue;
+    const x1 = a.x + BOX_W;
+    const y1 = a.y + BOX_H / 2;
+    const x2 = b.x;
+    const y2 = b.y + BOX_H / 2;
+    svg.append(svgEl('line', { x1, y1, x2, y2, class: 'a2ui-mermaid-edge', 'marker-end': 'url(#kex-arrow)' }));
+    if (edge.label) {
+      svg.append(svgEl('text', { x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 4, class: 'a2ui-mermaid-edge-label', 'text-anchor': 'middle' },
+        edge.label.length > 22 ? `${edge.label.slice(0, 21)}…` : edge.label));
+    }
+  }
+  for (const { x, y, node } of coords.values()) {
+    const g = svgEl('g', { class: `a2ui-mermaid-box a2ui-mermaid-${node.kind}` });
+    g.append(svgEl('rect', { x, y, width: BOX_W, height: BOX_H, rx: 8, ry: 8 }));
+    const label = node.label.length > 22 ? `${node.label.slice(0, 21)}…` : node.label;
+    g.append(svgEl('text', { x: x + BOX_W / 2, y: y + 19, class: 'a2ui-mermaid-label', 'text-anchor': 'middle' }, label));
+    g.append(svgEl('text', { x: x + BOX_W / 2, y: y + 34, class: 'a2ui-mermaid-sub', 'text-anchor': 'middle' }, node.kindLabel));
+    svg.append(g);
+  }
+  const scroll = el('div', 'scroll-x');
+  scroll.append(svg);
+  return scroll;
 }

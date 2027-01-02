@@ -29,6 +29,10 @@ export function progressLines(progress) {
   if (progress?.audit) lines.push(`Constats relus : ${progress.audit.findings_examined} ; exigences à chercher : ${progress.audit.requirements_left}`);
   const aside = progress?.set_aside?.length || 0;
   if (aside) lines.push(`Mis de côté : ${aside}, avec la raison dans mission.md`);
+  const alerts = Array.isArray(progress?.arch_diff_alerts) ? progress.arch_diff_alerts : [];
+  if (alerts.length) {
+    lines.push(`Alertes ARCH-DIFF (${alerts.length}) : ${alerts.map((a) => a.message || a.code).filter(Boolean).join(' · ')}`);
+  }
   return lines;
 }
 
@@ -37,7 +41,7 @@ export function missionTitle(mission) {
   return `${name} · ${STATUS[mission.status] || mission.status}`;
 }
 
-export function architectMissions() {
+export function architectMissions({ onMissions, renderSurface } = {}) {
   let version = 0;
   let timer = null;
 
@@ -52,6 +56,10 @@ export function architectMissions() {
     const list = el('ul');
     progressLines(mission.progress).forEach((line) => list.append(el('li', null, line)));
     if (list.childElementCount) box.append(list);
+    if (mission.progress?.arch_diff_surface && typeof renderSurface === 'function') {
+      const rendered = renderSurface(mission.progress.arch_diff_surface);
+      if (rendered?.node) box.append(rendered.node);
+    }
     box.append(el('p', 'muted', spendingText(mission.progress?.spending)), el('p', 'muted', `Dossier : ${mission.outputDir} · lancée par ${mission.actor}`));
     const action = el('button', null, mission.status === 'RUNNING' ? 'Arrêter après cette étape' : mission.status === 'DONE' ? 'Refaire une passe' : 'Reprendre');
     action.type = 'button';
@@ -84,6 +92,7 @@ export function architectMissions() {
     if (mine !== version) return;
     $('#architect-missions').hidden = false;
     $('#architect-mission-list').replaceChildren(...rows.map(card));
+    onMissions?.(rows);
     if (rows.some((m) => m.status === 'RUNNING')) timer = setTimeout(refresh, EVERY_MS);
   }
 

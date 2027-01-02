@@ -82,7 +82,7 @@ arrive.
 | `second-opinion.max-evidence-characters` | `24000` | Ce qui est relu des résultats d'outils, tous confondus |
 | `tools.scrubbing.enabled` | `true` (`KEX_AGENT_TOOLS_SCRUBBING_ENABLED`) | Masque secrets et données personnelles (e-mails, cartes et IBAN à clé de contrôle juste, jetons, clés d'API, identifiants d'URL, clés privées) dans un résultat d'outil, **avant** la troncature et l'empreinte. Un motif de `denied-output-patterns` refuse toujours le résultat entier, sur le brut |
 | `tools.read-cache.enabled` | `false` (`KEX_AGENT_TOOLS_READ_CACHE_ENABLED`) | Cache partagé des lectures d'outils faites par le modèle ([HARNESS-CONTEXT](HARNESS-CONTEXT.md#cache-des-lectures-doutils)). Éteint tant qu'il n'a pas été mesuré ([AGENT-EVALUATIONS](AGENT-EVALUATIONS.md#mesurer-le-cache-des-lectures-avant-den-changer-le-défaut)) |
-| `tools.read-cache.ttl.<outil>` | *(vide)* | Durée par outil, nom simple ou qualifié par sa connexion. Seuls les outils nommés sont servis ; `0s` déclare une lecture jamais gardée ; un outil absent vide, à chaque appel, ce que le cache tient de sa connexion |
+| `tools.read-cache.ttl.<outil>` | `align_polyglot_concepts: 5m`, `get_ontology_arbitration_brief: 2m`, `diff_architecture_runs: 5m` | Durée par outil, nom simple ou qualifié par sa connexion. Seuls les outils nommés sont servis ; `0s` déclare une lecture jamais gardée ; un outil absent vide, à chaque appel, ce que le cache tient de sa connexion |
 | `tools.read-cache.bypass-tasks` | `DIAGNOSTIC, TRIAGE` | Profils qui lisent toujours la source : la supervision et les automatisations concluent sur l'état présent |
 | `tools.read-cache.max-entries` | `1000` | Au-delà, la lecture la moins récemment servie part |
 | `tools.read-cache.max-result-characters` | `200000` | Un résultat plus long n'est pas gardé |
@@ -103,12 +103,24 @@ L'agent pilote Argos Architect ([guide](MISSION-ARCHITECTURE.md)). Éteint par d
 
 | Clé | Défaut | Rôle |
 |---|---|---|
-| `enabled` | `false` (`KEX_AGENT_ARCHITECT_MISSION_ENABLED`) | Ouvre `/api/agent/architect/missions` et l'encart de l'espace utilisateur |
+| `enabled` | `false` (`KEX_AGENT_ARCHITECT_MISSION_ENABLED`) | Ouvre `/api/agent/architect/missions`, `/api/agent/architect/ontology-arbitrations` et l'encart de l'espace utilisateur |
 | `connection` | `myarchitec` | Connexion MCP d'Argos Architect |
 | `task` | `REASONING` (`KEX_AGENT_ARCHITECT_MISSION_TASK`) | Profil de routage du modèle |
 | `max-concurrent` | `2` | Missions simultanées par instance |
 | `max-steps` | `600` | Arrêt de sûreté |
 | `retry-delay` | `5s` | Attente quand Argos Architect analyse encore |
+
+### `kex.agent.architect-diff.alerts.*` (veille proactive `ARCH-DIFF`)
+
+Règles d'alerte évaluées automatiquement via `diff_architecture_runs` à la fin d'une mission Architect lorsqu'un dossier précédent est connu pour le même composant.
+
+| Clé | Défaut | Rôle |
+|---|---|---|
+| `enabled` | `true` (`KEX_AGENT_ARCHITECT_DIFF_ALERTS_ENABLED`) | Active la comparaison `ARCH-DIFF` post-mission |
+| `score-delta-threshold` | `-5.0` (`KEX_AGENT_ARCHITECT_DIFF_SCORE_DELTA_THRESHOLD`) | Seuil de baisse de maturité déclenchant une alerte `SCORE_REGRESSION` |
+| `alert-on-cat-regression` | `true` (`KEX_AGENT_ARCHITECT_DIFF_ALERT_CAT`) | Alerte `CAT_REGRESSION` sur dégradation du verdict CAT |
+| `alert-on-contract-break` | `true` (`KEX_AGENT_ARCHITECT_DIFF_ALERT_CONTRACT`) | Alerte `CONTRACT_BREAK` si `endpoints_removed > 0` ou `topics_removed > 0` |
+| `alert-on-concept-drift` | `true` (`KEX_AGENT_ARCHITECT_DIFF_ALERT_DRIFT`) | Alerte `CONCEPT_DRIFT` sur nouvelle dérive polyglotte `SL-CONCEPT-DRIFT` |
 
 ### `kex.agent.investigation.*` (Évolution 3, Phase 1)
 
@@ -907,7 +919,7 @@ outils manqueraient au premier message.
 
 | Propriété | Défaut | Rôle |
 |---|---|---|
-| `enabled` | `false` (`KEX_UI_A2UI_ENABLED`) | Le chat en flux reçoit un événement `surface` après chaque outil qu'un présentateur connaît (aujourd'hui `kex_consumer_lag`, `kex_trace_key`, `kex_resume_trace`, `kex_dlq_diagnosis`, `kex_topic_activity`, `kex_metric_history`, `kex_forecast_metric`, `kex_cluster_health`, `kex_process_health`, `kex_diagnose_consumer`, `kex_consumer_lag_trend`, `kex_catch_up_estimate`, `kex_consumer_progress`, `kex_pending_business_keys`, `kex_recent_changes`, `kex_deployment_events`, `kex_compare_windows`, `kex_list_predicted_threshold_breaches`, `kex_incident_evidence`, `kex_sql_query`, `spectra_search` et `spectra_ask` d'Argos RAG, l'outil interne `pending_decisions` des opérateurs, et 19 outils d'Argos Architect, listés dans [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md#argos-architect--laudit-darchitecture)). La console, son assistant contextuel et l'espace utilisateur le dessinent sous la réponse. `false` : aucun événement, la réponse reste du texte seul |
+| `enabled` | `false` (`KEX_UI_A2UI_ENABLED`) | Le chat en flux reçoit un événement `surface` après chaque outil qu'un présentateur connaît (aujourd'hui `kex_consumer_lag`, `kex_trace_key`, `kex_resume_trace`, `kex_dlq_diagnosis`, `kex_topic_activity`, `kex_metric_history`, `kex_forecast_metric`, `kex_cluster_health`, `kex_process_health`, `kex_diagnose_consumer`, `kex_consumer_lag_trend`, `kex_catch_up_estimate`, `kex_consumer_progress`, `kex_pending_business_keys`, `kex_recent_changes`, `kex_deployment_events`, `kex_compare_windows`, `kex_list_predicted_threshold_breaches`, `kex_incident_evidence`, `kex_sql_query`, `spectra_search` et `spectra_ask` d'Argos RAG, l'outil interne `pending_decisions` des opérateurs, et 22 outils d'Argos Architect, listés dans [`A2UI-ROADMAP.md`](A2UI-ROADMAP.md#argos-architect--laudit-darchitecture)). La console, son assistant contextuel et l'espace utilisateur le dessinent sous la réponse. `false` : aucun événement, la réponse reste du texte seul |
 | `max-rows` | `50` | Lignes au plus par tableau ou sauts au plus par trace (1 à 1000) ; la vue dit combien sont masqués |
 | `max-tables` | `5` | Tableaux de détail au plus par vue, un par groupe (0 à 50) |
 | `action-ttl` | `30m` | Durée pendant laquelle les boutons d'une vue (rafraîchir, poursuivre une trace) restent utilisables. Gardés en mémoire : après un redémarrage, ou sur une autre instance, la vue répond « expirée » |

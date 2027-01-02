@@ -1,0 +1,300 @@
+{
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "scope", "kpis", "deltas", "mermaid_diff", "files" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "verdict", "score_delta_badge" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Diff d'architecture (ARCH-DIFF)"
+  }, {
+    "id" : "verdict",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/verdictTransition"
+    },
+    "tone" : {
+      "@path" : "/verdictTone"
+    }
+  }, {
+    "id" : "score_delta_badge",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/scoreDeltaBadge"
+    },
+    "tone" : {
+      "@path" : "/scoreDeltaTone"
+    }
+  }, {
+    "id" : "scope",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "/scope"
+    },
+    "variant" : "caption"
+  }, {
+    "id" : "kpis",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "kpi_score", "kpi_findings_new", "kpi_findings_resolved", "kpi_tables", "kpi_drifts" ]
+  }, {
+    "id" : "kpi_score",
+    "component" : "MeasuredValue",
+    "label" : "Delta maturité",
+    "value" : {
+      "@path" : "/scoreDelta"
+    },
+    "unit" : "pts"
+  }, {
+    "id" : "kpi_findings_new",
+    "component" : "MeasuredValue",
+    "label" : "Nouveaux constats",
+    "value" : {
+      "@path" : "/findingsNew"
+    }
+  }, {
+    "id" : "kpi_findings_resolved",
+    "component" : "MeasuredValue",
+    "label" : "Constats résolus",
+    "value" : {
+      "@path" : "/findingsResolved"
+    }
+  }, {
+    "id" : "kpi_tables",
+    "component" : "MeasuredValue",
+    "label" : "Tables SQL modifiées",
+    "value" : {
+      "@path" : "/tablesChanged"
+    }
+  }, {
+    "id" : "kpi_drifts",
+    "component" : "MeasuredValue",
+    "label" : "Nouvelles dérives",
+    "value" : {
+      "@path" : "/conceptDriftsNew"
+    }
+  }, {
+    "id" : "deltas",
+    "component" : "DataTable",
+    "caption" : "Évolution par surface",
+    "rows" : {
+      "@path" : "/deltas"
+    },
+    "note" : {
+      "@path" : "/deltasNote"
+    },
+    "columns" : [ {
+      "label" : "Surface",
+      "kind" : "text",
+      "key" : "surface"
+    }, {
+      "label" : "Ajoutés / Nouveaux",
+      "kind" : "measured",
+      "key" : "added"
+    }, {
+      "label" : "Retirés / Résolus",
+      "kind" : "measured",
+      "key" : "removed"
+    }, {
+      "label" : "Modifiés",
+      "kind" : "measured",
+      "key" : "modified"
+    } ]
+  }, {
+    "id" : "mermaid_diff",
+    "component" : "MermaidDiagram",
+    "caption" : "Diagramme diff d'architecture (Mermaid)",
+    "source" : {
+      "@path" : "/mermaid"
+    },
+    "note" : "Vert : ajouté · Rouge : retiré · Orange : modifié."
+  }, {
+    "id" : "files",
+    "component" : "DataTable",
+    "caption" : "Livrables ARCH-DIFF",
+    "rows" : {
+      "@path" : "/files"
+    },
+    "note" : {
+      "@path" : "/filesNote"
+    },
+    "columns" : [ {
+      "label" : "Livrable",
+      "kind" : "link",
+      "hrefKey" : "href",
+      "key" : "label"
+    }, {
+      "label" : "Fichier",
+      "kind" : "text",
+      "key" : "file"
+    }, {
+      "label" : "Accès",
+      "kind" : "text",
+      "key" : "access"
+    } ]
+  } ],
+  "dataModel" : {
+    "verdictTransition" : "NO-GO CAT → GO SOUS RÉSERVE CAT",
+    "verdictTone" : "warning",
+    "scoreDeltaBadge" : "+11.1 pts",
+    "scoreDeltaTone" : "ok",
+    "scoreDelta" : {
+      "value" : 11.1,
+      "measured" : true
+    },
+    "scope" : "De /audit-output/v1.0 à /audit-output/v1.1 · Sources comparées : audit, graph, daa.",
+    "findingsNew" : {
+      "value" : 3,
+      "measured" : true
+    },
+    "findingsResolved" : {
+      "value" : 11,
+      "measured" : true
+    },
+    "endpointsDelta" : "+0 / -3",
+    "topicsDelta" : "+7 / -24",
+    "tablesChanged" : {
+      "value" : 0,
+      "measured" : true
+    },
+    "conceptDriftsNew" : {
+      "value" : 1,
+      "measured" : true
+    },
+    "deltas" : [ {
+      "surface" : "Constats d'audit",
+      "added" : {
+        "value" : 3,
+        "measured" : true
+      },
+      "removed" : {
+        "value" : 11,
+        "measured" : true
+      },
+      "modified" : {
+        "reason" : "absent du résultat de l'outil",
+        "measured" : false
+      }
+    }, {
+      "surface" : "Endpoints API",
+      "added" : {
+        "value" : 0,
+        "measured" : true
+      },
+      "removed" : {
+        "value" : 3,
+        "measured" : true
+      },
+      "modified" : {
+        "reason" : "absent du résultat de l'outil",
+        "measured" : false
+      }
+    }, {
+      "surface" : "Topics / bus",
+      "added" : {
+        "value" : 7,
+        "measured" : true
+      },
+      "removed" : {
+        "value" : 24,
+        "measured" : true
+      },
+      "modified" : {
+        "reason" : "absent du résultat de l'outil",
+        "measured" : false
+      }
+    }, {
+      "surface" : "Tables SQL",
+      "added" : {
+        "reason" : "absent du résultat de l'outil",
+        "measured" : false
+      },
+      "removed" : {
+        "reason" : "absent du résultat de l'outil",
+        "measured" : false
+      },
+      "modified" : {
+        "value" : 0,
+        "measured" : true
+      }
+    }, {
+      "surface" : "Nœuds graphe AKM v2",
+      "added" : {
+        "value" : 10,
+        "measured" : true
+      },
+      "removed" : {
+        "value" : 55,
+        "measured" : true
+      },
+      "modified" : {
+        "value" : 6,
+        "measured" : true
+      }
+    }, {
+      "surface" : "Arêtes graphe AKM v2",
+      "added" : {
+        "value" : 74,
+        "measured" : true
+      },
+      "removed" : {
+        "value" : 179,
+        "measured" : true
+      },
+      "modified" : {
+        "reason" : "absent du résultat de l'outil",
+        "measured" : false
+      }
+    }, {
+      "surface" : "Concepts ontologie",
+      "added" : {
+        "value" : 1,
+        "measured" : true
+      },
+      "removed" : {
+        "reason" : "absent du résultat de l'outil",
+        "measured" : false
+      },
+      "modified" : {
+        "reason" : "absent du résultat de l'outil",
+        "measured" : false
+      }
+    }, {
+      "surface" : "Dérives SL-CONCEPT-DRIFT",
+      "added" : {
+        "value" : 1,
+        "measured" : true
+      },
+      "removed" : {
+        "value" : 0,
+        "measured" : true
+      },
+      "modified" : {
+        "reason" : "absent du résultat de l'outil",
+        "measured" : false
+      }
+    } ],
+    "deltasNote" : "Écarts mesurés de façon déterministe par Argos Architect.",
+    "files" : [ {
+      "label" : "Rapport HTML diff (arch-diff.html)",
+      "file" : "v1.1/arch-diff.html",
+      "href" : "http://localhost:8090/reports/v1.1/arch-diff.html",
+      "access" : "ouvrir"
+    }, {
+      "label" : "Rapport Markdown (arch-diff.md)",
+      "file" : "v1.1/arch-diff.md",
+      "href" : "http://localhost:8090/reports/v1.1/arch-diff.md",
+      "access" : "ouvrir"
+    } ],
+    "filesNote" : "Les liens ouvrent la route /reports/ du serveur Argos Architect, dans un nouvel onglet.",
+    "mermaid" : "flowchart LR\n    classDef added fill:#dcfce7,stroke:#16a34a\n    classDef removed fill:#fee2e2,stroke:#dc2626\n    classDef changed fill:#ffedd5,stroke:#ea580c\n    A[\"Service Facturation\"]:::added\n    B[\"Legacy API\"]:::removed\n    C[\"Parcours\"]:::changed\n    A --> C"
+  }
+}

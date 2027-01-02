@@ -97,7 +97,10 @@ const approvals = userApprovals({ onAvailability: state => { taskState = state; 
   if (request) { request.taskId = taskId; save();
     if (request.serverId) { const own = epoch; api(`/api/agent/workspace/requests/${encodeURIComponent(request.serverId)}/plan`, { method: 'POST', body: { taskId } }).catch(() => { if (own === epoch) $('#notice').textContent = 'Le plan est créé, mais son lien avec cette demande n’a pas pu être enregistré. Retrouvez-le dans Plans à valider.'; }); } if (current === request) drawDetail(); }
 } });
-const architecture = architectMissions();
+const architecture = architectMissions({
+  onMissions: rows => notifications.missions(rows),
+  renderSurface: event => renderSurfaceEvent(event),
+});
 const missions = userMissions({
   hasIdentity: () => !!identity,
   onPreparePrompt({ mission, prompt }) {

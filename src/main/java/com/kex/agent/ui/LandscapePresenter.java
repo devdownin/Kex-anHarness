@@ -111,8 +111,8 @@ public class LandscapePresenter implements SurfacePresenter {
         model.put("filesNote", files.isEmpty()
                 ? "Aucun fichier écrit : l'outil n'a pas reçu de dossier de sortie." : links.access());
 
+        List<String> rootChildren = new ArrayList<>(List.of("title", "coverage", "counts", "findings", "flows"));
         List<Map<String, Object>> components = new ArrayList<>();
-        components.add(basic("root", "Column", "children", List.of("title", "coverage", "counts", "findings", "flows", "files")));
         components.add(kex("title", "Title", "text", path("/title")));
         components.add(basic("coverage", "Text", "text", path("/coverage")));
         components.add(basic("counts", "Row", "children", List.of("repositories", "applications", "links")));
@@ -130,8 +130,38 @@ public class LandscapePresenter implements SurfacePresenter {
                         column("status", "État", "text"))
                         : List.of(column("source", "De", "text"), column("target", "Vers", "text"),
                                 column("kind", "Nature", "text"), column("detail", "Détail", "text"))));
+        JsonNode ontology = result.path("domain_ontology");
+        if (!kafka && ontology.isObject() && ontology.path("canonical_concepts").isArray()
+                && !ontology.path("canonical_concepts").isEmpty()) {
+            List<Map<String, Object>> concepts = new ArrayList<>();
+            ontology.get("canonical_concepts").forEach(concept -> {
+                if (!concept.isObject() || concepts.size() >= max) return;
+                boolean cross = concept.path("cross_language").asBoolean(false);
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("name", textOr(concept, "canonical_name", "—"));
+                row.put("scope", cross ? "Polyglotte" : "Mono-langage");
+                row.put("scopeTone", cross ? "ok" : "info");
+                row.put("languages", String.join(", ", strings(concept.get("languages"))));
+                row.put("applications", String.join(", ", strings(concept.get("applications"))));
+                concepts.add(row);
+            });
+            model.put("ontology", concepts);
+            int drifts = ontology.path("drift_findings").isArray() ? ontology.path("drift_findings").size() : 0;
+            model.put("ontologyNote", drifts > 0
+                    ? drifts + " dérive(s) SL-CONCEPT-DRIFT signalée(s) dans l'ontologie."
+                    : "Concepts alignés entre dépôts (sans dérive SL-CONCEPT-DRIFT).");
+            rootChildren.add("ontology");
+            components.add(kex("ontology", "DataTable", "caption", "Ontologie polyglotte", "rows", path("/ontology"),
+                    "note", path("/ontologyNote"), "columns", List.of(
+                            column("name", "Concept", "text"),
+                            Map.of("key", "scope", "label", "Portée", "kind", "badge", "toneKey", "scopeTone"),
+                            column("languages", "Langages", "text"),
+                            column("applications", "Applications", "text"))));
+        }
+        rootChildren.add("files");
         components.add(kex("files", "DataTable", "caption", "Fichiers", "rows", path("/files"),
                 "note", path("/filesNote"), "columns", fileColumns()));
+        components.add(0, basic("root", "Column", "children", rootChildren));
         return Optional.of(new Presentation(components, model));
     }
 

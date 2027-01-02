@@ -159,4 +159,30 @@ class ToolReadCacheTest {
         assertThat(cache.lookup(TOPICS, "{}", Map.of())).hasValueSatisfying(hit ->
                 assertThat(hit.result()).isEqualTo("orders, payments, refunds"));
     }
+
+    @Test
+    void les_outils_onto_et_arch_diff_sont_caches_selon_leur_ttl_et_invalides_par_record_ontology_arbitrations() {
+        ToolReadCache cache = new ToolReadCache(
+                new ToolReadCacheProperties(true, 1000, 200_000, Set.of("DIAGNOSTIC", "TRIAGE"), Map.of(
+                        "align_polyglot_concepts", Duration.ofMinutes(5),
+                        "get_ontology_arbitration_brief", Duration.ofMinutes(2),
+                        "diff_architecture_runs", Duration.ofMinutes(5))),
+                clock, meters,
+                tool -> tool.startsWith("myarchitec__") ? Optional.of("myarchitec") : Optional.empty());
+
+        cache.store("myarchitec__align_polyglot_concepts", "{\"sources\":[\"/a\"]}", Map.of(), "{\"concepts\":[]}");
+        cache.store("myarchitec__get_ontology_arbitration_brief", "{\"landscape_path\":\"/l.json\"}", Map.of(), "{\"pairs\":[]}");
+        cache.store("myarchitec__diff_architecture_runs", "{\"baseline_dir\":\"/b\",\"current_dir\":\"/c\"}", Map.of(), "{\"summary\":{}}");
+
+        clock.advance(Duration.ofMinutes(3));
+        assertThat(cache.lookup("myarchitec__get_ontology_arbitration_brief", "{\"landscape_path\":\"/l.json\"}", Map.of()))
+                .as("brief expiré après 2 min").isEmpty();
+        assertThat(cache.lookup("myarchitec__align_polyglot_concepts", "{\"sources\":[\"/a\"]}", Map.of())).isPresent();
+        assertThat(cache.lookup("myarchitec__diff_architecture_runs", "{\"baseline_dir\":\"/b\",\"current_dir\":\"/c\"}", Map.of())).isPresent();
+
+        // record_ontology_arbitrations est hors table TTL : son appel invalide la connexion myarchitec.
+        cache.store("myarchitec__record_ontology_arbitrations", "{\"landscape_path\":\"/l.json\"}", Map.of(), "{\"recorded_count\":1}");
+        assertThat(cache.lookup("myarchitec__align_polyglot_concepts", "{\"sources\":[\"/a\"]}", Map.of())).isEmpty();
+        assertThat(cache.lookup("myarchitec__diff_architecture_runs", "{\"baseline_dir\":\"/b\",\"current_dir\":\"/c\"}", Map.of())).isEmpty();
+    }
 }

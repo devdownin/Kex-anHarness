@@ -707,6 +707,7 @@ jobs:
     env:
       EXPLORER_IMAGE_NAMESPACE: ghcr.io/devdownin
       EXPLORER_MCP_AUTH_TOKEN: e2e-token
+      MYARCHITEC_MCP_AUTH_TOKEN: e2e-myarchitec-token
       KEX_AGENT_API_KEY: e2e-secret
       MYARCHITEC_AUDIT_TARGET: ./src/test/e2e/topology-crosscheck/shop
       MYARCHITEC_AUDIT_OUTPUT_DIR: /tmp/topology-crosscheck-audit

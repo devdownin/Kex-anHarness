@@ -38,7 +38,8 @@ class MyArchitecPresentersTest {
                 new AuditBootstrapPresenter(LINKS), new DependencyGraphPresenter(), new DebtHotspotsPresenter(),
                 new ArchitectureMapPresenter(LINKS), new ReviewSheetPresenter(LINKS), new KafkaFlowPresenter(LINKS),
                 new AuditSummaryPresenter(), new ReviewQueuePresenter(), new DossierPresenter(LINKS),
-                new LandscapePresenter(LINKS), new DossierConsistencyPresenter());
+                new LandscapePresenter(LINKS), new DossierConsistencyPresenter(),
+                new ArchDiffPresenter(LINKS), new OntologyPresenter());
     }
 
     /** Chaque outil avec son présentateur : un présentateur peut en servir plusieurs. */
@@ -447,8 +448,53 @@ class MyArchitecPresentersTest {
     }
 
     @Test
+    void la_vue_arch_diff_affiche_verdict_delta_mermaid_et_lien_relais() throws IOException {
+        ArchDiffPresenter presenter = new ArchDiffPresenter(LINKS);
+        var view = presenter.present(fixture("diff_architecture_runs"), LIMITS).orElseThrow();
+        JsonNode model = JSON.valueToTree(view.dataModel());
+
+        assertThat(model.get("verdictTransition").asText()).isEqualTo("NO-GO CAT → GO SOUS RÉSERVE CAT");
+        assertThat(model.get("verdictTone").asText()).isEqualTo("warning");
+        assertThat(model.get("scoreDeltaBadge").asText()).isEqualTo("+11.1 pts");
+        assertThat(model.get("scoreDeltaTone").asText()).isEqualTo("ok");
+        assertThat(model.get("mermaid").asText()).contains("classDef added");
+        assertThat(model.get("files").get(0).get("href").asText())
+                .isEqualTo("http://localhost:8090/reports/v1.1/arch-diff.html");
+        assertThat(presenter.actions(ArchDiffPresenter.TOOL, null, Map.of("baseline_dir", "/a", "current_dir", "/b")))
+                .extracting(SurfaceAction::name).containsExactly(SurfaceAction.REFRESH);
+    }
+
+    @Test
+    void la_vue_ontologie_affiche_concepts_derives_et_paires_ambigues_sans_auto_validation() throws IOException {
+        OntologyPresenter presenter = new OntologyPresenter();
+        JsonNode model = model(presenter, fixture("align_polyglot_concepts"));
+
+        assertThat(model.get("status").asText()).contains("SL-CONCEPT-DRIFT");
+        assertThat(model.get("concepts").get(0).get("scope").asText()).isEqualTo("Polyglotte");
+        assertThat(model.get("drifts").get(0).get("code").asText()).isEqualTo("SL-CONCEPT-DRIFT");
+        assertThat(model.get("ambiguous").get(0).get("pairId").asText()).isEqualTo("AMB-001");
+        assertThat(model.get("ambiguous").get(0).get("proposal").asText()).isEqualTo("SAME_CONCEPT (proposed)");
+        assertThat(model.get("ambiguousNote").asText()).contains("domain_synonyms.yml").contains("jamais auto-validé");
+        // record_ontology_arbitrations écrit : jamais de bouton Rafraîchir.
+        assertThat(presenter.actions(OntologyPresenter.RECORD, null, Map.of("landscape_path", "/l.json"))).isEmpty();
+        assertThat(presenter.actions(OntologyPresenter.ALIGN, null, Map.of("sources", List.of("/a"))))
+                .extracting(SurfaceAction::name).containsExactly(SurfaceAction.REFRESH);
+    }
+
+    @Test
+    void le_paysage_systeme_affiche_l_ontologie_quand_elle_est_presente() throws IOException {
+        ObjectNode system = (ObjectNode) fixture("system_landscape");
+        system.set("domain_ontology", fixture("align_polyglot_concepts").get("domain_ontology"));
+        var view = new LandscapePresenter(LINKS).present(system, LIMITS).orElseThrow();
+        JsonNode model = JSON.valueToTree(view.dataModel());
+        assertThat(model.get("ontology")).hasSize(2);
+        assertThat(model.get("ontologyNote").asText()).contains("SL-CONCEPT-DRIFT");
+        assertThat(JSON.valueToTree(view.components()).findValuesAsText("id")).contains("ontology");
+    }
+
+    @Test
     void chaque_outil_n_a_qu_un_presentateur() {
         List<String> tools = presenters().flatMap(presenter -> presenter.tools().stream()).toList();
-        assertThat(tools).doesNotHaveDuplicates().hasSize(19);
+        assertThat(tools).doesNotHaveDuplicates().hasSize(22);
     }
 }

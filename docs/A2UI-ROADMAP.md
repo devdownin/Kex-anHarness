@@ -177,8 +177,10 @@ mettent en forme, chacun reconnu au nom de l'outil :
 | `get_audit_summary` | `AuditSummaryPresenter` | Donner un chiffre à un score non statuable (N/S) : il est « non mesuré » |
 | `get_review_queue` | `ReviewQueuePresenter` | Présenter un indice automatique comme un constat instruit |
 | `generate_dex`, `generate_daa`, `generate_dat`, `build_project_dossier` | `DossierPresenter` | Ouvrir un fichier hors du dossier publié, ou taire un document non produit |
-| `system_landscape`, `kafka_landscape` | `LandscapePresenter` | Faire passer un dépôt non lu pour un dépôt sans échange |
+| `system_landscape`, `kafka_landscape` | `LandscapePresenter` | Faire passer un dépôt non lu pour un dépôt sans échange ; affiche aussi l'ontologie polyglotte quand `domain_ontology` est présent |
 | `validate_dossier_consistency` | `DossierConsistencyPresenter` | Compter un contrôle non fait comme réussi |
+| `diff_architecture_runs` | `ArchDiffPresenter` | Recalculer un delta ou injecter du HTML/script dans le diagramme Mermaid (`MermaidDiagram` rendu en SVG pur `flowchart LR`, compatible CSP strict) |
+| `align_polyglot_concepts`, `record_ontology_arbitrations` | `OntologyPresenter` | Auto-valider une proposition IA : chaque paire `AMB-NNN` reste `proposed` et n'ouvre qu'une navigation gouvernée `open_ontology_review` |
 
 - **Livrables.** Les outils rendent des chemins de leur propre système de fichiers (`/audit-output/…`).
   `AuditReportLinks` les traduit en liens vers la route `/reports/` qu'Argos Architect publie avec

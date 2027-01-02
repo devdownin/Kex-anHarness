@@ -45,6 +45,13 @@ supervision liée par l'administrateur (`kex.agent.supervision.actions`) et appr
 qu'il faut à un outil d'écriture qu'une décision gouvernée appelle : `denied` l'aurait bloqué aussi.
 Les deux ensemble valent `denied`.
 
+Pour Argos Architect (`ONTO-1..4` & `ARCH-DIFF`), `record_ontology_arbitrations` reste appelable par
+le modèle car il n'enregistre que des propositions (`status: "proposed"`), tandis que
+`apply_ontology_decision` (promotion / écriture dans `domain_synonyms.yml`) reste sous
+`governed-only: ${KEX_GOVERN_MYARCHITEC_REVIEW:true}`. Les lectures `align_polyglot_concepts` (`5m`),
+`get_ontology_arbitration_brief` (`2m`) et `diff_architecture_runs` (`5m`) disposent de TTLs par défaut
+dans `kex.agent.tools.read-cache.ttl`.
+
 ### Outils que leur serveur déclare destructeurs
 
 Un outil annoncé `destructiveHint: true`, ou `readOnlyHint: false` sans `destructiveHint` (le défaut de la

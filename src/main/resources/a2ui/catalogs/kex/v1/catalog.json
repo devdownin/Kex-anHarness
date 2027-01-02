@@ -130,6 +130,17 @@
         "at": { "$ref": "common_types.json#/$defs/DynamicString" }
       },
       "required": ["component", "at"]
+    },
+    "MermaidDiagram": {
+      "type": "object",
+      "description": "Un diagramme Mermaid rendu par un outil (ex. diff d'architecture) : aperçu sécurisé sans script et source copiable.",
+      "properties": {
+        "component": { "const": "MermaidDiagram" },
+        "caption": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "source": { "$ref": "common_types.json#/$defs/DynamicString" },
+        "note": { "$ref": "common_types.json#/$defs/DynamicString" }
+      },
+      "required": ["component", "source"]
     }
   },
   "$defs": {
@@ -143,7 +154,8 @@
         { "$ref": "#/components/HopTimeline" },
         { "$ref": "#/components/TimeSeries" },
         { "$ref": "#/components/ExternalLink" },
-        { "$ref": "#/components/Freshness" }
+        { "$ref": "#/components/Freshness" },
+        { "$ref": "#/components/MermaidDiagram" }
       ]
     }
   }

@@ -15,6 +15,12 @@ L'encart « Mission d'architecture » apparaît alors dans `/app` pour les rôle
 | `POST /api/agent/architect/missions` | Lance ou reprend : `source`, `outputDir`, `ref`, `depth` (`quick`, `standard`, `full`), `budgetUsd` |
 | `GET /api/agent/architect/missions` et `/{id}` | Suivi, dans l'espace de l'appelant |
 | `POST /api/agent/architect/missions/{id}/stop` | Arrêt après l'étape en cours |
+| `POST /api/agent/architect/ontology-arbitrations` | Arbitrage IA bande grise (`AMB-NNN`, Lecteur + Challenger + croisement lecture seule Kafka Explorer) ; propositions enregistrées au statut `proposed` strict |
+| `POST /api/agent/architect/ontology-arbitrations/decisions` | Validation humaine gouvernée (`VALIDATE_SYNONYM` / `CONTEST`) via `apply_ontology_decision` (`governed-only`) et trace d'audit |
+
+## Veille proactive `ARCH-DIFF` post-mission
+
+Lorsqu'une mission se termine (`DONE`) et qu'un dossier précédent existe pour le même dépôt, `ArchitectDiffAlertService` exécute `diff_architecture_runs` et évalue les seuils `kex.agent.architect-diff.alerts.*` (`CAT_REGRESSION`, `SCORE_REGRESSION` par défaut `<= -5.0`, `CONTRACT_BREAK`, `CONCEPT_DRIFT`). Les alertes et la carte A2UI `arch_diff_surface` sont jointes à `progress` et notifiées dans `/app`.
 
 ## Propriétés
 

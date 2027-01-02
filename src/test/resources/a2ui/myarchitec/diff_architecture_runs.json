@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "baseline_dir": "/audit-output/v1.0",
+  "current_dir": "/audit-output/v1.1",
+  "sources_compared": {
+    "audit": true,
+    "graph": true,
+    "daa": true,
+    "system_landscape": false
+  },
+  "summary": {
+    "score_delta": 11.1,
+    "baseline_cat_verdict": "NO-GO CAT",
+    "current_cat_verdict": "GO SOUS RÉSERVE CAT",
+    "findings_new": 3,
+    "findings_resolved": 11,
+    "nodes_added": 10,
+    "nodes_removed": 55,
+    "nodes_modified": 6,
+    "edges_added": 74,
+    "edges_removed": 179,
+    "endpoints_added": 0,
+    "endpoints_removed": 3,
+    "topics_added": 7,
+    "topics_removed": 24,
+    "tables_changed": 0,
+    "concepts_added": 1,
+    "concept_drifts_new": 1,
+    "concept_drifts_resolved": 0,
+    "has_changes": true
+  },
+  "mermaid": "flowchart LR\n    classDef added fill:#dcfce7,stroke:#16a34a\n    classDef removed fill:#fee2e2,stroke:#dc2626\n    classDef changed fill:#ffedd5,stroke:#ea580c\n    A[\"Service Facturation\"]:::added\n    B[\"Legacy API\"]:::removed\n    C[\"Parcours\"]:::changed\n    A --> C",
+  "output_files": {
+    "html": "/audit-output/v1.1/arch-diff.html",
+    "md": "/audit-output/v1.1/arch-diff.md"
+  }
+}

@@ -56,11 +56,18 @@ public class ArchitectMissionService {
     private final Supplier<String> defaultModel;
     private final Executor executor;
     private final Clock clock;
+    private final ArchitectDiffAlertService diffAlerts;
     private final Map<String, Run> runs = new ConcurrentHashMap<>();
 
     public ArchitectMissionService(AgentService agent, McpToolCatalog tools, TokenBudgetService budgets,
                                    ArchitectMissionProperties properties, Supplier<String> defaultModel,
                                    Executor executor, Clock clock) {
+        this(agent, tools, budgets, properties, defaultModel, executor, clock, null);
+    }
+
+    public ArchitectMissionService(AgentService agent, McpToolCatalog tools, TokenBudgetService budgets,
+                                   ArchitectMissionProperties properties, Supplier<String> defaultModel,
+                                   Executor executor, Clock clock, ArchitectDiffAlertService diffAlerts) {
         this.agent = agent;
         this.tools = tools;
         this.budgets = budgets;
@@ -68,6 +75,7 @@ public class ArchitectMissionService {
         this.defaultModel = defaultModel;
         this.executor = executor;
         this.clock = clock;
+        this.diffAlerts = diffAlerts;
     }
 
     private static final class Run {
@@ -167,7 +175,9 @@ public class ArchitectMissionService {
             }
             Map<String, Object> step = call("next_mission_step", Map.of("output_dir", folder));
             if ("done".equals(step.get("status"))) {
-                update(run, Status.DONE, null, null, map(step.get("progress")),
+                Map<String, Object> progress = new LinkedHashMap<>(map(step.get("progress")));
+                attachPostMissionDiff(run, folder, progress);
+                update(run, Status.DONE, null, null, Map.copyOf(progress),
                         "budget".equals(step.get("stopped")) ? "Budget atteint : le reste n'a pas été examiné." : null);
                 return;
             }
@@ -294,6 +304,33 @@ public class ArchitectMissionService {
         int steps = status == Status.RUNNING && phase != null ? old.steps() + 1 : old.steps();
         run.view = new ArchitectMission(old.id(), old.source(), old.outputDir(), old.actor(), status, phase, title, steps,
                 progress, message, old.startedAt(), clock.instant());
+    }
+
+    private void attachPostMissionDiff(Run run, String currentDir, Map<String, Object> progress) {
+        if (diffAlerts == null) {
+            return;
+        }
+        String previousDir = runs.values().stream()
+                .filter(other -> other != run && run.tenant.equals(other.tenant)
+                        && other.view.status() == Status.DONE
+                        && run.view.source().equals(other.view.source())
+                        && !currentDir.equals(other.view.outputDir()))
+                .map(other -> other.view)
+                .max(Comparator.comparing(ArchitectMission::updatedAt))
+                .map(ArchitectMission::outputDir)
+                .orElse(null);
+        if (previousDir == null) {
+            return;
+        }
+        diffAlerts.evaluatePostMission(previousDir, currentDir, run.tenant).ifPresent(diff -> {
+            progress.put("arch_diff_summary", diff.summary());
+            if (!diff.alerts().isEmpty()) {
+                progress.put("arch_diff_alerts", diff.alerts());
+            }
+            if (diff.surface() != null) {
+                progress.put("arch_diff_surface", diff.surface());
+            }
+        });
     }
 
     private void forgetOldest() {

@@ -299,6 +299,10 @@ kex:
           governed-only: ${KEX_GOVERN_MYARCHITEC_REVIEW:true}
         manage_dat_mapping:
           governed-only: ${KEX_GOVERN_MYARCHITEC_REVIEW:true}
+        # Validation humaine d'ontologie / écriture dans domain_synonyms.yml : réservée à un humain.
+        # record_ontology_arbitrations reste libre d'appel pour le modèle (status: "proposed" seul).
+        apply_ontology_decision:
+          governed-only: ${KEX_GOVERN_MYARCHITEC_REVIEW:true}
       # Cache partagé des lectures d'outils que le modèle fait (ToolReadCache). Éteint : il n'a pas
       # encore été mesuré ici (docs/AGENT-EVALUATIONS.md). Seuls les outils nommés sous ttl sont servis,
       # avec leur âge dans la balise tool_result. 0s déclare une lecture jamais gardée ; un outil
@@ -308,7 +312,11 @@ kex:
         max-entries: 1000
         # La supervision et les automatisations concluent sur l'état présent : elles lisent la source.
         bypass-tasks: [DIAGNOSTIC, TRIAGE]
-        ttl: {}
+        ttl:
+          # Argos Architect ONTO-1..4 & ARCH-DIFF (lecture seule ; record_ontology_arbitrations hors cache)
+          align_polyglot_concepts: 5m
+          get_ontology_arbitration_brief: 2m
+          diff_architecture_runs: 5m
           # kex_list_topics: 60s
           # kex_topic_configuration: 5m
           # kex_consumer_lag: 0s
@@ -396,6 +404,15 @@ kex:
       max-concurrent: 2
       max-steps: 600
       retry-delay: 5s
+    # Veille proactive ARCH-DIFF en fin de mission Architect : seuils d'alerte (régression CAT, maturité,
+    # rupture de surface API/topics, nouvelle dérive polyglotte SL-CONCEPT-DRIFT).
+    architect-diff:
+      alerts:
+        enabled: ${KEX_AGENT_ARCHITECT_DIFF_ALERTS_ENABLED:true}
+        score-delta-threshold: ${KEX_AGENT_ARCHITECT_DIFF_SCORE_DELTA_THRESHOLD:-5.0}
+        alert-on-cat-regression: ${KEX_AGENT_ARCHITECT_DIFF_ALERT_CAT:true}
+        alert-on-contract-break: ${KEX_AGENT_ARCHITECT_DIFF_ALERT_CONTRACT:true}
+        alert-on-concept-drift: ${KEX_AGENT_ARCHITECT_DIFF_ALERT_DRIFT:true}
     knowledge:
       # Éteinte : elle exige un modèle d'embeddings, donc une infrastructure que l'agent n'impose
       # pas pour démarrer. Voir docs/CONNAISSANCE.md pour l'allumer.
