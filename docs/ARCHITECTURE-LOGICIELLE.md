@@ -169,7 +169,7 @@ flowchart TB
 |---|---|
 | `ToolSelectionService` | Sous-ensemble d'outils pertinent pour une demande (éteint par défaut, trié par nom pour préserver le cache du fournisseur). |
 | `ToolInvocationPolicy` | Politiques `denied` (absolu) et `governed-only` (caché au modèle et à l'appel direct, atteignable seulement par `McpToolCatalog.callGoverned`). |
-| `ToolOutputScrubber`, `ToolResultPreview`, `ToolControlProperties` | Masquage déterministe des secrets/PII (y compris paramètres d'URL sensibles, appliqué aussi avant persistance mémoire/connaissances), troncature des résultats, réglages. |
+| `ToolOutputScrubber`, `TelemetryInjectionGuard`, `ToolResultPreview`, `ToolControlProperties` | Masquage déterministe des secrets/PII, neutralisation anti-injection de la télémétrie (*AIOpsDoom*), troncature des résultats, réglages. |
 
 ### 4.4 `mcp` — client, catalogue, serveur
 
@@ -239,7 +239,7 @@ n'existe que sous cette propriété.
 | Analyse | `CycleAnalysis` (findings sourcés, snapshots), `Observation`, `Anomaly`, `Coverage`, `StopReason`, `ProcessSnapshot`, `ProcessHistoryPoint`, `CorrelatedIncident`, `Alert` |
 | Suivi des alertes | `AlertTracker` (rattache les anomalies d'un cycle aux alertes ouvertes, conclut ou non à la résolution), `AlertEpisode`, `AlertStatus`, `AlertHandling`, `AlertNote` |
 | Politique | `SupervisionPolicy`, `PolicyUpdate`, `Autonomy`, `ExecutionMode`, `Capability`, `Thresholds`, `ThresholdOverrides` |
-| Décision | `Decision`, `DecisionStatus`, `ActionBinding`, `VerificationBinding`, `ActionVerification`, `RepeatedRefusals` |
+| Décision | `Decision`, `DecisionStatus`, `ActionBinding` (`preconditions`, `rollback`, `cooldown`, `maxPerHour`), `PreconditionBinding`, `ActionPreconditions`, `RollbackBinding`, `ActionCadenceGuard`, `AutonomyQualificationTracker` (rétrogradation automatique par couple `(processId, capability)`), `VerificationBinding`, `ActionVerification`, `RepeatedRefusals` |
 | Planification | `SupervisionScheduler`, `CycleLock` (`LocalCycleLock`, `JdbcCycleLock`), `SupervisionScheduleConsistencyCheck` |
 | État et audit | `SupervisionStateRepository` (`InMemory…`, `Jdbc…`), `AuditRepository` (`InMemory…`, `Jdbc…`), `ProcessDefinitionRepository` (`File…`, `Jdbc…`), `MaintenanceWindow` |
 | Notification | `WebhookNotifier`, `NotifyProperties` |

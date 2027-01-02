@@ -78,6 +78,8 @@ public class SupervisionService {
     private final ApplicationEventPublisher events;
 
     private final AtomicReference<SupervisionPolicy> policy = new AtomicReference<>();
+    private final AutonomyQualificationTracker qualificationTracker = new AutonomyQualificationTracker();
+    private final ActionCadenceGuard cadenceGuard = new ActionCadenceGuard();
     private final AtomicInteger policyRevision = new AtomicInteger(1);
 
     /**
@@ -1530,6 +1532,9 @@ public class SupervisionService {
         if (AGENT.equals(actor) && risk == RiskLevel.N2) {
             return decision.withResult("Niveau N2 : validation humaine requise");
         }
+        if (AGENT.equals(actor) && qualificationTracker.isDowngraded(decision.processId(), decision.capability())) {
+            return decision.withResult("Autonomie rétrogradée sur ce couple (processus, capacité) après un échec vérifié : validation humaine requise");
+        }
         if (binding == null || !StringUtils.hasText(binding.connection()) || !StringUtils.hasText(binding.tool())) {
             // NOTIFY est la seule capacité dont WebhookNotifier sait tenir lieu d'outil : son
             // système cible est une personne, pas un système au schéma propre — voir sa javadoc.
@@ -1562,6 +1567,15 @@ public class SupervisionService {
         // Ce que le modèle a proposé passe d'abord : un argument fixe de la liaison, puis ce que la
         // simulation a rendu, puis l'identité de la décision, l'emportent toujours dessus. Le même
         // calcul nourrit la carte d'approbation (plannedCall) : elle ne peut décrire un autre appel.
+        Optional<String> preconditionFailure = ActionPreconditions.checkAll(decision, binding, toolCatalog);
+        if (preconditionFailure.isPresent()) {
+            return decision.resolvedAs(DecisionStatus.BLOCKED, preconditionFailure.get(), actor, at);
+        }
+        Optional<String> cadenceFailure = cadenceGuard.tryAcquire(
+                decision.processId(), decision.capability(), binding.cooldown(), binding.maxPerHour(), at);
+        if (cadenceFailure.isPresent()) {
+            return decision.resolvedAs(DecisionStatus.BLOCKED, cadenceFailure.get(), actor, at);
+        }
         Map<String, Object> arguments = new HashMap<>(PlannedCall.of(decision, binding, false).effectiveArguments());
         ActionVerification.readBeforeAction(decision, binding, at, toolCatalog)
                 .ifPresent(reason -> log.info("Décision {} : {}", decision.id(), reason));
@@ -1570,14 +1584,76 @@ public class SupervisionService {
             String output = String.join("\n", result.content());
             String receipt = StringUtils.hasText(output) ? output : "Exécutée par " + actor;
             if (result.error()) {
-                return decision.resolvedAs(DecisionStatus.FAILED, receipt, actor, clock.instant());
+                Decision failed = decision.resolvedAs(DecisionStatus.FAILED, receipt, actor, clock.instant());
+                recordQualification(decision, failed, actor);
+                return failed;
             }
-            return ActionVerification.verify(decision, binding, actor, clock.instant(), clock, toolCatalog, receipt,
-                    result.structuredContent(), pause);
+            Decision verified = ActionVerification.verify(decision, binding, actor, clock.instant(), clock, toolCatalog,
+                    receipt, result.structuredContent(), pause);
+            if (verified.status() == DecisionStatus.VERIFICATION_FAILED && binding.rollback() != null) {
+                verified = applyRollback(verified, binding, actor, result.structuredContent());
+            }
+            recordQualification(decision, verified, actor);
+            return verified;
         }
         catch (RuntimeException ex) {
             log.warn("Exécution de la décision {} en échec", decision.id(), ex);
-            return decision.resolvedAs(DecisionStatus.FAILED, ex.getMessage(), actor, at);
+            Decision failed = decision.resolvedAs(DecisionStatus.FAILED, ex.getMessage(), actor, at);
+            recordQualification(decision, failed, actor);
+            return failed;
+        }
+        finally {
+            cadenceGuard.release(decision.processId());
+        }
+    }
+
+    AutonomyQualificationTracker qualificationTracker() {
+        return qualificationTracker;
+    }
+
+    private void recordQualification(Decision decision, Decision outcome, String actor) {
+        if (qualificationTracker.recordOutcome(decision.processId(), decision.capability(), outcome.status(), clock.instant())) {
+            auditAction(actor, "Rétrogradation autonomie " + decision.processId() + "/" + decision.capability(),
+                    "Validation humaine requise après " + outcome.status());
+        }
+    }
+
+    private Decision applyRollback(Decision verified, ActionBinding binding, String actor, Object actionStructured) {
+        RollbackBinding rb = binding.rollback();
+        boolean autoEligible = rb.autoExecuteOnVerificationFailure()
+                && (binding.risk() == RiskLevel.N0 || binding.risk() == RiskLevel.N1);
+        if (!autoEligible || !StringUtils.hasText(rb.connection()) || !StringUtils.hasText(rb.tool())) {
+            return verified.resolvedAs(verified.status(),
+                    verified.result() + "\nRetour arrière recommandé (" + rb.tool() + ") : validation humaine requise",
+                    verified.resolvedBy(), verified.resolvedAt());
+        }
+        Map<String, Object> rbArgs = new HashMap<>(rb.arguments());
+        if (actionStructured != null && !rb.argumentsFromAction().isEmpty()) {
+            com.fasterxml.jackson.databind.JsonNode node = new com.fasterxml.jackson.databind.ObjectMapper()
+                    .valueToTree(actionStructured);
+            rb.argumentsFromAction().forEach((argName, ptr) -> {
+                com.fasterxml.jackson.databind.JsonNode val = node.at(com.fasterxml.jackson.core.JsonPointer.compile(ptr));
+                if (val.isValueNode()) {
+                    rbArgs.put(argName, val.isNumber() ? val.numberValue() : val.asText());
+                }
+            });
+        }
+        rbArgs.putIfAbsent("processId", verified.processId());
+        rbArgs.putIfAbsent("decisionId", verified.id());
+        try {
+            McpToolResult rbResult = toolCatalog.callGoverned(rb.connection(), rb.tool(), rbArgs);
+            String note = rbResult.error()
+                    ? "\nRetour arrière (" + rb.tool() + ") en échec : " + String.join(" ", rbResult.content())
+                    : "\nRetour arrière réversible exécuté (" + rb.tool() + ")";
+            auditAction(actor, "Retour arrière " + rb.tool() + " pour " + verified.id(),
+                    rbResult.error() ? "Échec" : "Exécuté");
+            return verified.resolvedAs(verified.status(), verified.result() + note,
+                    verified.resolvedBy(), verified.resolvedAt());
+        }
+        catch (RuntimeException ex) {
+            return verified.resolvedAs(verified.status(),
+                    verified.result() + "\nRetour arrière (" + rb.tool() + ") en échec : " + ex.getMessage(),
+                    verified.resolvedBy(), verified.resolvedAt());
         }
     }
 
