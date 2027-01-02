@@ -2334,6 +2334,17 @@ export async function performance() {
         ['Délai moyen de dénouement', duration(data.averageResolutionMillis)],
       ]));
 
+      if (data.guardrails) {
+        figures.append(perfGroup('Garde-fous d’autonomie (Palier 3)', [
+          ['Actions hors périmètre bloquées', data.guardrails.forbiddenBlocked, data.guardrails.forbiddenBlocked ? 'ko' : null],
+          ['Préconditions non satisfaites', data.guardrails.preconditionBlocked],
+          ['Cadence / cooldown déclenchés', data.guardrails.cadenceBlocked],
+          ['Retours arrière automatiques (N0/N1)', data.guardrails.autoRollbacks],
+          ['Retours arrière escaladés (N2+)', data.guardrails.escalatedRollbacks],
+          ['Rétrogradations d’autonomie', data.guardrails.autonomyDowngrades, data.guardrails.autonomyDowngrades ? 'ko' : null],
+        ]));
+      }
+
       wrap.append(figures);
 
       const relevance = el('div', 'perf-group');
