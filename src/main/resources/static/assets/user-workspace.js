@@ -195,9 +195,10 @@ function button(label, action, className = '') {
 }
 function date(at) { return at ? new Date(at).toLocaleString('fr-FR') : 'Date non fournie'; }
 function route() {
-  const name = location.hash.slice(2) || 'work';
+  const [name, rawQuery = ''] = (location.hash.slice(2) || 'work').split('?');
   const request = name.startsWith('request/') ? history.find(r => r.id === name.slice(8)) : null;
   const page = request ? 'detail' : ['work', 'new', 'actions', 'missions', 'requests', 'approvals', 'notifications', 'attention'].includes(name) ? name : 'new';
+  if (page === 'approvals') approvals.openOntologyPair(new URLSearchParams(rawQuery).get('ontologyPair'));
   ['work', 'new', 'actions', 'missions', 'requests', 'approvals', 'notifications', 'attention', 'detail'].forEach(id => { $('#' + id).hidden = id !== page; });
   document.querySelectorAll('[data-page]').forEach(a => {
     if (a.dataset.page === (page === 'detail' ? 'requests' : page)) a.setAttribute('aria-current', 'page');

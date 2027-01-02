@@ -149,7 +149,8 @@ class InvestigationConfiguration {
         };
         return new InvestigationRunner(engine, model, naming, Set.copyOf(properties.readOnlyTools()), canonical,
                 properties.maxRounds(), Clock.systemUTC(), freshnessHint,
-                Set.copyOf(properties.documentaryTools()), properties.adaptiveToolGuidance());
+                Set.copyOf(properties.documentaryTools()), properties.adaptiveToolGuidance(),
+                properties.verifyHighRiskActions());
     }
 
     @Bean

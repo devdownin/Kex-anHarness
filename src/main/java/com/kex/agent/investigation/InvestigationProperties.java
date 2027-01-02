@@ -40,7 +40,8 @@ public record InvestigationProperties(@DefaultValue("false") boolean enabled,
                                       @DefaultValue("3") int maxRounds,
                                       Memory memory,
                                       Topology topology,
-                                      @DefaultValue("false") boolean adaptiveToolGuidance) {
+                                      @DefaultValue("false") boolean adaptiveToolGuidance,
+                                      @DefaultValue("false") boolean verifyHighRiskActions) {
 
     public InvestigationProperties(boolean enabled, String storePath, double confidenceThreshold,
                                    Budget budget, Map<String, Budget> tenants, List<String> documentaryTools,
@@ -48,7 +49,16 @@ public record InvestigationProperties(@DefaultValue("false") boolean enabled,
                                    Map<String, RiskLevel> actionRisks, int maxRounds, Memory memory,
                                    Topology topology) {
         this(enabled, storePath, confidenceThreshold, budget, tenants, documentaryTools, toolMapping,
-                readOnlyTools, actionRisks, maxRounds, memory, topology, false);
+                readOnlyTools, actionRisks, maxRounds, memory, topology, false, false);
+    }
+
+    public InvestigationProperties(boolean enabled, String storePath, double confidenceThreshold,
+                                   Budget budget, Map<String, Budget> tenants, List<String> documentaryTools,
+                                   Map<String, List<String>> toolMapping, List<String> readOnlyTools,
+                                   Map<String, RiskLevel> actionRisks, int maxRounds, Memory memory,
+                                   Topology topology, boolean adaptiveToolGuidance) {
+        this(enabled, storePath, confidenceThreshold, budget, tenants, documentaryTools, toolMapping,
+                readOnlyTools, actionRisks, maxRounds, memory, topology, adaptiveToolGuidance, false);
     }
 
     /**
