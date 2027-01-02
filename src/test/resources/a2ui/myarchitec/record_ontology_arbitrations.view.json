@@ -1,0 +1,250 @@
+{
+  "components" : [ {
+    "id" : "root",
+    "component" : "Column",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "header", "kpis", "concepts", "drifts", "ambiguous", "ambiguous_reviews" ]
+  }, {
+    "id" : "header",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "title", "status" ],
+    "align" : "center"
+  }, {
+    "id" : "title",
+    "component" : "Title",
+    "text" : "Ontologie & dérives polyglottes"
+  }, {
+    "id" : "status",
+    "component" : "StatusBadge",
+    "text" : {
+      "@path" : "/status"
+    },
+    "tone" : {
+      "@path" : "/statusTone"
+    }
+  }, {
+    "id" : "kpis",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : [ "kpi_concepts", "kpi_cross_lang", "kpi_drifts", "kpi_boilerplate", "kpi_ambiguous" ]
+  }, {
+    "id" : "kpi_concepts",
+    "component" : "MeasuredValue",
+    "label" : "Concepts alignés",
+    "value" : {
+      "@path" : "/conceptsCount"
+    }
+  }, {
+    "id" : "kpi_cross_lang",
+    "component" : "MeasuredValue",
+    "label" : "Inter-langages",
+    "value" : {
+      "@path" : "/crossLangCount"
+    }
+  }, {
+    "id" : "kpi_drifts",
+    "component" : "MeasuredValue",
+    "label" : "Dérives SL-CONCEPT-DRIFT",
+    "value" : {
+      "@path" : "/driftsCount"
+    }
+  }, {
+    "id" : "kpi_boilerplate",
+    "component" : "MeasuredValue",
+    "label" : "Boilerplate filtré",
+    "value" : {
+      "@path" : "/boilerplateFiltered"
+    }
+  }, {
+    "id" : "kpi_ambiguous",
+    "component" : "MeasuredValue",
+    "label" : "Paires à arbitrer",
+    "value" : {
+      "@path" : "/ambiguousCount"
+    }
+  }, {
+    "id" : "concepts",
+    "component" : "DataTable",
+    "caption" : "Concepts canoniques",
+    "rows" : {
+      "@path" : "/concepts"
+    },
+    "note" : {
+      "@path" : "/conceptsNote"
+    },
+    "columns" : [ {
+      "label" : "Concept",
+      "kind" : "text",
+      "key" : "name"
+    }, {
+      "label" : "Qualification",
+      "kind" : "badge",
+      "toneKey" : "qualificationTone",
+      "key" : "qualification"
+    }, {
+      "label" : "Portée",
+      "kind" : "badge",
+      "toneKey" : "scopeTone",
+      "key" : "scope"
+    }, {
+      "label" : "Score",
+      "kind" : "measured",
+      "key" : "score"
+    }, {
+      "label" : "Langages",
+      "kind" : "text",
+      "key" : "languages"
+    }, {
+      "label" : "Applications",
+      "kind" : "text",
+      "key" : "applications"
+    }, {
+      "label" : "Champs & canaux partagés",
+      "kind" : "text",
+      "key" : "shared"
+    } ]
+  }, {
+    "id" : "drifts",
+    "component" : "DataTable",
+    "caption" : "Alertes de dérive (SL-CONCEPT-DRIFT)",
+    "rows" : {
+      "@path" : "/drifts"
+    },
+    "note" : {
+      "@path" : "/driftsNote"
+    },
+    "columns" : [ {
+      "label" : "Sévérité",
+      "kind" : "badge",
+      "toneKey" : "tone",
+      "key" : "severity"
+    }, {
+      "label" : "Code",
+      "kind" : "text",
+      "key" : "code"
+    }, {
+      "label" : "Sujet",
+      "kind" : "text",
+      "key" : "subject"
+    }, {
+      "label" : "Détail",
+      "kind" : "text",
+      "key" : "message"
+    } ]
+  }, {
+    "id" : "ambiguous",
+    "component" : "DataTable",
+    "caption" : "Paires ambiguës (bande grise AMB-NNN)",
+    "rows" : {
+      "@path" : "/ambiguous"
+    },
+    "note" : {
+      "@path" : "/ambiguousNote"
+    },
+    "columns" : [ {
+      "label" : "Paire",
+      "kind" : "text",
+      "key" : "pairId"
+    }, {
+      "label" : "Gauche",
+      "kind" : "text",
+      "key" : "left"
+    }, {
+      "label" : "Droite",
+      "kind" : "text",
+      "key" : "right"
+    }, {
+      "label" : "Score",
+      "kind" : "measured",
+      "key" : "score"
+    }, {
+      "label" : "Proposition IA",
+      "kind" : "badge",
+      "toneKey" : "proposalTone",
+      "key" : "proposal"
+    }, {
+      "label" : "Challenger",
+      "kind" : "text",
+      "key" : "challenger"
+    }, {
+      "label" : "Justification",
+      "kind" : "text",
+      "key" : "rationale"
+    } ]
+  }, {
+    "id" : "ambiguous_reviews",
+    "component" : "Row",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "children" : {
+      "componentId" : "review_link",
+      "path" : "/ambiguous"
+    },
+    "align" : "center"
+  }, {
+    "id" : "review_link",
+    "component" : "Button",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "child" : "review_link_label",
+    "variant" : "borderless",
+    "action" : {
+      "event" : {
+        "context" : {
+          "pairId" : {
+            "@path" : "pairId"
+          }
+        },
+        "name" : "open_ontology_review"
+      }
+    }
+  }, {
+    "id" : "review_link_label",
+    "component" : "Text",
+    "@catalogId" : "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+    "text" : {
+      "@path" : "pairId"
+    }
+  } ],
+  "dataModel" : {
+    "status" : "1 proposition(s) enregistrée(s)",
+    "statusTone" : "info",
+    "conceptsCount" : {
+      "value" : 1,
+      "measured" : true
+    },
+    "crossLangCount" : {
+      "value" : 1,
+      "measured" : true
+    },
+    "driftsCount" : {
+      "value" : 0,
+      "measured" : true
+    },
+    "boilerplateFiltered" : {
+      "value" : 4,
+      "measured" : true
+    },
+    "ambiguousCount" : {
+      "value" : 1,
+      "measured" : true
+    },
+    "concepts" : [ ],
+    "conceptsNote" : "Aucun concept canonique aligné dans ce résultat.",
+    "drifts" : [ ],
+    "driftsNote" : "Aucune dérive de type SL-CONCEPT-DRIFT détectée.",
+    "ambiguous" : [ {
+      "pairId" : "AMB-001",
+      "left" : "TrajetEntity (peage-core, Java)",
+      "right" : "ParcoursDto (peage-billing, C#)",
+      "score" : {
+        "value" : 0.61,
+        "measured" : true
+      },
+      "proposal" : "SAME_CONCEPT (proposed)",
+      "proposalTone" : "ok",
+      "challenger" : "stands",
+      "rationale" : "Mêmes bornes géographiques."
+    } ],
+    "ambiguousNote" : "Actions gouvernées : « Valider + Synonyme » (promotion dans domain_synonyms.yml) ou « Écarter » (marque contested) exigent une approbation humaine explicite — jamais auto-validé. "
+  }
+}

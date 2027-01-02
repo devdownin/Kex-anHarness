@@ -93,5 +93,16 @@ export function userNotifications() {
         else if (Object.hasOwn(outcomes, task.status)) notify(`result:${task.id}:${task.revision}`, 'result', `${outcomes[task.status]} : ${task.plan.objective}`, '#/approvals');
       });
     },
+    missions(missions) {
+      if (!Array.isArray(missions)) return;
+      missions.forEach(mission => {
+        const alerts = mission?.progress?.arch_diff_alerts;
+        if (mission?.status === 'DONE' && Array.isArray(alerts) && alerts.length) {
+          const summary = alerts.map(a => a.message || a.code).filter(Boolean).join(' · ');
+          notify(`arch-diff:${mission.id}:${mission.updatedAt || ''}`, 'result',
+            `Alerte ARCH-DIFF (${mission.source}) : ${summary}`, '#/approvals');
+        }
+      });
+    },
   };
 }

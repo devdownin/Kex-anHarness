@@ -3802,3 +3802,104 @@ body { background: var(--bg); }
   background: var(--surface);
   font-size: var(--text-caption);
 }
+
+/* Aperçu Mermaid diff visuel (A2UI ARCH-DIFF) */
+.a2ui-mermaid {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.a2ui-mermaid[data-zoomed="true"] .a2ui-mermaid-nodes {
+  font-size: 14px;
+  gap: 8px;
+}
+.a2ui-mermaid-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.a2ui-mermaid-controls {
+  display: flex;
+  gap: 6px;
+}
+.a2ui-mermaid-nodes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.a2ui-mermaid-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 12px;
+}
+.a2ui-mermaid-added { border-color: color-mix(in srgb, var(--ok) 55%, var(--line)); }
+.a2ui-mermaid-removed { border-color: color-mix(in srgb, var(--danger) 55%, var(--line)); }
+.a2ui-mermaid-changed { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
+.a2ui-mermaid-tag {
+  font-weight: 600;
+  font-size: 11px;
+}
+.a2ui-mermaid-source {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 11px;
+  overflow: auto;
+  max-height: 240px;
+  white-space: pre;
+}
+.a2ui-mermaid-svg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+.a2ui-mermaid[data-zoomed="true"] .a2ui-mermaid-svg {
+  min-width: 720px;
+}
+.a2ui-mermaid-box rect {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.a2ui-mermaid-box.a2ui-mermaid-added rect { stroke: var(--ok); }
+.a2ui-mermaid-box.a2ui-mermaid-removed rect { stroke: var(--danger); }
+.a2ui-mermaid-box.a2ui-mermaid-changed rect { stroke: var(--warn); }
+.a2ui-mermaid-label {
+  fill: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.a2ui-mermaid-sub {
+  fill: var(--ink-3);
+  font-size: 10px;
+}
+.a2ui-mermaid-edge {
+  stroke: var(--ink-3);
+  stroke-width: 1.5;
+}
+.a2ui-mermaid-arrow {
+  fill: var(--ink-3);
+}
+.a2ui-mermaid-edge-label {
+  fill: var(--ink-2);
+  font-size: 10px;
+}

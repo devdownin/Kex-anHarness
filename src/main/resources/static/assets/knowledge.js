@@ -10,6 +10,21 @@ import { $, api, busy, confirmAction, el, empty, report, stamp, toast } from './
 
 const BASE = '/api/agent/knowledge';
 
+const DOC_TYPE_FACETS = [
+  { id: '', label: 'Tous' },
+  { id: 'ONTOLOGY', label: 'Ontologie' },
+  { id: 'ARCH_DIFF', label: 'Diff architecture' },
+  { id: 'SYSTEM_LANDSCAPE', label: 'Paysage système' },
+  { id: 'APPLICATION_DOSSIER', label: 'Dossier application' },
+];
+
+const DOC_TYPE_LABELS = {
+  ONTOLOGY: 'ONTOLOGY · Ontologie',
+  ARCH_DIFF: 'ARCH_DIFF · Diff architecture',
+  SYSTEM_LANDSCAPE: 'SYSTEM_LANDSCAPE · Paysage',
+  APPLICATION_DOSSIER: 'APPLICATION_DOSSIER · Dossier app',
+};
+
 /**
  * Construit le panneau une seule fois : contrairement à une liste qui se rafraîchit sans risque,
  * réécrire ce panneau à chaque sondage de fond (la vue technique s'auto-rafraîchit) effacerait une
@@ -33,6 +48,7 @@ function toLocalInputValue(iso) {
 function build() {
   const wrap = el('div', 'stack');
   let selectedAsOf = null;
+  let selectedDocType = '';
 
   const form = el('form', 'row-end');
   const input = el('input');
@@ -95,7 +111,25 @@ function build() {
   });
   timeGroup.append(nowBtn, dayBtn, weekBtn, dateLabel, dateInput);
   timeBar.append(timeGroup);
-  wrap.append(timeBar, banner);
+
+  const facetGroup = el('div', 'filters');
+  facetGroup.setAttribute('role', 'group');
+  facetGroup.setAttribute('aria-label', 'Filtrer par type de document Argos');
+  const facetButtons = [];
+  for (const facet of DOC_TYPE_FACETS) {
+    const btn = el('button', 'chip-toggle', facet.label);
+    btn.type = 'button';
+    btn.setAttribute('aria-pressed', String(facet.id === ''));
+    btn.addEventListener('click', () => {
+      selectedDocType = facet.id;
+      facetButtons.forEach(({ button, id }) => button.setAttribute('aria-pressed', String(id === selectedDocType)));
+      const query = input.value.trim();
+      if (query) runSearch(query, selectedAsOf, selectedDocType, results, search);
+    });
+    facetButtons.push({ button: btn, id: facet.id });
+    facetGroup.append(btn);
+  }
+  wrap.append(timeBar, facetGroup, banner);
 
   const results = el('div');
   results.append(empty('Recherchez pour voir ce qu’un échange verrait.',
@@ -105,19 +139,20 @@ function build() {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     const query = input.value.trim();
-    if (query) runSearch(query, selectedAsOf, results, search);
+    if (query) runSearch(query, selectedAsOf, selectedDocType, results, search);
   });
   addToggle.addEventListener('click', () => openAddPanel(wrap));
 
   return wrap;
 }
 
-async function runSearch(query, asOf, host, button) {
+async function runSearch(query, asOf, docType, host, button) {
   await busy(button, async () => {
     host.replaceChildren(el('p', 'state loading', 'Recherche…'));
     try {
       const qs = new URLSearchParams({ query });
       if (asOf) qs.set('asOf', asOf);
+      if (docType) qs.append('docType', docType);
       const matches = await api(`${BASE}?${qs.toString()}`);
       renderResults(matches, host, Boolean(asOf));
     }
@@ -144,6 +179,10 @@ function matchCard(match, list, readOnly) {
   const card = el('div', 'card');
   const header = el('header');
   header.append(el('h3', null, excerpt(match.text, 80)));
+  const docType = match.metadata?.argos_doc_type;
+  if (docType) {
+    header.append(el('span', 'chip', DOC_TYPE_LABELS[docType] ?? docType));
+  }
   if (match.score != null) header.append(el('span', 'time', match.score.toFixed(2)));
   card.append(header);
   card.append(el('p', null, match.text));

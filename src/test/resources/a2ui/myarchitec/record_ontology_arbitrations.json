@@ -1,0 +1,30 @@
+{
+  "recorded_count": 1,
+  "rejected_count": 0,
+  "domain_ontology": {
+    "summary": {
+      "canonical_concepts_count": 1,
+      "cross_language_count": 1,
+      "drift_count": 0,
+      "boilerplate_filtered": 4,
+      "ambiguous_count": 1
+    },
+    "canonical_concepts": [],
+    "drift_findings": [],
+    "ambiguous_candidates": [
+      {
+        "pair_id": "AMB-001",
+        "score": 0.61,
+        "left": { "app": "peage-core", "language": "Java", "name": "TrajetEntity" },
+        "right": { "app": "peage-billing", "language": "C#", "name": "ParcoursDto" },
+        "ai_proposal": {
+          "status": "proposed",
+          "verdict": "SAME_CONCEPT",
+          "canonical_name": "Parcours",
+          "rationale": "Mêmes bornes géographiques.",
+          "challenger_verdict": "stands"
+        }
+      }
+    ]
+  }
+}

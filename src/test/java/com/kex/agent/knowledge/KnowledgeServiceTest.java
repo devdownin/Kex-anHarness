@@ -105,4 +105,116 @@ class KnowledgeServiceTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("futur");
     }
+
+    @Test
+    void extrait_le_frontmatter_argos_et_filtre_par_facette_doc_type() {
+        KnowledgeService service = new KnowledgeService(
+                SimpleVectorStore.builder(new DeterministicEmbeddingModel()).build(),
+                new KnowledgeProperties(true, 10, 0.15, ""));
+        KnowledgeAccess access = new KnowledgeAccess("kex-internal", java.util.Set.of("INTERNAL"));
+        String ontologyDoc = """
+                ---
+                argos_schema: "argos-rag-doc/v1"
+                argos_component_id: "peage-suite"
+                argos_system: "peage"
+                argos_owner: "team-peage"
+                argos_doc_type: "ONTOLOGY"
+                argos_commit_sha: "39724b2"
+                argos_source_file: "domain-ontology.md"
+                ---
+                ## Parcours
+                Implémentations : `TrajetEntity` (Java), `ParcoursDto` (.NET), `parcours` (Python).
+                """;
+        String diffDoc = """
+                ---
+                argos_schema: "argos-rag-doc/v1"
+                argos_doc_type: "ARCH_DIFF"
+                argos_source_file: "arch-diff.md"
+                ---
+                Évolution Parcours : delta score +11.1, 3 endpoints retirés depuis la release précédente.
+                """;
+        String landscapeDoc = """
+                ---
+                argos_schema: "argos-rag-doc/v1"
+                argos_doc_type: "SYSTEM_LANDSCAPE"
+                argos_source_file: "system-landscape.md"
+                ---
+                Cartographie Parcours : couplage inter-services Kafka et SL-SHARED-DB.
+                """;
+        String dossierDoc = """
+                ---
+                argos_schema: "argos-rag-doc/v1"
+                argos_doc_type: "APPLICATION_DOSSIER"
+                argos_source_file: "applications/peage/application.md"
+                ---
+                Dossier application Parcours : concepts métier partagés et dérives.
+                """;
+
+        service.add(List.of(
+                new KnowledgeDocument(ontologyDoc, null),
+                new KnowledgeDocument(diffDoc, null),
+                new KnowledgeDocument(landscapeDoc, null),
+                new KnowledgeDocument(dossierDoc, null)));
+
+        List<KnowledgeMatch> onlyDiff = service.search("Parcours", 10, access, null, java.util.Set.of("ARCH_DIFF"));
+        assertThat(onlyDiff).hasSize(1);
+        assertThat(onlyDiff.getFirst().metadata())
+                .containsEntry("argos_doc_type", "ARCH_DIFF")
+                .containsEntry("source", "arch-diff.md");
+
+        List<KnowledgeMatch> onlyLandscape = service.search("Parcours", 10, access, null, java.util.Set.of("SYSTEM_LANDSCAPE"));
+        assertThat(onlyLandscape).hasSize(1);
+        assertThat(onlyLandscape.getFirst().metadata()).containsEntry("argos_doc_type", "SYSTEM_LANDSCAPE");
+
+        List<KnowledgeMatch> onlyDossier = service.search("Parcours", 10, access, null, java.util.Set.of("APPLICATION_DOSSIER"));
+        assertThat(onlyDossier).hasSize(1);
+        assertThat(onlyDossier.getFirst().metadata()).containsEntry("argos_doc_type", "APPLICATION_DOSSIER");
+    }
+
+    @Test
+    void l_expansion_polyglotte_remonte_le_service_dotnet_depuis_un_terme_java_et_reste_bornee() {
+        KnowledgeService service = new KnowledgeService(
+                SimpleVectorStore.builder(new DeterministicEmbeddingModel()).build(),
+                new KnowledgeProperties(true, 4, 0.2, ""));
+        KnowledgeAccess access = new KnowledgeAccess("kex-internal", java.util.Set.of("INTERNAL"));
+
+        List<String> ontologyIds = service.add(List.of(new KnowledgeDocument("""
+                ---
+                argos_schema: "argos-rag-doc/v1"
+                argos_doc_type: "ONTOLOGY"
+                argos_source_file: "domain-ontology.md"
+                ---
+                ## Parcours
+                - `TrajetEntity` ↔ `ParcoursDto` ↔ `parcours`
+                """, null)));
+        service.add(List.of(new KnowledgeDocument(
+                "Le microservice facturation .NET publie ParcoursDto sur le bus interne.",
+                Map.of("source", "dotnet-billing.md", "argos_doc_type", "APPLICATION_DOSSIER"))));
+
+        List<KnowledgeMatch> matches = service.search("TrajetEntity", 5, access, null, java.util.Set.of("APPLICATION_DOSSIER"));
+        assertThat(matches).hasSize(1);
+        assertThat(matches.getFirst().text()).contains("ParcoursDto");
+
+        // Suppression du document ONTOLOGY : les alias disparaissent de l'index d'expansion.
+        service.delete(ontologyIds);
+        OntologyQueryExpander expander = new OntologyQueryExpander();
+        expander.index("t", "d1", "## Mega\n`A1` `A2` `A3` `A4` `A5` `A6` `A7` `A8`");
+        String expanded = expander.expand("t", "A1");
+        // Borné à 5 termes ajoutés maximum (6 tokens au total avec A1).
+        assertThat(expanded.split("\\s+")).hasSize(6);
+    }
+
+    @Test
+    void le_boost_par_intention_favorise_le_type_documentaire_adapte() {
+        assertThat(KnowledgeService.intentBoost("Quels services manipulent le concept Parcours ?", "ONTOLOGY"))
+                .isEqualTo(1.25);
+        assertThat(KnowledgeService.intentBoost("Quels services manipulent le concept Parcours ?", "APPLICATION_DOSSIER"))
+                .isEqualTo(1.25);
+        assertThat(KnowledgeService.intentBoost("Qu'est-ce qui a changé depuis la dernière release ?", "ARCH_DIFF"))
+                .isEqualTo(1.25);
+        assertThat(KnowledgeService.intentBoost("Quel est le couplage inter-services ?", "SYSTEM_LANDSCAPE"))
+                .isEqualTo(1.25);
+        assertThat(KnowledgeService.intentBoost("Qu'est-ce qui a changé ?", "ONTOLOGY"))
+                .isEqualTo(1.0);
+    }
 }

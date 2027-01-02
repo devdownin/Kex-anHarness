@@ -1,0 +1,72 @@
+{
+  "domain_ontology": {
+    "summary": {
+      "canonical_concepts_count": 2,
+      "cross_language_count": 1,
+      "drift_count": 1,
+      "boilerplate_filtered": 14,
+      "ambiguous_count": 1
+    },
+    "canonical_concepts": [
+      {
+        "concept_id": "CONCEPT-PARCOURS",
+        "canonical_name": "Parcours",
+        "qualification": "INFERRED",
+        "score": 0.89,
+        "languages": ["Java", "C#", "Python"],
+        "applications": ["peage-core", "peage-billing", "peage-analytics"],
+        "cross_language": true,
+        "shared_fields": ["parcours_id", "montant_ttc"],
+        "shared_channels": ["topic:peage.parcours.v1"],
+        "field_divergences": ["montant_ttc: BigDecimal vs float"]
+      },
+      {
+        "concept_id": "CONCEPT-BADGE",
+        "canonical_name": "Badge",
+        "qualification": "VALIDATED",
+        "score": 0.96,
+        "languages": ["Java"],
+        "applications": ["peage-core"],
+        "cross_language": false,
+        "shared_fields": ["badge_id"],
+        "shared_channels": []
+      }
+    ],
+    "drift_findings": [
+      {
+        "code": "SL-CONCEPT-DRIFT",
+        "severity": "moyenne",
+        "subject": "Parcours.montant_ttc",
+        "message": "Type divergent entre Java (BigDecimal) et Python (float).",
+        "concept_id": "CONCEPT-PARCOURS"
+      }
+    ],
+    "ambiguous_candidates": [
+      {
+        "pair_id": "AMB-001",
+        "score": 0.61,
+        "left": {
+          "app": "peage-core",
+          "language": "Java",
+          "name": "TrajetEntity",
+          "evidence": "src/main/java/TrajetEntity.java:12"
+        },
+        "right": {
+          "app": "peage-billing",
+          "language": "C#",
+          "name": "ParcoursDto",
+          "evidence": "Models/ParcoursDto.cs:8"
+        },
+        "shared_fields": ["entree_gare", "sortie_gare"],
+        "ai_proposal": {
+          "status": "proposed",
+          "verdict": "SAME_CONCEPT",
+          "canonical_name": "Parcours",
+          "rationale": "Mêmes bornes géographiques et identifiant de session péage.",
+          "confidence": 0.84,
+          "challenger_verdict": "stands"
+        }
+      }
+    ]
+  }
+}

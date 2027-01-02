@@ -17,7 +17,7 @@ export const KEX_CATALOG = 'https://github.com/devdownin/Kex-anHarness/a2ui/cata
 export const SUPPORTED_COMPONENTS = Object.freeze({
   [BASIC_CATALOG]: Object.freeze(['Text', 'Row', 'Column', 'Card', 'Button']),
   [KEX_CATALOG]: Object.freeze(['Title', 'StatusBadge', 'MeasuredValue', 'CoverageBanner', 'DataTable',
-    'HopTimeline', 'TimeSeries', 'ExternalLink', 'Freshness']),
+    'HopTimeline', 'TimeSeries', 'ExternalLink', 'Freshness', 'MermaidDiagram']),
 });
 
 /**
@@ -31,17 +31,25 @@ export const ACTIONS = Object.freeze(['refresh', 'resume']);
  * Les événements qu'un bouton traite sans le serveur : ils ouvrent une adresse de la console et
  * n'envoient rien. Un lien, pas une action — d'où leur rendu en `<a>`.
  */
-export const NAVIGATIONS = Object.freeze(['open_decision']);
+export const NAVIGATIONS = Object.freeze(['open_decision', 'open_ontology_review']);
 
 // L'identifiant vient du résultat d'un outil du serveur ; un caractère de plus et l'adresse cesse
 // d'être celle d'une décision.
 const DECISION_ID = /^[A-Za-z0-9._:-]{1,128}$/;
+const ONTOLOGY_PAIR_ID = /^AMB-[0-9]{1,6}$/;
 
 /** L'adresse qu'ouvre une navigation, ou null si son contexte ne la permet pas. */
 export function navigationHref(name, context) {
-  if (name !== 'open_decision') return null;
-  const id = context?.decisionId;
-  return typeof id === 'string' && DECISION_ID.test(id) ? `/#/decisions?decision=${encodeURIComponent(id)}` : null;
+  if (name === 'open_decision') {
+    const id = context?.decisionId;
+    return typeof id === 'string' && DECISION_ID.test(id) ? `/#/decisions?decision=${encodeURIComponent(id)}` : null;
+  }
+  if (name === 'open_ontology_review') {
+    const pairId = context?.pairId;
+    return typeof pairId === 'string' && ONTOLOGY_PAIR_ID.test(pairId)
+      ? `/app/#/approvals?ontologyPair=${encodeURIComponent(pairId)}` : null;
+  }
+  return null;
 }
 
 /** Le relais des livrables Argos Architect (AuditReportLinks.RELAY_PATH). */
@@ -345,3 +353,67 @@ export function formatClock(iso) {
 /** La tonalité d'un verdict, traduite en état de la console ; inconnue, elle se lit inconnue. */
 const TONE_STATES = { ok: 'OK', info: 'RUNNING', warning: 'WARNING', danger: 'ERROR', unknown: 'UNKNOWN' };
 export const toneState = (tone) => TONE_STATES[tone] ?? 'UNKNOWN';
+
+const MERMAID_KEYWORDS = new Set(['flowchart', 'graph', 'classDef', 'subgraph', 'end', 'style', 'linkStyle']);
+const MERMAID_KIND_LABELS = { added: 'Ajouté', removed: 'Retiré', changed: 'Modifié', neutral: 'Inchangé' };
+
+/**
+ * Analyse déterministe d'un diagramme Mermaid `flowchart LR` (ex. ARCH-DIFF) en nœuds typés
+ * (`added` / `removed` / `changed` / `neutral`), arêtes orientées et colonnes topologiques.
+ * Pure logique sans DOM, testable sous Node et rendue sans `innerHTML`.
+ */
+export function parseMermaidDiff(source) {
+  if (typeof source !== 'string' || !source.trim()) return { nodes: [], edges: [] };
+  const classes = new Map();
+  const labels = new Map();
+  const edges = [];
+
+  const registerNode = (token) => {
+    const m = /^([A-Za-z0-9_]+)(?:\["([^"]+)"\]|\[([^\]]+)\]|\("([^"]+)"\)|\(([^)]+)\))?(?::::(added|removed|changed))?$/.exec(token.trim());
+    if (!m || MERMAID_KEYWORDS.has(m[1])) return null;
+    const id = m[1];
+    const label = m[2] || m[3] || m[4] || m[5];
+    if (label || !labels.has(id)) labels.set(id, label || labels.get(id) || id);
+    if (m[6]) classes.set(id, m[6]);
+    return id;
+  };
+
+  for (const raw of source.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('%%')) continue;
+    const classMatch = /^class\s+([A-Za-z0-9_,-]+)\s+(added|removed|changed)\b/.exec(line);
+    if (classMatch) {
+      for (const id of classMatch[1].split(',')) classes.set(id.trim(), classMatch[2]);
+      continue;
+    }
+    const edgeMatch = /^(.+?)\s+(?:-->|-.->|==>)(?:\|([^|]+)\|)?\s+(.+?)$/.exec(line);
+    if (edgeMatch) {
+      const from = registerNode(edgeMatch[1]);
+      const to = registerNode(edgeMatch[3]);
+      if (from && to) edges.push({ from, to, label: edgeMatch[2]?.trim() || '' });
+      continue;
+    }
+    registerNode(line);
+  }
+
+  // Placement topologique simple (gauche -> droite) pour `flowchart LR`.
+  const col = new Map([...labels.keys()].map((id) => [id, 0]));
+  for (let pass = 0; pass < Math.min(labels.size, 12); pass++) {
+    let changed = false;
+    for (const edge of edges) {
+      const next = (col.get(edge.from) ?? 0) + 1;
+      if (next > (col.get(edge.to) ?? 0)) { col.set(edge.to, next); changed = true; }
+    }
+    if (!changed) break;
+  }
+  const rowCounts = new Map();
+  const nodes = [];
+  for (const [id, label] of labels.entries()) {
+    const c = col.get(id) ?? 0;
+    const r = rowCounts.get(c) ?? 0;
+    rowCounts.set(c, r + 1);
+    const kind = classes.get(id) ?? 'neutral';
+    nodes.push({ id, label, kind, kindLabel: MERMAID_KIND_LABELS[kind] ?? 'Inchangé', col: c, row: r });
+  }
+  return { nodes, edges };
+}

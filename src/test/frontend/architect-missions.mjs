@@ -15,6 +15,8 @@ assert.equal(spendingText(undefined), 'Aucun appel au modèle pour l’instant.'
 
 assert.deepEqual(progressLines({ reading: '12/39', audit: { findings_examined: '3/13', requirements_left: 35 }, set_aside: [{}, {}] }),
   ['Code expliqué : 12/39 sujets', 'Constats relus : 3/13 ; exigences à chercher : 35', 'Mis de côté : 2, avec la raison dans mission.md']);
+assert.deepEqual(progressLines({ arch_diff_alerts: [{ code: 'CAT_REGRESSION', message: 'Régression CAT' }] }),
+  ['Alertes ARCH-DIFF (1) : Régression CAT']);
 assert.deepEqual(progressLines({}), []);
 assert.equal(missionTitle({ source: 'https://github.com/acme/orders.git', status: 'RUNNING' }), 'orders · En cours');
 assert.equal(missionTitle({ source: '/target/', status: 'DONE' }), 'target · Terminée');

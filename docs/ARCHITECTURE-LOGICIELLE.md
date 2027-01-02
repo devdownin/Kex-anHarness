@@ -224,8 +224,11 @@ stdio (commande, environnement, limites).
 
 ### 4.9 `knowledge`
 
-`KnowledgeService`, `KnowledgeController`, `KnowledgeConfig` : base vectorielle optionnelle
-(`kex.agent.knowledge.enabled`) branchée par `QuestionAnswerAdvisor`. Le bean `VectorStore`
+`KnowledgeService`, `KnowledgeController`, `KnowledgeConfig`, `ArgosRagFrontmatter`,
+`OntologyQueryExpander` : base vectorielle optionnelle (`kex.agent.knowledge.enabled`) branchée par
+`QuestionAnswerAdvisor`, avec extraction du frontmatter `argos-rag-doc/v1`, filtrage par facettes
+`argos_doc_type` (`ONTOLOGY`, `ARCH_DIFF`, `SYSTEM_LANDSCAPE`, `APPLICATION_DOSSIER`), boost par
+intention dans le reclassement et expansion de requête polyglotte bornée. Le bean `VectorStore`
 n'existe que sous cette propriété.
 
 ### 4.10 `supervision` — le superviseur
@@ -301,13 +304,13 @@ boutons d'une vue ne relancent qu'un outil en lecture seule, avec l'appel que le
 | État pour le chat | `SupervisionStateTool` (`supervision_state`, outil interne en lecture seule offert aux seuls `OPERATOR` / `ADMIN`) : alertes (avec leur responsable), alertes non confirmées et processus dégradés du dernier cycle |
 | Présentateurs | `SurfacePresenter`, `ToolResultFields` (enveloppe d'Explorer), `ConsumerLagPresenter` (`kex_consumer_lag`), `TracePresenter` (`kex_trace_key`, `kex_resume_trace`), `DeadLetterPresenter` (`kex_dlq_diagnosis`), `DecisionPresenter` (`pending_decisions`, outil interne `PendingDecisionsTool` offert aux seuls `OPERATOR` / `ADMIN` ; l'appel exact vient de `PlannedCall`), `TopologyCrosscheckPresenter` (`kafka_topology_crosscheck`, outil interne `TopologyCrosscheckTool` sur `TopologyCrosscheckService`, croisement par service et groupe dans `FlowClusterCrosscheck`, qui rapproche chaque service de son `component_id` déclaré dans `catalog-info.yaml`) |
 | Mesures d'Explorer et d'Argos RAG | `TopicActivityPresenter`, `MetricSeriesPresenter`, `ClusterHealthPresenter`, `ProcessHealthPresenter`, `ConsumerDiagnosisPresenter`, `ConsumerImpactPresenter`, `RecentChangesPresenter`, `DeploymentEventsPresenter`, `WindowsComparisonPresenter`, `PredictedBreachesPresenter`, `SqlResultPresenter`, `KnowledgePassagesPresenter` ; `ExplorerViews` (morceaux communs), `ExplorerLinks` et `ExplorerUiProperties` (lien « Ouvrir dans Explorer ») |
-| Argos Architect | `AuditQualityPresenter` (`validate_audit_results`), `AuditComparisonPresenter` (`compare_audits`), `AuditReportPresenter` (`generate_audit_report`), `AuditBootstrapPresenter` (`bootstrap_audit`, `run_pre_audit`), `AuditSummaryPresenter` (`get_audit_summary`), `ReviewQueuePresenter` (`get_review_queue`), `DossierPresenter` (`generate_dex`, `generate_daa`, `generate_dat`, `build_project_dossier`), `LandscapePresenter` (`system_landscape`, `kafka_landscape`), `DossierConsistencyPresenter` (`validate_dossier_consistency`), `DependencyGraphPresenter` (`dependency_graph`), `DebtHotspotsPresenter` (`analyze_debt_hotspots`), `ArchitectureMapPresenter` (`architecture_map`), `KafkaFlowPresenter` (`kafka_flow_graph`, services → topics → services et accès base), `ReviewSheetPresenter` (`export_review_sheet`) ; `AuditFields` (sévérités, points chauds, colonnes communes), `AuditReportLinks` et `AuditReportProperties` (chemin d'Argos Architect → lien relayé ou direct vers sa route `/reports/`), `AuditReportTickets` (ticket signé d'un lien relayé), `AuditReportRelay` et `AuditReportRelayController` (lecture chez Argos Architect avec son jeton) |
+| Argos Architect | `AuditQualityPresenter` (`validate_audit_results`), `AuditComparisonPresenter` (`compare_audits`), `AuditReportPresenter` (`generate_audit_report`), `AuditBootstrapPresenter` (`bootstrap_audit`, `run_pre_audit`), `AuditSummaryPresenter` (`get_audit_summary`), `ReviewQueuePresenter` (`get_review_queue`), `DossierPresenter` (`generate_dex`, `generate_daa`, `generate_dat`, `build_project_dossier`), `LandscapePresenter` (`system_landscape`, `kafka_landscape`), `DossierConsistencyPresenter` (`validate_dossier_consistency`), `DependencyGraphPresenter` (`dependency_graph`), `DebtHotspotsPresenter` (`analyze_debt_hotspots`), `ArchitectureMapPresenter` (`architecture_map`), `KafkaFlowPresenter` (`kafka_flow_graph`, services → topics → services et accès base), `ReviewSheetPresenter` (`export_review_sheet`), `ArchDiffPresenter` (`diff_architecture_runs`), `OntologyPresenter` (`align_polyglot_concepts`, `record_ontology_arbitrations`) ; `AuditFields` (sévérités, points chauds, colonnes communes), `AuditReportLinks` et `AuditReportProperties` (chemin d'Argos Architect → lien relayé ou direct vers sa route `/reports/`), `AuditReportTickets` (ticket signé d'un lien relayé), `AuditReportRelay` et `AuditReportRelayController` (lecture chez Argos Architect avec son jeton) |
 | A2A | `A2uiNegotiation` (capacités annoncées par le message), `A2aServerService` (artefacts `application/a2ui+json`, extension dans la carte), `A2ui.withoutActions` (vues sans boutons pour un pair) |
 | Actions | `SurfaceAction` (liste blanche : `refresh`, `resume`), `A2uiActions` (registre en mémoire, borné, par espace ; lecture seule revérifiée au clic), `A2uiActionController` (`POST /api/agent/ui/actions`, message `action` A2UI 1.0, audité) |
 | Console | `a2ui-model.js` (messages, liaisons, mesures, adresses externes, sans DOM), `a2ui-renderer.js` (rendu, vues repliées), `explorer-phrases.js` (phrases d'Explorer en français), `answer-figures.js` (chiffres reliés aux vues), `answer-actions.js` (joindre à une alerte, ouvrir une investigation), `tool-phrases.js` (outils en mots simples), `answer-export.js` (réponse et vues en Markdown), `answer-decisions.js` (décision en attente), `answer-feedback.js` (avis), branchés dans `chat.js` et l'espace utilisateur ; `user-audit.js` (encart d'audit et étapes, sans DOM) |
 
 Le catalogue d'Argos Supervisor (composants Title, StatusBadge, MeasuredValue, CoverageBanner, DataTable,
-HopTimeline, Freshness, TimeSeries et ExternalLink) est
+HopTimeline, Freshness, TimeSeries, ExternalLink et MermaidDiagram) est
 défini dans `src/main/resources/a2ui/catalogs/kex/v1/catalog.json`.
 
 ### 4.18 `manifest` — manifestes de supervision ARGOS
@@ -430,8 +433,13 @@ unidirectionnelle.
 `ArchitectMissionService` déroule la mission qu'Argos Architect décrit étape par étape :
 `start_mission`, `next_mission_step`, un appel au modèle sans outil
 (`AgentService.askStructuredOnce`), `submit_mission_step`. `ArchitectMissionController`,
-`ArchitectMission`, `ArchitectMissionConfig`, `ArchitectMissionProperties`. L'état de reprise vit
-chez Argos Architect. Activé par `kex.agent.architect-mission.enabled`.
+`ArchitectMission`, `ArchitectMissionConfig`, `ArchitectMissionProperties`. En fin de mission,
+`ArchitectDiffAlertService` (`ArchitectDiffAlertProperties`) exécute `diff_architecture_runs` contre
+le dossier précédent du composant et joint les alertes `ARCH-DIFF` (et la carte A2UI) au compte
+rendu. `OntologyArbitrationService` et `OntologyArbitrationController` orchestrent l'arbitrage IA de
+la bande grise d'ontologie (`AMB-NNN`, Lecteur + Challenger + croisement lecture seule Kafka
+Explorer) sans jamais auto-valider (`status: "proposed"`). L'état de reprise vit chez Argos
+Architect. Activé par `kex.agent.architect-mission.enabled`.
 
 ## 5. Surface HTTP
 
@@ -455,10 +463,10 @@ Surface exposée sous le préfixe commun `/api/agent` (et `/api/v1/monitoring`, 
 | `TaskController` | `/tasks` | GET, POST, `{id}`, `bindings`, `plan`, `{id}/approve`, `{id}/run`, `{id}/cancel` |
 | `WorkspaceController`, `MissionController` | `/workspace/requests`, `/workspace/missions` | GET, `{id}`, `stream` (SSE), `{id}/recover/stream` (SSE), `{id}/plan`, missions guidées |
 | `MemoryController`, `LongTermMemoryController` | `/memory`, `/memory/summaries` | lecture (avec `?asOf=` bi-temporel), suppression, `contradict` |
-| `KnowledgeController` | `/knowledge` | GET (avec `?asOf=`), POST, DELETE |
+| `KnowledgeController` | `/knowledge` | GET (avec `?asOf=` et `?docType=`), POST, DELETE |
 | `McpCatalogController` | `/mcp/catalog` | GET, `{id}/install`, `discover`, `discover/{sourceId}/{candidateId}/install` |
 | `KexMcpServerController` | `/mcp-server` | GET (description), POST JSON-RPC |
-| `ArchitectMissionController` | `/architect/missions` | GET, POST, `{id}`, `{id}/stop` (OPERATOR, opt-in) |
+| `ArchitectMissionController`, `OntologyArbitrationController` | `/architect/missions`, `/architect/ontology-arbitrations` | GET, POST, `{id}`, `{id}/stop` ; POST arbitrage IA bande grise, POST `/decisions` validation humaine gouvernée (OPERATOR, opt-in) |
 | `KafkaViewController`, `KafkaSqlAssistController` | `/kafka` | `topics`, `topics/{topic}/lag`, `POST /sql/assist` (génération Flink SQL + validation MCP bornée) |
 | `ForecastViewController`, `ForecastResourceController`, `ForecastAssociationController` | `/forecasts` | `metrics`, `breaches`, `series/{seriesId}` (+ `resources`), `readiness`, `processes/{id}` (+ `associations` GET/PUT) |
 | `AutomationController` | `/automations` | GET, POST, `audit`, `{id}` (PUT, DELETE) |
