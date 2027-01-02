@@ -148,7 +148,8 @@ class InvestigationConfiguration {
             return svc == null ? "" : svc.investigationHint(component);
         };
         return new InvestigationRunner(engine, model, naming, Set.copyOf(properties.readOnlyTools()), canonical,
-                properties.maxRounds(), Clock.systemUTC(), freshnessHint);
+                properties.maxRounds(), Clock.systemUTC(), freshnessHint,
+                Set.copyOf(properties.documentaryTools()), properties.adaptiveToolGuidance());
     }
 
     @Bean

@@ -399,7 +399,7 @@ moteur dédoublonne ; `WebhookNotifier` prévient.
 ### 4.23 `investigation` — mémoire épisodique, rappel hybride et consolidation gouvernée
 
 Activé par `kex.agent.investigation.enabled` (`InvestigationConfiguration`, `InvestigationEngine`,
-`InvestigationRunner`, `InvestigationMemoryTools`). La mémoire épisodique (`EpisodicMemory`) ne
+`InvestigationRunner`, `InformationGainToolAdvisor`, `InvestigationMemoryTools`). La mémoire épisodique (`EpisodicMemory`) ne
 retient que les investigations closes (`CLOSED`), masquées avant persistance. Lorsqu'un graphe
 topologique (`TopologyGraph`, voisinage BFS à 1–2 sauts) ou un modèle d'embeddings optionnel est
 disponible, le rappel bascule sur la fusion RRF pondérée 5 canaux (`HybridRecallFusion` : lexical,

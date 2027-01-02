@@ -39,7 +39,17 @@ public record InvestigationProperties(@DefaultValue("false") boolean enabled,
                                       Map<String, RiskLevel> actionRisks,
                                       @DefaultValue("3") int maxRounds,
                                       Memory memory,
-                                      Topology topology) {
+                                      Topology topology,
+                                      @DefaultValue("false") boolean adaptiveToolGuidance) {
+
+    public InvestigationProperties(boolean enabled, String storePath, double confidenceThreshold,
+                                   Budget budget, Map<String, Budget> tenants, List<String> documentaryTools,
+                                   Map<String, List<String>> toolMapping, List<String> readOnlyTools,
+                                   Map<String, RiskLevel> actionRisks, int maxRounds, Memory memory,
+                                   Topology topology) {
+        this(enabled, storePath, confidenceThreshold, budget, tenants, documentaryTools, toolMapping,
+                readOnlyTools, actionRisks, maxRounds, memory, topology, false);
+    }
 
     /**
      * @param services services déclarés : topics produits et consommés, groupes, dépendances
@@ -85,6 +95,7 @@ public record InvestigationProperties(@DefaultValue("false") boolean enabled,
     /** Plafonds écrits ; un champ absent reprend celui du niveau au-dessus. */
     public record Budget(Integer maxToolCalls, Long maxTokens, Duration maxDuration) {}
 
+    @org.springframework.boot.context.properties.bind.ConstructorBinding
     public InvestigationProperties {
         budget = budget == null ? new Budget(null, null, null) : budget;
         tenants = tenants == null ? Map.of() : Map.copyOf(tenants);

@@ -71,6 +71,8 @@ public final class InvestigationRunner {
     private final int maxRounds;
     private final Clock clock;
     private final Function<String, String> docFreshnessHint;
+    private final Set<String> documentaryTools;
+    private final boolean adaptiveToolGuidance;
 
     /**
      * @param allowedTools noms exposés des outils de lecture que la collecte peut appeler
@@ -78,12 +80,19 @@ public final class InvestigationRunner {
      */
     public InvestigationRunner(InvestigationEngine engine, Model model, ToolNaming naming, Set<String> allowedTools,
                                Map<String, RiskLevel> risks, int maxRounds, Clock clock) {
-        this(engine, model, naming, allowedTools, risks, maxRounds, clock, component -> "");
+        this(engine, model, naming, allowedTools, risks, maxRounds, clock, component -> "", Set.of(), false);
     }
 
     public InvestigationRunner(InvestigationEngine engine, Model model, ToolNaming naming, Set<String> allowedTools,
                                Map<String, RiskLevel> risks, int maxRounds, Clock clock,
                                Function<String, String> docFreshnessHint) {
+        this(engine, model, naming, allowedTools, risks, maxRounds, clock, docFreshnessHint, Set.of(), false);
+    }
+
+    public InvestigationRunner(InvestigationEngine engine, Model model, ToolNaming naming, Set<String> allowedTools,
+                               Map<String, RiskLevel> risks, int maxRounds, Clock clock,
+                               Function<String, String> docFreshnessHint,
+                               Set<String> documentaryTools, boolean adaptiveToolGuidance) {
         if (maxRounds < 1) throw new IllegalArgumentException("Au moins un tour de collecte");
         this.engine = engine;
         this.model = model;
@@ -93,6 +102,8 @@ public final class InvestigationRunner {
         this.maxRounds = maxRounds;
         this.clock = clock;
         this.docFreshnessHint = docFreshnessHint == null ? component -> "" : docFreshnessHint;
+        this.documentaryTools = documentaryTools == null ? Set.of() : Set.copyOf(documentaryTools);
+        this.adaptiveToolGuidance = adaptiveToolGuidance;
     }
 
     /** Mène une investigation reçue jusqu'à un diagnostic ou une escalade. */
@@ -210,9 +221,17 @@ public final class InvestigationRunner {
                 tu as observé, sans conclure.
 
                 Hypothèses :
-                %s%s%s
+                %s%s%s%s
                 """.formatted(round, budget(investigation), hypothesesText(investigation),
+                adaptiveGuidanceHint(investigation),
                 deploymentScopingHint(investigation), ragScopingHint(investigation));
+    }
+
+    String adaptiveGuidanceHint(Investigation investigation) {
+        if (!adaptiveToolGuidance) {
+            return "";
+        }
+        return InformationGainToolAdvisor.promptHint(investigation, allowedTools, naming, documentaryTools);
     }
 
     String deploymentHypothesisHint() {
