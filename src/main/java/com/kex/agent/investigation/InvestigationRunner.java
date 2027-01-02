@@ -74,6 +74,7 @@ public final class InvestigationRunner {
     private final Set<String> documentaryTools;
     private final boolean adaptiveToolGuidance;
     private final boolean verifyHighRiskActions;
+    private final RunbookCatalog runbooks;
 
     /**
      * @param allowedTools noms exposés des outils de lecture que la collecte peut appeler
@@ -81,13 +82,15 @@ public final class InvestigationRunner {
      */
     public InvestigationRunner(InvestigationEngine engine, Model model, ToolNaming naming, Set<String> allowedTools,
                                Map<String, RiskLevel> risks, int maxRounds, Clock clock) {
-        this(engine, model, naming, allowedTools, risks, maxRounds, clock, component -> "", Set.of(), false, false);
+        this(engine, model, naming, allowedTools, risks, maxRounds, clock, component -> "", Set.of(), false, false,
+                RunbookCatalog.empty());
     }
 
     public InvestigationRunner(InvestigationEngine engine, Model model, ToolNaming naming, Set<String> allowedTools,
                                Map<String, RiskLevel> risks, int maxRounds, Clock clock,
                                Function<String, String> docFreshnessHint) {
-        this(engine, model, naming, allowedTools, risks, maxRounds, clock, docFreshnessHint, Set.of(), false, false);
+        this(engine, model, naming, allowedTools, risks, maxRounds, clock, docFreshnessHint, Set.of(), false, false,
+                RunbookCatalog.empty());
     }
 
     public InvestigationRunner(InvestigationEngine engine, Model model, ToolNaming naming, Set<String> allowedTools,
@@ -95,7 +98,7 @@ public final class InvestigationRunner {
                                Function<String, String> docFreshnessHint,
                                Set<String> documentaryTools, boolean adaptiveToolGuidance) {
         this(engine, model, naming, allowedTools, risks, maxRounds, clock, docFreshnessHint,
-                documentaryTools, adaptiveToolGuidance, false);
+                documentaryTools, adaptiveToolGuidance, false, RunbookCatalog.empty());
     }
 
     public InvestigationRunner(InvestigationEngine engine, Model model, ToolNaming naming, Set<String> allowedTools,
@@ -103,6 +106,15 @@ public final class InvestigationRunner {
                                Function<String, String> docFreshnessHint,
                                Set<String> documentaryTools, boolean adaptiveToolGuidance,
                                boolean verifyHighRiskActions) {
+        this(engine, model, naming, allowedTools, risks, maxRounds, clock, docFreshnessHint,
+                documentaryTools, adaptiveToolGuidance, verifyHighRiskActions, RunbookCatalog.empty());
+    }
+
+    public InvestigationRunner(InvestigationEngine engine, Model model, ToolNaming naming, Set<String> allowedTools,
+                               Map<String, RiskLevel> risks, int maxRounds, Clock clock,
+                               Function<String, String> docFreshnessHint,
+                               Set<String> documentaryTools, boolean adaptiveToolGuidance,
+                               boolean verifyHighRiskActions, RunbookCatalog runbooks) {
         if (maxRounds < 1) throw new IllegalArgumentException("Au moins un tour de collecte");
         this.engine = engine;
         this.model = model;
@@ -115,6 +127,7 @@ public final class InvestigationRunner {
         this.documentaryTools = documentaryTools == null ? Set.of() : Set.copyOf(documentaryTools);
         this.adaptiveToolGuidance = adaptiveToolGuidance;
         this.verifyHighRiskActions = verifyHighRiskActions;
+        this.runbooks = runbooks == null ? RunbookCatalog.empty() : runbooks;
     }
 
     /** Mène une investigation reçue jusqu'à un diagnostic ou une escalade. */
@@ -282,10 +295,16 @@ public final class InvestigationRunner {
                 tu as observé, sans conclure.
 
                 Hypothèses :
-                %s%s%s%s
+                %s%s%s%s%s
                 """.formatted(round, budget(investigation), hypothesesText(investigation),
+                runbookGuidanceHint(investigation),
                 adaptiveGuidanceHint(investigation),
                 deploymentScopingHint(investigation), ragScopingHint(investigation));
+    }
+
+    String runbookGuidanceHint(Investigation investigation) {
+        return runbooks.promptGuidance(investigation.alert(),
+                java.time.LocalDate.ofInstant(clock.instant(), java.time.ZoneOffset.UTC));
     }
 
     String adaptiveGuidanceHint(Investigation investigation) {

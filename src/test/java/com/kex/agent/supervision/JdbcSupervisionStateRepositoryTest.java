@@ -212,4 +212,21 @@ class JdbcSupervisionStateRepositoryTest {
         assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM kex_supervision_alert_note", Integer.class))
                 .isEqualTo(3);
     }
+
+    @Test
+    void la_qualification_d_autonomie_survit_entre_repliques_et_se_met_a_jour() {
+        Instant t0 = Instant.parse("2027-01-02T14:00:00Z");
+        AutonomyQualificationTracker.Key key =
+                new AutonomyQualificationTracker.Key("orders", Capability.SCALE_CONSUMERS);
+
+        premiere.storeQualification(key, new AutonomyQualificationTracker.Snapshot(2, 0, false, null, t0));
+        assertThat(seconde.qualifications()).containsEntry(key,
+                new AutonomyQualificationTracker.Snapshot(2, 0, false, null, t0));
+
+        // Mise à jour (rétrogradation) visible immédiatement sur la première réplique.
+        AutonomyQualificationTracker.Snapshot downgraded =
+                new AutonomyQualificationTracker.Snapshot(2, 1, true, "Échec vérifié", t0.plusSeconds(60));
+        seconde.storeQualification(key, downgraded);
+        assertThat(premiere.qualifications()).containsEntry(key, downgraded);
+    }
 }

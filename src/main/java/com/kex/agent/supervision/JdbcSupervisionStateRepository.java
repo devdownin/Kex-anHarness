@@ -314,4 +314,58 @@ class JdbcSupervisionStateRepository implements SupervisionStateRepository {
             throw new IllegalStateException("Décision illisible en base", ex);
         }
     }
+
+    /* ── Qualification d'autonomie ─────────────────────────────────────── */
+
+    @Override
+    public Map<AutonomyQualificationTracker.Key, AutonomyQualificationTracker.Snapshot> qualifications() {
+        Map<AutonomyQualificationTracker.Key, AutonomyQualificationTracker.Snapshot> loaded = new HashMap<>();
+        jdbcTemplate.query("""
+                SELECT process_id, capability, verified_count, failed_count, downgraded,
+                       downgraded_reason, updated_at
+                FROM kex_supervision_autonomy_qualification""", rs -> {
+            Capability capability = parseCapability(rs.getString("capability"));
+            if (capability == null) {
+                return;
+            }
+            AutonomyQualificationTracker.Key key =
+                    new AutonomyQualificationTracker.Key(rs.getString("process_id"), capability);
+            Timestamp updated = rs.getTimestamp("updated_at");
+            loaded.put(key, new AutonomyQualificationTracker.Snapshot(
+                    rs.getInt("verified_count"), rs.getInt("failed_count"),
+                    rs.getBoolean("downgraded"), rs.getString("downgraded_reason"),
+                    updated == null ? null : updated.toInstant()));
+        });
+        return loaded;
+    }
+
+    @Override
+    public void storeQualification(AutonomyQualificationTracker.Key key,
+                                   AutonomyQualificationTracker.Snapshot snapshot) {
+        if (key == null || snapshot == null) {
+            return;
+        }
+        Timestamp updatedAt = Timestamp.from(snapshot.updatedAt() != null ? snapshot.updatedAt() : clock.instant());
+        upsert("""
+                UPDATE kex_supervision_autonomy_qualification
+                SET verified_count = ?, failed_count = ?, downgraded = ?, downgraded_reason = ?, updated_at = ?
+                WHERE process_id = ? AND capability = ?""",
+                """
+                INSERT INTO kex_supervision_autonomy_qualification
+                (process_id, capability, verified_count, failed_count, downgraded, downgraded_reason, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                new Object[] {snapshot.verifiedCount(), snapshot.failedCount(), snapshot.downgraded(),
+                        snapshot.downgradedReason(), updatedAt, key.processId(), key.capability().name()},
+                new Object[] {key.processId(), key.capability().name(), snapshot.verifiedCount(),
+                        snapshot.failedCount(), snapshot.downgraded(), snapshot.downgradedReason(), updatedAt});
+    }
+
+    private static Capability parseCapability(String raw) {
+        try {
+            return raw == null ? null : Capability.valueOf(raw);
+        }
+        catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
 }

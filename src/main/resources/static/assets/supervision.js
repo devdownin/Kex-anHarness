@@ -2263,11 +2263,18 @@ export async function agent() {
   const summary = $('#agent-summary');
   summary.replaceChildren(loading());
   try {
-    const [status, loaded] = await Promise.all([api(`${BASE}/status`), api(`${BASE}/policy`), loadRisks()]);
+    const [status, loaded, qualifications] = await Promise.all([
+      api(`${BASE}/status`),
+      api(`${BASE}/policy`),
+      api(`${BASE}/qualifications`).catch(() => []),
+      loadRisks(),
+    ]);
     policy = loaded;
     summary.replaceChildren(agentSummary(status, loaded));
     fillAgentForm(loaded);
     $('#capability-matrix').replaceChildren(capabilityMatrix(loaded));
+    const qualHost = $('#qualification-matrix');
+    if (qualHost) qualHost.replaceChildren(qualificationMatrix(qualifications));
   } catch (error) {
     summary.replaceChildren(errorState(error, agent));
   }
@@ -2552,6 +2559,70 @@ function riskBoundAutonomy(effective, risk) {
   if (risk === 'N3') return 'FORBIDDEN';
   if (risk === 'N2' && effective === 'AUTOMATIC') return 'SUPERVISED';
   return effective;
+}
+
+/**
+ * Suivi Palier 2 → Palier 3 par couple (processus, action) et bouton de requalification humaine.
+ */
+function qualificationMatrix(items) {
+  if (!Array.isArray(items) || !items.length) {
+    return empty('Aucun couple suivi pour le moment.',
+      'Les compteurs apparaissent dès la première exécution vérifiée d’une action.');
+  }
+  const table = el('table', 'grid');
+  const head = el('thead');
+  const headRow = el('tr');
+  ['Processus', 'Action', 'Exécutions vérifiées', 'Taux vérifié', 'Statut', 'Action'].forEach((label) =>
+    headRow.append(el('th', null, label)));
+  head.append(headRow);
+  table.append(head);
+  const body = el('tbody');
+  for (const item of items) {
+    const line = el('tr');
+    line.append(el('td', 'mono', item.processId));
+    line.append(el('td', null, CAPABILITIES[item.capability] || item.capability));
+    const total = (item.verifiedCount || 0) + (item.failedCount || 0);
+    line.append(el('td', 'mono', `${item.verifiedCount} / ${item.minVerifiedExecutions}`
+      + (item.failedCount ? ` (${item.failedCount} échec${item.failedCount > 1 ? 's' : ''})` : '')));
+    line.append(el('td', 'mono', total ? percent(item.successRate) : '—'));
+    const statusCell = el('td');
+    if (item.downgraded) {
+      statusCell.append(stateTag('ERROR', 'Rétrogradée'));
+      if (item.downgradedReason) statusCell.append(' ', el('span', 'hint', item.downgradedReason));
+    } else if (item.qualified) {
+      statusCell.append(stateTag('OK', 'Qualifiée'));
+    } else {
+      statusCell.append(stateTag('PENDING', 'En qualification'));
+    }
+    line.append(statusCell);
+    const actionCell = el('td');
+    if (item.downgraded) {
+      const btn = el('button', 'ghost', 'Requalifier');
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        confirmAction({
+          title: `Requalifier ${item.processId} / ${CAPABILITIES[item.capability] || item.capability} ?`,
+          detail: 'Réinitialise le drapeau de rétrogradation et les compteurs. Réservé ADMIN.',
+          confirmLabel: 'Requalifier',
+          onConfirm: async () => {
+            await api(`${BASE}/qualifications/${encodeURIComponent(item.processId)}/${encodeURIComponent(item.capability)}/requalify`,
+              { method: 'POST' });
+            toast('Couple requalifié.');
+            await agent();
+          },
+        });
+      });
+      actionCell.append(btn);
+    } else {
+      actionCell.append(el('span', 'muted', '—'));
+    }
+    line.append(actionCell);
+    body.append(line);
+  }
+  table.append(body);
+  const scroll = el('div', 'scroll-x');
+  scroll.append(table);
+  return scroll;
 }
 
 function riskScaleLegend() {

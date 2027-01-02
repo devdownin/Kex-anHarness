@@ -97,6 +97,8 @@ final class CycleAnalysis {
                                         "recommendation", field("string", "L'action à mener, formulée à l'impératif"),
                                         "capability", enumField(
                                                 List.of("NOTIFY", "CREATE_INCIDENT", "RESTART_CONSUMER",
+                                                        "SCALE_CONSUMERS", "PAUSE_CONSUMER", "RESUME_CONSUMER",
+                                                        "RESTART_CONNECTOR", "ROLLBACK_DEPLOYMENT", "REBALANCE_CLUSTER",
                                                         "REPLAY_MESSAGES", "MODIFY_CONFIGURATION", "DECLARE_ANOMALY",
                                                         "CLEAR_ANOMALY"),
                                                 "Capacité correspondant à la recommandation, omise si aucune ne convient"),

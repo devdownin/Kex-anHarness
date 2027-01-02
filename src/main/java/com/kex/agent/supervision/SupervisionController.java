@@ -256,6 +256,19 @@ class SupervisionController {
         return supervision.risks();
     }
 
+    /** État de qualification d'autonomie par couple {@code (processus, capacité)}. */
+    @GetMapping("/qualifications")
+    List<AutonomyQualification> qualifications() {
+        return supervision.qualifications();
+    }
+
+    /** Requalification humaine explicite d'un couple rétrogradé (réservée {@code ADMIN}). */
+    @PostMapping("/qualifications/{process}/{capability}/requalify")
+    AutonomyQualification requalify(@PathVariable String process, @PathVariable Capability capability,
+                                    Principal principal) {
+        return supervision.requalify(process, capability, actor(principal));
+    }
+
     @PutMapping("/policy")
     SupervisionPolicy updatePolicy(@Valid @RequestBody PolicyUpdate update, Principal principal) {
         return supervision.updatePolicy(update, actor(principal));

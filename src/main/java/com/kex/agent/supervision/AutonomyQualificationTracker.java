@@ -128,4 +128,43 @@ public final class AutonomyQualificationTracker {
         }
         records.put(new Key(processId, capability), new Snapshot(0, 0, false, null, at));
     }
+
+    /** Hydrate l'état depuis la persistance au démarrage (profil {@code shared-memory}). */
+    public void loadAll(Map<Key, Snapshot> initial) {
+        if (initial == null || initial.isEmpty()) {
+            return;
+        }
+        initial.forEach((key, value) -> {
+            if (key != null && value != null) {
+                records.put(key, value);
+            }
+        });
+    }
+
+    /** Vue d'un couple précis, qu'il ait déjà été exercé ou non. */
+    public AutonomyQualification qualification(String processId, Capability capability) {
+        Snapshot snap = snapshot(processId, capability);
+        return toView(new Key(processId, capability), snap);
+    }
+
+    /** Tous les couples suivis, triés de façon déterministe par processus puis capacité. */
+    public java.util.List<AutonomyQualification> all() {
+        return records.entrySet().stream()
+                .sorted(java.util.Comparator
+                        .comparing((Map.Entry<Key, Snapshot> e) -> e.getKey().processId())
+                        .thenComparing(e -> e.getKey().capability().name()))
+                .map(entry -> toView(entry.getKey(), entry.getValue()))
+                .toList();
+    }
+
+    private AutonomyQualification toView(Key key, Snapshot snap) {
+        boolean qualified = !snap.downgraded()
+                && snap.total() >= minVerifiedExecutions
+                && snap.successRate() >= minSuccessRate;
+        return new AutonomyQualification(key.processId(), key.capability(),
+                snap.verifiedCount(), snap.failedCount(),
+                minVerifiedExecutions, minSuccessRate,
+                snap.successRate(), qualified, snap.downgraded(),
+                snap.downgradedReason(), snap.updatedAt());
+    }
 }

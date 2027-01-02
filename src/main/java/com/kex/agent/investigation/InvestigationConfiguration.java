@@ -130,9 +130,15 @@ class InvestigationConfiguration {
     }
 
     @Bean
+    RunbookCatalog runbookCatalog() {
+        return RunbookCatalog.defaultKafkaCatalog();
+    }
+
+    @Bean
     InvestigationRunner investigationRunner(InvestigationEngine engine, ObjectProvider<AgentService> agent, SreToolMapping mapping,
                                             InvestigationProperties properties,
-                                            ObjectProvider<com.kex.agent.manifest.DocFreshnessService> docFreshness) {
+                                            ObjectProvider<com.kex.agent.manifest.DocFreshnessService> docFreshness,
+                                            RunbookCatalog runbookCatalog) {
         Map<String, RiskLevel> risks = properties.risks();
         // Le niveau est lu sur le nom canonique ; les noms exposés de la liste blanche y sont rapprochés.
         ToolNaming naming = new ToolNaming(risks.keySet(), mapping);
@@ -150,7 +156,7 @@ class InvestigationConfiguration {
         return new InvestigationRunner(engine, model, naming, Set.copyOf(properties.readOnlyTools()), canonical,
                 properties.maxRounds(), Clock.systemUTC(), freshnessHint,
                 Set.copyOf(properties.documentaryTools()), properties.adaptiveToolGuidance(),
-                properties.verifyHighRiskActions());
+                properties.verifyHighRiskActions(), runbookCatalog);
     }
 
     @Bean
