@@ -72,4 +72,36 @@ class ContextCompactorTest {
         assertThatThrownBy(() -> compactor.prepare(prompt, HarnessFixtures.model(p -> { throw new AssertionError(); })))
                 .hasMessageContaining("Fenêtre de contexte");
     }
+
+    @Test
+    void epingle_les_preuves_ev_et_controles_bloquants_hors_compaction() {
+        var props = HarnessFixtures.properties("unused");
+        var history = new CompactingChatMemory(new InMemoryChatMemoryRepository(), new ConversationLock(), 20000);
+        Message early = new UserMessage("Contexte initial " + "a".repeat(1300));
+        Message evidence = new UserMessage("Preuve [EV-001] verrou actif sur orders, [bloquant] vérifier session " + "b".repeat(1200));
+        Message recent1 = new UserMessage("Analyse en cours " + "c".repeat(600));
+        Message recent2 = new UserMessage("Quelle action proposer ?");
+        List<Message> saved = List.of(early, evidence, recent1, recent2);
+        history.add("conv", saved);
+
+        assertThat(ContextCompactor.effectiveCutoff(saved, 2)).isEqualTo(1);
+
+        var context = HarnessFixtures.context("tenant", "conv");
+        context.put(ContextSession.MEMORY, "conv");
+        context.put(ContextSession.KEY, new ContextSession());
+        var options = ToolCallingChatOptions.builder().toolContext(context).build();
+        var messages = new ArrayList<Message>();
+        messages.add(new SystemMessage("GOUVERNANCE"));
+        messages.addAll(saved);
+
+        var model = HarnessFixtures.model(p -> {
+            assertThat(p.getUserMessage().getText()).contains("Contexte initial").doesNotContain("EV-001");
+            return HarnessFixtures.answer("Résumé du contexte initial seul.");
+        });
+        var compactor = new ContextCompactor(props, HarnessFixtures.provider(ChatMemory.class, history));
+        Prompt compacted = compactor.prepare(new Prompt(messages, options), model);
+
+        assertThat(compacted.getInstructions().stream().map(Message::getText).toList())
+                .anyMatch(t -> t.contains("Preuve [EV-001] verrou actif sur orders"));
+    }
 }

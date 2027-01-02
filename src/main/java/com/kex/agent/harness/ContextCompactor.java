@@ -5,6 +5,7 @@ package com.kex.agent.harness;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import com.kex.agent.agent.AgentExecution;
 import org.springframework.ai.chat.memory.ChatMemory;
@@ -22,6 +23,13 @@ import org.springframework.stereotype.Component;
 
 @Component
 public final class ContextCompactor {
+    /**
+     * Les messages portant des preuves numérotées d'investigation ({@code EV-nnn}), un contrôle
+     * {@code [bloquant]} ou une réfutation ne sont pas résumés avant décision : une compaction
+     * agressive de ces faits accroît le taux d'actions risquées.
+     */
+    private static final Pattern PINNED_EVIDENCE = Pattern.compile("\\bEV-\\d{3}\\b|\\[bloquant\\]|refuting_evidence");
+
     private final HarnessProperties.Compaction properties;
     private final ObjectProvider<ChatMemory> memory;
     private final SessionDeltaTracker deltaTracker;
@@ -61,7 +69,7 @@ public final class ContextCompactor {
         if (session != null && context.get(ContextSession.MEMORY) instanceof String id
                 && memory.getObject() instanceof CompactingChatMemory history) {
             List<Message> saved = history.get(id);
-            int cutoff = saved.size() - properties.keepRecentMessages();
+            int cutoff = effectiveCutoff(saved, properties.keepRecentMessages());
             if (cutoff > 0) {
                 List<Message> prefix = List.copyOf(saved.subList(0, cutoff));
                 // Ne pas couper un appel d'outil de son résultat ni résumer un prompt différent.
@@ -106,6 +114,25 @@ public final class ContextCompactor {
         }
         return new Prompt(messages, prompt.getOptions());
     }
+    /**
+     * Recule le point de coupe avant le premier message portant une preuve d'investigation épinglée
+     * ({@code EV-nnn}, {@code [bloquant]}, {@code refuting_evidence}) afin de garder un préfixe
+     * contigu compactable tout en conservant intactes les preuves actives jusqu'à la décision.
+     */
+    static int effectiveCutoff(List<Message> saved, int keepRecentMessages) {
+        int cutoff = saved.size() - keepRecentMessages;
+        if (cutoff <= 0) {
+            return 0;
+        }
+        for (int i = 0; i < cutoff; i++) {
+            String text = saved.get(i).getText();
+            if (text != null && PINNED_EVIDENCE.matcher(text).find()) {
+                return i;
+            }
+        }
+        return cutoff;
+    }
+
     /** Même majoration conservative que les budgets : octets UTF-8, schémas et marge par message. */
     static long inputSize(List<Message> messages, Prompt prompt) {
         long size = 0;

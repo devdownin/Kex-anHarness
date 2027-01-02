@@ -3,11 +3,13 @@
 import { $, api, featureApi, el } from './core.js';
 
 const BASE = '/api/agent/tasks';
+const ONTOLOGY_DECISIONS = '/api/agent/architect/ontology-arbitrations/decisions';
+const ONTOLOGY_PAIR_ID = /^AMB-[0-9]{1,6}$/;
 const STATES = { DRAFT: 'Votre décision est attendue', APPROVED: 'Plan approuvé — à lancer', RUNNING: 'Traitement en cours', VERIFIED: 'Critère final confirmé', COMPLETED: 'Étapes terminées — objectif non vérifié', FAILED: 'Critère non satisfait', PAUSED: 'Traitement en pause', NEEDS_RECONCILIATION: 'Résultat incertain — examen nécessaire', CANCELLED: 'Plan refusé ou annulé' };
 
 // Only server-owned plans enter this flow; model answers never supply approval identifiers.
 export function userApprovals({ onPlan, onTasks = () => {}, onAvailability = () => {} }) {
-  let generation = 0; let roles = []; let tasks = []; let bindings = {}; let linked = null;
+  let generation = 0; let roles = []; let tasks = []; let bindings = {}; let linked = null; let ontologyPair = null;
   let loading = false; let refreshQueued = false; let timer = null; let confirmation = null; let planning = null;
   const pending = new Set();
   const canOperate = () => roles.some(r => ['OPERATOR', 'ADMIN'].includes(r));
@@ -16,7 +18,7 @@ export function userApprovals({ onPlan, onTasks = () => {}, onAvailability = () 
   };
   function message(text) { $('#approval-note').textContent = text; $('#linked-plan-note').textContent = text; }
   function reset(nextRoles = []) {
-    generation++; roles = nextRoles; tasks = []; bindings = {}; linked = null; loading = false; refreshQueued = false;
+    generation++; roles = nextRoles; tasks = []; bindings = {}; linked = null; ontologyPair = null; loading = false; refreshQueued = false;
     clearTimeout(timer); pending.clear(); confirmation = null; planning = null;
     $('#approval-list').replaceChildren(); $('#linked-plan').replaceChildren(); $('#review-content').replaceChildren(); message('');
     $('#plan-objective').value = ''; $('#plan-error').textContent = '';
@@ -78,9 +80,86 @@ export function userApprovals({ onPlan, onTasks = () => {}, onAvailability = () 
     }
     card.append(actions); return card;
   }
+  function renderOntologyReview(pairId) {
+    const card = el('article', 'panel approval-card');
+    card.dataset.ontologyPair = pairId;
+    card.append(
+      el('h3', null, `Arbitrage humain d’ontologie · ${pairId}`),
+      el('p', 'muted', 'Décision gouvernée (OPERATOR/ADMIN) : « Valider + Synonyme » promeut le concept dans domain_synonyms.yml ; « Écarter » marque la paire contested sans l’effacer.'),
+    );
+    const form = el('form', 'stack');
+    const pathLabel = el('label', null, 'Fichier system-landscape.json');
+    const pathInput = el('input');
+    pathInput.type = 'text';
+    pathInput.required = true;
+    pathInput.value = '/audit-output/_transverse/system-landscape/system-landscape.json';
+    const nameLabel = el('label', null, 'Nom canonique (facultatif, pour Valider + Synonyme)');
+    const nameInput = el('input');
+    nameInput.type = 'text';
+    nameInput.maxLength = 120;
+    nameInput.placeholder = 'ex. Parcours';
+    const reasonLabel = el('label', null, 'Motif d’audit (facultatif)');
+    const reasonInput = el('input');
+    reasonInput.type = 'text';
+    reasonInput.maxLength = 500;
+    reasonInput.placeholder = 'Justification de la décision humaine';
+    const status = el('p', 'muted');
+    status.setAttribute('role', 'status');
+    const row = el('div', 'row');
+    let armed = null;
+
+    const submitDecision = async (action, btn) => {
+      const landscapePath = pathInput.value.trim();
+      if (!landscapePath) { status.textContent = 'Chemin system-landscape.json requis.'; return; }
+      if (armed !== action) {
+        armed = action;
+        status.textContent = action === 'VALIDATE_SYNONYM'
+          ? 'Cliquez une seconde fois pour confirmer la promotion dans domain_synonyms.yml.'
+          : 'Cliquez une seconde fois pour confirmer l’écartement (contested).';
+        return;
+      }
+      armed = null;
+      btn.disabled = true;
+      status.textContent = 'Enregistrement de la décision humaine…';
+      try {
+        const res = await api(ONTOLOGY_DECISIONS, {
+          method: 'POST',
+          body: {
+            landscapePath,
+            pairId,
+            action,
+            canonicalName: nameInput.value.trim() || null,
+            reason: reasonInput.value.trim() || null,
+          },
+        });
+        status.textContent = `Décision enregistrée (${res.status}) : ${res.message}`;
+      } catch (error) {
+        status.textContent = `Décision refusée : ${error.message}`;
+        btn.disabled = false;
+      }
+    };
+
+    const validateBtn = el('button', 'primary', 'Valider + Synonyme');
+    validateBtn.type = 'button';
+    validateBtn.addEventListener('click', () => submitDecision('VALIDATE_SYNONYM', validateBtn));
+    const contestBtn = el('button', 'ghost', 'Écarter (contested)');
+    contestBtn.type = 'button';
+    contestBtn.addEventListener('click', () => submitDecision('CONTEST', contestBtn));
+    const closeBtn = el('button', 'ghost', 'Fermer');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => { ontologyPair = null; draw(); });
+    row.append(validateBtn, contestBtn, closeBtn);
+    form.append(pathLabel, pathInput, nameLabel, nameInput, reasonLabel, reasonInput, row, status);
+    form.addEventListener('submit', e => e.preventDefault());
+    card.append(form);
+    return card;
+  }
   function draw() {
-    $('#approval-list').replaceChildren(...tasks.map(t => renderPlan(t, true)));
-    if (!tasks.length) $('#approval-list').append(el('p', 'muted', 'Aucun plan enregistré dans votre espace. Depuis une demande, préparez un plan à examiner.'));
+    const items = [];
+    if (ontologyPair && canOperate()) items.push(renderOntologyReview(ontologyPair));
+    items.push(...tasks.map(t => renderPlan(t, true)));
+    $('#approval-list').replaceChildren(...items);
+    if (!items.length) $('#approval-list').append(el('p', 'muted', 'Aucun plan enregistré dans votre espace. Depuis une demande, préparez un plan à examiner.'));
     const task = tasks.find(t => t.id === linked);
     $('#linked-plan').replaceChildren(...(task ? [renderPlan(task)] : []));
     if (linked && !task) $('#linked-plan').append(el('p', 'muted', 'Ce plan n’est pas disponible. Actualisez son état.'));
@@ -152,5 +231,9 @@ export function userApprovals({ onPlan, onTasks = () => {}, onAvailability = () 
   });
   document.addEventListener('visibilitychange', () => { clearTimeout(timer); if (canOperate()) refresh(); });
   addEventListener('pagehide', () => clearTimeout(timer));
-  return { reset, refresh, show, request(request) { planning = request; $('#prepare-plan').disabled = !request || !!request.taskId || request.status === 'RUNNING'; show(request?.taskId); } };
+  function openOntologyPair(pairId) {
+    ontologyPair = typeof pairId === 'string' && ONTOLOGY_PAIR_ID.test(pairId) ? pairId : null;
+    if (canOperate()) draw();
+  }
+  return { reset, refresh, show, openOntologyPair, request(request) { planning = request; $('#prepare-plan').disabled = !request || !!request.taskId || request.status === 'RUNNING'; show(request?.taskId); } };
 }

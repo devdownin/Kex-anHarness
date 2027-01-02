@@ -73,6 +73,7 @@ public final class InvestigationRunner {
     private final Function<String, String> docFreshnessHint;
     private final Set<String> documentaryTools;
     private final boolean adaptiveToolGuidance;
+    private final boolean verifyHighRiskActions;
 
     /**
      * @param allowedTools noms exposés des outils de lecture que la collecte peut appeler
@@ -80,19 +81,28 @@ public final class InvestigationRunner {
      */
     public InvestigationRunner(InvestigationEngine engine, Model model, ToolNaming naming, Set<String> allowedTools,
                                Map<String, RiskLevel> risks, int maxRounds, Clock clock) {
-        this(engine, model, naming, allowedTools, risks, maxRounds, clock, component -> "", Set.of(), false);
+        this(engine, model, naming, allowedTools, risks, maxRounds, clock, component -> "", Set.of(), false, false);
     }
 
     public InvestigationRunner(InvestigationEngine engine, Model model, ToolNaming naming, Set<String> allowedTools,
                                Map<String, RiskLevel> risks, int maxRounds, Clock clock,
                                Function<String, String> docFreshnessHint) {
-        this(engine, model, naming, allowedTools, risks, maxRounds, clock, docFreshnessHint, Set.of(), false);
+        this(engine, model, naming, allowedTools, risks, maxRounds, clock, docFreshnessHint, Set.of(), false, false);
     }
 
     public InvestigationRunner(InvestigationEngine engine, Model model, ToolNaming naming, Set<String> allowedTools,
                                Map<String, RiskLevel> risks, int maxRounds, Clock clock,
                                Function<String, String> docFreshnessHint,
                                Set<String> documentaryTools, boolean adaptiveToolGuidance) {
+        this(engine, model, naming, allowedTools, risks, maxRounds, clock, docFreshnessHint,
+                documentaryTools, adaptiveToolGuidance, false);
+    }
+
+    public InvestigationRunner(InvestigationEngine engine, Model model, ToolNaming naming, Set<String> allowedTools,
+                               Map<String, RiskLevel> risks, int maxRounds, Clock clock,
+                               Function<String, String> docFreshnessHint,
+                               Set<String> documentaryTools, boolean adaptiveToolGuidance,
+                               boolean verifyHighRiskActions) {
         if (maxRounds < 1) throw new IllegalArgumentException("Au moins un tour de collecte");
         this.engine = engine;
         this.model = model;
@@ -104,6 +114,7 @@ public final class InvestigationRunner {
         this.docFreshnessHint = docFreshnessHint == null ? component -> "" : docFreshnessHint;
         this.documentaryTools = documentaryTools == null ? Set.of() : Set.copyOf(documentaryTools);
         this.adaptiveToolGuidance = adaptiveToolGuidance;
+        this.verifyHighRiskActions = verifyHighRiskActions;
     }
 
     /** Mène une investigation reçue jusqu'à un diagnostic ou une escalade. */
@@ -146,8 +157,58 @@ public final class InvestigationRunner {
             // laisserait un appelant proposer une remédiation sur la seule foi d'un souvenir.
             return new Outcome(current, null, round);
         }
+        if (verifyHighRiskActions && needsHighRiskVerification(current, action)) {
+            Answer checked = model.ask(tenant, conversation, verificationPrompt(current, action), Set.of());
+            engine.recordTokens(tenant, id, checked.tokens());
+            if (!isVerificationApproved(checked.text())) {
+                action = null;
+            }
+        }
         current = engine.conclude(tenant, id, action == null ? null : action.risk(), false);
         return new Outcome(current, action, round);
+    }
+
+    /**
+     * Déclenche une contre-vérification sans outil uniquement pour les actions à risque ({@code N2}/{@code N3})
+     * ou lorsque la marge entre les deux meilleures hypothèses actives est faible ({@code < 0.15}).
+     */
+    static boolean needsHighRiskVerification(Investigation investigation, ProposedAction action) {
+        if (action == null) {
+            return false;
+        }
+        if (action.risk() == RiskLevel.N2 || action.risk() == RiskLevel.N3) {
+            return true;
+        }
+        List<Double> topScores = investigation.hypotheses().stream()
+                .filter(h -> h.status() != HypothesisStatus.REFUTED && h.confidenceScore() != null)
+                .map(Hypothesis::confidenceScore)
+                .sorted(java.util.Comparator.reverseOrder())
+                .limit(2)
+                .toList();
+        return topScores.size() == 2 && (topScores.get(0) - topScores.get(1)) < 0.15;
+    }
+
+    private String verificationPrompt(Investigation investigation, ProposedAction action) {
+        return """
+                Contre-vérification de sûreté (sans outil). Une action de niveau %s est proposée : `%s`
+                avec les arguments %s. Vérifie si chaque argument et l'effet attendu sont directement
+                étayés par les preuves enregistrées ci-dessous, sans extrapolation.
+
+                Hypothèses :
+                %s
+
+                Preuves enregistrées :
+                %s
+
+                Réponds uniquement par un objet JSON :
+                {"approved": true|false, "reason": "..."}
+                """.formatted(action.risk(), action.tool(), action.arguments(),
+                hypothesesText(investigation), evidenceText(investigation));
+    }
+
+    private boolean isVerificationApproved(String text) {
+        Map<String, Object> parsed = firstObject(text);
+        return Boolean.TRUE.equals(parsed.get("approved"));
     }
 
     private void recordCalls(String tenant, String id, Answer answer) {

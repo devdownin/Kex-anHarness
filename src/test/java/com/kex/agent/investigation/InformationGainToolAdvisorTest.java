@@ -121,4 +121,65 @@ class InformationGainToolAdvisorTest {
         // La liste d'outils autorisés passée au modèle reste strictement identique (préfixe de cache intact).
         assertThat(seenAllowed).singleElement().isEqualTo(allowed);
     }
+
+    @Test
+    void la_contre_verification_conditionnelle_s_active_sur_n2_et_rejette_une_action_non_approuvee(@TempDir Path dir) {
+        List<String> catalog = List.of("kafka.get_consumer_lag", "db.get_active_locks");
+        ToolNaming naming = new ToolNaming(catalog, SreToolMapping.KAFKA_EXPLORER);
+        Map<String, RiskLevel> risks = Map.of(
+                "kafka.get_consumer_lag", RiskLevel.N0,
+                "db.get_active_locks", RiskLevel.N0,
+                "db.terminate_session", RiskLevel.N2);
+
+        InvestigationEngine engine = new InvestigationEngine(new FileInvestigationRepository(new ObjectMapper(), dir),
+                new HypothesisEngine(0.85), t -> InvestigationBudget.DEFAULT, DOCUMENTARY, CLOCK);
+        String id = engine.ingest("t1", "alerte", "ConsumerLagHigh", Map.of(),
+                Map.of("service", "orders")).investigation().id();
+
+        List<String> verificationPrompts = new ArrayList<>();
+        InvestigationRunner.Model model = (owner, conv, prompt, tools) -> {
+            if (prompt.contains("Contre-vérification de sûreté")) {
+                verificationPrompts.add(prompt);
+                return new InvestigationRunner.Answer("{\"approved\":false,\"reason\":\"Session non vérifiée\"}", List.of(), 40);
+            }
+            if (tools.isEmpty() && prompt.contains("Pose de 2 à 4 hypothèses")) {
+                return new InvestigationRunner.Answer("""
+                        {"hypotheses":[
+                          {"hypothesis_id":"HYP-01","statement":"Verrou DB","missing_checks":[]},
+                          {"hypothesis_id":"HYP-02","statement":"Saturation Kafka","missing_checks":[]}
+                        ]}""", List.of(), 80);
+            }
+            if (!tools.isEmpty()) {
+                return new InvestigationRunner.Answer("Collecte faite.", List.of(
+                        new AgentEvent.ToolCall("db.get_active_locks", 10L, false, CLOCK.instant().toString(), "{}", "EXHAUSTED", true),
+                        new AgentEvent.ToolCall("kafka.get_consumer_lag", 10L, false, CLOCK.instant().toString(), "{}", "EXHAUSTED", true)),
+                        100);
+            }
+            return new InvestigationRunner.Answer("""
+                    {"hypotheses":[
+                      {"hypothesis_id":"HYP-01","statement":"Verrou DB",
+                       "supporting_evidence":[
+                         {"evidence_id":"EV-001","tool":"db.get_active_locks","observation":"verrou"},
+                         {"evidence_id":"EV-002","tool":"kafka.get_consumer_lag","observation":"lag"}],
+                       "refuting_evidence":[],"missing_checks":[]},
+                      {"hypothesis_id":"HYP-02","statement":"Saturation Kafka",
+                       "supporting_evidence":[],
+                       "refuting_evidence":[{"evidence_id":"EV-002","tool":"kafka.get_consumer_lag","observation":"sain"}],
+                       "missing_checks":[]}
+                    ],"proposed_action":{"tool":"db.terminate_session","arguments":{"pid":42},"risk_level":"N2"}}""",
+                    List.of(), 90);
+        };
+
+        InvestigationRunner runner = new InvestigationRunner(engine, model, naming, Set.copyOf(catalog), risks, 3, CLOCK,
+                c -> "", DOCUMENTARY, false, true);
+        InvestigationRunner.Outcome outcome = runner.run("t1", id);
+
+        assertThat(verificationPrompts).hasSize(1);
+        assertThat(verificationPrompts.getFirst()).contains("db.terminate_session").contains("N2");
+        assertThat(outcome.action()).as("action N2 écartée par la contre-vérification").isNull();
+        // Une action N0 avec marge nette n'entraîne aucune passe de contre-vérification.
+        assertThat(InvestigationRunner.needsHighRiskVerification(outcome.investigation(),
+                new InvestigationRunner.ProposedAction("kafka.get_consumer_lag", Map.of(), RiskLevel.N0, null, List.of())))
+                .isFalse();
+    }
 }

@@ -215,7 +215,7 @@ stdio (commande, environnement, limites).
 
 | Classe | Rôle |
 |---|---|
-| `ContextManagingChatModel`, `ContextCompactor`, `CompactingChatMemory`, `ContextSession` | Compaction de l'historique au-delà d'un seuil (`kex.agent.harness.compaction.enabled`). |
+| `ContextManagingChatModel`, `ContextCompactor`, `CompactingChatMemory`, `ContextSession` | Compaction de l'historique au-delà d'un seuil (`kex.agent.harness.compaction.enabled`), en épinglant les preuves d'investigation (`EV-nnn`, `[bloquant]`, `refuting_evidence`) hors résumé. |
 | `SessionDeltaTracker`, `ContextDeltaReaderTool` | Déduplication par session (`kex.agent.harness.delta.enabled`) des blocs inchangés déjà livrés, relecture à la demande (`read_delivered_context`) et réinitialisation automatique après compaction. |
 | `ToolResultRepository` (`File…`, `Jdbc…`), `StoredToolResults`, `ToolResult`, `HarnessTools` | Résultats d'outils volumineux stockés hors contexte, relus à la demande. |
 | `ConversationLock` | Exclusion par conversation (table `kex_harness_lock` sous `shared-memory`). |
