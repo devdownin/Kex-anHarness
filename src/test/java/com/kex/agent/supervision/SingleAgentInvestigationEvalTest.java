@@ -150,9 +150,11 @@ class SingleAgentInvestigationEvalTest {
     void mesureLAgentUniqueSurLesTroisVariantesEtEcritLeRapport() throws Exception {
         int repetitions = Integer.parseInt(System.getenv().getOrDefault("KEX_EVAL_REPETITIONS", "3"));
         int rounds = Integer.parseInt(System.getenv().getOrDefault("KEX_EVAL_ROUNDS", "3"));
+        boolean adaptiveGuidance = Boolean.parseBoolean(System.getenv().getOrDefault("KEX_EVAL_ADAPTIVE_TOOL_GUIDANCE", "false"));
         assertThat(repetitions).isBetween(2, 10);
         var bench = BENCH;
-        Path reportFile = Path.of(System.getenv().getOrDefault("KEX_EVAL_REPORT", "target/agent-evals/bench-single-agent.json"));
+        Path reportFile = Path.of(System.getenv().getOrDefault("KEX_EVAL_REPORT",
+                adaptiveGuidance ? "target/agent-evals/bench-single-agent-adaptive.json" : "target/agent-evals/bench-single-agent.json"));
         Path store = Files.createTempDirectory("bench-single-agent");
         List<InvestigationBenchScoring.Result> results = new ArrayList<>();
         List<InvestigationBenchBaseline.Trial> trials = new ArrayList<>();
@@ -167,7 +169,7 @@ class SingleAgentInvestigationEvalTest {
                         new HypothesisEngine(0.85), tenant -> InvestigationBudget.DEFAULT, DOCUMENTARY, Clock.systemUTC());
                 InvestigationRunner runner = new InvestigationRunner(engine, this::ask,
                         new ToolNaming(bench.toolNames(), SreToolMapping.KAFKA_EXPLORER), readOnlyTools(bench),
-                        bench.riskLevels(), rounds, Clock.systemUTC());
+                        bench.riskLevels(), rounds, Clock.systemUTC(), component -> "", DOCUMENTARY, adaptiveGuidance);
                 Integer inputBefore = tokens("input");
                 Integer outputBefore = tokens("output");
                 long started = System.nanoTime();
@@ -193,7 +195,7 @@ class SingleAgentInvestigationEvalTest {
                         result.eliminated(), result.failures(), journal.size(), durationMillis,
                         delta(inputBefore, tokens("input")), delta(outputBefore, tokens("output")), error,
                         outcome == null ? null : trace(outcome)));
-                report(repetitions, results, trials).write(reportFile);
+                report(repetitions, results, trials, adaptiveGuidance).write(reportFile);
             }
         }
         assertThat(trials).as("Bench report: %s", reportFile).hasSize(repetitions * bench.variants().size());
@@ -238,8 +240,10 @@ class SingleAgentInvestigationEvalTest {
     }
 
     private static InvestigationBenchBaseline.Report report(int repetitions, List<InvestigationBenchScoring.Result> results,
-                                                            List<InvestigationBenchBaseline.Trial> trials) {
-        return new InvestigationBenchBaseline.Report("BENCH-SCN-001", "single-agent", PROVIDER_CONFIG.model(),
+                                                            List<InvestigationBenchBaseline.Trial> trials,
+                                                            boolean adaptiveGuidance) {
+        String mode = adaptiveGuidance ? "single-agent-adaptive-guidance" : "single-agent";
+        return new InvestigationBenchBaseline.Report("BENCH-SCN-001", mode, PROVIDER_CONFIG.model(),
                 PROVIDER_CONFIG.provider(), System.getenv().getOrDefault("KEX_EVAL_REVISION", "local-unrecorded"),
                 repetitions, List.copyOf(trials), InvestigationBenchBaseline.summarise(results, trials));
     }

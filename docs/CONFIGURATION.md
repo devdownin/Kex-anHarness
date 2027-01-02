@@ -141,6 +141,7 @@ Moteur d'investigation à checkpoints ([feuille de route](EVOLUTION-3-AIOPS-ROAD
 | `read-only-tools` | *(vide)* | Noms **exposés** des outils N0 que la boucle (`POST /api/agent/investigations/{id}/run`) peut appeler, comparés tels quels par la politique de tâche. Vide, aucune collecte : la boucle escalade faute de preuve |
 | `action-risks.<outil>` | *(vide)* | Niveau N0–N3 d'un outil d'action qu'une proposition peut nommer. Le niveau écrit par le modèle n'est pas lu ; un outil absent d'ici et de `read-only-tools` est traité comme N3 |
 | `max-rounds` | `3` | Tours collecte-évaluation avant escalade. Au moins `1` |
+| `adaptive-tool-guidance` | `false` | Injecte un classement déterministe par gain d'information / coût (`InformationGainToolAdvisor`) dans le prompt de collecte de `InvestigationRunner`, sans jamais restreindre `allowedTools` ni modifier l'ordre des définitions d'outils. À mesurer en A/B (`KEX_EVAL_ADAPTIVE_TOOL_GUIDANCE=true`) sur `BENCH-SCN-001` avant d'en changer le défaut |
 | `memory.store-path` | `.kex/incidents` | Mémoire épisodique : un fichier par incident clos, sur une instance unique. Sous `shared-memory`, en base (migration `V17`) |
 | `memory.retention` | `365d` | Au-delà, un incident n'est plus rendu, puis il est purgé à l'écriture suivante |
 | `topology.services.<service>.*` | *(vide)* | Mémoire sémantique déclarée : `owner`, `produces`, `consumes`, `consumer-groups`, `depends-on`. Kafka ne tient aucun registre de producteurs ni de dépendances aval : ils ne viennent que d'ici |
