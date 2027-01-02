@@ -105,6 +105,11 @@ Le masquage des secrets et données personnelles (`scrubbing.enabled`) est allum
 ce que le modèle reçoit, pas sur la réponse d'un appel direct. Un e-mail masqué l'est aussi pour la
 personne qui lit la réponse : l'éteindre n'a de sens qu'avec un modèle local.
 
+En complément, `TelemetryInjectionGuard` (`kex.agent.tools.telemetry-guard.enabled`, allumé par défaut)
+neutralise de façon déterministe les injections d'instructions indirectes dans les logs, traces ou
+payloads DLQ (ruptures de balises `</tool_result>`, directives impératives forgées — parade de type
+*AIOpsShield* face à *AIOpsDoom*) et incrémente `kex.tool.telemetry.injection.signals`.
+
 Les refus de résultats portent sur tous les contenus textuels et structurés des appels directs,
 ainsi que sur le résultat remis au modèle. Le contrôle des motifs sensibles précède la troncature :
 un secret au-delà du plafond n'est pas rendu acceptable par le fait qu'il serait masqué. Les motifs

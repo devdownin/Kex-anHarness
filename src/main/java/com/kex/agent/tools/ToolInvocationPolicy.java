@@ -30,6 +30,7 @@ public class ToolInvocationPolicy {
 
     private DeclaredToolHints hints;
     private ToolOutputScrubber scrubber;
+    private TelemetryInjectionGuard telemetryGuard;
 
     /** Absent si {@code kex.agent.tools.scrubbing.enabled=false} : le contenu passe alors tel quel. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -37,11 +38,18 @@ public class ToolInvocationPolicy {
         this.scrubber = scrubber;
     }
 
-    /** Refus d'opérateur d'abord, sur le brut ; masquage ensuite, avant toute troncature ou empreinte. */
+    /** Absent si {@code kex.agent.tools.telemetry-guard.enabled=false}. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void telemetryGuard(TelemetryInjectionGuard telemetryGuard) {
+        this.telemetryGuard = telemetryGuard;
+    }
+
+    /** Refus d'opérateur d'abord, sur le brut ; masquage et garde anti-injection ensuite, avant troncature. */
     private String screened(String tool, String content) {
         String value = content == null ? "" : content;
         checkOutput(tool, value);
-        return scrubber == null ? value : scrubber.scrub(value).text();
+        String scrubbed = scrubber == null ? value : scrubber.scrub(value).text();
+        return telemetryGuard == null ? scrubbed : telemetryGuard.sanitize(scrubbed).text();
     }
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
