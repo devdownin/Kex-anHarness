@@ -66,4 +66,20 @@ class RunbookCatalogTest {
         assertThat(unreviewed.maxReviewAgeDays()).isEqualTo(InvestigationRunbook.DEFAULT_MAX_REVIEW_AGE_DAYS);
         assertThat(unreviewed.isStale(LocalDate.of(2027, 1, 2))).isTrue();
     }
+
+    @Test
+    void fusionneRunbooksPersonnalisesEtCompteLesPerimes() {
+        InvestigationRunbook custom = new InvestigationRunbook("RB-CUSTOM", "Runbook custom",
+                List.of("custom_alert"), List.of(), "NOTIFY", LocalDate.of(2026, 1, 1), 30);
+        InvestigationRunbook overrideLag = new InvestigationRunbook("RB-KAFKA-CONSUMER-LAG", "Lag personnalisé",
+                List.of("lag"), List.of(), "SCALE_CONSUMERS", LocalDate.of(2027, 1, 2), 90);
+
+        RunbookCatalog merged = RunbookCatalog.mergedWithDefaults(List.of(custom, overrideLag));
+
+        assertThat(merged.all()).hasSize(4);
+        assertThat(merged.all().stream().filter(rb -> rb.id().equals("RB-KAFKA-CONSUMER-LAG")).findFirst())
+                .isPresent().get().extracting(InvestigationRunbook::title).isEqualTo("Lag personnalisé");
+        assertThat(merged.staleCount(LocalDate.of(2027, 1, 15))).isEqualTo(1L);
+        assertThat(RunbookCatalog.mergedWithDefaults(List.of()).all()).hasSize(3);
+    }
 }

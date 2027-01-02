@@ -28,6 +28,13 @@ class SupervisionConfig {
         return Clock.systemUTC();
     }
 
+    @Bean
+    @ConditionalOnMissingBean
+    SupervisionGuardrailMetrics supervisionGuardrailMetrics(
+            org.springframework.beans.factory.ObjectProvider<io.micrometer.core.instrument.MeterRegistry> meters) {
+        return new SupervisionGuardrailMetrics(meters == null ? null : meters.getIfAvailable());
+    }
+
     /**
      * Défaut, mono-instance. {@link JdbcAuditConfig} le remplace sous {@code shared-memory}, seul
      * profil où un {@code JdbcTemplate} existe.

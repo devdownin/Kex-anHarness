@@ -80,6 +80,7 @@ public class SupervisionService {
     private final AtomicReference<SupervisionPolicy> policy = new AtomicReference<>();
     private final AutonomyQualificationTracker qualificationTracker = new AutonomyQualificationTracker();
     private final ActionCadenceGuard cadenceGuard = new ActionCadenceGuard();
+    private final SupervisionGuardrailMetrics guardrailMetrics;
     private final AtomicInteger policyRevision = new AtomicInteger(1);
 
     /**
@@ -128,6 +129,32 @@ public class SupervisionService {
                        AuditRepository auditRepository, WebhookNotifier notifier,
                        TokenBudgetService tokenBudget, ApplicationEventPublisher events,
                        SupervisionStateRepository state, ProcessDefinitionRepository processDefinitions) {
+        this(agentService, toolCatalog, properties, clock, model, tracer, circuitBreakerRegistry,
+                auditRepository, notifier, tokenBudget, events, state, processDefinitions,
+                new SupervisionGuardrailMetrics());
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    SupervisionService(AgentService agentService, McpToolCatalog toolCatalog,
+                       SupervisionProperties properties, Clock clock, ModelAvailability model,
+                       Tracer tracer, CircuitBreakerRegistry circuitBreakerRegistry,
+                       AuditRepository auditRepository, WebhookNotifier notifier,
+                       TokenBudgetService tokenBudget, ApplicationEventPublisher events,
+                       SupervisionStateRepository state, ProcessDefinitionRepository processDefinitions,
+                       org.springframework.beans.factory.ObjectProvider<SupervisionGuardrailMetrics> guardrailMetrics) {
+        this(agentService, toolCatalog, properties, clock, model, tracer, circuitBreakerRegistry,
+                auditRepository, notifier, tokenBudget, events, state, processDefinitions,
+                guardrailMetrics == null ? new SupervisionGuardrailMetrics()
+                        : guardrailMetrics.getIfAvailable(SupervisionGuardrailMetrics::new));
+    }
+
+    SupervisionService(AgentService agentService, McpToolCatalog toolCatalog,
+                       SupervisionProperties properties, Clock clock, ModelAvailability model,
+                       Tracer tracer, CircuitBreakerRegistry circuitBreakerRegistry,
+                       AuditRepository auditRepository, WebhookNotifier notifier,
+                       TokenBudgetService tokenBudget, ApplicationEventPublisher events,
+                       SupervisionStateRepository state, ProcessDefinitionRepository processDefinitions,
+                       SupervisionGuardrailMetrics guardrailMetrics) {
         this.agentService = agentService;
         this.toolCatalog = toolCatalog;
         this.properties = properties;
@@ -140,6 +167,7 @@ public class SupervisionService {
         this.tokenBudget = tokenBudget;
         this.events = events;
         this.state = state;
+        this.guardrailMetrics = guardrailMetrics == null ? new SupervisionGuardrailMetrics() : guardrailMetrics;
         this.qualificationTracker.loadAll(state.qualifications());
         this.alertTracker = new AlertTracker(state);
         this.processDefinitions = processDefinitions;
@@ -473,7 +501,8 @@ public class SupervisionService {
                 (int) taken.stream().filter(d -> d.status() == DecisionStatus.SIMULATED).count(),
                 average(taken.stream()
                         .filter(d -> d.resolvedAt() != null)
-                        .map(d -> Duration.between(d.decidedAt(), d.resolvedAt()).toMillis())));
+                        .map(d -> Duration.between(d.decidedAt(), d.resolvedAt()).toMillis())),
+                guardrailMetrics.snapshot());
     }
 
     /** Une validation humaine porte le nom de qui l'a donnée ; l'agent, lui, signe {@code Agent}. */
@@ -1570,16 +1599,19 @@ public class SupervisionService {
         // calcul nourrit la carte d'approbation (plannedCall) : elle ne peut décrire un autre appel.
         Optional<String> forbidden = ForbiddenActionGuard.rejectionReason(binding);
         if (forbidden.isPresent()) {
+            guardrailMetrics.recordForbiddenBlocked();
             auditAction(actor, "Action hors périmètre bloquée (" + decision.capability() + ")", forbidden.get());
             return decision.resolvedAs(DecisionStatus.BLOCKED, forbidden.get(), actor, at);
         }
         Optional<String> preconditionFailure = ActionPreconditions.checkAll(decision, binding, toolCatalog);
         if (preconditionFailure.isPresent()) {
+            guardrailMetrics.recordPreconditionBlocked();
             return decision.resolvedAs(DecisionStatus.BLOCKED, preconditionFailure.get(), actor, at);
         }
         Optional<String> cadenceFailure = cadenceGuard.tryAcquire(
                 decision.processId(), decision.capability(), binding.cooldown(), binding.maxPerHour(), at);
         if (cadenceFailure.isPresent()) {
+            guardrailMetrics.recordCadenceBlocked();
             return decision.resolvedAs(DecisionStatus.BLOCKED, cadenceFailure.get(), actor, at);
         }
         Map<String, Object> arguments = new HashMap<>(PlannedCall.of(decision, binding, false).effectiveArguments());
@@ -1645,6 +1677,7 @@ public class SupervisionService {
                     qualificationTracker.snapshot(decision.processId(), decision.capability()));
         }
         if (downgraded) {
+            guardrailMetrics.recordAutonomyDowngrade();
             auditAction(actor, "Rétrogradation autonomie " + decision.processId() + "/" + decision.capability(),
                     "Validation humaine requise après " + outcome.status());
         }
@@ -1655,10 +1688,12 @@ public class SupervisionService {
         boolean autoEligible = rb.autoExecuteOnVerificationFailure()
                 && (binding.risk() == RiskLevel.N0 || binding.risk() == RiskLevel.N1);
         if (!autoEligible || !StringUtils.hasText(rb.connection()) || !StringUtils.hasText(rb.tool())) {
+            guardrailMetrics.recordEscalatedRollback();
             return verified.resolvedAs(verified.status(),
                     verified.result() + "\nRetour arrière recommandé (" + rb.tool() + ") : validation humaine requise",
                     verified.resolvedBy(), verified.resolvedAt());
         }
+        guardrailMetrics.recordAutoRollback();
         Map<String, Object> rbArgs = new HashMap<>(rb.arguments());
         if (actionStructured != null && !rb.argumentsFromAction().isEmpty()) {
             com.fasterxml.jackson.databind.JsonNode node = new com.fasterxml.jackson.databind.ObjectMapper()

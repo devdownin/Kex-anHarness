@@ -130,8 +130,17 @@ class InvestigationConfiguration {
     }
 
     @Bean
-    RunbookCatalog runbookCatalog() {
-        return RunbookCatalog.defaultKafkaCatalog();
+    RunbookCatalog runbookCatalog(InvestigationProperties properties,
+                                  ObjectProvider<io.micrometer.core.instrument.MeterRegistry> meters) {
+        RunbookCatalog catalog = RunbookCatalog.mergedWithDefaults(properties.runbooks());
+        io.micrometer.core.instrument.MeterRegistry registry = meters == null ? null : meters.getIfAvailable();
+        if (registry != null) {
+            io.micrometer.core.instrument.Gauge.builder("kex.investigation.runbooks.stale", catalog,
+                            c -> c.staleCount(java.time.LocalDate.now(Clock.systemUTC())))
+                    .description("Nombre de runbooks d'investigation dépassant leur date de revue")
+                    .register(registry);
+        }
+        return catalog;
     }
 
     @Bean

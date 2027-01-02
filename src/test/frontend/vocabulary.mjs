@@ -42,9 +42,12 @@ assert.deepEqual(measured({ measured: false, reason: 'premier relevé' }), { val
 assert.deepEqual(measured({ measured: true, value: 0 }), { value: 0, reason: null });
 assert.deepEqual(measured(undefined), { value: null, reason: 'aucune mesure rendue' });
 console.log('✓ vocabulaire : couverture contradictoire nommée, score jamais arrondi au seuil, mesure absente jamais zéro');
-const { changeKindLabel } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const { changeKindLabel, CAPABILITIES } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 assert.equal(changeKindLabel('OFFSETS_MOVED_BACK'), 'offsets reculés (réinitialisation)');
 assert.equal(changeKindLabel('NEW_KIND'), 'NEW_KIND');
+for (const cap of ['SCALE_CONSUMERS', 'PAUSE_CONSUMER', 'RESUME_CONSUMER', 'RESTART_CONNECTOR', 'ROLLBACK_DEPLOYMENT', 'REBALANCE_CLUSTER']) {
+  assert.ok(CAPABILITIES[cap], `capacité Kafka manquante dans vocabulary.js : ${cap}`);
+}
 
 // Les phrases d'Explorer : traduites en entier ou pas du tout. Les exemples sont les vues captées.
 const load = async (name) => import('data:text/javascript;base64,'

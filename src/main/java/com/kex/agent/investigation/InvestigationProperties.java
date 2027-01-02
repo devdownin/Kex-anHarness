@@ -41,7 +41,8 @@ public record InvestigationProperties(@DefaultValue("false") boolean enabled,
                                       Memory memory,
                                       Topology topology,
                                       @DefaultValue("false") boolean adaptiveToolGuidance,
-                                      @DefaultValue("false") boolean verifyHighRiskActions) {
+                                      @DefaultValue("false") boolean verifyHighRiskActions,
+                                      List<InvestigationRunbook> runbooks) {
 
     public InvestigationProperties(boolean enabled, String storePath, double confidenceThreshold,
                                    Budget budget, Map<String, Budget> tenants, List<String> documentaryTools,
@@ -49,7 +50,7 @@ public record InvestigationProperties(@DefaultValue("false") boolean enabled,
                                    Map<String, RiskLevel> actionRisks, int maxRounds, Memory memory,
                                    Topology topology) {
         this(enabled, storePath, confidenceThreshold, budget, tenants, documentaryTools, toolMapping,
-                readOnlyTools, actionRisks, maxRounds, memory, topology, false, false);
+                readOnlyTools, actionRisks, maxRounds, memory, topology, false, false, List.of());
     }
 
     public InvestigationProperties(boolean enabled, String storePath, double confidenceThreshold,
@@ -58,7 +59,17 @@ public record InvestigationProperties(@DefaultValue("false") boolean enabled,
                                    Map<String, RiskLevel> actionRisks, int maxRounds, Memory memory,
                                    Topology topology, boolean adaptiveToolGuidance) {
         this(enabled, storePath, confidenceThreshold, budget, tenants, documentaryTools, toolMapping,
-                readOnlyTools, actionRisks, maxRounds, memory, topology, adaptiveToolGuidance, false);
+                readOnlyTools, actionRisks, maxRounds, memory, topology, adaptiveToolGuidance, false, List.of());
+    }
+
+    public InvestigationProperties(boolean enabled, String storePath, double confidenceThreshold,
+                                   Budget budget, Map<String, Budget> tenants, List<String> documentaryTools,
+                                   Map<String, List<String>> toolMapping, List<String> readOnlyTools,
+                                   Map<String, RiskLevel> actionRisks, int maxRounds, Memory memory,
+                                   Topology topology, boolean adaptiveToolGuidance, boolean verifyHighRiskActions) {
+        this(enabled, storePath, confidenceThreshold, budget, tenants, documentaryTools, toolMapping,
+                readOnlyTools, actionRisks, maxRounds, memory, topology, adaptiveToolGuidance,
+                verifyHighRiskActions, List.of());
     }
 
     /**
@@ -115,6 +126,7 @@ public record InvestigationProperties(@DefaultValue("false") boolean enabled,
         actionRisks = actionRisks == null ? Map.of() : Map.copyOf(actionRisks);
         memory = memory == null ? new Memory(null, null) : memory;
         topology = topology == null ? new Topology(null, null, null, null, null, null) : topology;
+        runbooks = runbooks == null ? List.of() : List.copyOf(runbooks);
         if (maxRounds < 1) throw new IllegalArgumentException("kex.agent.investigation.max-rounds doit valoir au moins 1");
     }
 

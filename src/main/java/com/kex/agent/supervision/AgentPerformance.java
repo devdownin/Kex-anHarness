@@ -23,5 +23,18 @@ public record AgentPerformance(int cycles, int cyclesFailed, Long averageCycleMi
                                int decisionsTaken, int autonomousDecisions, int humanApprovals,
                                int humanRejections, Double relevanceRate,
                                int actionsExecuted, int actionsFailed, int actionsBlocked,
-                               int approvalsExpired, int actionsSimulated, Long averageResolutionMillis) {
+                               int approvalsExpired, int actionsSimulated, Long averageResolutionMillis,
+                               SupervisionGuardrailMetrics.Snapshot guardrails) {
+
+    public AgentPerformance(int cycles, int cyclesFailed, Long averageCycleMillis,
+                            int anomaliesDetected, int activeAlerts,
+                            int decisionsTaken, int autonomousDecisions, int humanApprovals,
+                            int humanRejections, Double relevanceRate,
+                            int actionsExecuted, int actionsFailed, int actionsBlocked,
+                            int approvalsExpired, int actionsSimulated, Long averageResolutionMillis) {
+        this(cycles, cyclesFailed, averageCycleMillis, anomaliesDetected, activeAlerts,
+                decisionsTaken, autonomousDecisions, humanApprovals, humanRejections, relevanceRate,
+                actionsExecuted, actionsFailed, actionsBlocked, approvalsExpired, actionsSimulated,
+                averageResolutionMillis, SupervisionGuardrailMetrics.Snapshot.EMPTY);
+    }
 }

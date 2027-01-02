@@ -28,6 +28,31 @@ public final class RunbookCatalog {
         return new RunbookCatalog(List.of());
     }
 
+    /**
+     * Fusionne les runbooks Kafka par défaut avec des runbooks personnalisés (un même {@code id}
+     * remplace la définition par défaut).
+     */
+    public static RunbookCatalog mergedWithDefaults(List<InvestigationRunbook> custom) {
+        if (custom == null || custom.isEmpty()) {
+            return defaultKafkaCatalog();
+        }
+        java.util.LinkedHashMap<String, InvestigationRunbook> merged = new java.util.LinkedHashMap<>();
+        for (InvestigationRunbook rb : defaultKafkaCatalog().all()) {
+            merged.put(rb.id(), rb);
+        }
+        for (InvestigationRunbook rb : custom) {
+            if (rb != null) {
+                merged.put(rb.id(), rb);
+            }
+        }
+        return new RunbookCatalog(List.copyOf(merged.values()));
+    }
+
+    /** Nombre de runbooks dépassant leur durée maximale de fraîcheur à {@code today}. */
+    public long staleCount(LocalDate today) {
+        return runbooks.stream().filter(rb -> rb.isStale(today)).count();
+    }
+
     /** Runbooks SRE Kafka par défaut alignés sur le catalogue d'actions Palier 1/2. */
     public static RunbookCatalog defaultKafkaCatalog() {
         LocalDate baselineReview = LocalDate.of(2027, 1, 2);

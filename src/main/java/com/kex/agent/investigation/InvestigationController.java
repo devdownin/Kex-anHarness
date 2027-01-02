@@ -51,24 +51,33 @@ class InvestigationController {
     private final ObjectProvider<InvestigationRunner> runner;
     private final Executor executor;
     private final DocFreshnessService docFreshness;
+    private final RunbookCatalog runbooks;
 
     @Autowired
     InvestigationController(InvestigationEngine engine, ObjectProvider<InvestigationRunner> runner,
-                            ObjectProvider<DocFreshnessService> docFreshness) {
+                            ObjectProvider<DocFreshnessService> docFreshness,
+                            ObjectProvider<RunbookCatalog> runbooks) {
         this(engine, runner, Executors.newVirtualThreadPerTaskExecutor(),
-                docFreshness == null ? null : docFreshness.getIfAvailable());
+                docFreshness == null ? null : docFreshness.getIfAvailable(),
+                runbooks == null ? RunbookCatalog.defaultKafkaCatalog() : runbooks.getIfAvailable(RunbookCatalog::defaultKafkaCatalog));
     }
 
     InvestigationController(InvestigationEngine engine, ObjectProvider<InvestigationRunner> runner, Executor executor) {
-        this(engine, runner, executor, null);
+        this(engine, runner, executor, null, RunbookCatalog.defaultKafkaCatalog());
     }
 
     InvestigationController(InvestigationEngine engine, ObjectProvider<InvestigationRunner> runner,
                             Executor executor, DocFreshnessService docFreshness) {
+        this(engine, runner, executor, docFreshness, RunbookCatalog.defaultKafkaCatalog());
+    }
+
+    InvestigationController(InvestigationEngine engine, ObjectProvider<InvestigationRunner> runner,
+                            Executor executor, DocFreshnessService docFreshness, RunbookCatalog runbooks) {
         this.engine = engine;
         this.runner = runner;
         this.executor = executor;
         this.docFreshness = docFreshness;
+        this.runbooks = runbooks == null ? RunbookCatalog.empty() : runbooks;
     }
 
     /** Indicateur épistémique de fraîcheur Argos RAG pour le composant explicite de l'investigation. */
@@ -101,6 +110,25 @@ class InvestigationController {
     record Reason(String reason) {}
 
     record Confirmation(boolean confirmed, String reason, @JsonProperty("runbook_id") String runbookId) {}
+
+    /** Vue exposée d'un runbook structuré avec son indicateur de péremption calculé côté serveur. */
+    record RunbookView(String id, String title, @JsonProperty("trigger_keywords") List<String> triggerKeywords,
+                       List<InvestigationRunbook.CheckStep> steps,
+                       @JsonProperty("eligible_capability") String eligibleCapability,
+                       @JsonProperty("last_reviewed_at") java.time.LocalDate lastReviewedAt,
+                       @JsonProperty("max_review_age_days") int maxReviewAgeDays,
+                       boolean stale) {
+        static RunbookView of(InvestigationRunbook rb, java.time.LocalDate today) {
+            return new RunbookView(rb.id(), rb.title(), rb.triggerKeywords(), rb.steps(),
+                    rb.eligibleCapability(), rb.lastReviewedAt(), rb.maxReviewAgeDays(), rb.isStale(today));
+        }
+    }
+
+    @GetMapping("/runbooks")
+    List<RunbookView> runbooks() {
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+        return runbooks.all().stream().map(rb -> RunbookView.of(rb, today)).toList();
+    }
 
     @GetMapping
     List<Summary> list(Principal principal) {
